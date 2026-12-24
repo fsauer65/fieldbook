@@ -57,3 +57,26 @@ dist/Fieldbook.app/Contents/MacOS/Electron --fieldbook-check
 The evaluator times retrieval without generation and checks seven known references. These are tuning cases, not a representative accuracy benchmark. Results vary with archive contents. The optional developer browser scripts require Playwright and Chrome. The address examples in scripts/browser.cjs use Arizona. The normal build has no browser-test dependency.
 
 To verify the real hardware, test each drive independently without network access. Check that a cited PDF page opens, an article can be searched, a route fits the selected area, and the GPS receiver reports a fresh fix before positioning. The GPS simulation only exercises parsing. Keep independent maps and a physical compass.
+
+## Offline neural reranker
+
+The release build includes the pinned MiniLM-L-2-v2 MS MARCO cross-encoder, about 15 MiB including its tokenizer. After keyword and semantic retrieval, the app takes up to 16 deduplicated passages, scores each question and title/passage pair with the local model and returns the eight highest. The first three supply the answering model. Scores determine order, not a probability of truth. Scoring uses batches of four and a 256-token limit per pair. The worker starts on demand, stays warm for 60 seconds after a call and runs without network access. A missing, busy, failed or timed-out worker leaves the original hybrid ordering intact. Search and Ask reuse a recent result for the same question. Nothing is trained or indexed at query time.
+
+To bypass the model for an individual launch, quit the app and run
+
+```sh
+FIELD_RERANK=0 dist/Fieldbook.app/Contents/MacOS/Electron
+```
+
+For the paired evaluation, start at the checkout root after a full build. A smoke library omits many reference sources and is unsuitable for this comparison.
+
+```sh
+export FIELD_ARCHIVES="$PWD/dist/Archives"
+node=.build/node-v24.24.0-darwin-arm64/bin/node
+"$node" scripts/benchmark.js runtime/run1.json
+"$node" scripts/benchmark.js runtime/run2.json
+"$node" scripts/benchmark.js runtime/run3.json
+"$node" scripts/report.js runtime/run{1,2,3}.json > runtime/benchmark.html
+```
+
+Each run snapshots the committed vector prefixes in a small runtime/benchmark-* directory linking to the original data. All methods use each question's same uncached shortlist. Keep the index unchanged across runs or use the first snapshot directory as FIELD_ARCHIVES for subsequent runs. The report checks for identical index metadata. The paired timing measures retrieval, model scoring and ordering, excluding answer generation and the UI. The 30 new reference questions and seven earlier examples are in scripts/ranking-cases.json. They test retrieval of known sources, sometimes requiring a page or matching text. They are not a comprehensive assessment of all relevant answers.

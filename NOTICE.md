@@ -16,3 +16,5 @@ Map extracts are selected in fieldbook.json. Data credits and terms apply to eve
 
 English retrieval uses Xenova/bge-small-en-v1.5, quantized ONNX export of BAAI/bge-small-en-v1.5 (MIT), model revision ea104dacec62c0de699686887e3f920caeb4f3e3. See https://huggingface.co/BAAI/bge-small-en-v1.5 and https://huggingface.co/Xenova/bge-small-en-v1.5 .
 The standalone reader includes CPython, python-libzim and libzim (GPL-3.0-or-later), ONNX Runtime, NumPy and tokenizers. See their packaged licenses and metadata. Project code and third-party components have distinct licenses. The build is intended for personal use. Distribution of a packaged binary requires separate compliance checks.
+
+Optional ranking stage uses the quantized Xenova/ms-marco-MiniLM-L-2-v2 ONNX model and tokenizer, revision b84c4fa7efd7b4801931e75773c940f002a494f5. See https://huggingface.co/Xenova/ms-marco-MiniLM-L-2-v2 and https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-2-v2 for model details and terms.

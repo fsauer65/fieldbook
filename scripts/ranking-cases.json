@@ -1,0 +1,203 @@
+{
+  "prior": [
+    [
+      "GPS satellite position and time",
+      "^How GPS works$"
+    ],
+    [
+      "flash floods",
+      "^Before a flood$"
+    ],
+    [
+      "USB GPS receiver",
+      "^Field station guide$"
+    ],
+    [
+      "standard bowline",
+      "^Knots for Mountaineering$",
+      8
+    ],
+    [
+      "running bowline",
+      "^Knots$",
+      102
+    ],
+    [
+      "home distillation",
+      "^Water Treatment$",
+      17
+    ],
+    [
+      "Giardia drinking water",
+      "^Giardia: Drinking Water Factsheet$"
+    ]
+  ],
+  "new": [
+    [
+      "What does the control segment of GPS do?",
+      "^How GPS works$",
+      null,
+      "clocks"
+    ],
+    [
+      "How does my receiver calculate my location from satellite signals?",
+      "^How GPS works$",
+      null,
+      "three-dimensional"
+    ],
+    [
+      "What are the three parts of the Global Positioning System?",
+      "^How GPS works$",
+      null,
+      "three segments"
+    ],
+    [
+      "Which serial sentences will my USB navigation device accept?",
+      "Field station guide",
+      null,
+      "GGA"
+    ],
+    [
+      "How do I plan a journey without a GPS fix?",
+      "Field station guide",
+      null,
+      "without GPS"
+    ],
+    [
+      "Where should I keep the spare Fieldbook drive?",
+      "Field station guide",
+      null,
+      "backup"
+    ],
+    [
+      "What should a household communications plan include before flooding?",
+      "Before a flood",
+      null,
+      "meet up"
+    ],
+    [
+      "What emergency supplies should I have ready for a flood?",
+      "Before a flood",
+      null,
+      "batteries"
+    ],
+    [
+      "How can I tell if my home is in a floodplain?",
+      "Before a flood",
+      null,
+      "floodplain"
+    ],
+    [
+      "Which plants indicate the presence of groundwater?",
+      "Plants as Indicator of Ground Water"
+    ],
+    [
+      "How does evaporation separate contaminants when distilling household water?",
+      "Distillation For Home Water Treatment|Water Treatment",
+      null,
+      "steam|evaporat|distill"
+    ],
+    [
+      "Which animals carry Giardia into water supplies?",
+      "Giardia: Drinking Water Factsheet",
+      null,
+      "beaver|muskrat"
+    ],
+    [
+      "Where can I find plans for a solar food dehydrator?",
+      "Solar Dehydrator|Small Scale Food Drying"
+    ],
+    [
+      "Should I blanch vegetables before drying them?",
+      "Drying Fruits and Vegetables|Small Scale Food Drying|Canning",
+      null,
+      "blanch"
+    ],
+    [
+      "What is the recipe for pickled dilled beans?",
+      "Complete Guide to Home Canning",
+      14
+    ],
+    [
+      "Where is the recipe for Saskatoon pemmican?",
+      "Camping.Recipes",
+      8
+    ],
+    [
+      "How can I make sauerkraut by fermenting cabbage?",
+      "Ferment|Canning|Sauerkraut",
+      null,
+      "sauerkraut|cabbage"
+    ],
+    [
+      "How do you tie a sheet bend?",
+      "Knot|Lashings|Splices",
+      null,
+      "sheet bend"
+    ],
+    [
+      "What is an anchor hitch used for?",
+      "Knot|Lashings|Splices",
+      null,
+      "anchor hitch"
+    ],
+    [
+      "How do I make a clove hitch?",
+      "Knot|Lashings|Splices",
+      null,
+      "clove hitch"
+    ],
+    [
+      "What is a bowline on a bight?",
+      "Knot|Lashings|Splices",
+      null,
+      "bowline on a bight"
+    ],
+    [
+      "How can I find my way using a compass?",
+      "How-to-Find-Your-Way|Survival|navigation|compass",
+      null,
+      "compass"
+    ],
+    [
+      "Which publication covers the federal pandemic influenza plan?",
+      "HHS Pandemic Influenza Plan"
+    ],
+    [
+      "What should go in a personal wilderness medical kit?",
+      "personal.wilderness.medical.kit"
+    ],
+    [
+      "What is the capital of Arizona?",
+      "Phoenix, Arizona|^Arizona$",
+      null,
+      "capital"
+    ],
+    [
+      "Where is the Grand Canyon located?",
+      "Grand Canyon",
+      null,
+      "Arizona"
+    ],
+    [
+      "Who was Nelson Mandela?",
+      "^Nelson Mandela$",
+      null,
+      "South Africa"
+    ],
+    [
+      "How does photosynthesis work?",
+      "^Photosynthesis$"
+    ],
+    [
+      "What causes a lunar eclipse?",
+      "^Lunar eclipse$"
+    ],
+    [
+      "What is the difference between true north and magnetic north?",
+      "magnetic declination|true north|magnetic north|compass",
+      null,
+      "magnetic|declination"
+    ]
+  ]
+}

@@ -16,3 +16,7 @@ fetch https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/a06e946
 base=https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3
 fetch "$base/tokenizer.json" runtime/embed/tokenizer.json d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66
 fetch "$base/onnx/model_quantized.onnx" runtime/embed/model_quantized.onnx 6c9c6101a956d62dfb5e7190c538226c0c5bb9cb27b651234b6df063ee7dbfe4
+mkdir -p runtime/rerank
+rank=https://huggingface.co/Xenova/ms-marco-MiniLM-L-2-v2/resolve/b84c4fa7efd7b4801931e75773c940f002a494f5
+fetch "$rank/tokenizer.json" runtime/rerank/tokenizer.json d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66
+fetch "$rank/onnx/model_quantized.onnx" runtime/rerank/model_quantized.onnx 3263a5312f162a4b8f5578d47a57de6461cd3ad24dbc1bdee8884d3ac6b871e8

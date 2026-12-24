@@ -25,7 +25,7 @@ app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
  ses.setPermissionRequestHandler((wc,perm,cb)=>cb(false))
  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(origin+'/')&&!/^(blob:|chrome-extension:|chrome:|data:|about:)/.test(d.url)}))
- server=spawn(path.join(root,'node'),['server.js'],{cwd:root,env:{FIELD_ARCHIVES:path.join(path.dirname(path.dirname(path.dirname(process.execPath))),'..','Archives'),PATH:'/usr/bin:/bin',PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
+ server=spawn(path.join(root,'node'),['server.js'],{cwd:root,env:{FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(path.dirname(path.dirname(path.dirname(process.execPath))),'..','Archives'),PATH:'/usr/bin:/bin',PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
  let error=''
  server.stderr.on('data',b=>{error=(error+b).slice(-1000)})
  server.on('error',fail)
