@@ -1,0 +1,57 @@
+import { DatabaseSync } from 'node:sqlite'
+import { readFileSync,readdirSync,existsSync } from 'node:fs'
+import { execFile,execFileSync } from 'node:child_process'
+import {promisify} from 'node:util'
+import os from 'node:os'
+const run=promisify(execFile)
+const engine='runtime/bin/llama-completion'
+const catalog=[['Qwen3 · 4B','runtime/models/qwen3-4b.gguf',8],['Qwen 2.5 · 1.5B','runtime/models/qwen-1.5b.gguf',8],['Qwen 2.5 · 0.5B','runtime/models/qwen-0.5b.gguf',4]]
+export function memoryTier(gib,pressure){
+ if(pressure>=4)return .5
+ if(pressure>=2||gib<8)return 1.5
+ return gib>=16?14:4
+}
+function models(){
+ let pressure=1
+ if(process.platform==='darwin')try{
+  pressure=Number(execFileSync('/usr/sbin/sysctl',['-n','kern.memorystatus_vm_pressure_level'],{stdio:['ignore','pipe','ignore'],timeout:500}))
+ }catch{}
+ const tier=memoryTier(os.totalmem()/2**30,pressure)
+ return catalog.filter(([,file],i)=>existsSync(engine)&&existsSync(file)&&[4,1.5,.5][i]<=tier)
+}
+export const modelName=()=>models()[0]?.[0]||'Search only'
+export function library(dir='library'){
+ const docs=readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&/\.(txt|md)$/i.test(f.name)).map((f,id)=>{
+  const [title,source,...body]=readFileSync(dir+'/'+f.name,'utf8').split(/\r?\n/)
+  return {id,title,source,body:body.join('\n').trim().split(/\n\n+/)}
+ })
+ const db=new DatabaseSync(':memory:')
+ db.exec("CREATE VIRTUAL TABLE passages USING fts5(doc UNINDEXED, para UNINDEXED, body, tokenize='porter unicode61')")
+ const add=db.prepare('insert into passages values (?,?,?)')
+ docs.forEach(d=>d.body.forEach((p,n)=>add.run(d.id,n,p)))
+ function search(q){
+  const terms=(q.toLowerCase().match(/[a-z0-9]+/g)||[]).filter(t=>t.length>1&&!('the an how can could what would is of do before does my should about for to from we are it if when me in where which with and or at you tell'.split(' ').includes(t)))
+  if(!terms.length)return []
+  return db.prepare('select doc,para,body from passages where passages match ? order by rank limit 4').all(terms.join(' OR '))
+ }
+ return {docs,search}
+}
+let busy=false
+export async function answer(q,hits){
+ if(!hits.length)return {note:'No matching passage. Try a different term.'}
+ if(busy)return {note:'Model busy. Matching passages are available below.'}
+ busy=true
+ try{
+  const prompt='<|im_start|>system\nAnswer briefly using only the excerpts. If the answer is missing, say "Insufficient evidence". Do not invent facts or citations.<|im_end|>\n<|im_start|>user\n'+hits.slice(0,3).map(h=>h.body.slice(0,800).replaceAll('<','')).join('\n')+'\nQuestion: '+q.replaceAll('<','')+'<|im_end|>\n<|im_start|>assistant\n'
+  for(const [model,file] of models()){
+   for(const flags of [[],['--device','none','-ngl','0']]){
+    try{
+     const {stdout}=await run(engine,[...flags,'-no-cnv','-m',file,'-n','140','-c','2048','-t','4','--no-display-prompt','--temp','0','-p',prompt],{timeout:45000,killSignal:'SIGKILL'})
+     const text=stdout.split(/\[end of text\]|<\|im_end\|>/)[0].trim()
+     if(text)return {text,model,backend:flags.length?'CPU':'Auto'}
+    }catch(e){if(e.killed)break}
+   }
+  }
+  return {note:'Generation unavailable. Read the original passages below.'}
+ }finally{busy=false}
+}

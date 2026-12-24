@@ -1,0 +1,9 @@
+runtime/
+.DS_Store
+*.log
+*.gguf
+*.zim
+.build/
+dist/
+__pycache__/
+*.pyc

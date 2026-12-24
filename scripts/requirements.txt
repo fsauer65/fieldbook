@@ -1,0 +1,7 @@
+libzim==4.1.0
+osmium==4.4.0
+beautifulsoup4==4.15.0
+pypdfium2==5.16.0
+pyobjc-framework-Vision==13.1
+pillow==11.3.0
+requests==2.34.2

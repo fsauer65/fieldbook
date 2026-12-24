@@ -1,0 +1,105 @@
+"""Resumable vector builder. Kept outside the application bundle."""
+import sys,os,re,fcntl,shutil,sqlite3,json
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from embedding import np,MODEL,libzim,encoder,lead,read,sqlite_id
+
+def sources(root):
+    for folder in [Path('runtime/library'),root/'Indexed']:
+        for p in sorted(folder.glob('*.sqlite')):
+            if p.name.startswith('wikipedia_'):continue
+            yield p
+    for p in sorted(root.glob('*.zim'),key=lambda p:(not p.name.startswith('wikipedia_en_all'),p.name)):
+        if not p.name.startswith('zimgit-'):yield p
+
+def generate(p,out,encode,limit=None):
+    archive=p.suffix=='.zim'
+    practical=archive and not p.name.startswith('wikipedia_')
+    if archive:
+        z=libzim.reader.Archive(str(p))
+        uid=str(z.uuid)
+        total=z.entry_count
+    else:
+        db=sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True)
+        uid=sqlite_id(p)
+        total=db.execute('select coalesce(max(rowid),0) from passages').fetchone()[0]
+    dest=out/p.name
+    dest.mkdir(exist_ok=True)
+    manifest=dest/'state.json'
+    meta=dict(model=MODEL,source=p.name,uid=uid,total=total)
+    state=json.loads(manifest.read_text()) if manifest.exists() else dict(meta,count=0,cursor=0,skipped=0)
+    if any(state[k]!=v for k,v in meta.items()):raise ValueError('Changed source or model. Move aside '+str(dest))
+    start=state['cursor']
+    end=min(total,limit) if limit else total
+    if start>=end:return
+    files=[]
+    for name,width in [('vectors',384),('signs',48),('ids',8 if practical else 4)]:
+        f=(dest/name).open('a+b')
+        size=state['count']*width
+        if f.tell()<size:raise IOError('Incomplete vector file '+str(dest))
+        f.truncate(size)
+        files.append(f)
+    def rows():
+        if not archive:
+            for i,title,body in db.execute('select p.rowid,d.title,p.body from passages p join docs d on p.doc=d.id where p.rowid>? and p.rowid<=? order by p.rowid',(start,end)):
+                yield i,i,title+' — '+body
+        else:
+            for i in range(start,end):
+                e=z.get_entry_by_id(i)
+                text=''
+                if not e.is_redirect and not e.path.startswith(('Category:','Template:','File:','Special:','Wikipedia:','Help:','Portal:','Talk:','Module:','MediaWiki:')):
+                    if practical:
+                        if '.stackexchange.' in p.name and not re.match(r'^questions/[0-9]+/',e.path):
+                            yield i+1,i,''
+                            continue
+                        paragraphs=read(z,e.path)
+                        # One checkpoint may contain many paragraphs from the same article.
+                        for para,value in enumerate(paragraphs):
+                            if len(value)>=45:
+                                yield i,(i<<32)+para,e.title+' — '+value
+                        yield i+1,i,''
+                        continue
+                    snippet=lead(e)
+                    if snippet:text=e.title+' — '+snippet
+                    else:state['skipped']+=1
+                yield i+1,i,text
+    pending=[]
+    def checkpoint(cursor):
+        if shutil.disk_usage(dest).free<8*1024**3:raise IOError('Stopping at 8 GiB reserve')
+        pending.sort(key=lambda r:len(r[1]))
+        for start in range(0,len(pending),16):
+            ids,text=zip(*pending[start:start+16])
+            x=encode(list(text))
+            quant=np.rint(x*(127/np.maximum(abs(x).max(axis=1,keepdims=True),1e-8))).astype('i1')
+            files[0].write(quant.tobytes())
+            files[1].write(np.packbits(x>=0,axis=1).tobytes())
+            files[2].write(np.array(ids,dtype='<u8' if practical else '<u4').tobytes())
+        for f in files:f.flush();os.fsync(f.fileno())
+        state.update(cursor=cursor,count=state['count']+len(pending))
+        pending.clear()
+        temp=dest/'next.json'
+        temp.write_text(json.dumps(state))
+        temp.replace(manifest)
+        print(p.name,cursor,'/',total,state['count'],'vectors',flush=True)
+    for cursor,i,text in rows():
+        if text:pending.append((i,text))
+        if (not practical or not text) and (len(pending)>=512 or cursor-state['cursor']>=10000):checkpoint(cursor)
+    if state['cursor']<end:checkpoint(end)
+    for f in files:f.close()
+    if not archive:db.close()
+
+if __name__=='__main__':
+    import argparse
+    ap=argparse.ArgumentParser()
+    ap.add_argument('root',type=Path)
+    ap.add_argument('--limit',type=int,help='Smoke test cap on entries scanned per collection')
+    ap.add_argument('--only',default='')
+    args=ap.parse_args()
+    out=args.root/'Vectors'
+    out.mkdir(exist_ok=True)
+    encode=encoder(3)
+    for source in sources(args.root):
+        if args.only not in source.name:continue
+        with (out/('.'+source.name+'.lock')).open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            generate(source,out,encode,args.limit)

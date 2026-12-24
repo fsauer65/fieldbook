@@ -1,0 +1,59 @@
+# Fieldbook
+
+Fieldbook is an offline reference library and regional route planner for Apple silicon Macs. The build runs on the preparation Mac. The resulting application reads local archives, maps and precomputed indexes. It embeds the current query locally. It never downloads a model or builds a collection index.
+
+## Build
+
+Use macOS 15 or later in native arm64 mode. Use a local APFS volume with case-preserving filenames. The build uses standard macOS command-line tools including Bash, curl, ditto, rsync, codesign and shasum. Git is needed to clone the source. Python 3.12, Node 24, Electron, llama.cpp and the other build dependencies are installed inside the checkout. Internet access is required for preparation.
+
+```sh
+git clone https://github.com/fsauer65/offline_survival_ai.git
+cd offline_survival_ai
+bash build.sh
+```
+
+Before running the last command, optionally edit the **only configuration setting** in `fieldbook.json`. For example, to build the detailed maps for Oregon and Washington use
+
+```json
+{"detailedMaps":["OR","WA"]}
+```
+
+The default is Arizona, Utah and New Mexico. Use any nonempty list of unique US state postal codes or DC. The setting drives the Geofabrik downloads, graph routing, address and landmark lookup, road layers, initial map view, example trip and coarse elevation tiles. The rest of the library is the same for everyone. Only selected states have detailed routing. Routes across gaps in coverage can fail. The viewport and elevation bounds are estimated from populated places, so outlying islands and sparsely populated border areas may be omitted. Larger extracts can require substantially more memory, disk and time.
+
+**Storage and time.** Allow at least 180 GiB for the default full build and more for large regions. This is a starting budget, not an upper bound. The initial check includes existing archives. The vector builder stops at an 8 GiB free-space reserve. The illustrated English Wikipedia archive alone is about 119 GiB. Generating summaries and vectors for millions of entries on a laptop can take days. Progress and errors appear in Terminal. Leave the Mac powered and awake. Run the same command in the same checkout to resume. Run a single build at a time. Use a clean checkout to change the map selection or switch between smoke and full builds.
+
+For a smaller end-to-end check, use **a separate checkout** and run `bash build.sh --smoke`. This uses the same application and models, two manual collections, the 100-article English Wikipedia sample and a 128-entry indexing cap per source. The configured map set still builds completely. For a small test use `{"detailedMaps":["RI"]}`. The initial smoke budget is 20 GiB.
+
+## Output
+
+Copy **both** `dist/Fieldbook.app` and `dist/Archives/` to the same directory on an APFS drive. The archive directory contains large ZIM files and the Vectors directory. Keep the two together. Eject, reconnect and test each copy offline before relying on it. The application is ad hoc signed and has not been notarized. Launch on a new Mac is subject to macOS security checks. Do not disable Gatekeeper.
+
+Launch Fieldbook.app directly. Start.command in the source checkout also opens the built app. No server installation, package manager or cloud account is needed on the destination. The desktop window uses an ephemeral loopback service. Saved places are stored unencrypted in the current Mac user's Library/Application Support/Fieldbook/locations.sqlite. Export trips to move them between machines.
+
+## What the script does
+
+1. Verifies the pinned runtime and model downloads. Build caches live in .build and runtime. Geofabrik extracts are current at first download. Dated Kiwix files may eventually be retired. This is a repeatable process, not a byte-identical snapshot of the internet.
+2. Builds the Valhalla graph, SQLite spatial and address indexes, map overview and Terrarium elevation layers. Driving, walking, cycling and straight compass legs are available. These maps cannot establish current access, road conditions or safe cross-country travel.
+3. Downloads the English Wikipedia Maxi and medicine archives, medical, water, knot, food and disaster manuals, DIY, gardening, radio, mechanics and outdoors Stack Exchange, plus iFixit. Large downloads use .part files and SHA-256 verification. The build excludes proprietary Prepper Disk material, Gutenberg and supplemental video collections. See NOTICE.md.
+4. Extracts manual PDFs, applies macOS Vision OCR where needed, and creates FTS5 indexes. Some scans remain unreadable. The build records extraction gaps. Wikipedia stays compressed. For Wikipedia the builder embeds the title and the first usable paragraph, up to 520 characters. Redirects, metadata, short entries without a usable paragraph and non-HTML content are skipped. Other practical HTML archives use individual text blocks, subject to extraction limits. Media binaries are not embedded.
+5. Writes BGE-small-en-v1.5 embeddings in resumable batches. Each collection gets int8 vectors, packed sign bits and integer source references. An atomic state.json records the model, source identity and committed cursor. Source IDs are checked against ZIM UUIDs or SQLite digests. If a source changes, move its old vector directory aside before rebuilding it. An interrupted PDF extraction is retried at collection granularity.
+6. Runs tests and packages the application. The build scripts are excluded from the app. Rebuilding preserves the prior app in .build. Copy only completed outputs.
+
+## Retrieval and testing
+
+Search combines SQLite FTS5 and Kiwix full-text indexes with semantic retrieval. Small collections use cosine similarity. For larger ones, sign-bit distance selects up to 2,048 candidates per source before cosine reranking. Reciprocal rank fusion, exact phrase and whole-token matches, source preferences and duplicate suppression determine the displayed excerpts. The local Qwen model receives the first three. Keyword retrieval remains available without a matching vector index. Check citations and publication dates. AI answers and OCR can be wrong.
+
+After a build, run from the repository root
+
+```sh
+export FIELD_ARCHIVES="$PWD/dist/Archives"
+node=.build/node-v24.24.0-darwin-arm64/bin/node
+"$node" --test tests/*.test.js
+runtime/reader/bin/python3 -IB tests/vector_test.py
+"$node" scripts/evaluate.js
+dist/Fieldbook.app/Contents/MacOS/Electron --fieldbook-check
+```
+
+The evaluator times retrieval without generation and checks seven known references. These are tuning cases, not a representative accuracy benchmark. Results vary with archive contents. The optional developer browser scripts require Playwright and Chrome. The address examples in scripts/browser.cjs use Arizona. The normal build has no browser-test dependency.
+
+To verify the real hardware, test each drive independently without network access. Check that a cited PDF page opens, an article can be searched, a route fits the selected area, and the GPS receiver reports a fresh fix before positioning. The GPS simulation only exercises parsing. Keep independent maps and a physical compass.

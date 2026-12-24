@@ -1,0 +1,41 @@
+import {readdirSync} from 'node:fs'
+import {spawn,execFileSync} from 'node:child_process'
+export function parse(line){
+ const m=line.trim().match(/^\$([^*]+)\*([a-f0-9]{2})$/i)
+ if(!m||[...m[1]].reduce((n,c)=>n^c.charCodeAt(0),0)!==parseInt(m[2],16))return
+ const f=m[1].split(','),type=f[0].slice(-3)
+ if(!['RMC','GGA'].includes(type))return
+ if(type==='RMC'?f[2]!=='A'||['E','M','N','S'].includes(f[12]):!['1','2','4','5'].includes(f[6]))return null
+ function coord(v,h,axis){
+  if(!v||v.split('.')[0].length!==(axis==='NS'?4:5)||!/^\d{4,5}(\.\d+)?$/.test(v)||!h||h.length!==1||!axis.includes(h)||Number(v)%100>=60)return NaN
+  const n=Math.floor(v/100)+Number(v)%100/60
+  return axis[0]===h?n:-n
+ }
+ const i=type==='RMC'?3:2,lat=coord(f[i],f[i+1],'NS'),lon=coord(f[i+2],f[i+3],'EW')
+ if(Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon}
+ return null
+}
+export function devices(){return readdirSync('/dev').filter(x=>/^cu\.(usb|SLAB_USB|wchusb)/i.test(x))}
+export function receiver(){
+ let child,fix,port='',error=''
+ function connect(name,baud){
+  if(name&&(!devices().includes(name)||!['4800','9600','38400','115200'].includes(baud)))throw Error('Choose a connected USB serial port and baud rate.')
+  child?.kill();child=null;fix=null;port='';error=''
+  if(!name)return
+  const path='/dev/'+name
+  execFileSync('/bin/stty',['-f',path,baud,'raw','-echo'],{timeout:2500})
+  port=name
+  const c=child=spawn('/bin/cat',[path]);let buf=''
+  c.stdout.on('data',data=>{
+   if(c!==child)return
+   const lines=(buf+data).split('\n');buf=lines.pop().slice(-256)
+   for(const line of lines){
+    const result=parse(line)
+    if(result!==undefined)fix=result?{...result,time:Date.now()}:null
+   }
+  })
+  function closed(){if(child===c){error='Receiver disconnected';port='';fix=null}}
+  c.on('close',closed);c.on('error',closed)
+ }
+ return {connect,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
+}
