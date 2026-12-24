@@ -1,3 +1,9 @@
+if __name__=='__main__':
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from guard import enter
+    enter('vectors')
 """Resumable vector builder. Kept outside the application bundle."""
 import sys,os,re,fcntl,shutil,sqlite3,json
 from pathlib import Path
@@ -67,8 +73,8 @@ def generate(p,out,encode,limit=None):
     def checkpoint(cursor):
         if shutil.disk_usage(dest).free<8*1024**3:raise IOError('Stopping at 8 GiB reserve')
         pending.sort(key=lambda r:len(r[1]))
-        for start in range(0,len(pending),16):
-            ids,text=zip(*pending[start:start+16])
+        for start in range(0,len(pending),8):
+            ids,text=zip(*pending[start:start+8])
             x=encode(list(text))
             quant=np.rint(x*(127/np.maximum(abs(x).max(axis=1,keepdims=True),1e-8))).astype('i1')
             files[0].write(quant.tobytes())
@@ -83,7 +89,7 @@ def generate(p,out,encode,limit=None):
         print(p.name,cursor,'/',total,state['count'],'vectors',flush=True)
     for cursor,i,text in rows():
         if text:pending.append((i,text))
-        if (not practical or not text) and (len(pending)>=512 or cursor-state['cursor']>=10000):checkpoint(cursor)
+        if (not practical or not text) and (len(pending)>=128 or cursor-state['cursor']>=10000):checkpoint(cursor)
     if state['cursor']<end:checkpoint(end)
     for f in files:f.close()
     if not archive:db.close()
@@ -94,12 +100,21 @@ if __name__=='__main__':
     ap.add_argument('root',type=Path)
     ap.add_argument('--limit',type=int,help='Smoke test cap on entries scanned per collection')
     ap.add_argument('--only',default='')
+    ap.add_argument('--metal',action='store_true',help='Experimental GPU for Wikipedia summaries')
+    ap.add_argument('--gpu-mib',type=int,default=144)
     args=ap.parse_args()
+    if not 128<=args.gpu_mib<=192:ap.error('GPU budget must be 128 to 192 MiB')
+    if args.metal and not args.only.startswith('wikipedia_'):ap.error('Use --only wikipedia_en_all with Metal')
     out=args.root/'Vectors'
     out.mkdir(exist_ok=True)
-    encode=encoder(3)
+    use_gpu=args.metal or os.environ.get('FIELD_METAL')=='1'
     for source in sources(args.root):
         if args.only not in source.name:continue
         with (out/('.'+source.name+'.lock')).open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            if use_gpu and source.name.startswith('wikipedia_'):
+                from metal import encoder as gpu_encoder
+                encode=gpu_encoder(args.gpu_mib*1024**2)
+            else:encode=encoder(2)
             generate(source,out,encode,args.limit)
+            del encode

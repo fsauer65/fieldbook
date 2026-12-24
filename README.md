@@ -80,3 +80,19 @@ node=.build/node-v24.24.0-darwin-arm64/bin/node
 ```
 
 Each run snapshots the committed vector prefixes in a small runtime/benchmark-* directory linking to the original data. All methods use each question's same uncached shortlist. Keep the index unchanged across runs or use the first snapshot directory as FIELD_ARCHIVES for subsequent runs. The report checks for identical index metadata. The paired timing measures retrieval, model scoring and ordering, excluding answer generation and the UI. The 30 new reference questions and seven earlier examples are in scripts/ranking-cases.json. They test retrieval of known sources, sometimes requiring a page or matching text. They are not a comprehensive assessment of all relevant answers.
+
+## Guarded indexing and optional GPU acceleration
+
+PDF extraction, vector indexing and the encoder benchmark share a per-user lock on macOS. A separate supervisor checks memory pressure, one-minute system load and worker RSS every half second. It refuses to start if macOS pressure is outside normal or load exceeds 6, and stops a worker above 512 MiB RSS. Unavailable monitoring fails closed. The vector builder retries at most twice after a minute of consecutive healthy readings, with a five-minute wait limit per attempt. RSS violations and unavailable monitoring stop the run. Restarting discards any uncommitted file tails. PDF processing and benchmarks require a manual retry. These checks reduce risk but cannot prevent a sudden system-wide stall. They do not cover map construction, downloads or unrelated apps.
+
+The CPU indexer uses two inference threads, batches of eight and checkpoints every 128 vectors or 10,000 entries. On a compatible Apple silicon Mac, use `FIELD_METAL=1 bash build.sh` for optional Wikipedia acceleration. It requires compatible binary MLX wheels (tested on macOS 26, M2). It uses the existing BGE weights with float16 Metal operations, up to two summaries per batch and a single summary above 128 tokens. CPU remains the default and handles the other collections. Build-time MLX is excluded from the app. CPU and GPU vectors are close but not identical. The MLX allocator budget defaults to 144 MiB with an 8 MiB cache. This is a guideline plus a peak check after each batch, not a hard system memory cap.
+
+After setup, run the following commands individually. The comparison has a 45-second timeout and writes only to temporary storage. The last command resumes real indexing, so use it only when ready. Avoid competing workloads.
+
+```sh
+bash scripts/install-metal.sh
+runtime/reader/bin/python3 -IB scripts/bench-encoder.py dist/Archives/wikipedia_en_all*.zim --pipeline
+runtime/reader/bin/python3 -IB scripts/vectors.py dist/Archives --only wikipedia_en_all --metal --gpu-mib 144
+```
+
+For this benchmark, the first 2,500 archive entries are processed in both orders by adding `--gpu-first` on a second run. This is a short performance and vector agreement check, not a test of sustained indexing, answer quality or end-to-end retrieval accuracy.

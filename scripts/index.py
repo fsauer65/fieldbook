@@ -1,3 +1,9 @@
+if __name__=='__main__':
+    import sys
+    from pathlib import Path
+    sys.path.insert(0,str(Path(__file__).resolve().parent))
+    from guard import enter
+    enter('pdf')
 """Preparation only. Build one immutable SQLite index per local collection."""
 import ast, hashlib, io, json, os, re, sqlite3, sys
 from pathlib import Path

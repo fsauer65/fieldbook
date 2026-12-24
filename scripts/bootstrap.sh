@@ -16,6 +16,7 @@ fetch_asset https://registry.npmjs.org/geomagnetism/-/geomagnetism-0.2.0.tgz wmm
   touch .tools-ready
  fi
 )
+if [[ "${FIELD_METAL:-0}" = 1 && ! -d .build/metal/mlx ]]; then bash scripts/install-metal.sh; fi
 states=$("$py" scripts/regions.py)
 node="$b/node-v24.24.0-darwin-arm64/bin/node"
 bash scripts/setup.sh

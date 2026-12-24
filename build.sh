@@ -20,6 +20,7 @@ source scripts/prepare.sh
 source scripts/bootstrap.sh
 source scripts/map-build.sh
 source scripts/library-build.sh
+runtime/reader/bin/python3 -IB tests/guard_test.py
 runtime/reader/bin/python3 -IB tests/vector_test.py
 "$node" --test tests/*.test.js
 if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(date +%s).app"; fi
