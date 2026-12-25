@@ -60,27 +60,87 @@ class Scheduling(unittest.TestCase):
             (root/'state-CT').mkdir()
             self.assertEqual(self.maps['pending'](['CA','CT','TX','VT','VT'],root,root),['VT','TX'])
 
-    def test_route_follows_state_jobs(self):
+    def test_route_overlaps_independent_state_and_validates_after_graph(self):
+        from threading import Barrier
         pipeline=self.maps['pipeline']
+        pair=Barrier(2,timeout=3)
         events=[]
+        def build(*args):
+            pair.wait()
+            events.append('graph')
+        def state(tasks,code,*args):
+            tasks[code]=((),lambda:pair.wait())
         with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
-                shard=lambda code,*args:events.append(code),
-                build_graph=lambda *args:events.append('graph'),run=Mock()):
-            pipeline(['VT','WY'],Path(tmp),Path(tmp),'node',2,graph=True)
-            self.assertEqual(set(events[:2]),{'VT','WY'})
-            self.assertEqual(events[-1],'graph')
-            pipeline.__globals__['run'].assert_called_once()
+                state_tasks=state,build_graph=build,run=lambda *args:events.append('check')):
+            pipeline(['VT'],Path(tmp),Path(tmp),'node',2,graph=True)
+            self.assertEqual(events,['graph','check'])
 
-    def test_failure_does_not_cancel_independent_work(self):
-        pipeline=self.maps['pipeline']
+    def test_dependency_failure_blocks_only_descendants(self):
         done=[]
-        def state(code,*args):
-            if code=='VT':raise ValueError('fixture failure')
-            done.append(code)
-        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,shard=state):
-            with self.assertRaisesRegex(RuntimeError,'VT'):
-                pipeline(['VT','WY'],Path(tmp),Path(tmp),'node',1)
+        def fail():raise ValueError('fixture failure')
+        tasks={'VT':((),fail),'overview':(('VT',),lambda:done.append('bad')),
+               'publish':(('overview',),lambda:done.append('bad')),
+               'WY':((),lambda:done.append('WY'))}
+        with self.assertRaisesRegex(RuntimeError,'VT'):
+            self.maps['schedule'](tasks,1)
         self.assertEqual(done,['WY'])
+
+    def test_invalid_plan_rejected_before_work(self):
+        from graphlib import CycleError
+        work=Mock()
+        with self.assertRaises(CycleError):
+            self.maps['schedule']({'a':(('b',),work),'b':(('a',),work)},2)
+        with self.assertRaises(ValueError):
+            self.maps['schedule']({'a':(('missing',),work)},2)
+        work.assert_not_called()
+
+    def test_state_branches_and_publish(self):
+        from threading import Barrier
+        pipeline=self.maps['pipeline']
+        pair=Barrier(2,timeout=3)
+        done=set()
+        def execute(args,work):
+            script=Path(args[2] if args[1]=='-B' else args[1]).name
+            if script in ('basemap.py','addresses.py'):
+                pair.wait()
+                (work/'runtime'/('map.sqlite' if script=='basemap.py' else 'addresses.sqlite')).touch()
+            elif script=='aliases.js':self.assertIn('addresses.py',done)
+            else:self.assertIn('basemap.py',done)
+            done.add(script)
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
+                acquire=Mock(),check=Mock(),run=execute,validate=Mock()):
+            root=Path(tmp)
+            pipeline(['VT'],root,root,'node',2)
+            self.assertEqual(done,{'basemap.py','addresses.py','aliases.js','overview.py','regions.py'})
+            self.assertTrue((root/'VT/ready').exists())
+            pipeline(['VT'],root,root,'node',2)
+            pipeline.__globals__['acquire'].assert_called_once()
+
+    def test_resumed_pack_runs_terrain_while_routing(self):
+        from threading import Event
+        pipeline=self.maps['pipeline']
+        ready=Event()
+        events=[]
+        def graph(*args):
+            self.assertTrue(ready.wait(4))
+            events.append('graph')
+        def terrain(*args):
+            self.assertIn('metadata',events)
+            ready.set()
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
+                build_graph=graph,run=lambda *a:events.append('check'),terrain=terrain,
+                metadata=lambda *a:events.append('metadata'),overview=lambda *a:events.append('overview')):
+            pipeline([],Path(tmp),Path(tmp),'node',2,graph=True,full=True)
+            self.assertEqual(events,['overview','metadata','graph','check'])
+
+    def test_graph_only_skips_states_and_terrain(self):
+        pipeline=self.maps['pipeline']
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
+                build_graph=Mock(),run=Mock(),terrain=Mock(),state_tasks=Mock()):
+            pipeline([],Path(tmp),Path(tmp),'node',1,graph=True)
+            pipeline.__globals__['build_graph'].assert_called_once()
+            pipeline.__globals__['state_tasks'].assert_not_called()
+            pipeline.__globals__['terrain'].assert_not_called()
 
 class RoutingGuard(unittest.TestCase):
     def test_transient_warning(self):

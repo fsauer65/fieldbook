@@ -1,7 +1,9 @@
 """Build state search/display shards and a single cross-state Valhalla graph."""
 from pathlib import Path
 from contextlib import closing
-from concurrent.futures import ThreadPoolExecutor,as_completed
+from concurrent.futures import ThreadPoolExecutor,wait,FIRST_COMPLETED
+from graphlib import TopologicalSorter
+from heapq import heappush,heappop
 import signal
 from routing_guard import pressure
 import subprocess,os,json,sys,shutil,hashlib,sqlite3,time,fcntl,argparse
@@ -65,33 +67,48 @@ def run(args,work):
 def validate(path):
     with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
         if db.execute('pragma quick_check').fetchone()[0]!='ok':raise RuntimeError('Bad database '+str(path))
-def shard(code,cache,root,node):
+def state_tasks(tasks,code,cache,root,node):
     final=root/code
-    if (final/'ready').exists():return
-    check(root)
-    name=states[code]
-    print('Preparing',code,flush=True)
-    src=acquire(cache,name,'us/'+name)
     work=cache/('state-'+code)
     rt=work/'runtime'
-    rt.mkdir(parents=True,exist_ok=True)
-    (work/'fieldbook.json').write_text(json.dumps({'detailedMaps':[code]}))
-    for script,output in [('basemap.py','map.sqlite'),('addresses.py','addresses.sqlite')]:
-        if not (rt/output).exists():
-            for temp in ('map.building','addresses.build'):
-                (rt/temp).unlink(missing_ok=True)
-            run([py,'-B',repo/'scripts'/script,src],work)
-    if not (rt/'.aliases').exists():
-        run([node,repo/'scripts/aliases.js'],work)
-        (rt/'.aliases').touch()
-    if not (rt/'overview.sqlite').exists() or not (rt/'.overview').exists():
-        run([py,'-B',repo/'scripts/overview.py'],work);(rt/'.overview').touch()
-    run([py,'-B',repo/'scripts/regions.py','--metadata'],work)
-    for file in rt.glob('*.sqlite'):validate(file)
-    (rt/'ready').touch()
-    if (final/'ready').exists():return
-    rt.rename(final)
-    print('Ready',code,flush=True)
+    name=states[code]
+    def prepare():
+        check(root)
+        print('Preparing',code,flush=True)
+        rt.mkdir(parents=True,exist_ok=True)
+        (work/'fieldbook.json').write_text(json.dumps({'detailedMaps':[code]}))
+        acquire(cache,name,'us/'+name)
+
+    def index(script,output,stamp=None):
+        if (rt/output).exists():return
+        if stamp:(rt/stamp).unlink(missing_ok=True)
+        run([py,'-B',repo/'scripts'/script,cache/(name+'.osm.pbf')],work)
+
+    def aliases():
+        if not (rt/'.aliases').exists():
+            run([node,repo/'scripts/aliases.js'],work)
+            (rt/'.aliases').touch()
+
+    def preview():
+        if not (rt/'overview.sqlite').exists() or not (rt/'.overview').exists():
+            run([py,'-B',repo/'scripts/overview.py'],work)
+            (rt/'.overview').touch()
+
+    def publish():
+        for file in rt.glob('*.sqlite'):validate(file)
+        (rt/'ready').touch()
+        if (final/'ready').exists():return
+        rt.rename(final)
+        print('Ready',code,flush=True)
+
+    tasks[code+'.source']=((),prepare)
+    tasks[code+'.map']=((code+'.source',),lambda:index('basemap.py','map.sqlite','.overview'))
+    tasks[code+'.addresses']=((code+'.source',),lambda:index('addresses.py','addresses.sqlite','.aliases'))
+    tasks[code+'.aliases']=((code+'.addresses',),aliases)
+    tasks[code+'.preview']=((code+'.map',),preview)
+    tasks[code+'.metadata']=((code+'.map',),lambda:run([py,'-B',repo/'scripts/regions.py','--metadata'],work))
+    tasks[code]=((code+'.aliases',code+'.preview',code+'.metadata'),publish)
+
 def overview(root):
     target=root/'national.sqlite'
     if target.is_file():return
@@ -135,30 +152,70 @@ def pending(codes,root,active=None):
             and not (root/c/'ready').exists()
             and not (active and (active/('state-'+c)).exists())]
 
-def pipeline(codes,cache,root,node,workers,graph=False,assist=False):
-    failures=[]
+def schedule(tasks,workers):
+    """Run ready jobs in declaration priority, with one shared worker budget."""
+    dependencies={name:deps for name,(deps,_) in tasks.items()}
+    missing={dep for deps in dependencies.values() for dep in deps if dep not in tasks}
+    if missing:raise ValueError(f'Missing map prerequisites {missing}')
+    if workers<1:raise ValueError('At least one map worker required')
+    graph=TopologicalSorter(dependencies)
+    graph.prepare()
+    order={name:i for i,name in enumerate(tasks)}
+    ready=[]
+    active={}
+    failed=set()
+    errors=[]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        while graph.is_active():
+            for name in graph.get_ready():
+                if failed.intersection(dependencies[name]):
+                    failed.add(name)
+                    graph.done(name)
+                else:heappush(ready,(order[name],name))
+            while ready and len(active)<workers:
+                _,name=heappop(ready)
+                active[pool.submit(tasks[name][1])]=name
+            if active:
+                for job in wait(active,return_when=FIRST_COMPLETED).done:
+                    name=active.pop(job)
+                    try:job.result()
+                    except Exception as err:
+                        print(name,'failed',err,flush=True)
+                        errors.append(name)
+                        failed.add(name)
+                    graph.done(name)
+    if errors:raise RuntimeError('Retry unfinished components '+str(errors))
+
+def metadata(root):
+    boxes=[json.loads((root/c/'region.json').read_text())['boxes'][0] for c in CODES]
+    meta=dict(states=CODES,boxes=boxes,center=[39,-98],span=65,example=[[33.4484,-112.074],[35.1983,-111.6513]],nationwide=True)
+    (root/'region.json').write_text(json.dumps(meta))
+
+def terrain(cache,root):
+    temp=cache/'terrain'
+    temp.mkdir(exist_ok=True)
+    if not (temp/'runtime').exists():(temp/'runtime').symlink_to(root,target_is_directory=True)
+    run([py,'-B',repo/'scripts/elevation.py'],temp)
+
+def pipeline(codes,cache,root,node,workers,graph=False,assist=False,full=False):
+    tasks={}
     scratch=cache/'parallel' if assist else cache
     scratch.mkdir(exist_ok=True)
-    def state(code):
-        if assist and (cache/('state-'+code)).exists():return
-        shard(code,scratch,root,node)
-    def routing():
-        build_graph(cache,root)
+    def validate_graph():
         run([node,repo/'scripts/check-us-routing.mjs',root],repo)
         print('Routing validated',flush=True)
-    with ThreadPoolExecutor(max_workers=workers) as pool:
-        jobs={}
-
-        for code in pending(codes,root,cache if assist else None):
-            jobs[pool.submit(state,code)]=code
-        for future in as_completed(jobs):
-            name=jobs[future]
-            try:future.result()
-            except Exception as err:
-                print(name,'failed',err,flush=True)
-                failures.append(name)
-    if failures:raise RuntimeError('Retry unfinished components '+str(failures))
-    if graph:routing()
+    if graph:
+        # A single Valhalla writer owns the mutable routing tree. Its source
+        # is the US extract, independent of the state display databases.
+        tasks['routing']=((),lambda:build_graph(cache,root))
+        tasks['route-check']=(('routing',),validate_graph)
+    states_due=pending(codes,root,cache if assist else None)
+    for code in states_due:state_tasks(tasks,code,scratch,root,node)
+    if full:
+        tasks['overview']=(states_due,lambda:overview(root))
+        tasks['metadata']=(states_due,lambda:metadata(root))
+        tasks['terrain']=(('metadata',),lambda:terrain(cache,root))
+    schedule(tasks,workers)
 
 def main():
     ap=argparse.ArgumentParser()
@@ -187,16 +244,8 @@ def main():
         if (root.with_name('Maps')/'ready').exists():return
         root.mkdir(exist_ok=True,parents=True)
         pipeline([] if args.graph else args.states or CODES,cache,root,node,
-                 args.workers,graph=not args.states,assist=args.assist)
+                 args.workers,graph=not args.states,assist=args.assist,full=not (args.graph or args.states))
         if args.graph or args.states:return
-        overview(root)
-        boxes=[json.loads((root/c/'region.json').read_text())['boxes'][0] for c in CODES]
-        meta=dict(states=CODES,boxes=boxes,center=[39,-98],span=65,example=[[33.4484,-112.074],[35.1983,-111.6513]],nationwide=True)
-        (root/'region.json').write_text(json.dumps(meta))
-        temp=cache/'terrain'
-        temp.mkdir(exist_ok=True)
-        if not (temp/'runtime').exists():(temp/'runtime').symlink_to(root,target_is_directory=True)
-        run([py,'-B',repo/'scripts/elevation.py'],temp)
         (root/'ready').touch()
         root.rename(root.with_name('Maps'))
         print('US maps installed',flush=True)
