@@ -1,6 +1,6 @@
 # Fieldbook GPS puck
 
-Round snap-fit enclosure for the [Adafruit Ultimate GPS GNSS USB-C #4279](https://www.adafruit.com/product/4279). Outside dimensions are 58 mm diameter by 21.6 mm high. Check the connector and mounting pattern before printing. The UART breakout #746 and older Micro-B versions have different layouts.
+Round snap-fit enclosure for the [Adafruit Ultimate GPS GNSS USB-C #4279](https://www.adafruit.com/product/4279). Outside dimensions are 64 mm diameter by 21.6 mm high. Check the connector and mounting pattern before printing. The UART breakout #746 and older Micro-B versions have different layouts.
 
 ![CAD preview of closed case, base and lid](Preview.png)
 
@@ -13,6 +13,8 @@ Print the lid face down. The 38.8 mm Fieldbook lettering and 32.4 mm wide logo a
 - Start with opaque PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 20% infill. Supports off. Preview the sliced screw holes, snaps and groove. A smooth plate gives the emblem a clean surface.
 - Keep the seam away from the snap surfaces. Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
 - This is a CAD-checked prototype. Test the lid on the empty base first. Stop if the tabs need excessive force. Print tolerances and screw pilot sizes vary by material and printer.
+
+The PCB sits 3.66 mm toward the USB port. The three 3.1 mm viewing holes form a centered row at 4.88 mm pitch. Each nominal LED center is within 0.18 mm of its hole center. Use the matching 64 mm base and lid together.
 
 ## Assembly
 
