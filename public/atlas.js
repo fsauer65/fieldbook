@@ -219,7 +219,7 @@ export function atlas(api,installed,area){
    $('photoProgress').textContent=data.progress
    const errors=data.failures||[],clock=t=>new Date(t).toLocaleTimeString()
    const current=errors[0]&&errors[0].time>=data.lastSaved?errors[0].cause:''
-   $('photoHealth').textContent=[current,data.busy&&data.limited?'One request at a time':'',data.lastSaved?'Last image saved on drive at '+clock(data.lastSaved):''].filter(Boolean).join(' · ')
+   $('photoHealth').textContent=[current,data.busy?(data.limited?'One request at a time · '+data.streak+' of '+data.recoveryTarget+' successes before retrying parallel downloads':'Up to 2 parallel requests'):'',data.lastSaved?'Last image saved on drive at '+clock(data.lastSaved):''].filter(Boolean).join(' · ')
    const log=$('photoLog')
    log.hidden=!errors.length
    log.querySelector('div').replaceChildren(...errors.map(e=>{

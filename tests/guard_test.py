@@ -2,7 +2,7 @@ import sys,unittest,tempfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from scripts.guard import reason,lock,supervise,WARNING,WarningTimer,recovered
+from scripts.guard import reason,lock,supervise,WARNING,WarningTimer,recovered,run_guarded
 class GuardTest(unittest.TestCase):
     def test_pressure(self):
         self.assertFalse(reason(1,2,0))
@@ -25,6 +25,22 @@ class GuardTest(unittest.TestCase):
         with patch('scripts.guard.time.sleep') as sleep,patch('scripts.guard.check',side_effect=['']*5+[WARNING]+['']*6):
             self.assertTrue(recovered())
             self.assertEqual(sleep.call_count,12)
+    def test_long_pressure_wait(self):
+        with patch('scripts.guard.time.sleep') as sleep,patch('scripts.guard.check',side_effect=[WARNING]*80+['']*5+[WARNING]+['']*6):
+            self.assertTrue(recovered())
+            self.assertEqual(sleep.call_count,92)
+    def test_repeated_restarts(self):
+        with patch('scripts.guard.supervise',side_effect=[WARNING,reason(4,1,0),reason(1,7,0),WARNING,None]) as worker,patch('scripts.guard.recovered') as wait:
+            with self.assertRaises(SystemExit) as result:run_guarded('vectors',[],0)
+            self.assertEqual(result.exception.code,0)
+            self.assertEqual(worker.call_count,5)
+            self.assertEqual(wait.call_count,4)
+    def test_hard_stops(self):
+        for kind,msg in [('vectors',reason(1,1,655361)),('vectors','cannot verify resource headroom'),('bench',WARNING)]:
+            with patch('scripts.guard.supervise',side_effect=[msg,None]),patch('scripts.guard.recovered') as wait:
+                with self.assertRaises(SystemExit) as result:run_guarded(kind,[],0)
+                self.assertNotEqual(result.exception.code,0)
+                wait.assert_not_called()
     def test_lock(self):
         with tempfile.TemporaryDirectory() as d:
             with lock(d):

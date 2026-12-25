@@ -95,7 +95,8 @@ function publish(path,bytes){
 }
 export function aerial(root=folder,fetcher=download,retryMs=30000){
  const manifest=join(root,'areas.json'),pending=join(root,'pending.json')
- let active,progress='',coverage,lastSaved=0,limited=false
+ let active,progress='',coverage,lastSaved=0,limited=false,streak=0
+ const recoveryTarget=3
  const failures=[],waiting=new Map()
  function record(error,cell,side,attempt){
   const event={...explainFailure(error),time:Date.now(),cell,side,attempt}
@@ -118,13 +119,13 @@ export function aerial(root=folder,fetcher=download,retryMs=30000){
   const retries=[...waiting.values()].filter(time=>time>Date.now())
   const retryAt=retries.length?Math.min(...retries):0
   const message=retryAt?'Retrying in '+Math.ceil((retryAt-Date.now())/1000)+' seconds · '+draft?.name:progress
-  return {busy:!!active,progress:message,areas:areas(),draft,coverage,lastSaved,limited,failures,retryAt}
+  return {busy:!!active,progress:message,areas:areas(),draft,coverage,lastSaved,limited,streak,recoveryTarget,failures,retryAt}
  }
  async function save(job,box,name,cells){
   const requests=packs(cells)
   let saved=coverage.bits.length-cells.length
   let next=0,pausedUntil=0,lowSpace=false,failure
-  limited=false;failures.length=0;lastSaved=0
+  limited=false;streak=0;failures.length=0;lastSaved=0
   if(saved)for(const file of readdirSync(root)){
    if(file.endsWith('.jpg'))lastSaved=Math.max(lastSaved,statSync(join(root,file),{throwIfNoEntry:false})?.mtimeMs||0)
   }
@@ -136,7 +137,7 @@ export function aerial(root=folder,fetcher=download,retryMs=30000){
     if(job.signal.aborted)throw Error()
     const disk=statfsSync(root)
     if(disk.bavail*disk.bsize<10*1024**3){lowSpace=true;throw Error('Space')}
-    let bytes
+    let bytes,probe
     for(let attempt=0;;attempt++){
      try{
       while(pausedUntil>Date.now())await delay(pausedUntil-Date.now(),null,{signal:job.signal})
@@ -144,10 +145,12 @@ export function aerial(root=folder,fetcher=download,retryMs=30000){
       if(limited&&lane===1){requests.push(group);return}
       const batch=Math.floor((saved-initial)/100)+1
       progress='Batch '+batch+' of '+Math.ceil(cells.length/100)+' · '+saved+' of '+coverage.bits.length+' tiles saved · '+(limited?'Reduced rate':'Downloading')+' · '+name
+      probe=limited&&lane===0
       bytes=await fetcher(cell,job.signal,side)
       break
      }catch(error){
       if(job.signal.aborted)throw error
+      streak=0
       const event=record(error,cell,side,attempt+1)
       if([429,500,502,503,504].includes(event.http)||error.code===28&&attempt>0&&!error.bytes){
        const until=Date.now()+Math.min(300000,retryMs*2**Math.min(attempt,4))
@@ -178,6 +181,8 @@ export function aerial(root=folder,fetcher=download,retryMs=30000){
     }
     lastSaved=Date.now()
     saved+=group.length
+    // Count only requests started after backoff, never a previous in-flight fetch.
+    if(probe&&++streak>=recoveryTarget)return
    }
   }
   async function runWorker(lane){
@@ -186,9 +191,15 @@ export function aerial(root=folder,fetcher=download,retryMs=30000){
    }
   }
   try{
-   await Promise.all([runWorker(0),runWorker(1)])
-   // The second lane can requeue work after the first has already drained.
-   if(!job.signal.aborted&&next<requests.length)await runWorker(0)
+   // Drain both workers before restarting parallel requests. A failed
+   // second worker can requeue its group after the first has finished.
+   while(!job.signal.aborted&&next<requests.length){
+    await Promise.all([runWorker(0),runWorker(1)])
+    if(limited&&streak>=recoveryTarget){
+     limited=false
+     streak=0
+    }
+   }
    if(job.signal.aborted)throw Error('Stopped')
    const list=areas().filter(a=>JSON.stringify(a.box)!==JSON.stringify(box))
    publish(manifest,JSON.stringify([{name,box,time:Date.now()},...list]))

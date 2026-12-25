@@ -50,11 +50,10 @@ class WarningTimer:
 
 def recovered():
     good=0
-    for _ in range(60):
+    while good<RECOVERY_SECONDS:
         time.sleep(5)
         good=0 if check() else good+5
-        if good>=RECOVERY_SECONDS:return True
-    return False
+    return True
 
 def supervise(cmd,fd,seconds=None,probe=check):
     blocked=probe()
@@ -94,11 +93,16 @@ def enter(kind):
         for key in ['OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','VECLIB_MAXIMUM_THREADS','MKL_NUM_THREADS']:
             os.environ[key]='1'
         cmd=[sys.executable,'-B']+(['-I'] if sys.flags.isolated else [])+sys.argv
-        for attempt in range(3):
-            why=supervise(cmd,file.fileno(),{'bench':45,'batch-benchmark':180}.get(kind))
-            if not why:raise SystemExit(0)
-            print('Worker paused:',why,flush=True)
-            if kind!='vectors' or attempt==2 or why.startswith(('worker','cannot')):break
-            print('Waiting for 30 seconds of normal readings before resuming.',flush=True)
-            if not recovered():break
-        raise SystemExit('Stopped safely. Rerun when idle to resume from the last committed batch.')
+        run_guarded(kind,cmd,file.fileno())
+
+def run_guarded(kind,cmd,fd):
+    # Keep the supervisor and lock alive while the worker releases its memory.
+    while True:
+        why=supervise(cmd,fd,{'bench':45,'batch-benchmark':180}.get(kind))
+        if not why:raise SystemExit(0)
+        print('Worker paused:',why,flush=True)
+        if kind!='vectors' or why not in (WARNING,'macOS memory pressure is not normal','system load is elevated'):
+            raise SystemExit('Stopped safely. Rerun when idle to resume from the last committed batch.')
+        print(f'Waiting for {RECOVERY_SECONDS} seconds of normal readings before resuming.',flush=True)
+        recovered()
+        print('Healthy readings restored. Resuming from the last committed batch.',flush=True)

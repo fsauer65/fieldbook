@@ -171,3 +171,31 @@ test('distinguishes timeout, DNS and explicit rate limiting',async()=>{
  assert.match(explainFailure({code:6}).cause,/DNS/)
  assert.match(explainFailure({code:22,stderr:'returned error: 429'}).cause,/Rate limit/)
 })
+test('recover parallelism twice after gateway and rate-limit failures',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'fb-recover'))
+ t.after(()=>rm(root,{recursive:true,force:true}))
+ let running=0,peak=0,errors=0,recoveries=0,previous=false
+ const saved=new Set(),states=[]
+ const a=aerial(root,async cell=>{
+  const {limited,streak}=a({action:'status'})
+  if(previous&&!limited)recoveries++
+  previous=limited
+  peak=Math.max(peak,++running)
+  const fail=running===2&&errors<2
+  if(limited)states.push(streak)
+  await new Promise(resolve=>setTimeout(resolve,fail?1:5))
+  running--
+  if(fail)throw Object.assign(Error(),{http:[504,429][errors++],code:22})
+  assert.ok(!saved.has(key(cell)))
+  saved.add(key(cell))
+  return Buffer.from('jpeg')
+ },2)
+ a({action:'save',box:[-112.16,33.6,-112,33.61],name:'Recover'})
+ while(a({action:'status'}).busy)await new Promise(resolve=>setTimeout(resolve,5))
+ assert.equal(peak,2)
+ assert.equal(errors,2)
+ assert.equal(recoveries,2)
+ assert.deepEqual(states,[0,1,2,0,1,2])
+ assert.equal(saved.size,16)
+ assert.equal(a({action:'status'}).coverage.bits,'1'.repeat(16))
+})
