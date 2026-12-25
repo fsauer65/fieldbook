@@ -89,8 +89,8 @@ Search checks filenames and subfolder names, then reads document text as needed.
 With Git installed and internet access available, replace `/Volumes/Fieldbook` below with the mounted drive path. Keep the Mac awake and powered throughout the build.
 
 ```sh
-git clone https://github.com/fsauer65/offline_survival_ai.git
-cd offline_survival_ai
+git clone https://github.com/fsauer65/fieldbook.git
+cd fieldbook
 bash scripts/build-on-volume.sh "/Volumes/Fieldbook"
 ```
 
@@ -103,8 +103,8 @@ Watch Terminal for progress. After success, open the drive in Finder, press **Co
 Use macOS 15 or later in native arm64 mode. Use a local APFS volume with case-preserving filenames. The build uses standard macOS command-line tools including Bash, curl, ditto, rsync, codesign and shasum. Git is needed to clone the source. Python 3.12, Node 24, Electron, llama.cpp and the other build dependencies are installed inside the checkout. Internet access is required for preparation.
 
 ```sh
-git clone https://github.com/fsauer65/offline_survival_ai.git
-cd offline_survival_ai
+git clone https://github.com/fsauer65/fieldbook.git
+cd fieldbook
 bash build.sh
 ```
 
