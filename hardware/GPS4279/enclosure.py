@@ -51,12 +51,13 @@ print('Word',word.BoundBox)
 cy=-8
 def ring(r,width):
     return hole(0,cy,0,r,depth).cut(hole(0,cy,-1,r-width,3))
-target=ring(14,1.85)
+logo_scale=.88
+target=ring(14*logo_scale,1.85*logo_scale)
 for a in range(0,360,90):
-    tick=box(10,cy-1,0,5.3 if a==90 else 8.4,2,depth)
+    tick=box(10*logo_scale,cy-logo_scale,0,(5.3 if a==90 else 8.4)*logo_scale,2*logo_scale,depth)
     tick.rotate(V(0,cy,0),Z,a)
     target=target.fuse(tick)
-accents=[word,target.removeSplitter(),ring(7.6,1.7),hole(0,cy,0,2.6,depth)]
+accents=[word,target.removeSplitter(),ring(7.6*logo_scale,1.7*logo_scale),hole(0,cy,0,2.6*logo_scale,depth)]
 for x,y in [(18.439,2.667),(23.622,2.54),(28.194,2.54)]:
     x,y=x-19.812,12.7-y
     lid=lid.cut(hole(x,y,-1,1.55,5))

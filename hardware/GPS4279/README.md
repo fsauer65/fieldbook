@@ -8,7 +8,7 @@ Round snap-fit enclosure for the [Adafruit Ultimate GPS GNSS USB-C #4279](https:
 
 Start a **new project** in Bambu Studio and import **Fieldbook-GPS.3mf** as two separate objects. The file contains geometry only. Select your printer and plate, choose the PCTG profile for your spool and assign both parts to that same filament. Remove unused filaments from the project. Alternatively import **Base.stl** and **Lid.stl** separately.
 
-Print the lid face down. The 38.8 mm Fieldbook lettering and 36.8 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
+Print the lid face down. The 38.8 mm Fieldbook lettering and 32.4 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 
 - Start with opaque PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 20% infill. Supports off. Preview the sliced screw holes, snaps and groove. A smooth plate gives the emblem a clean surface.
 - Keep the seam away from the snap surfaces. Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
