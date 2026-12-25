@@ -10,7 +10,7 @@ import {geocoder} from './geocode.js'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
-import {mkdirSync} from 'node:fs'
+import {mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const geo=geocoder()
 let saved
 import {spawn} from "node:child_process"
@@ -26,7 +26,11 @@ import {answer,modelName} from './library.js'
 import {receiver,parse,receiverPoll} from './gps.js'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const lib=collections(), gps=receiver(), pollGPS=receiverPoll(gps,process.env.FIELD_GPS_PREFS), region=maps()
-const voice=guidance()
+const settingsDir=join(homedir(),'Library','Application Support','Fieldbook')
+const unitsFile=join(settingsDir,'units.txt')
+let units='imperial'
+try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
+const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
 const files={'/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
@@ -41,22 +45,25 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
-  if(req.url==='/layers/aerial-index'&&req.method==='GET'){
+  const nir=req.url.startsWith('/layers/nir/')
+  const layerURL=nir?req.url.replace('/layers/nir/','/layers/'):req.url
+  const photoRoot=nir?join(aerialFolder,'NIR'):aerialFolder
+  if(layerURL==='/layers/aerial-index'&&req.method==='GET'){
    res.setHeader('Content-Type','application/json')
-   return res.end(JSON.stringify(inventoryNAIP()))
+   return res.end(JSON.stringify(inventoryNAIP(photoRoot)))
   }
-  const thumb=req.url.match(/^\/layers\/preview\/(128|512)\/(-\d{4,5}_\d{4}(?:\.2x2)?\.jpg)$/)
+  const thumb=layerURL.match(/^\/layers\/preview\/(128|512)\/(-\d{4,5}_\d{4}(?:\.2x2)?\.jpg)$/)
   if(thumb&&req.method==='GET'){
-   const file=await previewNAIP(thumb[2],Number(thumb[1]))
+   const file=await previewNAIP(thumb[2],Number(thumb[1]),photoRoot)
    res.setHeader('Content-Type','image/jpeg')
    const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);return
   }
-  const aerialFile=req.url.match(/^\/layers\/naip\/(-\d{4,5}_\d{4}\.jpg)$/)
+  const aerialFile=layerURL.match(/^\/layers\/naip\/(-\d{4,5}_\d{4}\.jpg)$/)
   if(aerialFile&&req.method==='GET'){
    const cell=aerialFile[1].slice(0,-4).split('_').map(Number)
-   const match=locate(cell,f=>existsSync(join(aerialFolder,f)))
+   const match=locate(cell,f=>existsSync(join(photoRoot,f)))
    if(!match){res.statusCode=404;return res.end()}
-   const file=join(aerialFolder,match.file)
+   const file=join(photoRoot,match.file)
    if(match.crop)res.setHeader('X-NAIP-Crop',match.crop.join(','))
    res.setHeader('Content-Type','image/jpeg')
    const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);return
@@ -111,6 +118,15 @@ const server=http.createServer(async(req,res)=>{
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
   if(req.url==="/naip")return send(imagery(body))
+  if(req.url==='/units'){
+   if(!['metric','imperial'].includes(body.units))throw Error('Invalid measurement system')
+   mkdirSync(settingsDir,{recursive:true,mode:0o700})
+   const temp=unitsFile+'.'+process.pid
+   writeFileSync(temp,body.units,{mode:0o600})
+   renameSync(temp,unitsFile)
+   units=body.units
+   return send({units})
+  }
   if(req.url==='/startup'){
    if(!['status','enable','disable'].includes(body.action))throw Error('Unknown startup action.')
    return send(await startup(body.action))
@@ -119,7 +135,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/update')return send(refresh.start(body.dataset))
   if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
-  if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area})
+  if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units})
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
   if(req.url==='/places'){
    const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')

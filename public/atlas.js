@@ -1,6 +1,6 @@
 import {layers} from './layers.js'
 import {drawProfile} from './profile.js'
-import {leg,outline,checkAreas,simplifyStroke} from './route.js'
+import {lengthText,leg,outline,checkAreas,simplifyStroke} from './route.js'
 const $=id=>document.getElementById(id)
 const button=(el,text,action)=>{const b=document.createElement('button');b.textContent=text;b.onclick=action;el.append(b)}
 const degrees=b=>((Math.round(b)%360+360)%360)+'°'
@@ -11,7 +11,41 @@ export function parsePoint(s){
  const [lat,lon]=parts.map(Number)
  if(Math.abs(lat)<=90&&Math.abs(lon)<=180)return [lat,lon]
 }
-export function atlas(api,installed,area){
+export function printView(path,points,w,h,focus){
+ let south=90,north=-90,west=180,east=-180
+ for(const group of [path,points])for(const [lat,lon] of group){
+  south=Math.min(south,lat);north=Math.max(north,lat)
+  west=Math.min(west,lon);east=Math.max(east,lon)
+ }
+ const [lat,lon]=focus||[(south+north)/2,(west+east)/2]
+ const cos=Math.max(.1,Math.cos(lat*Math.PI/180))
+ const span=focus ? .014 : Math.max(.003,1.2*(east-west),1.2*(north-south)*w/h/cos)
+ const height=span*h/w*cos
+ return {span,box:[lon-span/2,lat-height/2,lon+span/2,lat+height/2],
+  xy:([a,b])=>[w/2+(b-lon)*w/span,h/2-(a-lat)*h/height]}
+}
+// Settlement anchors describe areas. Hide them at street scale regardless of canvas width.
+export function areaLabels(labels,span,width){
+ return span*1200/width >= .03 ? labels : []
+}
+
+export function atlas(api,installed,area,units='imperial'){
+ const measure=m=>lengthText(m,units)
+ const picker=$('units')
+ picker.value=units
+ picker.onchange=async()=>{
+  picker.disabled=true
+  try{
+   units=(await api('units',{units:picker.value})).units
+   $('unitStatus').textContent='Saved on this Mac.'
+   if(trip){directions();drawProfile(trip.terrain,units)}
+   $('picknote').textContent=''
+   paint()
+  }catch{
+   picker.value=units
+   $('unitStatus').textContent='Could not save units. Please try again.'
+  }finally{picker.disabled=false}
+ }
  area??={center:[39,-98],span:62,states:[],example:[]}
  const icons={
   panel:'M3 4h18v16H3z M9 4v16',
@@ -52,7 +86,7 @@ export function atlas(api,installed,area){
    <div id="directions"></div>
    <details id="routeHelp"><summary>Route help</summary><small>Search by address, town, landmark, intersection or coordinates. Choose a result or press Return for coordinates. Check estimated pins. A blank From uses a fresh GPS fix when you plan. Connect a receiver in Settings.</small></details>
   </aside>`+
- '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label><input type="checkbox" id="relief"> Elevation</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
+ '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label title="Experimental grayscale near-infrared reflectance, not thermal imagery"><input type="checkbox" id="nir"> Near infrared</label><label><input type="checkbox" id="relief"> Elevation</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
  '<div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
  '<small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
  '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button></div>'+
@@ -147,7 +181,7 @@ export function atlas(api,installed,area){
  const unproject=(x,y)=>[center[0]+(.5-y/H)*latSpan(),center[1]+(x/W-.5)*span]
  const details=document.createElement('details')
  details.id='aerialOptions'
- details.innerHTML='<summary>Save high-resolution aerial imagery</summary><small>USDA NAIP via USGS · contiguous US where available · historical aerial photography. Drawing stays local. Downloads send tile coordinates to USGS and resume on launch. Stop keeps the download paused.</small><div class="line"><button id="drawPhoto">Select area</button><input id="photoName" maxlength="80" placeholder="Area name" aria-label="Area name"><button class="primary" id="savePhoto" disabled>Download</button><button id="stopPhoto" hidden>Stop</button></div><div id="photoEstimate" role="status"></div><p id="photoProgress" role="status"></p><small id="photoHealth"></small><details id="photoLog" hidden><summary>Recent download errors</summary><div></div></details><div id="photoCoverage" hidden><b>Imagery · saved</b> &nbsp; <b>Blue · pending</b> &nbsp; <span id="photoCount"></span></div><div id="photoResume"></div><div id="photoAreas"></div>'
+ details.innerHTML='<summary>Save high-resolution aerial imagery</summary><small>USDA NAIP via Microsoft Planetary Computer and USGS · contiguous US where available · historical aerial photography. Drawing stays local. Downloads send area coordinates to these services and resume on launch. Stop keeps the download paused.</small><div class="line"><button id="drawPhoto">Select area</button><input id="photoName" maxlength="80" placeholder="Area name" aria-label="Area name"><button class="primary" id="savePhoto" disabled>Download</button><button id="stopPhoto" hidden>Stop</button><label><input type="checkbox" id="freshPhoto"> Start over</label></div><div id="photoEstimate" role="status"></div><p id="photoProgress" role="status"></p><small id="photoHealth"></small><details id="bulkStats" hidden><summary>Bulk download performance</summary><p></p></details><details id="photoLog" hidden><summary>Recent download errors</summary><div></div></details><div id="photoCoverage" hidden><b>Imagery · saved</b> &nbsp; <b>Blue · pending</b> &nbsp; <span id="photoCount"></span></div><div id="photoResume"></div><div id="photoAreas"></div>'
  document.querySelector('.layerbar').after(details)
  let photoBox=null,photoBusy=false,photoReady=false,photoTimer,photoCount=0
  let photoCoverage
@@ -161,7 +195,7 @@ export function atlas(api,installed,area){
   }
   $('photoCoverage').hidden=!view
   if(view){
-   const saved=view.bits.split('1').length-1,total=view.bits.length
+   const saved=view.bits.replaceAll('0','').length,total=view.bits.length
    $('photoCount').textContent=saved.toLocaleString()+' of '+total.toLocaleString()+' tiles · '+(100*saved/total).toFixed(1)+'%'
   }
   paint()
@@ -197,16 +231,20 @@ export function atlas(api,installed,area){
    if(photoBox!==box)return
    coverage(view)
    photoCount=count
-   $('photoEstimate').textContent=count?total+' tiles selected · '+count+' new · about '+count+' MB · '+(count>100?Math.ceil(count/100)+' automatic batches':'Ready to download'):'All '+total+' tiles are already offline. Save this area to bookmark it.'
+   $('photoEstimate').textContent=count?total+' tiles selected · '+count+' new · about '+Math.ceil(count*1.5)+' MB saved · '+(count>=16?'Bulk download · network use may be much higher':'USGS direct'):'All '+total+' tiles are already offline. Save this area to bookmark it.'
    if(!$('photoName').value.trim())$('photoName').value='Area '+coords(a)
    photoReady=true;photoButtons()
   }catch(e){if(photoBox===box){$('photoEstimate').textContent=e.message;photoButtons()}}
  }
  async function photos(action='status'){
-  if(action==='save'&&photoCount>100&&!confirm('Download about '+photoCount+' MB for '+$('photoName').value+'? Large areas can take hours. Keep the drive connected. This replaces any unfinished selection but keeps completed tiles.'))return
+  if(action==='save'&&photoCount>100&&!confirm('Save about '+Math.ceil(photoCount*1.5)+' MB of imagery for '+$('photoName').value+'? Bulk source transfers can be tens of gigabytes. Large areas can take hours. Keep the drive connected. This replaces any unfinished selection but keeps completed tiles.'))return
+  const fresh=action==='save'&&$('freshPhoto').checked
+  if(fresh&&!confirm('Restart this area from zero? Existing photos inside the selection will be moved to a backup folder on the drive.'))return
   clearTimeout(photoTimer)
   try{
-   const data=await api('naip',{action,box:photoBox,name:$('photoName').value})
+   const data=await api('naip',{action,box:photoBox,name:$('photoName').value,fresh})
+   if(action==='save')$('freshPhoto').checked=false
+   $('freshPhoto').disabled=data.busy
    const finished=photoBusy&&!data.busy
    photoBusy=data.busy
    if(photoBusy&&!photoBox&&data.draft){
@@ -219,12 +257,26 @@ export function atlas(api,installed,area){
    $('photoProgress').textContent=data.progress
    const errors=data.failures||[],clock=t=>new Date(t).toLocaleTimeString()
    const current=errors[0]&&errors[0].time>=data.lastSaved?errors[0].cause:''
-   $('photoHealth').textContent=[current,data.busy?(data.limited?'One request at a time · '+data.streak+' of '+data.recoveryTarget+' successes before retrying parallel downloads':'Up to 2 parallel requests'):'',data.lastSaved?'Last image saved on drive at '+clock(data.lastSaved):''].filter(Boolean).join(' · ')
+   $('photoHealth').textContent=[current,data.busy?(data.usingBulk?'Bulk imagery · up to '+data.lanes+' simultaneous downloads':data.limited?'One request at a time · '+data.streak+' of '+data.recoveryTarget+' successes before retrying parallel downloads':'Up to 2 parallel requests'):'',data.lastSaved?'Last image saved on drive at '+clock(data.lastSaved):''].filter(Boolean).join(' · ')
+   const stats=$('bulkStats'),m=data.metrics
+   stats.hidden=!m||!(data.usingBulk||m.photos||m.conversions)
+   if(!stats.hidden){
+    const sec=t=>Math.round(t)+' s'
+    stats.querySelector('p').textContent=[
+     'Session '+sec(m.elapsed), 'Memory waits '+sec(m.paused),
+     m.photos+' source files ('+(m.bytes/1e9).toFixed(2)+' GB)',
+     m.photos?'Average transfer '+sec(m.transfer/m.photos):'',
+     'Reprojection and read '+sec(m.warp), 'Image assembly and writes '+sec(m.encode),
+     m.tileMiB?'Sampled conversion peak '+m.tileMiB+' MiB':'',
+     m.peakMiB?'Worker peak '+m.peakMiB+' MiB':'',
+     'Stages may overlap.'
+    ].filter(Boolean).join(' · ')
+   }
    const log=$('photoLog')
    log.hidden=!errors.length
    log.querySelector('div').replaceChildren(...errors.map(e=>{
     const row=document.createElement('p')
-    row.textContent=[clock(e.time),e.cause,'Attempt '+e.attempt,e.side+'×'+e.side+' tile '+e.cell.join(', '),e.code?'curl '+e.code:'',Number.isFinite(e.seconds)?e.seconds.toFixed(1)+' s · '+e.bytes+' bytes':'',e.detail].filter(Boolean).join(' · ')
+    row.textContent=[clock(e.time),e.cause,e.bulk?'':'Attempt '+e.attempt,e.bulk?'':e.side+'×'+e.side+' tile '+e.cell.join(', '),e.code?'curl '+e.code:'',Number.isFinite(e.seconds)?e.seconds.toFixed(1)+' s · '+e.bytes+' bytes':'',e.detail].filter(Boolean).join(' · ')
     return row
    }))
    details.querySelector('summary').textContent=photoBusy?'Offline imagery · '+$('photoCount').textContent+(current?' · '+current:''):'Save high-resolution aerial imagery'
@@ -284,7 +336,15 @@ export function atlas(api,installed,area){
   const [s,w]=unproject(0,H),[n,e]=unproject(W,0)
   background.load([w,s,e,n])
  }
- $('aerial').onchange=$('satellite').onchange=$('relief').onchange=loadLayers
+ $('nir').onchange=()=>{
+  if($('nir').checked)$('aerial').checked=true
+  loadLayers()
+ }
+ $('aerial').onchange=()=>{
+  if(!$('aerial').checked)$('nir').checked=false
+  loadLayers()
+ }
+ $('satellite').onchange=$('relief').onchange=loadLayers
  $('opacity').oninput=paint
  let cached
  async function refresh(){
@@ -297,11 +357,10 @@ export function atlas(api,installed,area){
    cached=latest;paint()
   }catch{if(seq===stamp)notice('Map data unavailable. Check the drive.')}
  }
- function paint(){
-  if(!cached)return
-  const {roads,labels:mapLabels,limited}=cached
-  cx.fillStyle='#edece1';cx.fillRect(0,0,W,H);cx.lineCap='round'
-  background.draw()
+ function drawRoads(cx,W,H,xy,span,cached,printing=false){
+  const {roads,labels:mapLabels}=cached
+  cx.fillStyle=printing?'#fafafa':'#edece1';cx.fillRect(0,0,W,H);cx.lineCap='round'
+  if(!printing)background.draw()
   function stroke(points,color,width){
    cx.strokeStyle=color;cx.lineWidth=width;cx.beginPath()
    for(const p of points)cx.lineTo(...xy(p))
@@ -309,7 +368,7 @@ export function atlas(api,installed,area){
   }
   for(let i=roads.length-1;i>=0;i--){
    const [level,,path]=roads[i]
-   stroke(path.map(([x,y])=>[y,x]),['#c29755','#ccad77','#beb59f','#b6b6a4','#fff','#cecdbc'][level],Math.max(1,4-level*.65))
+   stroke(path.map(([x,y])=>[y,x]),printing?['#796344','#927d60','#999','#aaa','#bbb','#ccc'][level]:['#c29755','#ccad77','#beb59f','#b6b6a4','#fff','#cecdbc'][level],Math.max(1,4-level*.65))
   }
   const occupied=[]
   function label(text,x,y,size){
@@ -325,25 +384,30 @@ export function atlas(api,installed,area){
      const name=labels.get(p)?.split(' · ')[0]
      if(name){const [x,y]=xy(p);label(name,x+26,y-20,22)}
     }
-    for(const s of trip.steps){
+    for(const s of trip.steps||[]){
      if(!s.road||s.km<span*.8)continue
      const [x,y]=xy(s.point);label(s.road,x+10,y+24,18)
     }
    }
   }
-  for(const p of mapLabels){const [x,y]=xy([p.lat,p.lon]);label(p.name,x+8,y-10,22)}
+  for(const p of areaLabels(mapLabels,span,W)){const [x,y]=xy([p.lat,p.lon]);label(p.name,x+8,y-10,22)}
   const named=new Set()
   for(const [,name,path] of roads){
    if(span>5||!name||named.has(name)||named.size>200)continue
    const [lon,lat]=path[Math.floor(path.length/2)], [x,y]=xy([lat,lon])
    if(x<0||y<0||x>W||y>H)continue
-   label(name,x,y,17);named.add(name)
+   label(name,x,y,printing?22:17);named.add(name)
   }
   function dot(p,color,t){
    const [x,y]=xy(p)
    cx.fillStyle=color;cx.beginPath();cx.arc(x,y,22,0,Math.PI*2);cx.fill()
    cx.fillStyle='white';cx.font='bold 23px system-ui';cx.fillText(t,x-8,y+8)
   }
+  return {label,dot,limited:cached.limited}
+ }
+ function paint(){
+  if(!cached)return
+  const {label,dot,limited}=drawRoads(cx,W,H,xy,span,cached)
   if(photoBox&&(details.open||photoBusy)){
    const [w,s,e,n]=photoBox,[x,y]=xy([n,w]),[u,v]=xy([s,e])
    cx.save();cx.fillStyle='#216bba25';cx.strokeStyle='#145aa0';cx.lineWidth=4
@@ -381,7 +445,7 @@ export function atlas(api,installed,area){
   avoid.forEach(p=>dot(p,'#ac431f','×'))
   const m=leg(unproject(0,H/2),unproject(200,H/2)).meters
   cx.fillStyle='#153f34';cx.fillRect(35,H-42,200,6)
-  label(m>1500?(m/1000).toFixed(1)+' km':Math.round(m)+' m',35,H-53,22)
+  label(measure(m),35,H-53,22)
   label('↑ N',30,50,28)
   $('scale').textContent=(!installed?'No map files loaded. ':limited?'Some detail hidden. Zoom in. ':'')+'Center '+coords(center)+' · Scroll or pinch to zoom · Drag to pan · Right-drag or Space + drag to pan while drawing.'
  }
@@ -512,15 +576,15 @@ export function atlas(api,installed,area){
     const {meters,bearing}=leg(stops[i],p)
     const correction=dec!==''?Number(dec):trip.decl?.[i]
     const info=document.createElement('p')
-    info.textContent=(i+1)+' → '+(i+2)+' · '+Math.round(meters)+' m · '+(meters===0?'same point':degrees(bearing)+' true'+(Number.isFinite(correction)?' · '+degrees(bearing-correction)+' magnetic ('+(dec!==''?'manual':'WMM2025')+', '+correction.toFixed(1)+'°)':' · check date or supply local declination'))
+    info.textContent=(i+1)+' → '+(i+2)+' · '+measure(meters)+' · '+(meters===0?'same point':degrees(bearing)+' true'+(Number.isFinite(correction)?' · '+degrees(bearing-correction)+' magnetic ('+(dec!==''?'manual':'WMM2025')+', '+correction.toFixed(1)+'°)':' · check date or supply local declination'))
     el.append(info)
    })
   }else{
    const max=Math.max(...trip.snaps)
    const minutes=Math.ceil(trip.seconds/60)
    const duration=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+minutes%60+' min'
-   notice(trip.km.toFixed(1)+' km · '+duration+' estimated · max snap '+max+' m'+(avoid.length?' · Verify excluded roads manually.':''))
-   for(const step of trip.steps)button(el,step.instruction+' · '+Math.round(step.km*1000)+' m',()=>{center=step.point;span=.014;refresh()})
+   notice(measure(trip.km*1000)+' · '+duration+' estimated · max snap '+measure(max)+(avoid.length?' · Verify excluded roads manually.':''))
+   for(const step of trip.steps)button(el,step.instruction+' · '+measure(step.km*1000),()=>{center=step.point;span=.014;refresh()})
   }
  }
  async function go(){
@@ -540,7 +604,7 @@ export function atlas(api,installed,area){
    if(mode==='direct'&&(avoid.length||allAreas().length))throw Error('Turn off saved zones and clear trip exclusions before using compass legs.')
    const result=await api('trip',{points:stops,mode,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
    if(id!==rev)return
-   trip=result;directions();showVoice();drawProfile(trip.terrain);fit()
+   trip=result;directions();showVoice();drawProfile(trip.terrain,units);fit()
   }catch(e){if(id===rev)notice(e.message)}
  }
  function syncMode(){
@@ -620,7 +684,7 @@ export function atlas(api,installed,area){
     button(el,label+' · '+coords(point),()=>{
      choose(i,point,label)
      if(/^[A-Z]{2}$/.test(item.region)&&!area.states.includes(item.region)){
-      notice('Outside detailed maps. Choose a covered stop or use compass legs.')
+      notice('Outside current routing coverage. You can still view available maps or use compass legs.')
      }
     })
    }
@@ -750,7 +814,7 @@ export function atlas(api,installed,area){
   }
   if(Math.hypot(dx,dy)<6){
    const p=unproject(x,y);add(p)
-   api('near',{point:p}).then(r=>{if(stops.includes(p)||avoid.includes(p))$('picknote').textContent=r?'Nearest mapped feature · '+r.label+' (~'+r.distance+' m). Pin unchanged.':'No mapped feature within 200 m.'})
+   api('near',{point:p}).then(r=>{if(stops.includes(p)||avoid.includes(p))$('picknote').textContent=r?'Nearest mapped feature · '+r.label+' (~'+measure(r.distance)+'). Pin unchanged.':'No mapped feature within '+measure(200)+'.'})
   }
 
  }
@@ -773,7 +837,67 @@ export function atlas(api,installed,area){
  window.addEventListener('pagehide',()=>{
   if(trip?.voiceId!=null)fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop',id:trip.voiceId}),keepalive:true}).catch(()=>{})
  })
- $('printTrip').onclick=()=>window.print()
+ // Build independent maps so printing never moves the live viewport or captures download overlays.
+ async function printTrip(){
+  const trigger=$('printTrip')
+  if(trigger.disabled)return
+  if(!trip)return notice('Plan a route before printing.')
+  const route=trip,points=stops.slice(),sheet=document.createElement('div')
+  sheet.id='printedRoute'
+  function add(parent,tag,text=''){
+   const el=document.createElement(tag)
+   el.textContent=text;parent.append(el);return el
+  }
+  const name=p=>labels.get(p)||coords(p)
+  async function map(parent,focus){
+   const detail=!!focus,w=detail?740:1500,h=detail?510:720
+   const view=printView(route.path,points,w,h,focus)
+   const data=await api('roads',{box:view.box})
+   if(route!==trip)throw Error('Route changed')
+   const canvas=add(parent,'canvas')
+   canvas.width=w;canvas.height=h
+   const ctx=canvas.getContext('2d')
+   const {dot}=drawRoads(ctx,w,h,view.xy,view.span,data,true)
+   points.forEach((p,i)=>{
+    if(p===focus)return
+    dot(p,i===points.length-1?'#a42622':'#173c59',String(i+1))
+   })
+   if(detail)dot(focus,focus===points[0]?'#173c59':'#a42622',String(points.indexOf(focus)+1))
+   ctx.fillStyle='#fff';ctx.fillRect(6,6,68,38)
+   ctx.fillStyle='#111';ctx.font='bold 24px system-ui';ctx.fillText('↑ N',14,34)
+   if(!data.roads.length||data.limited)add(parent,'small',data.roads.length?'Some map detail omitted.':'No road detail available here.')
+  }
+  trigger.disabled=true;trigger.textContent='Preparing…'
+  try{
+   directions()
+   const steps=Array.from($('directions').children,e=>e.textContent)
+   if(!steps.length)return
+   add(sheet,'h1','Route overview')
+   add(sheet,'p',$('distance').textContent)
+   await map(sheet)
+   const ends=add(sheet,'div');ends.className='printEnds'
+   for(const [caption,p] of [['From',points[0]],['To',points.at(-1)]]){
+    const panel=add(ends,'div')
+    add(panel,'h2',caption+' · '+name(p))
+    await map(panel,p)
+    if(name(p)!==coords(p))add(panel,'small',coords(p))
+   }
+   add(sheet,'small','© OpenStreetMap contributors · ODbL · Geofabrik · Check road and trail closures before travel.')
+   add(sheet,'h2',route.direct?'Compass legs':'Turn-by-turn directions')
+   const list=add(sheet,'ol')
+   for(const text of steps)add(list,'li',text)
+   if($('atlas').hidden||route!==trip)return
+   document.body.append(sheet)
+   window.print()
+  }catch{if(route===trip)notice('Could not prepare route maps. Check the drive and retry.')}
+  finally{sheet.remove();trigger.disabled=false;trigger.textContent='Print'}
+ }
+ $('printTrip').onclick=printTrip
+ window.addEventListener('keydown',e=>{
+  if(!$('atlas').hidden&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='p'){
+   e.preventDefault();printTrip()
+  }
+ })
  const viewport=c.parentElement
  let initialSize=true
  function resizeMap(){

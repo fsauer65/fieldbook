@@ -5,6 +5,31 @@ export function layers(cx,xy,paint){
  let generation=0,overlay=null,cache=new Map()
  const mercator=lat=>256*(1-Math.asinh(Math.tan(Math.max(-85,Math.min(85,lat))*Math.PI/180))/Math.PI)
  const maskedTiles=new WeakSet()
+ // Bound simultaneous decoding across viewport changes, including stale work.
+ function pool(limit){
+  let active=0
+  const waiting=[]
+  return async function run(items,current,visit){
+   async function worker(){
+    while(current()&&items.length){
+     if(active>=limit)await new Promise(resolve=>waiting.push(resolve))
+     else active++
+     try{
+      if(current()&&items.length)await visit(items.pop())
+     }finally{
+      if(waiting.length)waiting.shift()()
+      else active--
+     }
+    }
+   }
+   await Promise.all(Array.from({length:Math.min(limit,items.length)},worker))
+  }
+ }
+ const previewPool=pool(5),detailPool=pool(3)
+ function priority(w,s,e,n){
+  const distance=({i,j,size=1})=>(i+size/2-50*(w+e))**2+(j+size/2-50*(s+n))**2
+  return (a,b)=>distance(b)-distance(a)
+ }
  async function tile(key){
   if(!cache.has(key)){
    const promise=fetch('/layers/'+key).then(async r=>{
@@ -19,14 +44,17 @@ export function layers(cx,xy,paint){
     if(blob.type==='image/webp')maskedTiles.add(bitmap)
     return bitmap
    }).catch(()=>null)
-   if(key.startsWith('naip/')){
-    const keys=[...cache.keys()].filter(k=>k.startsWith('naip/'))
+   if(key.includes('naip/')){
+    const keys=[...cache.keys()].filter(k=>k.includes('naip/'))
     if(keys.length>=6)cache.delete(keys[0])
    }
    if(cache.size>=80)cache.delete(cache.keys().next().value)
    cache.set(key,promise)
   }
-  return cache.get(key)
+  const value=cache.get(key)
+  cache.delete(key)
+  cache.set(key,value)
+  return value
  }
  // Cache small images across pans. New downloads update only the missing
  // parts of the viewport and leave the full-resolution zoom path intact.
@@ -42,45 +70,53 @@ export function layers(cx,xy,paint){
   const X=lon=>Math.round((lon-w)*image.width/(e-w))
   const Y=lat=>Math.round((n-lat)*image.height/(n-s))
   try{
-   const files=await (await fetch('/layers/aerial-index')).json()
-   files.reverse()
-   const levels=image.width/(e-w)*.01>128?[128,512]:[128]
-   for(const level of levels)for(const file of files){
-    if(id!==previewID||overview!==view)return
-    if((done.get(file)||0)>=level)continue
-    const cacheKey=level+'/'+file
+   const files=await (await fetch('/layers/'+view.prefix+'aerial-index')).json()
+   const current=()=>id===previewID&&overview===view
+   const visible=[]
+   for(const file of files){
     const [i,j]=file.split('.')[0].split('_').map(Number),size=file.includes('.2x2.')?2:1
-    if(i>=e*100||i+size<=w*100||j>=n*100||j+size<=s*100)continue
-    let bitmap=previews.get(cacheKey)
-    if(!bitmap){
-     const response=await fetch('/layers/preview/'+cacheKey)
-     if(!response.ok)continue
-     bitmap=await createImageBitmap(await response.blob())
-     if(id!==previewID||overview!==view){bitmap.close();return}
-     while(previews.size>=160||previewBytes+bitmap.width*bitmap.height*4>32*1024*1024){
-      if(!previews.size)break
-      const oldest=previews.keys().next().value
-      const old=previews.get(oldest);previewBytes-=old.width*old.height*4
-      old.close();previews.delete(oldest)
+    if(i<e*100&&i+size>w*100&&j<n*100&&j+size>s*100)visible.push({i,j,file,size})
+   }
+   visible.sort(priority(w,s,e,n))
+   const levels=image.width/(e-w)*.01>128?[128,512]:[128]
+   for(const level of levels){
+    if(!current())return
+    const jobs=visible.filter(({file})=>(done.get(file)||0)<level)
+    const base=view.prefix+'preview/'+level+'/'
+    jobs.sort((a,b)=>Number(previews.has(base+a.file))-Number(previews.has(base+b.file)))
+    await previewPool(jobs,current,async({file,i,j,size})=>{
+     const cacheKey=base+file
+     let bitmap=previews.get(cacheKey)
+     if(!bitmap){
+      const response=await fetch('/layers/'+cacheKey)
+      if(!response.ok||!current())return
+      bitmap=await createImageBitmap(await response.blob())
+      if(id!==previewID||overview!==view){bitmap.close();return}
+      while(previews.size>=160||previewBytes+bitmap.width*bitmap.height*4>32*1024*1024){
+       if(!previews.size)break
+       const oldest=previews.keys().next().value
+       const old=previews.get(oldest);previewBytes-=old.width*old.height*4
+       old.close();previews.delete(oldest)
+      }
+      previewBytes+=bitmap.width*bitmap.height*4
+      previews.set(cacheKey,bitmap)
      }
-     previewBytes+=bitmap.width*bitmap.height*4
-     previews.set(cacheKey,bitmap)
-    }
-    const x=X(i/100),y=Y((j+size)/100)
-    ctx.drawImage(bitmap,x,y,Math.max(1,X((i+size)/100)-x),Math.max(1,Y(j/100)-y))
-    done.set(file,level)
-    schedulePaint()
+     const x=X(i/100),y=Y((j+size)/100)
+     ctx.drawImage(bitmap,x,y,Math.max(1,X((i+size)/100)-x),Math.max(1,Y(j/100)-y))
+     done.set(file,level)
+     schedulePaint()
+    })
    }
   }catch{if(overview===view)$('layerInfo').textContent='Aerial previews unavailable. Check the drive.'}
  }
- function setOverview(w,s,e,n,enabled){
+ function setOverview(w,s,e,n,enabled,prefix){
   if(!enabled){overview=null;return}
-  if(overview&&overview.w===w&&overview.s===s&&overview.e===e&&overview.n===n&&overview.image.width===cx.canvas.width&&overview.image.height===cx.canvas.height){
+  if(overview&&overview.prefix===prefix&&overview.w===w&&overview.s===s&&overview.e===e&&overview.n===n&&overview.image.width===cx.canvas.width&&overview.image.height===cx.canvas.height){
    updateOverview();return
   }
   const image=document.createElement('canvas')
   image.width=cx.canvas.width;image.height=cx.canvas.height
-  overview={w,s,e,n,image,done:new Map()}
+  overview={w,s,e,n,prefix,image,done:new Map()}
   updateOverview()
  }
  async function load([w,s,e,n]){
@@ -89,8 +125,10 @@ export function layers(cx,xy,paint){
   overlay=null
   const viewSpan=(e-w)*1200/cx.canvas.width
   const aerial=$('aerial').checked&&viewSpan<=.04
-  setOverview(w,s,e,n,$('aerial').checked)
-  if(!sat&&!relief&&!aerial){info.textContent='';paint();return}
+  const prefix=$('nir').checked?'nir/':''
+  const note=prefix?'Near infrared · experimental · brighter means higher reflectance · gaps where unavailable':''
+  setOverview(w,s,e,n,$('aerial').checked&&!aerial,prefix)
+  if(!sat&&!relief&&!aerial){info.textContent=note;paint();return}
   info.textContent='Loading local layers…'
   const image=document.createElement('canvas')
   const width=image.width=cx.canvas.width,height=image.height=cx.canvas.height
@@ -140,20 +178,28 @@ export function layers(cx,xy,paint){
   }
   if(aerial){
    let count=0,empty=0
+   const jobs=[]
    for(let i=Math.floor(w*100);i<Math.ceil(e*100);i++){
     for(let j=Math.floor(s*100);j<Math.ceil(n*100);j++){
-     if(id!==generation)return
-     const key='naip/'+i+'_'+j+'.jpg'
-     const bitmap=await tile(key)
-     if(!bitmap){cache.delete(key);empty++;continue}
-     const x=Math.round(X(i/100)),y=Math.round(Y((j+1)/100))
-     g.drawImage(bitmap,x,y,Math.round(X((i+1)/100))-x,Math.round(Y(j/100))-y)
-     count++
+     jobs.push({i,j,key:prefix+'naip/'+i+'_'+j+'.jpg'})
     }
    }
+   jobs.sort(priority(w,s,e,n))
+   jobs.sort((a,b)=>Number(cache.has(a.key))-Number(cache.has(b.key)))
+   await detailPool(jobs,()=>id===generation,async({i,j,key})=>{
+    const bitmap=await tile(key)
+    if(id!==generation)return
+    if(!bitmap){cache.delete(key);empty++;return}
+    const x=Math.round(X(i/100)),y=Math.round(Y((j+1)/100))
+    g.drawImage(bitmap,x,y,Math.round(X((i+1)/100))-x,Math.round(Y(j/100))-y)
+    count++
+    overlay={image,w,s,e,n,aerial}
+    schedulePaint()
+   })
+   if(id!==generation)return
    if(count){
     if(!empty)notes.length=0
-    notes.unshift('USDA NAIP · USGS · saved aerial imagery'+(empty?' · partial coverage':''))
+    notes.unshift('USDA NAIP · Microsoft Planetary Computer / USGS · saved aerial imagery'+(empty?' · partial coverage':''))
    }
   }
   if(relief){
@@ -195,6 +241,7 @@ export function layers(cx,xy,paint){
   }
   if(id!==generation)return
   overlay={image,w,s,e,n,aerial}
+  if(note)notes.unshift(note)
   info.textContent=notes.join(' · ')
   paint()
  }

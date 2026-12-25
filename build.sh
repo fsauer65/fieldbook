@@ -26,6 +26,8 @@ runtime/reader/bin/python3 -IB tests/guard_test.py
 runtime/reader/bin/python3 -IB tests/medication_test.py
 runtime/reader/bin/python3 -IB tests/sections_test.py
 runtime/reader/bin/python3 -IB tests/maps_test.py
+runtime/reader/bin/python3 -IB tests/naip_bulk_test.py
+"$py" -B tests/cleanup_test.py
 runtime/reader/bin/python3 -IB tests/vector_test.py
 FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
 "$node" --test tests/*.test.js
@@ -33,6 +35,14 @@ if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(da
 bash scripts/package.sh
 if test "$mode" = full; then "$node" scripts/check-addresses.mjs dist/Fieldbook.app; fi
 if test "$mode" = full; then
+ "$node" scripts/check-medication.cjs dist/Fieldbook.app "$FIELD_ARCHIVES"
  "$py" -u -B scripts/sentinel.py "$b/sentinel" "$FIELD_ARCHIVES"
+ codesign --verify --deep --strict dist/Fieldbook.app
+ if test "$("$py" -B scripts/regions.py | wc -w)" -eq 51; then
+  "$node" scripts/check-us-routing.mjs "$FIELD_ARCHIVES/Maps"
+ fi
+ if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then
+  "$py" -B scripts/cleanup.py --apply
+ fi
 fi
 echo 'Ready. Copy dist/Fieldbook.app and dist/Archives together.'

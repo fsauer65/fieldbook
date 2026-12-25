@@ -2,7 +2,12 @@
 import sys,tempfile,sqlite3,json,unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from unittest.mock import patch
+from types import SimpleNamespace
 from scripts.vectors import generate
+from scripts.encoder_memory import unpack_weights,token_groups
+from scripts.read_ahead import prefetch
+from threading import Event
 from semantic import np,shortlist,top
 
 class TestIndex(unittest.TestCase):
@@ -31,6 +36,65 @@ class TestIndex(unittest.TestCase):
     def folder(self,root):
         (root/'out').mkdir()
         return root/'out'
+    def test_read_ahead_is_bounded(self):
+        advanced=Event()
+        seen=[]
+        def source():
+            for i in range(10):
+                seen.append(i)
+                if i==1:advanced.set()
+                yield i
+        stream=prefetch(source())
+        self.assertEqual(next(stream),0)
+        self.assertTrue(advanced.wait(2))
+        stream.close()
+        self.assertEqual(seen,[0,1])
+
+    def test_wikipedia_prefetch_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            archive=SimpleNamespace(uuid='test',entry_count=300,
+                get_entry_by_id=lambda i:SimpleNamespace(is_redirect=False,path='article',title=str(i)))
+            def extract(e):
+                if e.title=='200':raise RuntimeError('read failed')
+                return '' if int(e.title)%10==0 else 'summary'
+            src=root/'wikipedia_test.zim'
+            out=self.folder(root)
+            def encode(rows):return np.ones((len(rows),384),dtype='f')
+            with patch('scripts.vectors.libzim.reader.Archive',return_value=archive):
+                with patch('scripts.vectors.lead',side_effect=extract),self.assertRaisesRegex(RuntimeError,'read failed'):
+                    generate(src,out,encode)
+                state=out/src.name/'state.json'
+                checkpoint=json.loads(state.read_text())
+                self.assertEqual((checkpoint['count'],checkpoint['skipped'],checkpoint['cursor']),(128,15,143))
+                with patch('scripts.vectors.lead',side_effect=lambda e:'' if int(e.title)%10==0 else 'summary'):
+                    generate(src,out,encode)
+                final=json.loads(state.read_text())
+                self.assertEqual((final['count'],final['skipped'],final['cursor']),(270,30,300))
+                self.assertEqual(sorted(np.fromfile(out/src.name/'ids','<u4')),[i for i in range(300) if i%10])
+
+    def test_weight_blocks(self):
+        w=np.arange(1024*384,dtype='u1').reshape(-1,384)
+        zero=np.array(127,dtype='u1')
+        scale=np.array(.00098,dtype='f')
+        np.testing.assert_array_equal(unpack_weights(w,zero,scale),((w.astype('f')-zero)*scale).astype('f2'))
+
+    def test_token_batches(self):
+        from embedding import ROOT,Tokenizer
+        tok=Tokenizer.from_file(str(ROOT/'tokenizer.json'))
+        tok.enable_truncation(max_length=384)
+        tok.no_padding()
+        texts=['testing '*n for n in (1,4,30,50,98,170,180,350)]
+        groups=list(token_groups(tok.encode_batch(texts)))
+        tok.enable_padding()
+        start=0
+        for ids,mask in groups:
+            items=tok.encode_batch(texts[start:start+len(ids)])
+            np.testing.assert_array_equal(ids,[x.ids for x in items])
+            np.testing.assert_array_equal(mask,[x.attention_mask for x in items])
+            start+=len(ids)
+        self.assertEqual(start,len(texts))
+
     def test_binary_shortlist(self):
         with tempfile.TemporaryDirectory() as tmp:
             p=Path(tmp)

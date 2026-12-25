@@ -43,6 +43,13 @@ def attr(root,name,key='value'):
     return e.get(key,'') if e is not None else ''
 def unique(items):
     return ' / '.join(dict.fromkeys(item for item in items if item))
+def uses(root):
+    for section in root.iter('section'):
+        if attr(section,'code','code') in ('34067-9','55105-1','55105-5'):
+            value=text(section.find('text')) or text(section.find('title'))
+            if value:return value[:400]
+    return ''
+
 def metadata(xml):
     root=parse(xml)
     uid=attr(root,'setId','root').lower() or attr(root,'id','root').lower()
@@ -53,11 +60,7 @@ def metadata(xml):
         ingredients=unique(text(e.find('ingredientSubstance/name')) for e in root.iter('ingredient') if e.get('classCode','').startswith('ACTI'))
     maker=text(root.find('author/assignedEntity/representedOrganization/name'))
     form=unique(e.get('displayName','') for e in root.iter('formCode'))
-    indication=''
-    for section in root.iter('section'):
-        if attr(section,'code','code') in ('34067-9','34068-7','55105-5'):
-            indication=text(section.find('text'))[:400]
-            if indication:break
+    indication=uses(root)
     title=title or brands or ingredients
     if not uid or not title:raise ValueError('Missing label identity')
     return uid,attr(root,'effectiveTime')[:8],title[:500],brands[:700],ingredients[:1200],maker[:160],form[:120],indication
@@ -117,7 +120,27 @@ def import_all(root):
     db.close()
     return path,rows
 
-def build(root):
+def upgrade(target,stage,rows):
+    from medications import label_vectors
+    if shutil.disk_usage(stage).free<target.stat().st_size*2:
+        raise ValueError('Insufficient space to update label index')
+    with tempfile.TemporaryDirectory(dir=stage) as folder:
+        path=Path(folder)/target.name
+        shutil.copyfile(target,path)
+        db=sqlite3.connect(path)
+        try:
+            # Recompute without falling back to dosage as an indication.
+            for i,xml in db.execute('select id,xml from originals order by id'):
+                value=uses(parse(zlib.decompress(xml)))
+                db.execute('update labels set indication=? where id=? and indication<>?',(value,i,value))
+                if i%10000==0:print('Checked labels',i,flush=True)
+            db.commit()
+        finally:db.close()
+        label_vectors(path,rows)
+        with path.open('rb') as f:os.fsync(f.fileno())
+        path.replace(target)
+
+def build(root,offline=False):
     root.mkdir(parents=True,exist_ok=True)
     stage=root/'.dailymed-build'
     stage.mkdir(exist_ok=True)
@@ -130,10 +153,17 @@ def build(root):
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
         from medications import open_db,info,label_vectors
         if target.exists():
-            with open_db(target) as old:
-                if info(old)['release']==json.dumps(release(stage)):
-                    print('Current release already installed',flush=True)
-                    return
+            old=open_db(target)
+            try:meta=info(old)
+            finally:old.close()
+            rows=json.loads(meta['release'])
+            if offline or rows==release(stage):
+                if meta.get('sections')!='2':
+                    print('indexing',flush=True)
+                    upgrade(target,stage,rows)
+                else:print('Current release already installed',flush=True)
+                return
+        if offline:raise ValueError('No local DailyMed database')
         if shutil.disk_usage(stage).free<16*1024**3:
             print('space',flush=True)
             raise SystemExit(1)
@@ -145,4 +175,4 @@ def build(root):
         path.replace(target)
 if __name__=='__main__':
     os.nice(16)
-    build(Path(sys.argv[1]))
+    build(Path(sys.argv[1]),'--reindex-local' in sys.argv[2:])

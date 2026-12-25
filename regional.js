@@ -1,6 +1,6 @@
 import {area,mapsRoot} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
-import {existsSync,readFileSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {resolve,join,dirname} from 'node:path'
@@ -25,7 +25,99 @@ export function decode(line){
  while(i<line.length){a+=delta();b+=delta();path.push([a/1e6,b/1e6])}
  return path
 }
+// Only display data may come from an in-progress pack. Routing stays on
+// mapsRoot, selected at launch from the published pack or the regional data.
+export function incrementalMaps(base,archives,regional,now=Date.now){
+ const open=new Map()
+ let nextScan=0,states=new Map()
+ function refresh(){
+  if(now()<nextScan)return
+  nextScan=now()+3000
+  const published=join(archives,'Maps')
+  const root=existsSync(join(published,'ready'))?published:join(archives,'Maps.building')
+  const found=new Map()
+  try{
+   for(const entry of readdirSync(root,{withFileTypes:true})){
+    const code=entry.name
+    if(!entry.isDirectory()||!(/^[A-Z]{2}$/).test(code))continue
+    const dir=join(root,code)
+    if(!existsSync(join(dir,'ready')))continue
+    try{
+     const meta=JSON.parse(readFileSync(join(dir,'region.json'),'utf8'))
+     const bounds=meta.boxes[0]
+     if(meta.states[0]!==code||bounds.length!==4||!bounds.every(Number.isFinite))continue
+     if(existsSync(join(dir,'map.sqlite'))&&existsSync(join(dir,'overview.sqlite')))
+      found.set(code,{dir,bounds})
+    }catch{continue}
+   }
+  }catch{ /* A pack can be renamed between directory reads. */ }
+  for(const [code,item] of open)if(found.get(code)?.dir!==states.get(code)?.dir){
+   item.close()
+   open.delete(code)
+  }
+  states=found
+ }
+ function draw({box}){
+  if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))throw Error('Invalid bounds')
+  const [w,s,e,n]=box
+  if(e<=w||n<=s)throw Error('Empty area')
+  refresh()
+  const overlaps=([a,b,c,d])=>a<=e&&b<=n&&c>=w&&d>=s
+  const roads=[],labels=[],used=new Set()
+  let limited=false
+  function append(view){
+   labels.push(...view.labels)
+   limited||=view.limited
+   roads.push(...view.roads.slice(0,16000-roads.length))
+   if(roads.length>=16000)limited=true
+  }
+  for(const [code,{dir,bounds}] of states){
+   if(!overlaps(bounds))continue
+   try{
+    const item=open.get(code)||singleMap(join(dir,'map.sqlite'))
+    if(!item)continue
+    open.delete(code)
+    open.set(code,item)
+    if(open.size>8){
+     const oldest=open.keys().next().value
+     open.get(oldest).close()
+     open.delete(oldest)
+    }
+    append(item.draw({box}))
+    used.add(code)
+    if(roads.length>=16000)break
+   }catch{
+    open.get(code)?.close()
+    open.delete(code)
+    limited=true
+   }
+  }
+  if(base&&(!used.size||regional?.states?.some((code,i)=>!used.has(code)&&overlaps(regional.boxes[i])))){
+   const old=base.draw({box})
+   if(!used.size)return old
+   // Border views can still need a neighboring state from the combined map.
+   const known=new Set(roads.map(row=>JSON.stringify(row)))
+   old.roads=old.roads.filter(row=>!known.has(JSON.stringify(row)))
+   const names=new Set(labels.map(p=>p.name))
+   old.labels=old.labels.filter(p=>!names.has(p.name))
+   append(old)
+  }
+  return {roads,labels:labels.slice(0,130),limited}
+ }
+ return {draw,places:q=>base?.places(q)||[],close(){
+  for(const item of open.values())item.close()
+  open.clear()
+  base?.close()
+ }}
+}
+
 export function maps(path=join(mapsRoot,'map.sqlite')){
+ if(arguments.length===0&&!area?.nationwide){
+  const base=singleMap(path)
+  const archives=resolve(process.env.FIELD_ARCHIVES||'runtime/archives')
+  if(!base&&!existsSync(join(archives,'Maps.building')))return null
+  return incrementalMaps(base,archives,area)
+ }
  if(area?.nationwide&&path===join(mapsRoot,'map.sqlite')){
   const open=new Map()
   function shard(state){
@@ -74,6 +166,9 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
    return national?.places?.(q)||[]
   }}
  }
+ return singleMap(path)
+}
+function singleMap(path){
  if(!existsSync(path))return null
  const db=new DatabaseSync(path,{readOnly:true})
  const overviewFile=join(dirname(path),'overview.sqlite')

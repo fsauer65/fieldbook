@@ -28,6 +28,17 @@ async function read(id,n){
   jump=add(el,'select','')
   jump.setAttribute('aria-label','Jump to a label section')
   add(jump,'option','Jump to section…')
+  const quick=add(el,'nav','','drugTopics')
+  quick.setAttribute('aria-label','Product label topics')
+  for(const [topic,pattern] of [
+   ['Ingredients',/active ingredient|composition/i],['Uses',/indications|^uses|purpose/i],
+   ['Warnings',/warning|precaution/i],['Do not use',/contraindic|do not use/i],
+   ['Interactions',/interaction/i],['Side effects',/adverse|side effect/i],
+   ['Directions',/dosage|direction/i],['Storage / other',/storage|other (safety )?information/i]
+  ]){
+   const index=d.labels.findIndex(label=>pattern.test(label)&&!/^inactive/i.test(label))
+   if(index>=0)add(quick,'button',topic).onclick=()=>{jump.selectedIndex=index+1;jump.onchange()}
+  }
   const link=add(el,'a','Download original SPL XML')
   link.href='/spl/'+d.labelKey+'.xml'
   link.download=d.labelKey+'.xml'
@@ -78,6 +89,39 @@ function selectTopic(topic){
  $('filter').value=''
  renderShelf()
 }
+function medicineResults(shelf,items){
+ const groups=new Map(),articles=items.filter(item=>item.topic)
+ const normalize=name=>name.trim().toLowerCase()
+ for(const item of items.filter(i=>i.ingredient)){
+  const key=normalize(item.ingredient)
+  if(!groups.has(key))groups.set(key,[])
+  groups.get(key).push(item)
+ }
+ const used=new Set()
+ for(const [key,labels] of groups){
+  const card=add(shelf,'article','','medicineCard')
+  add(card,'h3',labels[0].ingredient)
+  const variants=field=>[...new Set(labels.map(i=>i[field]).filter(v=>v&&normalize(v)!==key))]
+  const brands=variants('brand')
+  if(brands.length)add(card,'small','Brands in matches · '+brands.slice(0,6).join(', '))
+  add(card,'p',variants('form').join(' · '))
+  const overview=articles.find(i=>normalize(i.topic)===key)
+  if(overview){
+   used.add(overview)
+   add(card,'p',overview.lead)
+   titleButton(card,overview)
+  }
+  const details=add(card,'details','')
+  add(details,'summary','Product labels · '+labels.length+' matches')
+  add(details,'p','Choose the exact product to see its uses, warnings and directions where available.')
+  for(const label of labels)titleButton(details,label)
+ }
+ const others=articles.filter(i=>!used.has(i))
+ if(others.length){
+  add(shelf,'h3','WikiMed articles')
+  for(const item of others)titleButton(shelf,item)
+ }
+}
 function titleButton(el,d){
  add(el,'button',d.title+'  ↗').onclick=()=>read(d.id)
 }
@@ -109,13 +153,22 @@ async function renderShelf(){
     const stamp=state.data.dailymed
     $('inventory').textContent=stamp?.updated?'DailyMed saved '+new Date(stamp.date).toLocaleDateString()+' · WikiMed Medical Encyclopedia':'WikiMed Medical Encyclopedia · Install DailyMed in Settings.'
     add(shelf,'p','Search for the exact product and check its formulation, label date and warnings. Labels can change. This offline copy cannot check recalls or confirm a drug is appropriate for you.')
+    if(window.personal){
+     const guides=add(shelf,'details','','medicineCard')
+     add(guides,'summary','MSF field guides · online')
+     add(guides,'p','Open the publisher’s PDF in your browser. Use Personal Documents to save a permitted copy for offline search. These files are separate from Ask AI.')
+     for(const [name,key] of [['Essential Drugs','drugs'],['Clinical Guidelines','clinical']]){
+      add(guides,'button',name+' ↗').onclick=()=>window.personal.guide(key)
+     }
+     add(guides,'button','Import a local copy…').onclick=()=>{tab('personal');$('personalAdd').click()}
+    }
     for(const name of ['Ibuprofen','Amoxicillin','Metformin','Acetaminophen'])add(shelf,'button',name+' ↗').onclick=()=>{$('filter').value=name;renderShelf()}
     return
    }
    const items=await api('medicines',{q})
    if(request!==seq)return
    $('inventory').textContent=items.length?'Closest matches · Check the exact product, manufacturer and label date.':'No matching medication. Try the generic name.'
-   for(const item of items)titleButton(shelf,item)
+   medicineResults(shelf,items)
    return
   }
   const data=await api('library',{q,browse:true})
@@ -139,7 +192,7 @@ async function renderShelf(){
   if(!current&&q){
    const labels=await api('medicines',{q})
    if(request!==seq)return
-   for(const item of labels.filter(h=>h.id[0]==='DailyMed').slice(0,5))docs.push(item)
+   medicineResults(shelf,labels.filter(h=>h.ingredient))
   }
   for(const d of docs)titleButton(shelf,d)
   if(q&&names.length){
@@ -217,7 +270,7 @@ $('verify').onclick=async()=>{
  const r=await api('sample')
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
-const showVoice=atlas(api,initial.regional,initial.area)
+const showVoice=atlas(api,initial.regional,initial.area,initial.units)
 poll();setInterval(()=>poll(),2000)
 
 const updateButtons=[...document.querySelectorAll('[data-update]')]

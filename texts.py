@@ -17,7 +17,7 @@ def read(z,path):
     item=entry.get_item()
     if item.mimetype!='text/html':return []
     parser=Text()
-    parser.feed(bytes(item.content)[:4000000].decode('utf8','replace'))
+    parser.feed(bytes(item.content[:4000000]).decode('utf8','replace'))
     return [s.strip()[:2000] for s in ''.join(parser.parts).splitlines() if s.strip()][:2000]
 def lead(entry):
     item=entry.get_item()
@@ -25,8 +25,8 @@ def lead(entry):
     raw=bytes(item.content[:180000]).decode('utf8','replace')
     if 'stackexchange' in raw[:3000].lower():
         raw=raw.split('class="s-prose',1)[-1]
-    for p in re.findall(r'<p(?:\s[^>]*)?>(.*?)</p>',raw,re.S|re.I):
-        text=html.unescape(re.sub(r'<[^>]+>',' ',p))
+    for match in re.finditer(r'<p(?:\s[^>]*)?>(.*?)</p>',raw,re.S|re.I):
+        text=html.unescape(re.sub(r'<[^>]+>',' ',match.group(1)))
         text=' '.join(re.sub(r'\[\d+\]','',text).split())
         if len(text)>=45:return text[:520]
     return ''

@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('personal',{
+ guide:key=>ipcRenderer.invoke('personal','guide',key),
  search:q=>ipcRenderer.invoke('personal','search',q),
  add:()=>ipcRenderer.invoke('personal','add'),
  folder:()=>ipcRenderer.invoke('personal','folder'),

@@ -1,18 +1,17 @@
 import {spawn} from 'node:child_process'
-import {leg} from './public/route.js'
+import {leg,lengthText} from './public/route.js'
 
 const limits={
  auto:{near:45,advance:350,side:40,finish:22,speed:60},
  bicycle:{near:20,advance:120,side:28,finish:14,speed:25},
  pedestrian:{near:10,advance:50,side:22,finish:10,speed:6}
 }
-export function distance(m){
- if(m>=1000)return +(m/1000).toFixed(1)+' kilometers'
- return Math.max(5,Math.round(m/5)*5)+' meters'
+export function distance(m,units='metric'){
+ return lengthText(m,units,true)
 }
 
 // Linear reference along the actual shape, including bends and repeated roads.
-export function tracker({path,steps},mode){
+export function tracker({path,steps},mode,getUnits=()=>'metric'){
  const cfg=limits[mode]
  if(!cfg||path.length<2||!steps.length)throw Error('Plan a road or trail route first.')
  const at=[0]
@@ -68,7 +67,7 @@ export function tracker({path,steps},mode){
   const stage=remaining<=cfg.near?'near':remaining<=cfg.advance?'advance':'far'
   const instruction=next?.arrival?'You will reach your next stop.':next?.instruction||'You will reach the end of the planned route.'
   const departure=initial&&pos<15&&turns[0].departure&&stage!=='near'?turns[0].instruction+' ':''
-  const text=departure+(remaining<6?instruction:'In '+distance(remaining)+', '+instruction)
+  const text=departure+(remaining<6?instruction:'In '+distance(remaining,getUnits())+', '+instruction)
   return cue('tracking',text,next?.index??steps.length-1,(next?.index??'end')+'-'+stage)
  }
 }
@@ -91,7 +90,7 @@ export function speaker(launch=spawn){
  return {stop,say,get error(){return error}}
 }
 
-export function guidance(audio=speaker()){
+export function guidance(audio=speaker(),getUnits=()=>'metric'){
  let track,muted=false,current,route,id=0
  function stop(){
   audio.stop();track=null;current=null;muted=false
@@ -112,11 +111,11 @@ export function guidance(audio=speaker()){
   stop();route=result?{result,mode}:null;return ++id
  }
  function command(action,key,fix){
-  if(action==='test'&&!track){audio.say('Voice guidance test. In 200 meters, turn right onto Main Street.');return status()}
+  if(action==='test'&&!track){audio.say('Voice guidance test. In '+distance(200,getUnits())+', turn right onto Main Street.');return status()}
   if(key!==id)throw Error('Route changed. Plan the route again.')
   if(action==='stop')stop()
   else if(action==='start'&&route){
-   stop();track=tracker(route.result,route.mode);update(fix)
+   stop();track=tracker(route.result,route.mode,getUnits);update(fix)
   }else if(track){
    if(action==='mute'){muted=true;audio.stop()}
    else if(action==='unmute'||action==='repeat'){

@@ -3,12 +3,12 @@ import assert from 'node:assert/strict'
 import {mkdtemp,rm,readFile} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {aerial,grid,url,key} from '../naip.js'
+import {bulkMetrics,aerial,grid,url,key,regions} from '../naip.js'
 const box=[-112.01,33.67,-111.99,33.68]
 test('NAIP cells span a longitude boundary without rounding gaps',()=>{
  assert.deepEqual(grid(box),[[-11201,3367],[-11200,3367]])
  assert.match(url(grid(box)[0]),/bbox=-112.0100,33.6700,-112.0000,33.6800/)
- for(const bad of [[0,0,1,1],[-115,33,-110,35],[],[...box,2]])assert.throws(()=>grid(bad))
+ for(const bad of [[0,0,1,1],[-115,35,-110,33],[],[...box,2]])assert.throws(()=>grid(bad))
 })
 test('NAIP retries preserve files and saved areas survive restart without network',async t=>{
  const root=await mkdtemp(join(tmpdir(),'fbnaip'))
@@ -52,7 +52,7 @@ test('a multi-batch selection saves once and skips existing tiles',async t=>{
  assert.equal(a({action:'status'}).areas.length,1)
  assert.equal(a({action:'estimate',box}).count,0)
  assert.equal(grid([-113,33,-112,34]).length,10000)
- assert.throws(()=>grid([-113,33,-112,35]),/20,000/)
+ assert.equal(grid([-113,33,-112,35]).length,20000)
 })
 test('resume skips saved cells, waits for network, then turns each tile green',async t=>{
  const root=await mkdtemp(join(tmpdir(),'fb-progress'))
@@ -198,4 +198,58 @@ test('recover parallelism twice after gateway and rate-limit failures',async t=>
  assert.deepEqual(states,[0,1,2,0,1,2])
  assert.equal(saved.size,16)
  assert.equal(a({action:'status'}).coverage.bits,'1'.repeat(16))
+})
+
+test('fresh bulk job archives old packs and USGS fills only uncovered cells',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'fb-bulk'))
+ t.after(()=>rm(root,{recursive:true,force:true}))
+ const {writeFile,readdir}=await import('node:fs/promises')
+ const box=[-112,33,-111.96,33.04]
+ await (await import('node:fs/promises')).mkdir(join(root,'.partials'))
+ for(const file of ['-11200_3300.zip','-11100_3310.zip'])await writeFile(join(root,'.partials',file),'old')
+ await writeFile(join(root,'-11200_3300.2x2.jpg'),'old')
+ await writeFile(join(root,'-11100_3310.jpg'),'outside')
+ let total,missing=[]
+ const api=aerial(root,async cell=>{missing.push(cell);return Buffer.from('fallback')},1,async(dir,cells,signal,report)=>{
+  total=cells.length
+  for(const cell of cells.slice(1)){
+   await writeFile(join(dir,key(cell)),'new')
+   report({saved:cell})
+  }
+ })
+ api({action:'save',box,name:'Example',fresh:true})
+ for(let i=0;i<100&&api({action:'status'}).busy;i++)await new Promise(r=>setTimeout(r,10))
+ assert.deepEqual(await readdir(join(root,'.partials')),['-11100_3310.zip'])
+ assert.equal(total,16)
+ assert.deepEqual(missing,[[-11200,3300]])
+ assert.equal(api({action:'status'}).coverage.bits,'1'.repeat(16))
+ const backup=(await readdir(root)).find(f=>f.startsWith('.previous-'))
+ assert.equal(await readFile(join(root,backup,'-11200_3300.2x2.jpg'),'utf8'),'old')
+ assert.equal(await readFile(join(root,'-11100_3310.jpg'),'utf8'),'outside')
+})
+
+test('large selections split into bounded windows, skipping completed cells',()=>{
+ const view={x:-11500,y:3300,width:500,height:200,flags:Buffer.alloc(100000,48)}
+ view.flags[0]=49
+ const found=new Set()
+ for(const cells of regions(view)){
+  assert.ok(cells.length<=128*128)
+  for(const cell of cells)found.add(key(cell))
+ }
+ assert.equal(found.size,99999)
+ assert.ok(!found.has(key([view.x,view.y])))
+})
+
+test('telemetry counts overlapping guard intervals once and freezes on completion',()=>{
+ let now=0
+ const m=bulkMetrics(()=>now)
+ m.record({stage:'pause',lane:1})
+ now=1000;m.record({stage:'pause',lane:2})
+ now=2000;m.record({stage:'resume',lane:1})
+ now=3000;assert.equal(m.snapshot().paused,3)
+ m.record({stage:'resume',lane:2})
+ m.record({stage:'conversion',warp:.1,encode:.05,complete:true,peakMiB:105})
+ m.record({stage:'transfer',bytes:300,seconds:2})
+ now=4000;m.finish();now=9000
+ assert.deepEqual(m.snapshot(),{elapsed:4,paused:3,conversions:1,warp:.1,encode:.05,complete:1,peakMiB:105,photos:1,bytes:300,transfer:2})
 })

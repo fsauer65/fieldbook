@@ -5,13 +5,13 @@ os.environ['TOKENIZERS_PARALLELISM']='false'
 sys.path.insert(0,str(Path('runtime/embedders').resolve()))
 import numpy as np
 from tokenizers import Tokenizer
-import onnxruntime as ort
 import libzim
 MODEL='bge-small-en-v1.5-ea104dace-cls-1'
 DATA=Path(os.environ.get('FIELD_ARCHIVES','runtime/archives'))/'Data'
 if not DATA.is_dir():DATA=Path('runtime')
 ROOT=DATA/'embed'
 def encoder(threads):
+    import onnxruntime as ort
     opts=ort.SessionOptions()
     opts.intra_op_num_threads=threads
     opts.inter_op_num_threads=1

@@ -63,3 +63,9 @@
  main #personal small,main #settings small{font-size:12px}
  main #autoLaunch{min-width:58px;border-radius:20px}
 }
+
+#shelf .medicineCard{padding:16px 20px;margin:12px 0;background:white;border-radius:16px}
+.medicineCard h3{margin:0 0 6px;overflow-wrap:anywhere}
+.medicineCard summary{cursor:pointer;color:var(--blue);font-weight:600}
+.drugLabel .drugTopics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;padding:0}
+.drugLabel .drugTopics button{font-size:14px;padding:6px 10px}

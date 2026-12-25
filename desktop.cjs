@@ -13,6 +13,11 @@ ipcMain.handle('personal',async(event,action,arg)=>{
     event.senderFrame.url!==origin+'/'||documentsBusy)throw Error('Documents unavailable')
  documentsBusy=true
  try{
+  if(action==='guide'){
+   if(arg==='drugs')return await shell.openExternal('https://medicalguidelines.msf.org/sites/default/files/pdf/guideline-339-en.pdf')
+   if(arg==='clinical')return await shell.openExternal('https://medicalguidelines.msf.org/sites/default/files/pdf/guideline-170-en.pdf')
+   throw Error('Unknown reference')
+  }
   if(action==='search')return await docs.search(arg)
   if(action==='folder'){
    if(await shell.openPath(await docs.folder()))throw Error()

@@ -32,7 +32,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   createInterface({input:child.stdout}).on('line',line=>{
    if(worker!==child)return
    if(line==='Current release already installed')current=true
-   if(name==='dailymed'&&/^(Downloading|Importing|Imported|dm_spl_|Medication vectors|Vectors ready)/.test(line))message=line.replace('dm_spl_release_human_','DailyMed ').replace('.zip','').replaceAll('_',' ')
+   if(name==='dailymed'&&/^(Downloading|Importing|Imported|Checked labels|dm_spl_|Medication vectors|Vectors ready)/.test(line))message=line.replace('dm_spl_release_human_','DailyMed ').replace('.zip','').replaceAll('_',' ')
    if(line==='busy')busy=true
    if(line==='space')space=true
    if(line==='checking')message='Checking database integrity and coverage…'

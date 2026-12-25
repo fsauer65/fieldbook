@@ -8,6 +8,8 @@ if __name__=='__main__':
 import sys,os,re,fcntl,shutil,sqlite3,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+if __package__:from .read_ahead import prefetch
+else:from read_ahead import prefetch
 from embedding import np,MODEL,libzim,encoder,lead,read,sqlite_id
 
 def sources(root):
@@ -46,7 +48,9 @@ def generate(p,out,encode,limit=None):
         if f.tell()<size:raise IOError('Incomplete vector file '+str(dest))
         f.truncate(size)
         files.append(f)
+    skipped=state["skipped"]
     def rows():
+        nonlocal skipped
         if not archive:
             for i,title,body in db.execute('select p.rowid,d.title,p.body from passages p join docs d on p.doc=d.id where p.rowid>? and p.rowid<=? order by p.rowid',(start,end)):
                 yield i,i,title+' — '+body
@@ -68,10 +72,21 @@ def generate(p,out,encode,limit=None):
                         continue
                     snippet=lead(e)
                     if snippet:text=e.title+' — '+snippet
-                    else:state['skipped']+=1
+                    else:skipped+=1
                 yield i+1,i,text
-    pending=[]
-    def checkpoint(cursor):
+    def batches():
+        # Read ahead never changes the committed cursor or skipped count.
+        previous=start
+        pending=[]
+        for cursor,i,text in rows():
+            if text:pending.append((i,text))
+            if (not practical or not text) and (len(pending)>=128 or cursor-previous>=10000):
+                yield cursor,skipped,pending
+                previous=cursor
+                pending=[]
+        if previous<end:yield end,skipped,pending
+
+    def checkpoint(cursor,skipped_count,pending):
         if shutil.disk_usage(dest).free<8*1024**3:raise IOError('Stopping at 8 GiB reserve')
         pending.sort(key=lambda r:len(r[1]))
         width=max(8,getattr(encode,"batch_size",8))
@@ -83,7 +98,7 @@ def generate(p,out,encode,limit=None):
             files[1].write(np.packbits(x>=0,axis=1).tobytes())
             files[2].write(np.array(ids,dtype='<u8' if practical else '<u4').tobytes())
         for f in files:f.flush();os.fsync(f.fileno())
-        state.update(cursor=cursor,count=state['count']+len(pending))
+        state.update(cursor=cursor,skipped=skipped_count,count=state['count']+len(pending))
         committed=len(pending)
         pending.clear()
         temp=dest/'next.json'
@@ -92,12 +107,13 @@ def generate(p,out,encode,limit=None):
         if hasattr(encode,'metrics') and state['count']%4096<committed:
             print('MLX MiB',json.dumps(encode.metrics()),flush=True)
         print(p.name,cursor,'/',total,state['count'],'vectors',flush=True)
-    for cursor,i,text in rows():
-        if text:pending.append((i,text))
-        if (not practical or not text) and (len(pending)>=128 or cursor-state['cursor']>=10000):checkpoint(cursor)
-    if state['cursor']<end:checkpoint(end)
-    for f in files:f.close()
-    if not archive:db.close()
+    stream=prefetch(batches()) if archive and not practical else batches()
+    try:
+        for batch in stream:checkpoint(*batch)
+    finally:
+        stream.close()
+        for f in files:f.close()
+        if not archive:db.close()
 
 if __name__=='__main__':
     import argparse

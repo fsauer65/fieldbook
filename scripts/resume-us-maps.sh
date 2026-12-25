@@ -9,4 +9,4 @@ export PYTHONPATH="$(cd "$b/nav" && pwd):$(cd "$b/modules" && pwd)"
 test -x runtime/roads/router || "$b/python/bin/python3" -B scripts/roads.py --engine runtime
 cache="$volume/.FieldbookBuild/us-maps"
 mkdir -p "$cache"
-exec /usr/bin/caffeinate -i /usr/sbin/taskpolicy -b "$b/python/bin/python3" -B scripts/us-maps.py "$cache" "$volume/Archives" "$b"/node-*/bin/node
+exec /usr/bin/caffeinate -i /usr/sbin/taskpolicy -b "$b/python/bin/python3" -B scripts/us-maps.py "$cache" "$volume/Archives" "$b"/node-*/bin/node "${@:2}"

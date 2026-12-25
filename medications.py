@@ -101,7 +101,7 @@ def label_vectors(path,rows):
         if i%2000==0:
             flush(db,freq)
             if i%10000==0:print('Medication vectors',i,flush=True)
-    finish(db,freq,dict(release=json.dumps(rows),skipped=db.execute('select count(*) from gaps').fetchone()[0]))
+    finish(db,freq,dict(sections='2',release=json.dumps(rows),skipped=db.execute('select count(*) from gaps').fetchone()[0]))
     db.close()
 
 def open_db(path):
@@ -203,12 +203,29 @@ def sections(r,rich=False):
     root=parse(zlib.decompress(r['xml']))
     rows=[]
     for s in root.iter('section'):
-        header=text(s.find('title')) or attr(s,'code','displayName') or 'Label text'
+        title_node=s.find('title')
+        heading=text(title_node)
+        code=attr(s,'code','displayName')
         node=s.find('text')
+        # Some labelers put the entire Drug Facts narrative in the title.
+        if heading and (not text(node) or len(heading)>110 or title_node.find('.//br') is not None):
+            if not text(node) and (heading.casefold() in ('drug facts','principal display panel') or (code and heading.casefold()==code.casefold().removesuffix(' section'))):
+                if node is None or node.find('.//renderMultiMedia') is None:continue
+            else:
+                if node is not None and text(node):
+                    import xml.etree.ElementTree as ET
+                    combined=ET.Element('paragraph')
+                    combined.extend([title_node,node])
+                    node=combined
+                else:node=title_node
+                heading=''
         if node is None:continue
+        header=heading or re.sub(r'(?i) section$','',code).removeprefix('OTC - ').capitalize() or 'Label text'
         body='\n'.join(' '.join(line.split()) for line in narrative(node).splitlines() if line.strip())
-        if body:rows.append((header,body,block(node) if rich else None))
-    return rows or [('Product information',r['title'],None)]
+        if body and body.replace('[See figure in published label]','').strip():
+            rows.append((header,body,block(node) if rich else None))
+    rows.sort(key=lambda row:bool(re.search('display panel|packag',row[0],re.I)))
+    return rows or [('No readable label text','Only packaging or images are available. Check the original product.',None)]
 def document(db,doc):
     r=original(db,doc)
     sections_list=sections(r,True)
@@ -222,7 +239,8 @@ def pick(rows,q):
         name=h.lower()
         val=15 if target and target.lower() in name else 0
         if target and re.search(SECTIONS[target],name):val+=8
-        if not target and re.search(r'\b(indications|purpose|uses)\b',name):val+=8
+        if re.search(r'\b(indications|uses)\b',name):val+=3
+        if re.search(r'\b(display panel|packaging)\b',name):val-=40
         return val+sum(t in name for t in keys)+.1*sum(t in b.lower() for t in keys)
     return max(range(len(rows)),key=lambda n:score(rows[n]))
 def lookup(root,request):
@@ -236,19 +254,26 @@ def lookup(root,request):
     hits=[]
     if med:
         found=rank(med,q,True)
+        # Within each match tier, prefer labels with clinical content to package panels.
+        found.sort(key=lambda r:(not r['exact'],not r['indication']))
         for r in found:
             if browse:
-                hits.append(dict(title=summary(r),id=key(r)))
+                hits.append(dict(title=summary(r),id=key(r),ingredient=r['generic'] or r['brand'] or r['title'],brand=r['brand'],form=r['form']))
                 if len(hits)>=30:break
                 continue
             # Do not treat indication-only matches as recommendations.
             if not named_product(q,r):continue
+            # A single ingredient must never select a combination label.
+            if re.search(r' / |;|, | and ',r['generic'],re.I) and not named_product(q,dict(brand='',generic=r['generic'])):continue
             if not any(len(t)>=4 and t not in ('oral','sodium','pain','solution','cream','blood','extended','release','water','acid','cold','daily','relief','spray','extra','strength','children','adult','tablets','cough','fever','health','liquid') for t in r['matched']):continue
             data=sections(original(med,key(r)))
             n=pick(data,q)
             h,b,_=data[n]
-            hits.append(dict(title=summary(r),doc=key(r),body=h+' — '+b[:770],para=n,section=h,similarity=r['similarity'],official=True,priority=bool(r['exact'] or intent(q))))
-            if len(hits)>=3:break
+            if h=='No readable label text' or b.startswith('[Table omitted') or re.search('display panel|packaging',h,re.I):continue
+            if intent(q) and not re.search(SECTIONS[intent(q)],h,re.I) and intent(q).lower() not in h.lower():continue
+            if not intent(q) and not re.search(r'\b(uses|indications|purpose)\b',h,re.I):continue
+            hits.append(dict(title=summary(r),doc=key(r),body=h+' — '+b[:770],para=n,section=h,similarity=r['similarity'],official=True,priority=bool(intent(q) and intent(q)!='Indications and usage')))
+            if len(hits)>=1:break
     wiki=root/'WikiMed.sqlite'
     if wiki.exists():
         db=open_db(wiki)
@@ -256,8 +281,8 @@ def lookup(root,request):
         if (root/name).exists():
             for r in rank(db,q,False)[:8 if browse else 3]:
                 d=[name,r['path']]
-                if browse:hits.append(dict(title='WikiMed · '+r['title'],id=d))
-                elif r['matched'] or r['similarity']>.35:hits.append(dict(title=r['title'],doc=d,para=-1,body=r['lead'],similarity=r['similarity']))
+                if browse:hits.append(dict(title='WikiMed · '+r['title'],id=d,topic=r['title'],lead=r['lead'][:480]))
+                elif r['matched'] or r['similarity']>.35:hits.append(dict(title=r['title'],overview=r['exact'] and any(h.get('official') for h in hits),doc=d,para=-1,body=r['lead'],similarity=r['similarity']))
     return hits
 
 def update_wiki(root):

@@ -1,9 +1,37 @@
 import sys,unittest,json,tempfile,os
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
+import signal,routing_guard as rg
+from unittest.mock import Mock,patch,call
+from map_stage import building,local_scratch,RESERVE,GIB
+from map_workers import adjust,capacity
 from regions import CODES,selection
 
 class MapSettings(unittest.TestCase):
+    def test_scratch_reserve(self):
+        with patch('map_stage.sys.platform','darwin'),patch.dict(os.environ,FIELD_MAP_SCRATCH='1'),patch('map_stage.Path.stat',side_effect=[Mock(st_dev=1),Mock(st_dev=2)]),patch('map_stage.shutil.disk_usage',return_value=Mock(free=RESERVE+GIB)):
+            self.assertIsNone(local_scratch(Path('test.sqlite'),[]))
+
+    def test_incomplete_database_not_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file=Path(tmp)/'test.sqlite'
+            with building(file) as db:db.execute('create table previous(id)')
+            original=file.read_bytes()
+            with self.assertRaisesRegex(RuntimeError,'failure'):
+                with building(file) as db:
+                    db.execute('create table partial(id)')
+                    raise RuntimeError('failure')
+            self.assertEqual(original,file.read_bytes())
+            self.assertEqual(list(file.parent.iterdir()),[file])
+
+    def test_worker_limits(self):
+        self.assertEqual(capacity(8),6)
+        self.assertEqual(adjust(3,6,1,55,3),4)
+        self.assertEqual(adjust(4,6,1,85,3),4)
+        self.assertEqual(adjust(4,6,1,95,3),3)
+        self.assertEqual(adjust(4,6,1,45,6),3)
+        self.assertEqual(adjust(6,6,2,55,3),1)
+
     def test_us_and_regional(self):
         before=os.getcwd()
         with tempfile.TemporaryDirectory() as temp:
@@ -18,4 +46,94 @@ class MapSettings(unittest.TestCase):
                 with self.assertRaises(ValueError):read(['US','OR'])
                 with self.assertRaises(ValueError):read(['FL','fl'])
             finally:os.chdir(before)
+
+class Scheduling(unittest.TestCase):
+    def setUp(self):
+        import runpy
+        self.maps=runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/us-maps.py'))
+
+    def test_assist_avoids_active_and_complete_states(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'CA').mkdir()
+            (root/'CA/ready').touch()
+            (root/'state-CT').mkdir()
+            self.assertEqual(self.maps['pending'](['CA','CT','TX','VT','VT'],root,root),['VT','TX'])
+
+    def test_route_and_state_jobs_overlap(self):
+        from threading import Barrier
+        gate=Barrier(3,timeout=4)
+        pipeline=self.maps['pipeline']
+        def enter(*args):gate.wait()
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,shard=enter,build_graph=enter,run=Mock()):
+            pipeline(['VT','WY'],Path(tmp),Path(tmp),'node',2,graph=True)
+            pipeline.__globals__['run'].assert_called_once()
+
+    def test_failure_does_not_cancel_independent_work(self):
+        pipeline=self.maps['pipeline']
+        done=[]
+        def state(code,*args):
+            if code=='VT':raise ValueError('fixture failure')
+            done.append(code)
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,shard=state):
+            with self.assertRaisesRegex(RuntimeError,'VT'):
+                pipeline(['VT','WY'],Path(tmp),Path(tmp),'node',1)
+        self.assertEqual(done,['WY'])
+
+class RoutingGuard(unittest.TestCase):
+    def test_transient_warning(self):
+        proc=Mock(returncode=0)
+        proc.poll.side_effect=[None]*4+[0,0]
+        with patch.object(rg,'pressure',side_effect=[2,1,1,1]),patch.object(rg.time,'monotonic',side_effect=[0,1,2,3,33]),patch.object(rg.os,'getloadavg',return_value=(1,1,1)):
+            self.assertTrue(rg.supervise(proc,'.'))
+        self.assertEqual(proc.send_signal.call_args_list,[call(signal.SIGSTOP),call(signal.SIGCONT)])
+        proc.kill.assert_not_called()
+
+    def test_release(self):
+        for levels in ([4],[2,2]):
+            proc=Mock()
+            proc.poll.return_value=None
+            with patch.object(rg,'pressure',side_effect=levels),patch.object(rg.time,'monotonic',side_effect=[0,0,12]):
+                self.assertFalse(rg.supervise(proc,'.'))
+            proc.kill.assert_called_once()
+
+    def test_long_wait(self):
+        with patch.object(rg,'ready',side_effect=[False]*70+[True]*5+[False]+[True]*6),patch.object(rg.time,'sleep') as sleep:
+            rg.recover('.')
+            self.assertEqual(sleep.call_count,82)
+
+    def test_low_disk(self):
+        with patch.object(rg.shutil,'disk_usage',return_value=Mock(free=1)):
+            with self.assertRaisesRegex(RuntimeError,'50 GiB'):rg.pressure('.')
+
+    def test_restore_after_interruption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stage=Path(tmp)/'roads.building'
+            backup=Path(tmp)/'roads.building.before-.done-build'
+            backup.mkdir()
+            (backup/'config.json').write_text('{}')
+            (backup/'.done-parsenodes').touch()
+            stage.mkdir()
+            (stage/'partial').touch()
+            rg.restore(stage)
+            self.assertTrue((stage/'.done-parsenodes').exists())
+            self.assertFalse((stage/'partial').exists())
+
+    @unittest.skipUnless(sys.platform=='darwin','APFS clone')
+    def test_stage_retry(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            stage=Path(tmp)/'roads.building'
+            stage.mkdir()
+            marker=stage/'.done-build'
+            (stage/'config.json').write_text('{}')
+            (stage/'data').write_text('original')
+            def finish(proc,path):
+                proc.wait()
+                self.assertEqual((path/'data').read_text(),'original!')
+                return recover.called
+            with patch.object(rg,'ready',return_value=True),patch.object(rg,'supervise',side_effect=finish),patch.object(rg,'recover') as recover:
+                rg.run_stage([sys.executable,'-c',"open('data','a').write('!')"],stage,marker)
+            self.assertTrue(marker.exists())
+            recover.assert_called_once()
+
 if __name__=='__main__':unittest.main()

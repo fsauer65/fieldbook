@@ -106,7 +106,9 @@ export async function shortlist(q,lib){
   const resolved=lib.resolveVector(h)
   return resolved&&{...resolved,queries:h.queries}
  }).filter(Boolean),...(med.value||[])]
- const official=semantic.filter(h=>h.official&&h.priority).slice(0,2)
+ const official=semantic.filter(h=>h.official&&h.priority).slice(0,1)
+ const overview=semantic.find(h=>h.overview)
+ if(overview)official.push(overview)
  const mode=(semantic.length?'Hybrid':'Keyword')+(vec.reason?' · vector search unavailable':'')+(text.reason?' · archive text unavailable':'')
  return {pool:diversify(select(candidates(keyword,semantic,terms).filter(h=>lib.safePassage?.(h)!==false),plan,26),16,4).map(h=>lib.context?.(h)??h),mode:mode+(med.reason?' · medication index unavailable':''),official}
 }
@@ -124,7 +126,7 @@ export async function retrieve(q,lib){
  }
  value.hits=diversify(select(value.hits,analyze(q)),8,3)
  if(official.length){
-  const pinned=official.map(h=>({...h,match:'DailyMed · '+h.section}))
+  const pinned=official.map(h=>({...h,match:h.official?'DailyMed · '+h.section:'WikiMed'}))
   value.hits=diversify([...pinned,...value.hits.filter(h=>!h.official)])
  }
  recent={q,lib,time:Date.now(),value}

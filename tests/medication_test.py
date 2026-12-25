@@ -32,6 +32,30 @@ class Medication(unittest.TestCase):
             self.assertIn('2025-01-01',doc['source'])
             self.assertIn('Interaction statement',doc['body'][1])
         self.assertFalse(m.lookup(self.root,dict(q='repair bicycle')))
+    def test_title_narrative(self):
+        raw=b"""<document><section><code code="34067-9" displayName="INDICATIONS &amp; USAGE SECTION"/>
+        <title><content>Uses</content><br/>Example use</title><text><paragraph/></text></section>
+        <section><title>Principal Display Panel</title><text><renderMultiMedia/></text></section>
+        <section><code displayName="WARNINGS SECTION"/><title>Warnings<br/>Important warning</title>
+        <text>Additional details.</text></section></document>"""
+        self.assertIn('Example use',d.uses(d.parse(raw)))
+        rows=m.sections(dict(xml=zlib.compress(raw)),True)
+        self.assertEqual(len(rows),2)
+        self.assertIn('Example use',str(rows[0][2]))
+        self.assertIn('Important warning',rows[1][1])
+        self.assertIn('Additional details',rows[1][1])
+        self.assertEqual(m.pick(rows,'warnings'),1)
+
+    def test_upgrade(self):
+        path=self.root/'DailyMed.sqlite'
+        stage=self.root/'.dailymed-build'
+        stage.mkdir()
+        d.upgrade(path,stage,[])
+        db=m.open_db(path)
+        self.assertEqual(m.info(db)['sections'],'2')
+        self.assertTrue(m.lookup(self.root,dict(q='ExampleBrand',browse=True))[0]['ingredient'])
+        db.close()
+
     def test_product_identity(self):
         for name,question in [('Plan B','How do I plan a route?'),('Example 3','Example 4'),('Alpha-X','alpha')]:
             row=dict(brand=name,generic='ExampleIngredient')

@@ -71,3 +71,17 @@ export function simplifyStroke(samples,limit=40){
  }
  return pts
 }
+
+// Keep route geometry and GPS thresholds in meters. Convert only for presentation.
+export function lengthText(meters,units='imperial',spoken=false){
+ const imperial=units==='imperial'
+ const short=imperial?meters/.3048:meters
+ const long=imperial?meters/1609.344:meters/1000
+ if(long>=(imperial ? .25 : 1)){
+  const value=Number(long.toFixed(long<2?2:1))
+  const unit=imperial?'mile':'kilometer'
+  return value+' '+(spoken?unit+(value===1?'':'s'):imperial?'mi':'km')
+ }
+ const value=spoken?Math.max(5,Math.round(short/5)*5):Math.round(short)
+ return value+' '+(spoken?(imperial?'feet':'meters'):imperial?'ft':'m')
+}
