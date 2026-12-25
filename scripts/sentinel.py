@@ -4,18 +4,36 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 from regions import CODES
 BASE='https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/'
 STATES='https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip'
 SHA='3e81cbb6cf5f60d9b01ef3e730afa14d61ce5f784252a0b33a696135e71447bc'
+scratch=None
+_log_lock=Lock()
+
+def log(*parts):
+    with _log_lock:
+        print(*parts,flush=True)
+
+def pressure_level():
+    if not out.is_dir():raise RuntimeError('Drive disconnected')
+    level=subprocess.check_output(['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],text=True,timeout=5).strip()
+    if shutil.disk_usage(out).free<reserve*2**30:raise RuntimeError(f'Paused to preserve {reserve} GiB. Resume when space is available.')
+    return level
+
 def guard():
+    waiting=None
     while True:
-        if not out.is_dir():raise RuntimeError('Drive disconnected')
-        level=subprocess.check_output(['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],text=True).strip()
-        if shutil.disk_usage(out).free<reserve*2**30:raise RuntimeError(f'Paused to preserve {reserve} GiB. Resume when space is available.')
-        if level=='1' and os.getloadavg()[0]<6:return
-        print('Waiting for normal memory pressure and load',flush=True)
-        time.sleep(45)
+        level=pressure_level()
+        load=os.getloadavg()[0]
+        if level=='1' and load<6:
+            if waiting is not None:log(time.ctime(),'Resumed after',round(time.monotonic()-waiting),'seconds')
+            return
+        if waiting is None:waiting=time.monotonic()
+        reason='memory pressure' if level!='1' else 'system load'
+        log(time.ctime(),'Waiting for',reason,'· VM level',level,'load',round(load,2))
+        time.sleep(5)
 def get(url,path,size=None):
     if path.exists() and (size is None or path.stat().st_size==size):return
     guard()
@@ -66,10 +84,10 @@ def inventory():
     tmp=cache/'manifest.tmp'
     tmp.write_text(json.dumps(manifest))
     tmp.replace(cache/'manifest.json')
-    print(len(plan),'source tiles',sum(t[-1] for t in plan)//10**9,'GB to transfer. Missing at source:',gaps,flush=True)
+    log(len(plan),'source tiles',sum(t[-1] for t in plan)//10**9,'GB to transfer. Missing at source:',gaps)
     return manifest
 def setup():
-    global out,cache,reserve
+    global out,cache,reserve,scratch
     ap=ArgumentParser()
     ap.add_argument('cache',type=Path)
     ap.add_argument('archives',type=Path)
@@ -89,6 +107,11 @@ def setup():
         return
     lock=(cache/'lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+    staging=os.environ.get('FIELDBOOK_SENTINEL_SCRATCH')
+    if staging:
+        scratch=Path(staging).expanduser().resolve()/hashlib.sha256(str(cache).encode()).hexdigest()[:16]
+        scratch.mkdir(parents=True,exist_ok=True)
+        log(time.ctime(),'Temporary imagery inputs',scratch)
     tools=cache/'tools'
     os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',GDAL_NUM_THREADS='1')
     if not (tools/'rasterio').exists():
@@ -136,10 +159,21 @@ def convert(file,target,code,x,y):
     finally:db.close()
     work.replace(target)
 
+def input_path(code,size):
+    original=cache/(code+'.tif')
+    if scratch is None or original.exists() or original.with_suffix('.tif.part').exists():
+        return original
+    local=scratch/original.name
+    if local.exists():return local
+    if shutil.disk_usage(scratch).free < 10*2**30+8*size:
+        if local.with_suffix('.tif.part').exists():raise RuntimeError('Low space on imagery scratch disk')
+        return original
+    return local
+
 def download(row):
     code,_,_,key,size=row
-    file=cache/(code+'.tif')
-    print(time.ctime(),'Fetching',code,size,flush=True)
+    file=input_path(code,size)
+    log(time.ctime(),'Fetching',code,size)
     get(BASE+key,file,size)
     return file
 
@@ -158,12 +192,12 @@ def assist_legacy(plan):
         target=cache/tmp.name
         part=target.with_suffix('.tif.part')
         if target.exists() or part.exists():return
-        print(time.ctime(),'Prefetching',code,flush=True)
+        log(time.ctime(),'Prefetching',code)
         get(BASE+key,tmp,size)
         if not part.exists() and not (out/(code+'.sqlite')).exists():
             try:
                 os.link(tmp,target)
-                print(time.ctime(),'Staged',code,size,flush=True)
+                log(time.ctime(),'Staged',code,size)
             except FileExistsError:pass
         tmp.unlink()
     with (cache/'lock').open('rb') as owner, ThreadPoolExecutor(max_workers=2) as pool:
@@ -185,45 +219,86 @@ def assist_legacy(plan):
                     jobs[code]=pool.submit(offer,row)
             time.sleep(5)
 
+class Capacity:
+    """Back off immediately, add one tier per 30 seconds of headroom."""
+    def __init__(self):
+        self.tier=1
+        self.since=None
+
+    def limits(self,level,load,now):
+        if level!='1' or load>=6:
+            self.tier,self.since=0,None
+        elif load>=5.5:
+            self.tier,self.since=1,None
+        else:
+            if self.since is None:self.since=now
+            if now-self.since>=30:
+                self.tier=min(3,self.tier+1)
+                self.since=now
+        return ((0,0),(2,1),(4,2),(6,2))[self.tier]
+
+def publish(row,file):
+    code,x,y,_,_=row
+    target=out/(code+'.sqlite')
+    guard()
+    start=time.monotonic()
+    convert(file,target,code,x,y)
+    log(time.ctime(),'Converted',code,'in',round(time.monotonic()-start,1),'seconds')
+    file.unlink()
+    return target.stat().st_size
+
 def pipeline(rows):
-    # At most two transfers plus a single converter. Keep the queue bounded.
     from collections import deque
-    it=iter(rows)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        queue=deque()
-        def submit():
-            row=next(it,None)
-            if row is not None:queue.append((row,pool.submit(download,row)))
-        submit()
-        submit()
-        while queue:
-            row,future=queue.popleft()
-            future.exception()  # Free a transfer slot before starting the next download.
-            submit()
-            yield row,future
+    from concurrent.futures import wait,FIRST_COMPLETED
+    todo=deque(rows)
+    ready=deque()
+    transfers={}
+    conversions={}
+    capacity=Capacity()
+    previous=None
+    failures=[]
+    with ThreadPoolExecutor(max_workers=6) as network, ThreadPoolExecutor(max_workers=2) as images:
+        while todo or ready or transfers or conversions:
+            level=pressure_level()
+            load=os.getloadavg()[0]
+            limits=capacity.limits(level,load,time.monotonic())
+            if limits!=previous:
+                log(time.ctime(),'Satellite limits',*limits,'VM level',level,'load',round(load,2))
+                previous=limits
+            fetch,encode=limits
+            while ready and len(conversions)<encode:
+                row,file=ready.popleft()
+                conversions[images.submit(publish,row,file)]=row
+            # Bound all inflight TIFFs, including completed downloads awaiting conversion.
+            while todo and len(transfers)<fetch and len(ready)+len(transfers)+len(conversions)<8:
+                row=todo.popleft()
+                transfers[network.submit(download,row)]=row
+            active=list(transfers)+list(conversions)
+            if not active:
+                time.sleep(5)
+                continue
+            for future in wait(active,timeout=5,return_when=FIRST_COMPLETED).done:
+                if future in conversions:
+                    row=conversions.pop(future)
+                    yield row[0],future.result()
+                else:
+                    row=transfers.pop(future)
+                    try:ready.append((row,future.result()))
+                    except subprocess.CalledProcessError:
+                        failures.append(row[0])
+                        log('Download failed',row[0])
+                        if len(failures)>=3:raise
+    if failures:raise RuntimeError('Rerun to retry '+str(failures))
 
 def build(manifest):
     plan=manifest['tiles']
     remaining=list(pending(plan))
     done=len(plan)-len(remaining)
-    print('Starting',done,'of',len(plan),flush=True)
-    failures=[]
-    for (code,x,y,key,size),future in pipeline(remaining):
-        target=out/(code+'.sqlite')
-        try:
-            file=future.result()
-        except subprocess.CalledProcessError:
-            failures.append(code)
-            print('Download failed',code,flush=True)
-            if len(failures)>=3:raise
-            continue
-        guard()
-        convert(file,target,code,x,y)
-        file.unlink()
+    log('Starting',done,'of',len(plan))
+    for code,size in pipeline(remaining):
         done+=1
-        print(time.ctime(),'Published',code,target.stat().st_size,done,'of',len(plan),flush=True)
-    if failures:raise RuntimeError('Rerun to retry '+str(failures))
+        log(time.ctime(),'Published',code,size,done,'of',len(plan))
     (out/'coverage.json').write_text(json.dumps({'published':done,'sourceGaps':manifest['sourceGaps']}))
-    print('Complete',done,'source gaps',manifest['sourceGaps'],flush=True)
+    log('Complete',done,'source gaps',manifest['sourceGaps'])
 
 if __name__=='__main__':setup()
