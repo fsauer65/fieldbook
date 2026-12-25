@@ -136,7 +136,7 @@ for i,px,py in [(1,40,90),(2,133,90)]:
                       '<metadata key="name" value="Carry loop and shoulders"/>'
                       '<metadata key="wall_loops" value="6"/>'
                       '<metadata key="sparse_infill_density" value="100%"/>'
-                      '<metadata key="sparse_infill_pattern" value="rectilinear"/></part>')
+                      '<metadata key="sparse_infill_pattern" value="zig-zag"/></part>')
     config.append('</object>')
     plate.append(f'<model_instance><metadata key="object_id" value="{obj}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{obj}"/></model_instance>')
 config.extend(plate+['</plate></config>'])
