@@ -80,13 +80,20 @@ def restore(stage):
         backup.rename(stage)
 
 def worker_limit(first,cores,load,busy,ceiling=4):
-    # One graph writer. Only Valhalla schedules work within a stage.
-    if first=='initialize' or load>=5.5 or busy>=85:return 1
-    available=min(ceiling,max(1,cores-2))
-    if first in ('parserelations','parsenodes','buildareas'):
+    # Load includes recent work that may have finished. Use current CPU
+    # headroom too, leaving two logical CPUs for I/O, UI and other jobs.
+    if busy>=85 or load>=6:return 1
+    available=min(ceiling,4,max(1,cores-2),max(1,int(cores*(.9-busy/100))))
+    if first in ('parserelations','parsenodes','buildareas') and (busy>=45 or load>=4.5):
+        # Each concurrent sort chunk can touch 512 MiB of mapped data.
         available=min(available,2)
-    if load>=4.5 or busy>=70:available=min(available,2)
-    elif load>=3.5 or busy>=55:available=min(available,3)
+    if load>=5.5 or busy>=70:available=min(available,2)
+    elif load>=4.5 or busy>=55:available=min(available,3)
+    if first=='initialize':
+        # ParseWays uses max(1,j-1) Lua workers, plus a reader and writer.
+        # Two threads buy no extra transform worker. Use 3 or 4 only
+        # when there is enough CPU budget for the additional queues.
+        return available if available>=3 and busy<55 else 1
     return max(1,available)
 
 def stage_command(cmd,ceiling):
@@ -109,6 +116,8 @@ def stage_command(cmd,ceiling):
 def run_stage(cmd,stage,marker):
     # Keep the input directory intact. Valhalla mutates intermediate files
     # in place, so a marker alone cannot roll back an interrupted write.
+    started=time.monotonic()
+    retries=0
     ceiling=4
     backup=stage.with_name(stage.name+'.before-'+marker.name)
     if not ready(stage):recover(stage)
@@ -127,7 +136,10 @@ def run_stage(cmd,stage,marker):
             raise
         if complete:
             shutil.rmtree(backup)
+            print(time.ctime(),'Routing checkpoint',marker.name,'elapsed seconds',
+                  round(time.monotonic()-started,1),'threads',jobs,'critical retries',retries,flush=True)
             return
+        retries+=1
         ceiling=max(1,jobs//2)
         shutil.rmtree(stage)
         backup.rename(stage)

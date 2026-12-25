@@ -177,10 +177,21 @@ class RoutingGuard(unittest.TestCase):
             self.assertEqual(sleep.call_count,82)
 
     def test_thread_limits(self):
-        self.assertEqual(rg.worker_limit('initialize',8,1,10),1)
+        self.assertEqual(rg.worker_limit('initialize',8,1,10),4)
+        self.assertEqual(rg.worker_limit('initialize',8,5,35),3)
+        self.assertEqual(rg.worker_limit('initialize',8,1,10,2),1)
+        self.assertEqual(rg.worker_limit('initialize',8,5.6,45),1)
+        self.assertEqual(rg.worker_limit('initialize',8,3,63),1)
+        self.assertEqual(rg.worker_limit('build',8,5.6,35),2)
+        self.assertEqual(rg.worker_limit('build',8,5,33),3)
+        self.assertEqual(rg.worker_limit('build',8,3,80),1)
+        self.assertEqual(rg.worker_limit('build',8,5,40,1),1)
         for first in ('parserelations','parsenodes','buildareas'):
-            self.assertEqual(rg.worker_limit(first,8,1,10),2)
-        for load,busy,expected in [(2,40,4),(4,40,3),(5,40,2),(6,40,1),(1,92,1)]:
+            self.assertEqual(rg.worker_limit(first,8,1,10),4)
+            self.assertEqual(rg.worker_limit(first,8,4.5,10),2)
+            self.assertEqual(rg.worker_limit(first,8,3,50),2)
+            self.assertEqual(rg.worker_limit(first,8,1,10,2),2)
+        for load,busy,expected in [(2,40,4),(4,40,4),(5,40,3),(6,40,1),(1,92,1)]:
             self.assertEqual(rg.worker_limit('build',8,load,busy),expected)
         self.assertEqual(rg.worker_limit('enhance',2,1,10),1)
 
