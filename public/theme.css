@@ -44,3 +44,21 @@
  #sky #skyChart button:hover:enabled{background:#ffffff30;color:inherit}
 }
 @media screen and (prefers-color-scheme:dark){ main>section article p.warning,main>section p.warning{color:#ffd396} }
+
+@media screen {
+ :root:has(#sky:not([hidden]) #skyRed:checked){
+  color-scheme:dark;
+  scrollbar-color:#840000 #100000;
+  background:#080000;
+  & main footer{display:none}
+  & body,& header,& main,& #sky{background:#080000;color:#ed0000;border-color:#600000}
+  & :is(header,#sky) *{color:inherit;border-color:#710000;box-shadow:none;outline-color:#ff0000;accent-color:#e00000}
+  & #sky :is(article,form,#skyChart){background:#130000}
+  & :is(header,#sky) :is(button,input,select){background:#320000;color:#ff0000}
+  & #sky input::placeholder{color:#c50000;opacity:1}
+  & :is(header,#sky) :is(button:hover:enabled,button.on,button.primary,button[aria-pressed=true],.skyHeading label){background:#680000;color:#ff0000;box-shadow:inset 0 0 0 1px currentColor}
+  & #sky :focus-visible{outline:2px solid #ff0000;outline-offset:2px}
+  /* Remove residual green and blue from the canvas and native controls. */
+  & body::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:red;mix-blend-mode:multiply}
+ }
+}

@@ -6,3 +6,4 @@ contextBridge.exposeInMainWorld('personal',{
  folder:()=>ipcRenderer.invoke('personal','folder'),
  preview:name=>ipcRenderer.invoke('personal','preview',name)
 })
+contextBridge.exposeInMainWorld('fieldbookAppearance',value=>ipcRenderer.invoke('appearance',value))

@@ -70,13 +70,32 @@
 .drugLabel .drugTopics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;padding:0}
 .drugLabel .drugTopics button{font-size:14px;padding:6px 10px}
 
-#sky{max-width:1100px}
-#sky .skyLayout{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:18px}
+@media screen {
+ body:has(#sky:not([hidden])){display:flex;flex-direction:column;height:100dvh}
+ main:has(#sky:not([hidden])){display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:none;padding:0 16px 15px}
+ main:has(#sky:not([hidden]))>footer{display:none}
+ #sky:not([hidden]){margin:0;display:flex;flex-direction:column;flex:1;min-height:0;max-width:none}
+ #sky .skyLayout{display:grid;grid-template-columns:clamp(285px,28vw,340px) minmax(0,1fr);grid-template-rows:100%;flex:1;min-height:0;gap:16px}
+ #sky aside{overflow:auto;min-width:0;background:none;border:0;padding:0;max-height:none}
+ #sky input[type=checkbox]{min-width:0;flex:none;width:auto}
+ #sky #skyPlace{min-width:120px}
+ #sky aside input,#sky aside select{max-width:100%}
+ #skyChart:not([hidden]){display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-width:0}
+ #skyViewport{position:relative}
+ #sky #skyCanvas{position:absolute;inset:0;margin:auto;height:100%;border-radius:0}
+ #sky .skyHeading h1{margin:12px 0}
+ #sky .skyLayout:has(#skyChart[hidden]){grid-template-columns:1fr}
+ @media(max-width:740px){
+  #sky .skyLayout{display:flex;flex-direction:column;overflow:auto}
+  #sky aside{flex:none;overflow:visible}
+  #skyChart{flex:none;height:max(450px,75dvh);order:-1}
+ }
+}
 #sky article{margin:0 0 14px;padding:16px}
 #sky form,#sky .skyTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #sky #skyPlace{flex:1;min-width:160px}
 #sky #skyStatus{font-size:13px;margin:10px 0}
-#sky #skyCanvas{display:block;width:100%;border-radius:20px;cursor:crosshair}
+#sky #skyCanvas{display:block;cursor:crosshair}
 #skyChart .skyTools{justify-content:space-evenly;padding:10px}
 #sky #skyTarget,#skyMatches button,#skyList button{width:100%;text-align:left}
 #skyList button,#skyMatches button{margin-top:5px;font-size:13px}
@@ -84,10 +103,11 @@
 #sky #skyAngles{color:#174e84;font-weight:600}
 #skyGuide summary{cursor:pointer;font-weight:600;color:#0067da;padding:6px 0}
 #skyGuide p{margin:6px 0 12px}
-@media(max-width:880px){#sky .skyLayout{grid-template-columns:1fr}}
+
 #skyChart{background:#071326;border-radius:20px;overflow:hidden;color:#ebf4ff}
-#skyChart:has(#skyRed:checked){background:#130505;color:#ff7760}
-#sky #skyCanvas{width:min(100%,max(360px,calc(100dvh - 420px)));margin:auto;border-radius:0}
+#sky .skyHeading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#sky .skyHeading label{display:flex;align-items:center;gap:6px;cursor:pointer;padding:8px 12px;border:1px solid currentColor;border-radius:20px;font-weight:600}
+
 #sky #skyForm{padding:0;margin:0;box-shadow:none}
 #sky #skyReading h2{margin-top:8px}
 
@@ -100,3 +120,5 @@
 
 #sky #skyChart label{display:flex;align-items:center;gap:5px}
 #sky #skyChart input[type=checkbox]{width:auto;margin:0}
+
+#skyClock{display:block;margin-top:12px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}

@@ -1,5 +1,23 @@
 import {atlas} from './atlas.js'
 const $=id=>document.getElementById(id)
+if(window.fieldbookAppearance){
+ const selector=$('appearance'),hint=$('appearanceHint'),help=hint.textContent
+ $('appearanceSettings').hidden=false
+ let saved
+ async function applyTheme(value){
+  selector.disabled=true
+  try{
+   saved=await window.fieldbookAppearance(value)
+   selector.value=saved
+   hint.textContent=saved==='system'?help:'Only Fieldbook on this Mac uses this override.'
+  }catch{
+   if(saved)selector.value=saved
+   hint.textContent='Could not load or save the theme on this Mac.'
+  }finally{selector.disabled=!saved}
+ }
+ selector.onchange=()=>applyTheme(selector.value)
+ applyTheme()
+}
 function add(parent,tag,text,cls=''){
  const el=document.createElement(tag)
  el.textContent=text;el.className=cls;parent.append(el);return el

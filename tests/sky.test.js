@@ -40,3 +40,12 @@ test('horizon pans through north, with east right and elevation increasing upwar
  assert.deepEqual(horizonPoint(355,90,high),[420,30])
  assert.deepEqual(panSky(high,725,-100),north)
 })
+
+test('resized horizon keeps facing centered and elevation aligned to the axes',()=>{
+ for(const [width,height] of [[447,326],[1462,756],[900,540]]){
+  const view={az:359,alt:30}
+  assert.deepEqual(horizonPoint(359,0,view,width,height),[width/2+20,height-70])
+  assert.deepEqual(horizonPoint(359,60,view,width,height),[width/2+20,30])
+  assert.ok(horizonPoint(1,30,view,width,height)[0]>width/2+20)
+ }
+})

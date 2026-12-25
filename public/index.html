@@ -14,23 +14,15 @@
 <section id="library" hidden><div class="eyebrow">OFFLINE COLLECTION</div><h1>Field library</h1><button id="categories" hidden>← All categories</button><h2 id="topic" hidden></h2><input type="search" id="filter" placeholder="Search the library" aria-label="Search the library"><p id="inventory"></p><div id="shelf"></div><div id="onlineResults"></div><p id="sourceNote" hidden>Historical and scanned references may contain outdated information or OCR errors. Check the original page.</p><article id="reader" hidden></article></section>
 <section id="atlas" hidden></section>
 <section id="sky" hidden>
-<h1>Celestial navigation</h1>
+<div class="skyHeading"><h1>Celestial navigation</h1><label><input type="checkbox" id="skyRed"> Red light</label></div>
 <div class="skyLayout">
-<div>
+<aside>
 <article>
 <form id="skyForm"><input type="search" id="skyPlace" placeholder="Address, town or coordinates" aria-label="Sky location"><button class="primary">Find</button><button type="button" id="skyGPS">Use GPS</button></form>
-<div id="skyMatches"></div><p id="skyStatus" role="status">Leave location blank for live GPS, or enter a place.</p>
+<div id="skyMatches"></div><time id="skyClock" aria-live="off"></time><p id="skyStatus" role="status">Leave location blank for live GPS, or enter a place.</p>
 <div class="skyTools"><input type="datetime-local" id="skyTime" aria-label="Observation time"><select id="skyZone" aria-label="Time zone"><option value="local">Mac time</option><option value="utc">UTC</option></select>
 <button id="skyEarlier" aria-label="One hour earlier">−1h</button><button id="skyNow">Now</button><button id="skyLater" aria-label="One hour later">+1h</button></div>
 </article>
-<div id="skyChart" hidden>
-<div class="skyTools"><button id="skyHorizon" aria-pressed="true">Horizon</button><button id="skyOverhead" aria-pressed="false">Overhead</button><button id="skyCenter">Center object</button></div>
-<canvas tabindex="0" id="skyCanvas" width="1400" height="1400" aria-label="Sky chart. Use the arrow keys to pan in horizon view."></canvas>
-<div id="skyFacing"></div>
-<div class="skyTools"><label><input type="checkbox" checked id="skyLines"> Constellations</label><label><input type="checkbox" checked id="skyNames"> Names</label><label><input type="checkbox" id="skyRed"> Red light</label></div>
-</div>
-</div>
-<div>
 <article id="skyReading" hidden>
 <div class="eyebrow" id="skyLight"></div>
 <h2>Find an object</h2>
@@ -46,7 +38,14 @@
 <details><summary>Use a daytime shadow</summary><p>Never look directly at the Sun. Stand a straight stick upright on level ground. Its shadow points about 180° opposite the displayed Sun bearing. Avoid short shadows near noon and check against another landmark.</p></details>
 <details><summary>Check your assumptions</summary><p>Verify the clock, date and location. Mac time stays in this computer’s time zone even for distant places. Use UTC if unsure. Bearings near the zenith are unstable. Terrain, weather, daylight and atmospheric refraction can hide objects. Use this for orientation, not a precise position fix.</p></details>
 </article>
-</div></div></section>
+</aside>
+<div id="skyChart" hidden>
+<div class="skyTools"><button id="skyHorizon" aria-pressed="true">Horizon</button><button id="skyOverhead" aria-pressed="false">Overhead</button><button id="skyCenter">Center object</button></div>
+<div id="skyViewport"><canvas tabindex="0" id="skyCanvas" width="1400" height="1400" aria-label="Sky chart. Use the arrow keys to pan in horizon view."></canvas></div>
+<div id="skyFacing"></div>
+<div class="skyTools"><label><input type="checkbox" checked id="skyLines"> Constellations</label><label><input type="checkbox" checked id="skyNames"> Names</label></div>
+</div>
+</div></section>
 <section id="personal" hidden>
 <div class="eyebrow">ON THIS DRIVE</div>
 <h1>Personal documents</h1>
@@ -63,6 +62,14 @@
 
 <section id="settings" hidden>
 <div class="eyebrow">FIELDBOOK</div><h1>Settings</h1>
+<div id="appearanceSettings" hidden>
+<h2>Appearance</h2>
+<article><div class="setting">
+<div><strong><label for="appearance">Theme</label></strong>
+<p id="appearanceHint" role="status">Auto follows this Mac. For sunset switching, choose Auto in System Settings → Appearance.</p></div>
+<select id="appearance" disabled aria-describedby="appearanceHint"><option value="system">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
+</div></article>
+</div>
 <h2>Navigation</h2>
 <article><div class="setting">
 <div><strong><label for="units">Units of measurement</label></strong>

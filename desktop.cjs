@@ -45,7 +45,27 @@ function fail(e){
  if(!test)dialog.showErrorBox('Fieldbook could not start',String(e))
  app.exit(1)
 }
-nativeTheme.themeSource='system'
+const themeFile=path.join(app.getPath('userData'),'appearance.txt')
+const themes=['system','light','dark']
+let theme='system'
+try{
+ const saved=fs.readFileSync(themeFile,'utf8').trim()
+ if(themes.includes(saved))theme=saved
+}catch{}
+nativeTheme.themeSource=theme
+ipcMain.handle('appearance',(event,value)=>{
+ if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+    event.senderFrame.url!==origin+'/')throw Error('Appearance unavailable')
+ if(value!==undefined){
+  if(!themes.includes(value))throw Error('Invalid appearance')
+  fs.mkdirSync(path.dirname(themeFile),{recursive:true})
+  const temp=themeFile+'.'+process.pid
+  fs.writeFileSync(temp,value,{mode:0o600})
+  fs.renameSync(temp,themeFile)
+  nativeTheme.themeSource=value
+ }
+ return nativeTheme.themeSource
+})
 const windowColor=()=>nativeTheme.shouldUseDarkColors?'#141619':'#f2f4f7'
 nativeTheme.on('updated',()=>{
  for(const win of BrowserWindow.getAllWindows())win.setBackgroundColor(windowColor())

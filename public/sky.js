@@ -36,14 +36,26 @@ const wrap=a=>((a%360)+360)%360
 export function panSky(view,dx,dy){
  return {az:wrap(view.az+dx),alt:Math.max(30,Math.min(60,view.alt+dy))}
 }
-export function horizonPoint(az,alt,view){
- return [420+(wrap(az-view.az+180)-180)*6,240+(view.alt-alt)*7]
+function azimuthScale(width,height){
+ return Math.max((width-80)/360,Math.min((width-80)/65,(height-100)/70))
+}
+export function horizonPoint(az,alt,view,width=800,height=520){
+ const scale=azimuthScale(width,height)
+ return [width/2+20+(wrap(az-view.az+180)-180)*scale, height/2-20+(view.alt-alt)*(height-100)/60]
 }
 function render(chart,target,view){
- const canvas=$('Canvas'),width=view?800:700,height=view?520:700
- if(canvas.width!==2*width){canvas.width=2*width;canvas.height=2*height}
+ const canvas=$('Canvas'),box=$('Viewport')
+ const side=Math.min(box.clientWidth,box.clientHeight)
+ if(!side)return
+ const width=view?box.clientWidth:700,height=view?box.clientHeight:700
+ const ratio=Math.min(2,window.devicePixelRatio)*(view?1:side/700)
  canvas.classList.toggle('horizon',!!view)
- const at=view?(az,alt)=>horizonPoint(az,alt,view):project
+ canvas.style.width=view?'100%':side+'px'
+ canvas.style.height=view?'100%':side+'px'
+ const w=Math.round(width*ratio),h=Math.round(height*ratio)
+ if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+ const at=view?(az,alt)=>horizonPoint(az,alt,view,width,height):project
+ const right=width-20,bottom=height-70,center=width/2+20
  function locate(p){[p.x,p.y]=at(p.az,p.alt)}
  for(const p of chart.objects)locate(p)
  for(const line of chart.lines)for(const p of line)locate(p)
@@ -52,7 +64,7 @@ function render(chart,target,view){
 
  const ctx=$('Canvas').getContext('2d'),red=$('Red').checked
  const ink=red?'#ff7760':'#e0efff',gold=red?'#ff4f44':'#ffca71'
- ctx.setTransform(2,0,0,2,0,0)
+ ctx.setTransform(ratio,0,0,ratio,0,0)
  ctx.fillStyle=red?'#130505':'#071326';ctx.fillRect(0,0,width,height);ctx.save()
  function circle(x,y,r,color,outline=false){
   ctx.beginPath();ctx.arc(x,y,r,0,2*Math.PI)
@@ -63,24 +75,25 @@ function render(chart,target,view){
  if(view){
   ctx.font='600 16px system-ui';ctx.textBaseline='middle';ctx.textAlign='center'
   ctx.strokeStyle=grid
-  for(let az=0;az<360;az+=15){
+  const interval=azimuthScale(width,height)<3?45:15
+  for(let az=0;az<360;az+=interval){
    const [x]=at(az,0)
-   if(x<60||x>780)continue
-   ctx.beginPath();ctx.moveTo(x,30);ctx.lineTo(x,456);ctx.stroke()
-   ctx.fillStyle=ink;ctx.fillText(az+'°',x,473)
+   if(x<60||x>right)continue
+   ctx.beginPath();ctx.moveTo(x,30);ctx.lineTo(x,bottom+6);ctx.stroke()
+   ctx.fillStyle=ink;ctx.fillText(az+'°',x,bottom+23)
    if(az%45===0){
-    ctx.fillStyle=gold;ctx.fillText(['N','NE','E','SE','S','SW','W','NW'][az/45],x,496)
+    ctx.fillStyle=gold;ctx.fillText(['N','NE','E','SE','S','SW','W','NW'][az/45],x,bottom+46)
    }
   }
   for(let alt=0;alt<=90;alt+=10){
    const [,y]=at(0,alt)
-   if(y<30||y>450)continue
+   if(y<30||y>bottom)continue
    ctx.fillStyle=ink;ctx.fillText(alt+'°',34,y)
-   ctx.beginPath();ctx.moveTo(60,y);ctx.lineTo(780,y);ctx.stroke()
+   ctx.beginPath();ctx.moveTo(60,y);ctx.lineTo(right,y);ctx.stroke()
   }
   ctx.fillStyle=gold;ctx.fillText('Elevation',52,12)
-  ctx.beginPath();ctx.moveTo(414,455);ctx.lineTo(426,455);ctx.lineTo(420,464);ctx.fill()
-  ctx.beginPath();ctx.rect(60,30,720,420);ctx.clip()
+  ctx.beginPath();ctx.moveTo(center-6,bottom+5);ctx.lineTo(center+6,bottom+5);ctx.lineTo(center,bottom+14);ctx.fill()
+  ctx.beginPath();ctx.rect(60,30,right-60,bottom-30);ctx.clip()
  }else{
   for(const r of [100,200,300])circle(350,350,r,grid,true)
   ctx.font='600 16px system-ui';ctx.textAlign='center';ctx.textBaseline='middle'
@@ -97,13 +110,13 @@ function render(chart,target,view){
   ctx.strokeStyle=red?'#903127':'#476a94';ctx.beginPath()
   for(const line of chart.lines)for(let i=1;i<line.length;i++){
    const p=line[i-1],q=line[i]
-   if(p.alt>=0&&q.alt>=0&&(!view||Math.abs(p.x-q.x)<1080)){ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)}
+   if(p.alt>=0&&q.alt>=0&&(!view||Math.abs(wrap(p.az-view.az+180)-wrap(q.az-view.az+180))<180)){ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y)}
   }
   ctx.stroke()
  }
  const labels=[]
  for(const p of chart.objects){
-  if(p.alt<0||(view&&(p.x<60||p.x>780||p.y<30||p.y>450)))continue
+  if(p.alt<0||(view&&(p.x<60||p.x>right||p.y<30||p.y>bottom)))continue
   const r=p.planet?(['Sun','Moon'].includes(p.name)?6:4):Math.max(.65,3.3-p.mag*.47)
   ctx.globalAlpha=p.mag>4.5 ? .58 : 1
   circle(p.x,p.y,r,p.planet?gold:ink)
@@ -117,7 +130,7 @@ function render(chart,target,view){
  const occupied=[]
  ctx.font='600 14px system-ui';ctx.lineWidth=4;ctx.textAlign='left'
  for(const p of labels.sort((a,b)=>Number(b===target)-Number(a===target))){
-  const w=ctx.measureText(p.name).width,x=p.x>width-190?p.x-w-12:p.x+12,y=view?Math.min(440,Math.max(40,p.y)):p.y
+  const w=ctx.measureText(p.name).width,x=p.x>width-190?p.x-w-12:p.x+12,y=view?Math.min(bottom-10,Math.max(40,p.y)):p.y
   if(occupied.some(([l,t,r])=>Math.abs(t-y)<18&&x<r+4&&x+w+4>l))continue
   occupied.push([x,y,x+w])
   ctx.strokeStyle=red?'#130505':'#071326';ctx.strokeText(p.name,x,y)
@@ -151,10 +164,10 @@ export async function setupSky(api,receiver){
   render(chart,p,horizon?view:null)
  }
  function refresh(force=false){
-  if(document.getElementById('sky').hidden)return
+  if(document.hidden||document.getElementById('sky').hidden)return
   const text=place.value.trim(),point=text?manual:livePoint(receiver())
   const date=instant||new Date()
-  const key=[!!instant,point?.map(v=>v.toFixed(4)),Math.floor(+date/60000),zone.value,problem,text].join('|')
+  const key=[!!instant,point?.map(v=>v.toFixed(4)),Math.floor(+date/1000),zone.value,problem,text].join('|')
   if(!force&&lastKey===key)return
   lastKey=key
   if(document.activeElement!==time||force){
@@ -162,24 +175,39 @@ export async function setupSky(api,receiver){
    time.value=new Date(+date-offset*60000).toISOString().slice(0,16)
   }
   $('Now').classList.toggle('on',!instant)
-  $('Status').textContent=point?((text?'Selected':'Live GPS')+' · '+point.map(v=>v.toFixed(4)).join(', ')+' · '+(instant?'Preview':'Now')+' · '+date.toISOString().slice(0,16).replace('T',' ')+' UTC'):
+  const clock=$('Clock')
+  clock.dateTime=date.toISOString()
+  const stamp=zone.value==='utc'?clock.dateTime.slice(11,19)+' UTC':date.toTimeString().slice(0,8)+' local'
+  clock.textContent=instant?'Fixed preview · '+stamp+' · Select Now for live time':'Live · '+stamp
+  const status=point?((text?'Selected':'Live GPS')+' · '+point.map(v=>v.toFixed(4)).join(', ')):
    problem||(text?'Choose a match or press Find.':'Waiting for live GPS. Enter a town, address or latitude, longitude to explore manually.')
+  if($('Status').textContent!==status)$('Status').textContent=status
   $('Chart').hidden=$('Reading').hidden=!point
   if(!point){chart=null;return}
   chart=skyAt(catalog,point,date)
   const sun=chart.objects[0]
   $('Light').textContent=sun.alt>=0?'Daylight · stars shown for reference':sun.alt>-18?'Twilight · some stars may be hidden':'Night sky'
-  $('List').replaceChildren()
-  for(const p of chart.objects.filter(o=>o.name&&o.alt>=0).slice(0,10)){
-   const b=document.createElement('button')
-   b.textContent=p.name
-   const span=document.createElement('span')
-   span.textContent=bearing(p.az)+' · '+Math.round(p.alt)+'° up'
-   b.append(span);b.onclick=()=>select(p);$('List').append(b)
-  }
+  const list=$('List'),visible=chart.objects.filter(o=>o.name&&o.alt>=0).slice(0,10)
+  visible.forEach((p,i)=>{
+   let button=list.children[i]
+   if(!button||button.dataset.id!==String(p.id)){
+    const next=document.createElement('button')
+    next.dataset.id=String(p.id)
+    next.append(p.name,document.createElement('span'))
+    next.onclick=()=>select(chart.objects.find(o=>o.id===p.id))
+    if(button)button.replaceWith(next)
+    else list.append(next)
+    button=next
+   }
+   const label=bearing(p.az)+' · '+Math.round(p.alt)+'° up'
+   if(button.lastChild.textContent!==label)button.lastChild.textContent=label
+  })
+  while(list.children.length>visible.length)list.lastElementChild.remove()
   show()
  }
  const canvas=$('Canvas')
+ new ResizeObserver(()=>{if(chart&&canvas.clientWidth)show()}).observe($('Viewport'))
+ const pixelsPerDegree=()=>azimuthScale(canvas.clientWidth,canvas.clientHeight)
  target.onchange=$('Center').onclick=()=>select(chart.objects.find(o=>String(o.id)===target.value))
  for(const id of ['Lines','Names','Red'])$(id).onchange=show
  for(const mode of ['Horizon','Overhead'])$(mode).onclick=()=>{
@@ -202,7 +230,7 @@ export async function setupSky(api,receiver){
  canvas.onwheel=e=>{
   if(!horizon||e.ctrlKey||!chart)return
   const factor=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1
-  const next=panSky(view,120*factor*e.deltaX/canvas.clientWidth,-60*factor*e.deltaY/canvas.clientHeight)
+  const next=panSky(view,factor*e.deltaX/pixelsPerDegree(),-60*factor*e.deltaY/(canvas.clientHeight-100))
   if(next.az===view.az&&next.alt===view.alt)return
   e.preventDefault();move(next)
  }
@@ -215,16 +243,17 @@ export async function setupSky(api,receiver){
   if(drag?.id!==e.pointerId)return
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y
   if(Math.hypot(dx,dy)>4)drag.moved=true
-  if(horizon&&drag.moved)move(panSky(drag.view,-dx*800/canvas.clientWidth/6,dy*520/canvas.clientHeight/7))
+  if(horizon&&drag.moved)move(panSky(drag.view,-dx/pixelsPerDegree(),dy*60/(canvas.clientHeight-100)))
  }
  canvas.onlostpointercapture=()=>{drag=null}
  canvas.onpointerup=e=>{
   if(!chart||drag?.id!==e.pointerId||drag.moved)return
   const b=canvas.getBoundingClientRect()
-  const x=canvas.width/2*(e.clientX-b.left)/b.width,y=canvas.height/2*(e.clientY-b.top)/b.height
+  const x=(e.clientX-b.left)*(horizon?1:700/b.width),y=(e.clientY-b.top)*(horizon?1:700/b.height)
+  const right=b.width-20,bottom=b.height-70
   let best=16,selected
   for(const p of chart.objects)if(p.name&&p.alt>=0){
-   if(horizon&&(p.x<60||p.x>780||p.y<30||p.y>450))continue
+   if(horizon&&(p.x<60||p.x>right||p.y<30||p.y>bottom))continue
    const d=Math.hypot(p.x-x,p.y-y)
    if(d<best){selected=p;best=d}
   }
@@ -269,6 +298,7 @@ export async function setupSky(api,receiver){
  }
  $('Form').onsubmit=e=>{e.preventDefault();find()}
  $('GPS').onclick=()=>{place.value='';find()}
- setInterval(()=>refresh(),2000)
+ document.addEventListener('visibilitychange',()=>refresh())
+ setInterval(()=>refresh(),1000)
  return ()=>refresh(true)
 }
