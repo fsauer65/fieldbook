@@ -1,0 +1,70 @@
+main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34px)}
+#personal:not([hidden]){
+ max-width:none;margin:0;width:100%;
+ --nbBlue:var(--action,#0067da);--nbMuted:var(--secondary,#596575);--nbLine:var(--line,#e2e6ee);--nbField:var(--field,#eff2f7);
+ display:grid;grid-template-columns:clamp(286px,28vw,355px) minmax(0,1fr);gap:16px;height:max(460px,calc(100dvh - 125px));color:var(--text,#20252c)
+}
+#personal :is(aside,#nbPane,dialog){background:var(--panel,#fff);color:inherit;border:0;border-radius:18px;box-shadow:0 3px 18px #1223450b,0 1px 3px #1223450c}
+#personal aside{display:flex;flex-direction:column;min-height:0;padding:16px 14px 10px;gap:13px}
+#personal #nbPane{padding:20px clamp(18px,3vw,48px);overflow:auto;overflow-wrap:anywhere}
+#personal #nbMain{max-width:870px;margin:auto}
+#personal :is(.nbRow,.nbTabs,.nbTools,form){display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0;margin:0;box-shadow:none;background:none;border:0}
+#personal :is(.nbRow,.nbTabs,#personalSearch){flex-wrap:nowrap}
+#personal .nbRow>:first-child:not(button),#personal .nbRow small,#personal #nbAttached .nbRow button:first-child{flex:1;min-width:0;text-align:left}
+#personal :is(input,textarea){font:inherit;color:inherit;border:none;background:var(--nbField);border-radius:10px;min-width:0;padding:10px 12px;width:100%;box-sizing:border-box}
+#personal button{display:inline-flex;align-items:center;justify-content:center;border:0;color:var(--nbBlue);background:transparent;font:550 14px system-ui;border-radius:9px;padding:8px 10px;margin:0;min-height:32px;box-shadow:none;overflow-wrap:anywhere}
+#personal button:not(.primary):hover:enabled{background:var(--tint,#e2ecfa);color:var(--nbBlue)}
+#personal button.primary{background:var(--selected,#0067da);color:#fff;padding-inline:14px}
+#personal button.primary:hover:enabled{background:#055bbb;color:white}
+#personal button:focus-visible{outline:2px solid var(--nbBlue);outline-offset:2px}
+#personal :is(small,p,h3){color:var(--nbMuted)}
+#personal h1{margin:0}
+#personal h3,.nbKicker{font:650 12px system-ui;letter-spacing:.09em;text-transform:uppercase;margin:24px 0 9px}
+#personal .nbTabs{background:var(--nbField);padding:3px;border-radius:11px;gap:0}
+#personal .nbTabs button{flex:1;font-size:13px;color:var(--nbMuted)}
+#personal .nbTabs button[aria-pressed=true]{background:var(--raised,#fff);box-shadow:0 1px 5px #1e293b20;color:var(--nbBlue)}
+#personal #personalList{flex:1;overflow:auto}
+#personal #personalList button{width:100%;display:block;text-align:left;padding:11px 12px;color:inherit}
+#personal #personalList button.chosen{background:var(--tint,#e5f0ff);color:var(--nbBlue)}
+#personal #personalList :is(strong,small){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#personal #personalList small{margin-top:5px;font-weight:400}
+#personal .nbTools{border-top:1px solid var(--nbLine);padding-top:7px;gap:2px}
+#personal .nbTools button{font-size:13px;padding-inline:7px}
+#personal #nbMain>.nbTools{border:0;margin:0 0 6px}
+#personal #nbMain>.nbRow{border-bottom:1px solid var(--nbLine);padding-bottom:12px}
+#personal #nbTitle,#personal #nbMain h1{font:700 29px/1.2 system-ui;letter-spacing:-1px;margin:22px 0 16px;padding:0;background:none;border-radius:0}
+#personal #nbBody{font:16px/1.65 system-ui;resize:vertical;min-height:180px;height:clamp(180px,38vh,620px);margin-bottom:7px}
+#personal #nbAttached{margin-top:16px}
+#personal .nbBody{white-space:pre-wrap;font:16px/1.65 system-ui}
+#personal .nbBody button{display:inline;min-height:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px}
+#personal .nbBody button.missing{text-decoration-style:dashed}
+#personal .nbFile{border-top:1px solid var(--nbLine);padding:7px 0}
+#personal :is(img,video,audio){display:block;max-width:100%;max-height:58vh;margin:12px 0;border-radius:12px}
+#personal .nbWelcome{max-width:455px;margin:12vh auto 0}
+#personal .nbKicker{color:var(--nbBlue)}
+#personal .nbWelcome p{font-size:16px;line-height:1.6}
+#personal .nbWelcome small{display:block;margin-top:24px}
+#personalStatus:not(:empty){padding:10px;background:var(--nbField);border-radius:10px;margin-bottom:14px}
+#personal dialog{width:min(440px,80vw);padding:20px}
+#personal dialog::backdrop{background:#11233855}
+#personal dialog form,#personal #nbOptions{display:block}
+#personal dialog h2{margin:0}
+#personal #nbOptions{margin-top:15px;max-height:55vh;overflow:auto}
+#personal #nbOptions button{display:block;text-align:left;margin:4px 0}
+#personal[aria-busy=true] button{opacity:.65;pointer-events:none}
+
+
+#personal #nbSecurity{align-self:flex-start;font-size:13px}
+#personal #nbSecurity[hidden],#personal.nbLocked aside{display:none}
+#personal.nbLocked{grid-template-columns:1fr}
+#personal input[type=password]{margin:5px 0;font-size:16px}
+#personal :is(#nbOptions,.nbWelcome) [role=alert]{color:var(--secondary,#844214)}
+#nbOptions ul{padding-left:20px}
+#nbOptions li{margin-bottom:10px}
+
+#personal .nbRange{display:flex;gap:12px;margin:12px 0}
+#personal .nbRange label{flex:1;min-width:0;color:var(--nbMuted)}
+#personal .nbRange input{display:block;margin-top:4px}
+#personal #nbOptions [role=alert]{color:var(--nbMuted)}
+
+#personal[aria-busy=true] button.nbCancel{pointer-events:auto;opacity:1}

@@ -52,6 +52,23 @@ class CleanupTest(unittest.TestCase):
         self.assertEqual(set(self.root.rglob('*')), before - {self.jpg, self.pbf})
         self.assertEqual(cleanup(self.root, True, True), [])
 
+    def test_installed_drive_needs_validated_outputs_and_idle_helpers(self):
+        self.out.rename(self.root/'Archives')
+        self.cache.rename(self.root/'.FieldbookBuild')
+        (self.root/'Fieldbook.app').mkdir()
+        self.put(self.root/'Archives/Maps/region.json','{"nationwide":true}')
+        for code in CODES:self.put(self.root/'Archives/US'/(code+'.sqlite'))
+        cache=self.root/'.FieldbookBuild'
+        source=cache/'us-maps/us.osm.pbf'
+        for name in ['sentinel/prefetch.lock','us-maps/assist-graph.lock','search-release/release.lock']:
+            with self.put(cache/name).open('rb') as handle:
+                fcntl.flock(handle,fcntl.LOCK_EX)
+                with self.assertRaises(BlockingIOError):
+                    cleanup(self.root,True,True,installed=True)
+                self.assertTrue(source.exists())
+        self.assertIn(source,cleanup(self.root,True,installed=True))
+        self.assertTrue(source.exists())
+
     def test_regional(self):
         self.assertEqual(cleanup(self.root, False, True), [self.jpg])
         self.assertTrue(self.pbf.exists())

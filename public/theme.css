@@ -62,3 +62,44 @@
   & body::after{content:"";position:fixed;inset:0;z-index:2147483647;pointer-events:none;background:red;mix-blend-mode:multiply}
  }
 }
+
+/* The same offline reader serves both encyclopedias. */
+#library:has(>#reader.wiki:not([hidden]))>:not(#reader){display:none}
+#library #reader.wiki{margin:0;padding:0 24px 24px;overflow:visible;overflow-wrap:anywhere;line-height:1.6;--rule:#8893a34d}
+#reader.wiki .wikiBar{
+ display:flex;position:sticky;top:0;z-index:3;gap:4px;align-items:center;flex-wrap:wrap;
+ background:var(--panel,#fff);padding:10px 14px;border-bottom:1px solid var(--rule);
+ border-radius:15px 15px 0 0;container-type:inline-size
+}
+#reader.wiki .wikiBar :is(button,label){
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ color:var(--action,#0067da);background:transparent;border:0;border-radius:9px;
+ height:34px;min-width:34px;padding:0 8px;margin:0;font:600 14px system-ui;cursor:pointer
+}
+#reader.wiki .wikiBar svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#reader.wiki .wikiBar button:disabled{opacity:.32;cursor:default}
+#reader.wiki .wikiBar div{flex:1;min-width:0;padding:0 10px;border-left:1px solid var(--rule);margin-left:5px}
+#reader.wiki .wikiBar div>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reader.wiki .wikiBar strong{font:600 15px/1.35 system-ui;color:var(--text,#1d232b)}
+#reader.wiki .wikiBar div small{font:12px/1.45 system-ui;color:var(--secondary,#576477)}
+#reader.wiki .wikiBar label{position:relative;color:var(--text,#202530);background:var(--field,#eff2f6);padding:0 11px}
+#reader.wiki .wikiBar label svg:last-of-type{width:13px}
+#reader.wiki .wikiBar select{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-width:0;margin:0;cursor:pointer}
+#reader.wiki .wikiBar :is(button:enabled,label):hover{background:var(--tint,#e6f0fc)}
+#reader.wiki .wikiBar label:has(:focus-visible){outline:2px solid var(--action,#0067da);outline-offset:2px}
+#reader.wiki .wikiBar>small{flex-basis:100%;color:var(--secondary,#576477)}
+#reader.wiki .wikiBar>small:empty{display:none}
+@container (max-width:520px){
+ #reader.wiki .wikiBar :is(span,label svg:last-of-type){display:none}
+ #reader.wiki .wikiBar label{padding:0 8px}
+}
+#reader.wiki h1{font:700 32px/1.16 system-ui;letter-spacing:-.8px;margin:8px 0 20px}
+#reader.wiki blockquote{border-left:3px solid var(--action,#0067da);padding:8px 16px;margin:14px 0}
+#reader.wiki blockquote strong{display:block}
+#library #reader.wiki{padding-inline:0}
+#reader iframe.wikiText{width:100%;border:0}
+#reader iframe.wikiText:not([hidden]){display:block}
+@media print{#reader.wiki .wikiBar{display:none}}
+
+#shelf .referenceTopics{display:flex;flex-wrap:wrap;gap:8px}
+#library #shelf .referenceTopics button{width:auto;margin:0;border-radius:24px;padding:9px 16px;color:var(--action,#005dbd)}

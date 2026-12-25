@@ -1,3 +1,4 @@
+import {encyclopedia} from './wiki.js'
 import {atlas} from './atlas.js'
 const $=id=>document.getElementById(id)
 if(window.fieldbookAppearance){
@@ -27,6 +28,7 @@ async function api(url,data={}){
  const v=await r.json();if(!r.ok)throw Error(v.error);return v
 }
 function tab(id){
+ if(id!=='library')wiki.stop()
  document.querySelectorAll('section').forEach(e=>e.hidden=e.id!==id)
  document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('on',e.dataset.tab===id))
  window.scrollTo(0,0)
@@ -34,8 +36,24 @@ function tab(id){
 document.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>tab(e.dataset.tab))
 const initial=await api('library'),{model}=initial
 $('model').textContent=model
+const wiki=encyclopedia(api,tab)
 async function read(id,n){
+ if(Array.isArray(id)&&id[0].endsWith('.zim')){
+  clearTimeout(timer);seq++
+  return wiki.start(id,n)
+ }
+ wiki.stop()
  const d=await api('doc',{id})
+ // Indexed HTML articles can also arrive as SQLite IDs from Ask.
+ const source=!d.original&&d.source?.match(/^([^ ]+\.zim) • (.+?) • /)
+ if(source){
+  const archive=initial.archives.find(a=>a.name===source[1])||
+   (source[1].startsWith('wikipedia_en_100')&&initial.archives.find(a=>a.name.startsWith('wikipedia_en_all')&&a.name.endsWith('.zim')))
+  if(archive){
+   clearTimeout(timer);seq++
+   return wiki.start([archive.name,source[2]],n)
+  }
+ }
  tab('library')
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
@@ -103,6 +121,7 @@ const topics=[
 const group=name=>topics.find(t=>t[2].test(name))||topics.at(-1)
 let current=null,seq=0,timer
 function selectTopic(topic){
+ wiki.stop()
  current=topic
  $('filter').value=''
  renderShelf()
@@ -162,6 +181,22 @@ async function renderShelf(){
   return
  }
  try{
+  const reference=current?.[0]==='General reference'
+  if(reference){
+   $('filter').placeholder='Search Wikipedia and reference guides'
+   if(!q){
+    $('inventory').textContent='Search by title or subject, or explore a topic.'
+    const shortcuts=add(shelf,'div','','referenceTopics')
+    for(const subject of ['Astronomy','Geography','History','Nature','Science','Technology']){
+     add(shortcuts,'button',subject).onclick=()=>{
+      $('filter').value=subject
+      renderShelf()
+     }
+    }
+    $('filter').focus({preventScroll:true})
+    return
+   }
+  }
   const medications=current?.[0]==='Medications & pharmacology'
   if(medications){
    $('filter').placeholder='Search by brand, generic name or ingredient'
@@ -196,6 +231,7 @@ async function renderShelf(){
   const docs=data.docs.filter(d=>{
    const topic=group(/^encyclopedia of knots$/i.test(d.title.trim())?'knots':d.collection||d.title)
    if(current&&topic!==current)return false
+   if(d.collection?.startsWith('wikipedia_en_100')&&data.archives.some(a=>a.name.startsWith('wikipedia_en_all')&&a.name.endsWith('.zim')))return false
    if(!d.original)return true
    if(seen.has(d.original))return false
    seen.add(d.original)
@@ -218,8 +254,19 @@ async function renderShelf(){
    const rows=await api('browse',{q,names})
    if(request!==seq)return
    results.replaceChildren()
-   if(rows.length)add(results,'h2','Archive matches')
-   for(const d of rows)titleButton(results,d)
+   if(!docs.length)$('inventory').textContent=''
+   if(reference&&!docs.length)$('inventory').textContent=rows.length?'Wikipedia matches':''
+   else if(rows.length)add(results,'h2','Archive matches')
+   let visible=0
+   function showMore(){
+    for(const d of rows.slice(visible,visible+8))titleButton(results,d)
+    visible+=8
+    if(visible<rows.length){
+     const more=add(results,'button','Show more results')
+     more.onclick=()=>{more.remove();showMore()}
+    }
+   }
+   showMore()
    if(!docs.length&&!rows.length)$('inventory').textContent='No matches. Try fewer words.'
   }else if(q&&!docs.length)$('inventory').textContent='No matching titles.'
  }catch{if(request===seq)results.textContent='Could not search the library. Check the archive drive.'}
@@ -344,43 +391,5 @@ async function showStartup(action='status'){
  }
 }
 
-if(window.personal){
- const nav=document.querySelector('[data-tab="personal"]')
- nav.hidden=false
- const list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
- let busy=false
- async function run(action){
-  if(busy)return
-  busy=true
-  const controls=document.querySelectorAll('#personal button,#personal input')
-  controls.forEach(e=>e.disabled=true)
-  try{await action()}catch{status.textContent='Could not access documents. Check the drive, permissions and available space.'}
-  finally{controls.forEach(e=>e.disabled=false);busy=false}
- }
- async function display(prefix=''){
-  list.replaceChildren()
-  status.textContent=prefix+'Searching this drive…'
-  const {results,total,limited}=await window.personal.search(query.value)
-  status.textContent=prefix+(total?results.length+' of '+total+' files':'No documents yet. Copy files from your Mac to get started.')+
-   (limited?' · '+limited+' checked by name only':'')
-  for(const item of results){
-   const row=add(list,'article','','setting')
-   const details=add(row,'div')
-   details.style.overflowWrap='anywhere'
-   add(details,'strong',item.name)
-   add(details,'p',new Date(item.modified).toLocaleString()+(item.content?' · Text match':''))
-   add(row,'button','Preview').onclick=()=>run(()=>window.personal.preview(item.name))
-  }
- }
- function reset(){query.value='';return display()}
- nav.onclick=()=>{tab('personal');run(reset)}
- $('personalSearch').onsubmit=e=>{e.preventDefault();run(()=>display())}
- $('personalClear').onclick=()=>run(reset)
- $('personalFolder').onclick=()=>run(()=>window.personal.folder())
- $('personalAdd').onclick=()=>run(async()=>{
-  status.textContent='Select files to copy…'
-  const {copied,failed,skipped}=await window.personal.add()
-  query.value=''
-  await display(copied+' copied · '+skipped+' skipped · '+failed+' failed. ')
- })
-}
+import {mountNotebook} from './notebook.js'
+if(window.personal)mountNotebook(tab,window.personal)

@@ -27,6 +27,7 @@ else
  runtime/reader/bin/python3 -IB scripts/vectors.py "$FIELD_ARCHIVES" "${args[@]}"
 fi
 runtime/reader/bin/python3 -IB clustered.py "$FIELD_ARCHIVES"
+if test "$mode" = full; then runtime/reader/bin/python3 -IB scripts/release-search.py "$FIELD_ARCHIVES"; fi
 if [[ "${FIELD_GPU:-auto}" != 0 ]]; then
  if ! test -d .build/metal/mlx; then bash scripts/install-metal.sh; fi
  "$py" -IB scripts/export-ranker.py

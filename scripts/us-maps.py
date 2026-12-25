@@ -146,9 +146,9 @@ def pipeline(codes,cache,root,node,workers,graph=False,assist=False):
         build_graph(cache,root)
         run([node,repo/'scripts/check-us-routing.mjs',root],repo)
         print('Routing validated',flush=True)
-    with ThreadPoolExecutor(max_workers=workers) as pool, ThreadPoolExecutor(max_workers=1) as routes:
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         jobs={}
-        if graph:jobs[routes.submit(routing)]='routing'
+
         for code in pending(codes,root,cache if assist else None):
             jobs[pool.submit(state,code)]=code
         for future in as_completed(jobs):
@@ -158,6 +158,7 @@ def pipeline(codes,cache,root,node,workers,graph=False,assist=False):
                 print(name,'failed',err,flush=True)
                 failures.append(name)
     if failures:raise RuntimeError('Retry unfinished components '+str(failures))
+    if graph:routing()
 
 def main():
     ap=argparse.ArgumentParser()

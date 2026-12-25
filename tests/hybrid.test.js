@@ -48,7 +48,7 @@ test('semantic hits resolve to original passages',{skip:!coverage().some(s=>s.na
  assert.ok(text.includes(fragment))
 })
 
-test('summary index resolves back to the original Wikipedia article',{skip:!coverage().some(s=>s.name.startsWith('wikipedia_en_100')&&s.count)},async()=>{
+test('summary index resolves back to the original Wikipedia article',{skip:!coverage().some(s=>/^wikipedia_en_(100|all)/.test(s.name)&&s.count)},async()=>{
  const result=await retrieve('African Americans',{search:()=>[],resolveVector:h=>h.collection?null:h})
  const h=result.hits.find(h=>Array.isArray(h.doc)&&h.match.includes('emantic')&&h.doc[0].startsWith('wikipedia_'))
  assert.ok(h)

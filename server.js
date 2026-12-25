@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto'
 import {aerial,displayNAIP,previewNAIP,locate,folder as aerialFolder} from "./naip.js"
 import {area,mapsRoot} from './data-paths.js'
 import {inflateSync} from 'node:zlib'
@@ -5,7 +6,7 @@ import {startup} from './startup.js'
 import {zones} from './zones.js'
 import {updates} from './updates.js'
 import {guidance} from './guidance.js'
-import {browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
+import {wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
@@ -33,18 +34,33 @@ try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
-const files={'/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
+const files={'/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
 if(process.env.FIELD_AUTO_NAIP==='1'){
  try{imagery({action:'resume'})}catch{console.error('Unable to resume saved imagery selection.')}
 }
+const pages=new Map()
 const server=http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+server.address().port
- res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-ancestors 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'")
  res.setHeader('Cache-Control','no-store')
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
+  if(req.method==='GET'&&req.url.startsWith('/zim/')){
+   const url=new URL(req.url,'http://'+host)
+   const [, ,archive,...parts]=url.pathname.split('/').map(decodeURIComponent)
+   const resources='http://'+host+'/zim/'
+   res.setHeader('Content-Security-Policy',`sandbox allow-same-origin; default-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'; style-src 'unsafe-inline' ${resources}; img-src data: ${resources}; font-src data: ${resources}; media-src data: ${resources}`)
+   res.setHeader('X-Content-Type-Options','nosniff')
+   const page=pages.get(req.url)
+   if(page){
+    pages.delete(req.url)
+    res.setHeader('Content-Type','text/html; charset=utf-8')
+    return res.end(page)
+   }
+   return await archiveAsset([archive,parts.join('/')],res)
+  }
   const nir=req.url.startsWith('/layers/nir/')
   const layerURL=nir?req.url.replace('/layers/nir/','/layers/'):req.url
   const photoRoot=nir?join(aerialFolder,'NIR'):aerialFolder
@@ -141,6 +157,16 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
   if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units})
+  if(req.url==='/wiki'){
+   const {html,...article}=await wikiArticle(body.id,body.para)
+   // Hand off the original document once, preserving relative archive URLs.
+   const [archive,path]=article.doc
+   const url='/zim/'+[archive,...path.split('/')].map(encodeURIComponent).join('/')+'?page='+randomUUID()
+   if(pages.size>=4)pages.delete(pages.keys().next().value)
+   pages.set(url,html)
+   setTimeout(()=>pages.delete(url),60000).unref()
+   return send({...article,url})
+  }
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
   if(req.url==='/places'){
    const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')

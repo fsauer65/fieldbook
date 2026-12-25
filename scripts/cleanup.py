@@ -8,10 +8,10 @@ from pathlib import Path
 from regions import CODES, selection, states
 
 
-def cleanup(root, nationwide, apply=False):
+def cleanup(root, nationwide, apply=False, installed=False):
     root = root.resolve()
-    cache = root / '.build'
-    archives = root / 'dist/Archives'
+    cache = root / ('.FieldbookBuild' if installed else '.build')
+    archives = root / ('Archives' if installed else 'dist/Archives')
 
     def local(path):
         if path.resolve() != path:
@@ -26,7 +26,13 @@ def cleanup(root, nationwide, apply=False):
     def read(path):
         return json.loads(require(path).read_text())
 
-    if require(root / 'runtime/.mode').read_text().strip() != 'full':
+    if installed:
+        if not nationwide or not local(root/'Fieldbook.app').is_dir():
+            raise ValueError('Expected installed Fieldbook drive')
+        if not read(archives/'Maps/region.json').get('nationwide'):
+            raise ValueError('Missing validated national graph')
+        for code in CODES:require(archives/'US'/(code+'.sqlite'))
+    elif require(root / 'runtime/.mode').read_text().strip() != 'full':
         raise ValueError('Cleanup requires a full build')
     with ExitStack() as stack:
         def lock(path):
@@ -34,8 +40,12 @@ def cleanup(root, nationwide, apply=False):
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
 
         lock(cache / 'sentinel/lock')
+        for name in ('sentinel/prefetch.lock','search-release/release.lock'):
+            if (cache/name).exists():lock(cache/name)
         if nationwide:
             lock(cache / 'us-maps/build.lock')
+            for name in ('assist-graph.lock','assist-states.lock'):
+                if (cache/'us-maps'/name).exists():lock(cache/'us-maps'/name)
         if local(archives / 'Maps.building').exists():
             raise ValueError('Map build is unfinished')
         require(archives / 'US/coverage.json')
@@ -55,6 +65,7 @@ def cleanup(root, nationwide, apply=False):
             state = read(dest / 'state.json')
             if state['cursor'] != state['total'] or state['count'] <= 0:
                 raise ValueError('Incomplete Wikipedia index')
+            if state['count']>=100000:require(dest/'clusters')
             for name, width in [('vectors', 384), ('signs', 48), ('ids', 4)]:
                 if require(dest / name).stat().st_size != width * state['count']:
                     raise ValueError(f'Invalid Wikipedia {name}')

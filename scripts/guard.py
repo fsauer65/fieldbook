@@ -101,7 +101,7 @@ def run_guarded(kind,cmd,fd):
         why=supervise(cmd,fd,{'bench':45,'batch-benchmark':180}.get(kind))
         if not why:raise SystemExit(0)
         print('Worker paused:',why,flush=True)
-        if kind!='vectors' or why not in (WARNING,'macOS memory pressure is not normal','system load is elevated'):
+        if kind not in ('vectors','clusters') or why not in (WARNING,'macOS memory pressure is not normal','system load is elevated'):
             raise SystemExit('Stopped safely. Rerun when idle to resume from the last committed batch.')
         print(f'Waiting for {RECOVERY_SECONDS} seconds of normal readings before resuming.',flush=True)
         recovered()

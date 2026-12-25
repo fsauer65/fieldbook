@@ -60,13 +60,15 @@ class Scheduling(unittest.TestCase):
             (root/'state-CT').mkdir()
             self.assertEqual(self.maps['pending'](['CA','CT','TX','VT','VT'],root,root),['VT','TX'])
 
-    def test_route_and_state_jobs_overlap(self):
-        from threading import Barrier
-        gate=Barrier(3,timeout=4)
+    def test_route_follows_state_jobs(self):
         pipeline=self.maps['pipeline']
-        def enter(*args):gate.wait()
-        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,shard=enter,build_graph=enter,run=Mock()):
+        events=[]
+        with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
+                shard=lambda code,*args:events.append(code),
+                build_graph=lambda *args:events.append('graph'),run=Mock()):
             pipeline(['VT','WY'],Path(tmp),Path(tmp),'node',2,graph=True)
+            self.assertEqual(set(events[:2]),{'VT','WY'})
+            self.assertEqual(events[-1],'graph')
             pipeline.__globals__['run'].assert_called_once()
 
     def test_failure_does_not_cancel_independent_work(self):

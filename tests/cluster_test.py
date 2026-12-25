@@ -19,7 +19,14 @@ class TestIVF(unittest.TestCase):
             q=a[-1].astype('f4')
             state=p/'state.json'
             state.write_text(json.dumps(dict(count=n,uid='x')))
+            # Simulate memory pressure after a complete assignment block.
+            from unittest.mock import patch
+            with patch('builtins.print',side_effect=InterruptedError):
+                with self.assertRaises(InterruptedError):build(p)
+            self.assertEqual(next(p.glob('.assign-*')).stat().st_size,65536*2)
+            self.assertFalse((p/'clusters').exists())
             build(p)
+            self.assertFalse(list(p.glob('.assign-*')))
             self.assertIn(n-1,candidates(p,n,q))
             self.assertEqual(len(candidates(p,n,q)),2048)
             self.assertIsNone(candidates(p,n+1,q))

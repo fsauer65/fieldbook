@@ -11,7 +11,7 @@ case "$mode" in full) kind=full;; --smoke) kind=smoke;; *) exit 2;; esac
 work="$volume/.FieldbookBuild/$kind"
 mkdir -p "$work"
 # Include only the repository inputs. Never copy local runtime symlinks or Git metadata.
-for entry in *.js *.py *.cjs *.json *.md LICENSE Start.command build.sh library public scripts tests; do
+for entry in *.js *.py *.cjs *.json *.md LICENSE Start.command build.sh library public scripts tests sky; do
  if test -e "$entry"; then rsync -a --exclude __pycache__ --exclude '*.pyc' --exclude .DS_Store "$entry" "$work/"; fi
 done
 cd "$work"

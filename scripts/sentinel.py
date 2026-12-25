@@ -3,6 +3,7 @@ import os, sys, subprocess, time, json, hashlib, shutil, fcntl, io, sqlite3, mat
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from argparse import ArgumentParser
+from concurrent.futures import ThreadPoolExecutor
 from regions import CODES
 BASE='https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/'
 STATES='https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip'
@@ -20,7 +21,7 @@ def get(url,path,size=None):
     guard()
     tmp=Path(str(path)+'.part')
     if not size or not tmp.exists() or tmp.stat().st_size!=size:
-        subprocess.run(['curl','-fsSL','--max-time','1500','--speed-limit','4096','--speed-time','90','--retry','4','--limit-rate','6M',*(['-C','-'] if size else []),'-o',str(tmp),url],check=True)
+        subprocess.run(['curl','-fsSL','--max-time','1500','--speed-limit','4096','--speed-time','90','--retry','4','--limit-rate','12M',*(['-C','-'] if size else []),'-o',str(tmp),url],check=True)
     if size and tmp.stat().st_size!=size:raise ValueError('Size mismatch '+url)
     tmp.replace(path)
 def name(x,y):
@@ -72,6 +73,7 @@ def setup():
     ap=ArgumentParser()
     ap.add_argument('cache',type=Path)
     ap.add_argument('archives',type=Path)
+    ap.add_argument('--prefetch',action='store_true',help='Assist an already running sequential builder')
     ap.add_argument('--inventory',action='store_true')
     ap.add_argument('--reserve',type=int,default=80)
     args=ap.parse_args()
@@ -80,6 +82,11 @@ def setup():
     out=args.archives.resolve()/'Sentinel'
     out.mkdir(exist_ok=True)
     cache.mkdir(exist_ok=True,parents=True)
+    if args.prefetch:
+        with (cache/'prefetch.lock').open('a') as assist:
+            fcntl.flock(assist,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            assist_legacy(json.loads((cache/'manifest.json').read_text())['tiles'])
+        return
     lock=(cache/'lock').open('a')
     fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     tools=cache/'tools'
@@ -129,19 +136,82 @@ def convert(file,target,code,x,y):
     finally:db.close()
     work.replace(target)
 
+def download(row):
+    code,_,_,key,size=row
+    file=cache/(code+'.tif')
+    print(time.ctime(),'Fetching',code,size,flush=True)
+    get(BASE+key,file,size)
+    return file
+
+def pending(plan):
+    return (row for row in plan if not (out/(row[0]+'.sqlite')).exists())
+
+def assist_legacy(plan):
+    # Only offer complete inputs. Never open the builder's partial file or
+    # replace an existing input. Stop when the original process releases its lock.
+    import itertools
+    folder=cache/'prefetch'
+    folder.mkdir(exist_ok=True)
+    def offer(row):
+        code,_,_,key,size=row
+        tmp=folder/(code+'.tif')
+        target=cache/tmp.name
+        part=target.with_suffix('.tif.part')
+        if target.exists() or part.exists():return
+        print(time.ctime(),'Prefetching',code,flush=True)
+        get(BASE+key,tmp,size)
+        if not part.exists() and not (out/(code+'.sqlite')).exists():
+            try:
+                os.link(tmp,target)
+                print(time.ctime(),'Staged',code,size,flush=True)
+            except FileExistsError:pass
+        tmp.unlink()
+    with (cache/'lock').open('rb') as owner, ThreadPoolExecutor(max_workers=2) as pool:
+        jobs={}
+        while True:
+            try:fcntl.flock(owner,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:pass
+            else:return
+            for code,future in list(jobs.items()):
+                if future.done():
+                    future.result()
+                    del jobs[code]
+            window=list(itertools.islice(pending(plan),5))
+            if len(window)<2:return
+            for row in window[1:]:
+                code=row[0]
+                if len(jobs)>=2:break
+                if code not in jobs and not any((cache/(code+s)).exists() for s in ('.tif','.tif.part')):
+                    jobs[code]=pool.submit(offer,row)
+            time.sleep(5)
+
+def pipeline(rows):
+    # At most two transfers plus a single converter. Keep the queue bounded.
+    from collections import deque
+    it=iter(rows)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        queue=deque()
+        def submit():
+            row=next(it,None)
+            if row is not None:queue.append((row,pool.submit(download,row)))
+        submit()
+        submit()
+        while queue:
+            row,future=queue.popleft()
+            future.exception()  # Free a transfer slot before starting the next download.
+            submit()
+            yield row,future
+
 def build(manifest):
     plan=manifest['tiles']
-    done=sum((out/(t[0]+'.sqlite')).is_file() for t in plan)
+    remaining=list(pending(plan))
+    done=len(plan)-len(remaining)
     print('Starting',done,'of',len(plan),flush=True)
     failures=[]
-    for code,x,y,key,size in plan:
+    for (code,x,y,key,size),future in pipeline(remaining):
         target=out/(code+'.sqlite')
-        if target.exists():continue
-        guard()
-        file=cache/(code+'.tif')
-        print(time.ctime(),'Fetching',code,size,flush=True)
         try:
-            get(BASE+key,file,size)
+            file=future.result()
         except subprocess.CalledProcessError:
             failures.append(code)
             print('Download failed',code,flush=True)

@@ -17,6 +17,9 @@ def build(folder,files,external):
     tiles.mkdir(exist_ok=True)
     cfg=valhalla.get_config(tile_dir=str(tiles),tile_extract='')
     cfg['mjolnir'].update(max_cache_size=128000000,include_construction=False)
+    if external:
+        cfg['mjolnir'].update(use_lru_mem_cache=True,lru_mem_cache_hard_control=True,
+                              concurrency=1,shortcut_caching=False)
     cfg['service_limits']['auto']['max_distance']=12000000
     cfg['mjolnir']['admin']=str(stage/'admins.sqlite')
     cfg['mjolnir']['timezone']=str(stage/'timezones.sqlite')
@@ -25,9 +28,13 @@ def build(folder,files,external):
     files=[Path(i).resolve() for i in files]
     # Separate parsing, graph construction and hierarchy stages to release
     # memory between them. Never publish unfinished tiles.
-    stages=[('initialize','parsenodes'),('buildareas','build'),('enhance','transit'),
+    stages=[('initialize','parseways'),('parserelations','parseareaways'),
+            ('parsenodes','parsenodes'),('buildareas','constructedges'),
+            ('build','build'),('enhance','transit'),
             ('bss','shortcuts'),('restrictions','cleanup')] if external else [('initialize','cleanup')]
-    for first,last in stages:
+    # Older builds only saved the ends of larger groups of stages.
+    completed=max((i for i,(_,end) in enumerate(stages) if (stage/('.done-'+end)).is_file()),default=-1)
+    for first,last in stages[completed+1:]:
         marker=stage/('.done-'+last)
         if marker.exists():continue
         print('Building road network',first,last,flush=True)

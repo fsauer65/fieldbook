@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button></nav></header>
 <main>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
@@ -47,17 +47,16 @@
 </div>
 </div></section>
 <section id="personal" hidden>
-<div class="eyebrow">ON THIS DRIVE</div>
-<h1>Personal documents</h1>
-<p>Keep copies of deeds, wills, contacts and other records here. Originals stay on your Mac.</p>
-<form id="personalSearch">
-<input type="search" id="personalQuery" placeholder="Search names and document text" aria-label="Search personal documents" maxlength="200">
-<button class="primary">Search</button><button type="button" id="personalClear">Show all</button>
-</form>
-<p><button id="personalAdd" class="primary">Copy files from Mac…</button> <button id="personalFolder">Open folder in Finder</button></p>
-<small>Search runs on this drive without AI. Scans, locked files and unsupported formats match by name only. Fieldbook does not encrypt these files.</small>
-<p id="personalStatus" role="status"></p>
+<aside>
+<div class="nbRow"><h1>Personal</h1><button id="newPage" class="primary">＋ New page</button></div>
+<form id="personalSearch"><input id="personalQuery" type="search" placeholder="Search pages and files" aria-label="Search pages and files" maxlength="200"><button>Search</button></form>
+<div class="nbTabs"><button id="nbPages">Pages</button><button id="nbFiles">Files</button><button id="nbArchive">Archived</button></div>
 <div id="personalList"></div>
+<button id="nbSecurity" hidden></button>
+<div class="nbTools"><button id="personalAdd">Import files</button><button id="webImport">From URL</button><button id="personalFolder">Finder</button></div>
+</aside>
+<div id="nbPane"><div id="personalStatus" role="status"></div><div id="nbMain"></div></div>
+<dialog id="nbDialog"><form method="dialog"><div class="nbRow"><h2 id="nbHeading"></h2><button value="cancel" aria-label="Close">✕</button></div><div id="nbOptions"></div></form></dialog>
 </section>
 
 <section id="settings" hidden>

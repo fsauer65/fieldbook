@@ -134,7 +134,7 @@ if __name__=='__main__':
         if args.only not in source.name:continue
         with (out/('.'+source.name+'.lock')).open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            if use_gpu and source.name.startswith('wikipedia_'):
+            if use_gpu and (source.name.startswith('wikipedia_') or os.getenv('FIELD_METAL')=='1'):
                 from metal import encoder as gpu_encoder
                 encode=gpu_encoder(args.gpu_mib*1024**2,args.gpu_batch)
             else:encode=encoder(2)

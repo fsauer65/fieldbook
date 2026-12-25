@@ -1,7 +1,8 @@
 import {data} from './data-paths.js'
 import {analyze,evidence,select,subqueries} from './relevance.js'
 import {score as neuralScore,order} from './rerank.js'
-import {execFile} from 'node:child_process'
+import {createInterface} from 'node:readline'
+import {execFile,spawn} from 'node:child_process'
 import {existsSync,readdirSync,statSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 const root=process.env.FIELD_ARCHIVES||'runtime/archives'
@@ -23,10 +24,11 @@ export function coverage(){
   }catch{return []}
  })
 }
-function reader(input,script='zim.py'){
+function reader(input,script='zim.py',binary=false){
  return new Promise((resolve,reject)=>{
-  const child=execFile('runtime/reader/bin/python3',['-IB',script,root],{timeout:30000,maxBuffer:24000000},(err,data)=>{
+  const child=execFile('runtime/reader/bin/python3',['-IB',script,root],{timeout:30000,maxBuffer:24000000,encoding:binary?'buffer':'utf8'},(err,data)=>{
    if(err)return reject(Error('Archive unavailable. Check the drive.'))
+   if(binary)return resolve(data)
    try{resolve(JSON.parse(data))}catch{reject(Error('Invalid archive result'))}
   })
   child.stdin.on('error',()=>{})
@@ -38,17 +40,23 @@ export const article=doc=>doc[0]==='DailyMed'?reader({doc},'medications.py'):rea
 export const medicines=(q,browse=true)=>reader({q:q.slice(0,240),browse},'medications.py')
 export function clearResults(){recent=undefined}
 // Reciprocal rank fusion keeps unrelated score scales separate.
-export function candidates(keyword,semantic,terms=[]){
+export function candidates(keyword,semantic,terms=[],titles=[]){
  const rows=new Map()
- for(const [list,method] of [[keyword,'Keyword'],[semantic,'Semantic']]){
+ for(const [list,method] of [[keyword,'Keyword'],[semantic,'Semantic'],[titles,'Library title']]){
   const seen=new Set()
   list.forEach((hit,i)=>{
+   if(process.env.FIELD_LIBRARY_SEARCH!=='0'&&Array.isArray(hit.doc)){
+    const [name,path]=hit.doc
+    if(name.includes('.stackexchange.')&&!/^questions\/\d+(?:\/|$)/.test(path))return
+    if(path.startsWith('Guide/')&&titles.some(t=>t.title===hit.title&&t.doc[0]===name&&t.doc[1]!==path))return
+   }
    const key=JSON.stringify([hit.doc,Array.isArray(hit.doc)&&hit.doc[0].startsWith('wikipedia_')?0:hit.para])
    if(seen.has(key))return
    seen.add(key)
    const entry=rows.get(key)||{...hit,rank:0,match:method}
-   if(rows.has(key)){entry.match='Keyword + semantic';entry.queries=hit.queries;entry.similarity=hit.similarity}
-   entry.rank+=1/(12+i)
+   if(rows.has(key)&&list===titles)entry.match+=' + title'
+   else if(rows.has(key)){entry.match='Keyword + semantic';entry.queries=hit.queries;entry.similarity=hit.similarity}
+   entry.rank+=list===titles?1.8/(9+i):1/(12+i)
    rows.set(key,entry)
   })
  }
@@ -93,11 +101,12 @@ export async function shortlist(q,lib){
  const local=lib.search(terms.join(' '),plan)
  const hasZim=terms.length&&inventory().some(f=>f.name.endsWith('.zim')&&!f.name.startsWith('zimgit-'))
  const useVectors=q.trim()&&coverage().some(c=>c.count>0)
- const [text,vec,med]=await Promise.allSettled([
+ const [text,vec,med,titles]=await Promise.allSettled([
 
   hasZim?reader({q:(plan.needs.length?terms.filter(t=>plan.topic.some(g=>g.includes(t))):terms).join(' '),terms}):[],
   useVectors?reader({q,parts:subqueries(plan)},'semantic.py'):[],
-  terms.length&&(existsSync(join(root,'DailyMed.sqlite'))||existsSync(join(root,'WikiMed.sqlite')))?medicines(q,false):[]
+  terms.length&&(existsSync(join(root,'DailyMed.sqlite'))||existsSync(join(root,'WikiMed.sqlite')))?medicines(q,false):[],
+  hasZim&&process.env.FIELD_LIBRARY_SEARCH!=='0'?reader({q,titlePassages:true}):[]
  ])
  const extra=text.value||[]
  const keyword=[...local,...extra].map(hit=>({hit,score:evidence(hit,plan).score}))
@@ -110,7 +119,7 @@ export async function shortlist(q,lib){
  const overview=semantic.find(h=>h.overview)
  if(overview)official.push(overview)
  const mode=(semantic.length?'Hybrid':'Keyword')+(vec.reason?' · vector search unavailable':'')+(text.reason?' · archive text unavailable':'')
- return {pool:diversify(select(candidates(keyword,semantic,terms).filter(h=>lib.safePassage?.(h)!==false),plan,26),16,4).map(h=>lib.context?.(h)??h),mode:mode+(med.reason?' · medication index unavailable':''),official}
+ return {pool:diversify(select(candidates(keyword,semantic,terms,titles.value||[]).filter(h=>lib.safePassage?.(h)!==false),plan,26),16,4).map(h=>lib.context?.(h)??h),mode:mode+(med.reason?' · medication index unavailable':''),official}
 }
 let recent
 export async function retrieve(q,lib){
@@ -131,4 +140,43 @@ export async function retrieve(q,lib){
  }
  recent={q,lib,time:Date.now(),value}
  return value
+}
+
+export const wikiArticle=(wiki,para)=>reader({wiki,para})
+// Serialize archive reads so a large illustrated page never spawns a process per image.
+let queue=Promise.resolve(),worker,idle
+function stopWorker(){
+ worker?.child.kill()
+ worker=null
+}
+async function asset(key,res){
+ if(res.destroyed)return
+ clearTimeout(idle)
+ if(!worker){
+  const child=spawn('runtime/reader/bin/python3',['-IB','zim.py',root,'--assets'],{stdio:['pipe','pipe','ignore']})
+  child.on('error',()=>{})
+  child.stdin.on('error',()=>{})
+  worker={child,lines:createInterface({input:child.stdout})[Symbol.asyncIterator]()}
+ }
+ const timeout=setTimeout(stopWorker,30000)
+ try{
+  worker.child.stdin.write(JSON.stringify(key)+'\n')
+  const {value,done}=await worker.lines.next()
+  if(done){stopWorker();throw Error('Archive reader stopped')}
+  if(value==='-'){res.writeHead(404);res.end();return}
+  const split=value.indexOf(' ')
+  if(split<1||split>32)throw Error('Invalid archive asset')
+  res.setHeader('Content-Type',value.slice(0,split))
+  res.setHeader('Cache-Control','private, max-age=3600')
+  res.end(Buffer.from(value.slice(split+1),'base64'))
+ }finally{
+  clearTimeout(timeout)
+  idle=setTimeout(stopWorker,15000)
+  idle.unref()
+ }
+}
+export function archiveAsset(key,res){
+ const job=queue.then(()=>asset(key,res))
+ queue=job.catch(()=>{})
+ return job
 }

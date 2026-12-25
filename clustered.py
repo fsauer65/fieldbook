@@ -38,12 +38,28 @@ def build(folder):
         used=np.any(sums,axis=1)
         centers[used]=unit(sums[used])
     del sample,chunk,sums
+    # Reuse complete blocks after a memory-pressure restart. Include the
+    # trained centers in the signature so a different BLAS cannot mix labels.
+    import hashlib
+    key=hashlib.sha256(json.dumps([VERSION,state,k],sort_keys=True).encode()+centers.tobytes()).hexdigest()
+    checkpoint=folder/('.assign-'+key)
     labels=np.empty(n,'<u2')
+    start=0
+    if checkpoint.is_file():
+        start=min(n,checkpoint.stat().st_size//(2*65536)*65536)
+        labels[:start]=np.fromfile(checkpoint,'<u2',start)
+        if np.any(labels[:start]>=k):start=0
     with (folder/'vectors').open('rb') as src:
-        for i in range(0,n,1024):
+        src.seek(start*384)
+        for i in range(start,n,1024):
             size=min(1024,n-i)
             data=np.fromfile(src,'i1',size*384).reshape(size,384)
             labels[i:i+size]=nearest(unit(data))
+            if (i+size)%65536==0:
+                with checkpoint.open('ab') as saved:
+                    saved.truncate((i+size-65536)*2)
+                    labels[i+size-65536:i+size].tofile(saved)
+                print('Assigned',i+size,'of',n,flush=True)
     ends=np.bincount(labels,minlength=k).cumsum(dtype='<i8')
     header=json.dumps([VERSION,state,k],sort_keys=True).encode()
     with tempfile.TemporaryDirectory(dir=folder) as tmp:
@@ -78,6 +94,7 @@ def build(folder):
         if state!=json.loads((folder/'state.json').read_text()):
             raise RuntimeError('Source changed while clustering')
         path.replace(folder/'clusters')
+        checkpoint.unlink(missing_ok=True)
 
 def candidates(folder,n,q,probes=None):
     with (folder/'clusters').open('rb') as f:
@@ -109,4 +126,10 @@ def candidates(folder,n,q,probes=None):
 
 if __name__=='__main__':
     for file in (Path(sys.argv[1])/'Vectors').glob('*/state.json'):
+        if len(sys.argv)>2 and file.parent.name!=sys.argv[2]:continue
+        n=json.loads(file.read_text())['count']
+        if n>=100000 and (file.parent/'clusters').exists():
+            try:
+                if candidates(file.parent,n,np.ones(384,'f4')) is not None:continue
+            except (ValueError,OSError,IndexError,KeyError,TypeError):pass
         build(file.parent)

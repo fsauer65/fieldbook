@@ -28,6 +28,7 @@ runtime/reader/bin/python3 -IB tests/sections_test.py
 runtime/reader/bin/python3 -IB tests/maps_test.py
 runtime/reader/bin/python3 -IB tests/naip_bulk_test.py
 "$py" -B tests/cleanup_test.py
+"$py" -B tests/sentinel_test.py
 runtime/reader/bin/python3 -IB tests/vector_test.py
 FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
 "$node" --test tests/*.test.js

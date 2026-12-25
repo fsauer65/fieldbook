@@ -9,17 +9,19 @@ function run(args){
  const doc=$.PDFDocument.alloc.initWithURL($.NSURL.fileURLWithPath(args[0]))
  if(!doc || doc.isLocked)return ''
  let text=''
- for(let i=0;i<doc.pageCount;i++){
-   text+=' '+(ObjC.unwrap(doc.pageAtIndex(i).string)||'')
+ const start=args[1]?Number(args[1])-1:0,end=args[2]?Number(args[2]):doc.pageCount
+ if(end>doc.pageCount||start>=doc.pageCount)return 'FIELD_RANGE:'+doc.pageCount
+ for(let i=start;i<end;i++){
+   text+=String.fromCharCode(10)+(ObjC.unwrap(doc.pageAtIndex(i).string)||'')
    if(text.length>4194304)throw Error('Too large')
  }
  return text
 }`
-async function extract(file,size){
+async function extract(file,size,range){
  const ext=path.extname(file).toLowerCase()
  const opts={timeout:15000,maxBuffer:limit,encoding:'utf8'}
- if(size>64*1024*1024)return ''
- if(ext==='.pdf')return (await exec('/usr/bin/osascript',['-l','JavaScript','-e',pdf,'--',file],opts)).stdout
+ if(!range&&size>64*1024*1024)return ''
+ if(ext==='.pdf')return (await exec('/usr/bin/osascript',['-l','JavaScript','-e',pdf,'--',file,...(range?range.map(String):[])],opts)).stdout
  if(['.docx','.rtf'].includes(ext))return (await exec('/usr/bin/textutil',['-format',ext.slice(1),'-convert','txt','-stdout',file],opts)).stdout
  if(size<=limit&&['.txt','.md','.csv','.tsv','.vcf','.ics','.json'].includes(ext))return fs.readFile(file,'utf8')
  return ''
@@ -47,6 +49,7 @@ function personal(base){
  async function copy(source,choose){
   const name=path.basename(source)
   if(name.startsWith('.')||!(await fs.lstat(source)).isFile())throw Error('Select a regular file')
+  let saved=name
   const dest=path.join(await folder(),name)
   const existing=await stat(dest)
   if(existing&&!existing.isFile())throw Error('Invalid destination')
@@ -63,11 +66,11 @@ function personal(base){
    }else{
     const {name:stem,ext}=path.parse(name)
     for(let n=1;;n++){
-     try{await fs.link(tmp,n===1?dest:path.join(root,stem+' ('+n+')'+ext));break}
+     try{saved=n===1?name:stem+' ('+n+')'+ext;await fs.link(tmp,path.join(root,saved));break}
      catch(e){if(e.code!=='EEXIST'||action!=='both')throw e}
     }
    }
-   return true
+   return saved
   }finally{await fs.rm(tmp,{force:true})}
  }
  async function search(query){
@@ -96,6 +99,11 @@ function personal(base){
   await walk(await folder())
   return {total,limited,results:results.sort((a,b)=>b.modified-a.modified)}
  }
- return {folder,resolve,copy,search}
+ async function text(name,range){
+  if(range&&(!Array.isArray(range)||range.length!==2||!range.every(n=>Number.isSafeInteger(n)&&n>0)||range[1]<range[0]||path.extname(name).toLowerCase()!=='.pdf'))throw Error('Invalid page range')
+  const file=await resolve(name)
+  return extract(file,(await fs.lstat(file)).size,range)
+ }
+ return {folder,resolve,copy,search,text}
 }
 module.exports={personal}

@@ -1,5 +1,20 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('personal',{
+ status:()=>ipcRenderer.invoke('personal','status'),
+ enable:value=>ipcRenderer.invoke('personal','enable',value),
+ unlock:value=>ipcRenderer.invoke('personal','unlock',value),
+ lock:()=>ipcRenderer.invoke('personal','lock'),
+ cancelSummary:()=>ipcRenderer.invoke('personal','cancelSummary'),
+ summary:async(name,update)=>{
+  const listener=(_,data)=>update(data)
+  ipcRenderer.on('personal-summary-progress',listener)
+  try{return await ipcRenderer.invoke('personal','summary',name)}
+  finally{ipcRenderer.removeListener('personal-summary-progress',listener)}
+ },
+ pages:()=>ipcRenderer.invoke('personal','pages'),
+ save:page=>ipcRenderer.invoke('personal','save',page),
+ download:url=>ipcRenderer.invoke('personal','download',url),
+ media:name=>ipcRenderer.invoke('personal','media',name),
  guide:key=>ipcRenderer.invoke('personal','guide',key),
  search:q=>ipcRenderer.invoke('personal','search',q),
  add:()=>ipcRenderer.invoke('personal','add'),
