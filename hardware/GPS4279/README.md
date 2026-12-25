@@ -8,13 +8,13 @@ Round snap-fit enclosure for the [Adafruit Ultimate GPS GNSS USB-C #4279](https:
 
 Open **Fieldbook-GPS.3mf** as a **project** in Bambu Studio to preserve the local print settings. Select your actual printer, plate and spool-specific PCTG preset before slicing. The project uses a Bambu Lab A1 mini 0.4 mm reference profile and one PCTG slot.
 
-Under **Objects → Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 20% infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project or use the STLs and recreate the modifier manually.
+Under **Objects → Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 30% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project or use the STLs and recreate the modifier manually.
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. STL and STEP files contain only geometry. The reinforcement has no tested load rating.
 
 Print the lid face down. The 38.8 mm Fieldbook lettering and 32.4 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 
-- Start with opaque PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 20% infill. Supports off. Preview the sliced screw holes, snaps and groove. A smooth plate gives the emblem a clean surface.
+- Start with opaque PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 30% gyroid infill. Supports off. Preview the sliced screw holes, snaps and groove. A smooth plate gives the emblem a clean surface.
 - Keep the seam away from the snap surfaces. Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
 - This is a CAD-checked prototype. Test the lid on the empty base first. Stop if the tabs need excessive force. Print tolerances and screw pilot sizes vary by material and printer.
 

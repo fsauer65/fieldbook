@@ -129,7 +129,7 @@ for i,px,py in [(1,40,90),(2,133,90)]:
     name=parts[i-1][0]
     xml.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
     config.append(f'<object id="{obj}"><metadata key="name" value="{name}"/>'
-                  '<metadata key="wall_loops" value="4"/><metadata key="sparse_infill_density" value="20%"/>'
+                  '<metadata key="wall_loops" value="4"/><metadata key="sparse_infill_density" value="30%"/><metadata key="sparse_infill_pattern" value="gyroid"/>'
                   f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{name}"/></part>')
     if i==1:
         config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
@@ -154,6 +154,6 @@ with zipfile.ZipFile('Fieldbook-GPS.3mf','w',zipfile.ZIP_DEFLATED) as f:
                   filament_colour=['#18534E'],filament_is_support=['0'],
                   filament_diameter=['1.75'],filament_density=['1.27'],
                   layer_height='0.2',initial_layer_print_height='0.2',
-                  wall_loops='4',sparse_infill_density='20%',
+                  wall_loops='4',sparse_infill_density='30%',sparse_infill_pattern='gyroid',
                   top_shell_layers='5',bottom_shell_layers='5')
     f.writestr('Metadata/project_settings.config',json.dumps(settings))
