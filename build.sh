@@ -9,7 +9,7 @@ fi
 mkdir -p dist/Archives runtime
 free=$(df -k . | awk 'END {print $4}')
 need=20
-if test "$mode" = full; then need=180; fi
+if test "$mode" = full; then need=280; fi
 available=$((free + $(du -sk dist/Archives | cut -f1)))
 if (( available < need*1048576 || free < 10*1048576 )); then
  echo "Insufficient space. Budget at least $need GiB including existing archives. Larger regions need extra space."; exit 1
@@ -19,10 +19,20 @@ export FIELD_ARCHIVES="$PWD/dist/Archives"
 source scripts/prepare.sh
 source scripts/bootstrap.sh
 source scripts/map-build.sh
+if test "$mode" = full; then "$py" -B scripts/satellite.py "$b/nasa" "$FIELD_ARCHIVES"; fi
+if test "$mode" = full; then bash scripts/nationwide.sh; fi
 source scripts/library-build.sh
 runtime/reader/bin/python3 -IB tests/guard_test.py
+runtime/reader/bin/python3 -IB tests/medication_test.py
+runtime/reader/bin/python3 -IB tests/sections_test.py
+runtime/reader/bin/python3 -IB tests/maps_test.py
 runtime/reader/bin/python3 -IB tests/vector_test.py
+FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
 "$node" --test tests/*.test.js
 if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(date +%s).app"; fi
 bash scripts/package.sh
+if test "$mode" = full; then "$node" scripts/check-addresses.mjs dist/Fieldbook.app; fi
+if test "$mode" = full; then
+ "$py" -u -B scripts/sentinel.py "$b/sentinel" "$FIELD_ARCHIVES"
+fi
 echo 'Ready. Copy dist/Fieldbook.app and dist/Archives together.'

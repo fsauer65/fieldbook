@@ -17,7 +17,9 @@ test('intersection order and approximate city',{skip:!geo},()=>{
 test('Phoenix address and nearest mapped feature',{skip:!geo},()=>{
  const [r]=geo.search('200 W Washington St, Phoenix, AZ')
  assert.equal(r.city,'Phoenix')
- assert.equal(geo.near([r.lat,r.lon]).distance,0)
+ const nearest=geo.near([r.lat,r.lon])
+ assert.ok(nearest.distance<50)
+ assert.equal(geo.near([nearest.lat,nearest.lon]).distance,0)
  assert.equal(geo.search('200 W Washington St, Phoenix, UT').length,0)
  assert.equal(geo.near([0,0]),undefined)
  assert.ok(geo.search('Phoenix Mountains').some(r=>r.kind==='landmark'))

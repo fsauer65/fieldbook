@@ -18,6 +18,7 @@ fetch_asset https://registry.npmjs.org/geomagnetism/-/geomagnetism-0.2.0.tgz wmm
 )
 if [[ "${FIELD_METAL:-0}" = 1 && ! -d .build/metal/mlx ]]; then bash scripts/install-metal.sh; fi
 states=$("$py" scripts/regions.py)
+if [[ "$mode" = --smoke && "$(echo "$states" | wc -w)" -eq 51 ]]; then states=rhode-island; fi
 node="$b/node-v24.24.0-darwin-arm64/bin/node"
 bash scripts/setup.sh
 tar xzf "$b/wmm.tgz" -C runtime/magnet --strip-components 1

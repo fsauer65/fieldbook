@@ -13,7 +13,10 @@ if 'file' in request:
 else:
     rows=[]
     terms=re.findall(r'\w+',request['q'].lower())[:10]
+    scoring=request.get("terms",terms)
+    medicine=max((n for n in files if n.startswith('wikipedia_en_medicine')),default='')
     for name,p in files.items():
+        if name.startswith('wikipedia_en_medicine') and name!=medicine:continue
         if "names" in request and name not in request["names"]:continue
         try:
             z=libzim.reader.Archive(str(p))
@@ -30,7 +33,7 @@ else:
                     continue
                 body=read(z,hit.path)
                 if not body:continue
-                i=max(range(len(body)),key=lambda i:sum(t in body[i].lower() for t in terms)+min(len(body[i]),150)/200)
+                i=max(range(len(body)),key=lambda i:len(set(scoring).intersection(re.findall(r"\w+",body[i].lower())))+min(len(body[i]),150)/200)
                 rows.append(dict(title=hit.title,doc=[name,hit.path],para=i,body=body[i][:850],kind='text'))
                 count+=1
                 if count>=3:break

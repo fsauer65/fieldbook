@@ -21,6 +21,18 @@ async function read(id,n){
  tab('library')
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
+ let jump
+ if(d.labelKey){
+  $('sourceNote').hidden=true
+  add(el,'p','Offline label text. Figures and packaging images are unavailable. Check the exact product, strength and current prescribing information.','warning')
+  jump=add(el,'select','')
+  jump.setAttribute('aria-label','Jump to a label section')
+  add(jump,'option','Jump to section…')
+  const link=add(el,'a','Download original SPL XML')
+  link.href='/spl/'+d.labelKey+'.xml'
+  link.download=d.labelKey+'.xml'
+  el.classList.add('drugLabel')
+ }else el.classList.remove('drugLabel')
  if(d.original){
   const link=add(el,'a','Open original PDF ↗')
   link.href='/original/'+id+'.pdf#page='+(Number(d.labels[n]?.match(/\d+/)?.[0])||1)
@@ -30,13 +42,29 @@ async function read(id,n){
  const paragraphs=d.body.map((p,i)=>{
   const e=add(el,'div','',i===n?'active':'')
   if(d.labels?.[i])add(e,'small',d.labels[i])
-  add(e,'p',p);return e
+  if(jump){
+   add(jump,'option',d.labels[i])
+   if(d.blocks?.[i])e.append(splNode(d.blocks[i]))
+   else add(e,'p',p)
+  }else add(e,'p',p)
+  return e
  })
+ if(jump)jump.onchange=()=>paragraphs[jump.selectedIndex-1]?.scrollIntoView({block:'start'})
  el.scrollIntoView()
  if(n!==undefined)paragraphs[n]?.scrollIntoView({block:'center'})
 }
+function splNode(node){
+ if(typeof node==='string')return document.createTextNode(node)
+ const [tag,attributes,children]=node
+ const allowed=['p','ul','ol','li','br','sup','sub','strong','em','span','table','thead','tbody','tr','th','td','tfoot','caption']
+ const el=document.createElement(allowed.includes(tag)?tag:'span')
+ for(const key of ['rowspan','colspan'])if(attributes[key])el.setAttribute(key,attributes[key])
+ for(const part of children)el.append(splNode(part))
+ return el
+}
 const topics=[
  ['Health & first aid','Medical guides and emergency care',/medicine/],
+ ['Medications & pharmacology','DailyMed drug labels and WikiMed',/^DailyMed$/],
  ['Food & water','Growing, preserving and treating water',/food-preparation|gardening|water/],
  ['Shelter & repairs','Home projects, tools and vehicles',/diy\.|mechanics\.|ifixit/],
  ['Outdoor skills','Navigation, knots and fieldcraft',/outdoors\.|knots|How GPS works/],
@@ -72,14 +100,46 @@ async function renderShelf(){
   return
  }
  try{
+  const medications=current?.[0]==='Medications & pharmacology'
+  if(medications){
+   $('filter').placeholder='Search by brand, generic name or ingredient'
+   if(!q){
+    const state=await api('updates')
+    if(request!==seq)return
+    const stamp=state.data.dailymed
+    $('inventory').textContent=stamp?.updated?'DailyMed saved '+new Date(stamp.date).toLocaleDateString()+' · WikiMed Medical Encyclopedia':'WikiMed Medical Encyclopedia · Install DailyMed in Settings.'
+    add(shelf,'p','Search for the exact product and check its formulation, label date and warnings. Labels can change. This offline copy cannot check recalls or confirm a drug is appropriate for you.')
+    for(const name of ['Ibuprofen','Amoxicillin','Metformin','Acetaminophen'])add(shelf,'button',name+' ↗').onclick=()=>{$('filter').value=name;renderShelf()}
+    return
+   }
+   const items=await api('medicines',{q})
+   if(request!==seq)return
+   $('inventory').textContent=items.length?'Closest matches · Check the exact product, manufacturer and label date.':'No matching medication. Try the generic name.'
+   for(const item of items)titleButton(shelf,item)
+   return
+  }
   const data=await api('library',{q,browse:true})
   if(request!==seq)return
-  const docs=data.docs.filter(d=>!current||group(d.collection||d.title)===current)
+  // The medicine and outdoor archives distribute the same knots PDF.
+  const seen=new Set()
+  const docs=data.docs.filter(d=>{
+   const topic=group(/^encyclopedia of knots$/i.test(d.title.trim())?'knots':d.collection||d.title)
+   if(current&&topic!==current)return false
+   if(!d.original)return true
+   if(seen.has(d.original))return false
+   seen.add(d.original)
+   return true
+  })
   const names=data.archives.map(a=>a.name).filter(n=>n.endsWith('.zim')&&!n.startsWith('zimgit-')&&(!current||group(n)===current))
   $('inventory').textContent=q?'Matching titles':names.length?'Type above to search the full archives in this category.':'Browse titles'
   if(!q&&names.length){
    const source=add(shelf,'div','','sources')
-   for(const n of names)add(source,'span',n.startsWith('wikipedia')?n.includes('medicine')?'Medical Wikipedia':'English Wikipedia':n.startsWith('ifixit')?'iFixit':n.split('.')[0].toUpperCase()+' · Stack Exchange')
+   for(const n of names)add(source,'span',n.startsWith('wikipedia')?n.includes('medicine')?'WikiMed Medical Encyclopedia':'English Wikipedia':n.startsWith('ifixit')?'iFixit':n.split('.')[0].toUpperCase()+' · Stack Exchange')
+  }
+  if(!current&&q){
+   const labels=await api('medicines',{q})
+   if(request!==seq)return
+   for(const item of labels.filter(h=>h.id[0]==='DailyMed').slice(0,5))docs.push(item)
   }
   for(const d of docs)titleButton(shelf,d)
   if(q&&names.length){
@@ -108,12 +168,17 @@ async function ask(generate){
   const {hits,mode}=await api('search',{q})
   if(id!==turn)return
   r.replaceChildren()
-  if(!hits.length){add(r,'p','No matches in the pilot library. Try another question.');return}
+  if(!hits.length){add(r,'p','No close matches found. Try fewer terms or split your question.');return}
   const box=add(r,'div','')
   add(r,'div','MATCHING PASSAGES · '+mode.toUpperCase(),'eyebrow')
+  let more
   for(const [idx,h] of hits.entries()){
-   const a=add(r,'article','')
-   add(a,'button',h.title+' · '+(h.page?'p. '+h.page+' · '+h.kind:h.para===-1?'Summary':'§'+(h.para+1))+' ↗').onclick=()=>read(h.doc,h.para)
+   if(generate&&idx===3){
+    more=add(r,'details','')
+    add(more,'summary','More search results ('+(hits.length-3)+')')
+   }
+   const a=add(more||r,'article','')
+   add(a,'button',h.title+' · '+(h.section||h.heading||(h.page?'p. '+h.page+' · '+h.kind:h.para===-1?'Summary':'§'+(h.para+1)))+' ↗').onclick=()=>read(h.doc,h.para)
    if(generate&&idx>=3)add(a,'small',' · Additional search result')
    if(h.page){const pdf=add(a,'a',' Original PDF');pdf.href='/original/'+h.doc+'.pdf#page='+h.page;pdf.target='_blank';pdf.rel='noopener'}
    add(a,'small',h.match);add(a,'p',h.body)
@@ -138,12 +203,13 @@ async function poll(data={}){
   if(next.devices.join()!==[...select.options].map(o=>o.value).join()){
    select.replaceChildren();for(const d of next.devices)add(select,'option',d)
   }
+  if(next.port&&next.port!==gps?.port){select.value=next.port;if(next.baud)$('baud').value=next.baud}
   $('connect').disabled=!select.value
-  $('stop').disabled=!next.port
+  $('stop').disabled=!next.port&&!next.remembered
   $('status').textContent=next.error||(next.live?'Live position':next.port?'Waiting for a valid fix':select.value?'Ready to connect':'No USB serial receiver detected')
   $('fix').textContent=next.fix?(next.live?'':'Stale · ')+next.fix.lat.toFixed(6)+', '+next.fix.lon.toFixed(6)+' · '+new Date(next.fix.time).toLocaleTimeString():''
-  gps=next
- }catch(e){$('status').textContent=e.message;gps=null}
+  gps=next;showVoice(next.voice,next.live?next.fix:null)
+ }catch(e){$('status').textContent=e.message;gps=null;showVoice({},null)}
 }
 $('connect').onclick=()=>poll({device:$('devices').value,baud:$('baud').value})
 $('stop').onclick=()=>poll({device:''})
@@ -151,5 +217,89 @@ $('verify').onclick=async()=>{
  const r=await api('sample')
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
-atlas(api,initial.regional,async()=>{await poll();return gps?.live?[gps.fix.lat,gps.fix.lon]:null},initial.area)
+const showVoice=atlas(api,initial.regional,initial.area)
 poll();setInterval(()=>poll(),2000)
+
+const updateButtons=[...document.querySelectorAll('[data-update]')]
+let updateTimer,updating=false
+async function showUpdates(dataset){
+ if(updating)return
+ updating=true
+ clearTimeout(updateTimer)
+ for(const button of updateButtons)button.disabled=true
+ try{
+  const {active,message,data}=await api(dataset?'update':'updates',{dataset})
+  for(const button of updateButtons){
+   const name=button.dataset.update,info=data[name]
+   button.disabled=!!active||!info
+   $(name+'Date').textContent=['dailymed','wikimed'].includes(name)&&!info?.date?'Not installed':info?(info.updated?'Last updated ':'Original copy saved ')+new Date(info.date).toLocaleString():'Requires the full US archive'
+  }
+  $('updateStatus').textContent=message
+  if(active)updateTimer=setTimeout(()=>showUpdates(),1500)
+ }catch(e){$('updateStatus').textContent=e.message+' Reopen Settings to retry.'}
+ finally{updating=false}
+}
+document.querySelector('[data-tab="settings"]').onclick=()=>{tab('settings');showUpdates();showStartup()}
+for(const button of updateButtons)button.onclick=()=>showUpdates(button.dataset.update)
+
+async function showStartup(action='status'){
+ const toggle=$('autoLaunch'),note=$('startupStatus'),remove=$('removeLaunch')
+ toggle.disabled=remove.disabled=true
+ try{
+  const {available,enabled,installed}=await api('startup',{action})
+  toggle.setAttribute('aria-checked',String(enabled))
+  toggle.classList.toggle('primary',enabled)
+  toggle.textContent=enabled?'On':'Off'
+  toggle.disabled=!available
+  remove.hidden=!installed||enabled
+  remove.disabled=false
+  note.textContent=!available?'Open Fieldbook from the USB to enable this option.':
+   enabled?'Enabled on this Mac. You can still quit while connected.':
+   installed?'Helper inactive or app changed. Turn on to register this copy.':'Open manually on this Mac.'
+  toggle.onclick=()=>showStartup(enabled?'disable':'enable')
+  remove.onclick=()=>showStartup('disable')
+ }catch(e){
+  note.textContent='Could not change startup. Check Login Items & Extensions in System Settings and reopen Settings to retry.'
+ }
+}
+
+if(window.personal){
+ const nav=document.querySelector('[data-tab="personal"]')
+ nav.hidden=false
+ const list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
+ let busy=false
+ async function run(action){
+  if(busy)return
+  busy=true
+  const controls=document.querySelectorAll('#personal button,#personal input')
+  controls.forEach(e=>e.disabled=true)
+  try{await action()}catch{status.textContent='Could not access documents. Check the drive, permissions and available space.'}
+  finally{controls.forEach(e=>e.disabled=false);busy=false}
+ }
+ async function display(prefix=''){
+  list.replaceChildren()
+  status.textContent=prefix+'Searching this drive…'
+  const {results,total,limited}=await window.personal.search(query.value)
+  status.textContent=prefix+(total?results.length+' of '+total+' files':'No documents yet. Copy files from your Mac to get started.')+
+   (limited?' · '+limited+' checked by name only':'')
+  for(const item of results){
+   const row=add(list,'article','','setting')
+   const details=add(row,'div')
+   details.style.overflowWrap='anywhere'
+   add(details,'strong',item.name)
+   add(details,'p',new Date(item.modified).toLocaleString()+(item.content?' · Text match':''))
+   add(row,'button','Preview').onclick=()=>run(()=>window.personal.preview(item.name))
+  }
+ }
+ function reset(){query.value='';return display()}
+ nav.onclick=()=>{tab('personal');run(reset)}
+ $('personalSearch').onsubmit=e=>{e.preventDefault();run(()=>display())}
+ $('personalClear').onclick=()=>run(reset)
+ $('personalFolder').onclick=()=>run(()=>window.personal.folder())
+ $('personalAdd').onclick=()=>run(async()=>{
+  status.textContent='Select files to copy…'
+  const {copied,failed,skipped}=await window.personal.add()
+  query.value=''
+  await display(copied+' copied · '+skipped+' skipped · '+failed+' failed. ')
+ })
+}

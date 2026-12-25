@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync,existsSync} from 'node:fs'
 import {coverage,fuse,retrieve,article} from '../archives.js'
 import {collections} from '../collections.js'
+import {area} from '../data-paths.js'
 import {maps,plan} from '../regional.js'
 
 test('two independent rankings promote agreement and retain different passages',()=>{
@@ -18,9 +19,17 @@ test('app omits build controls and the old map',()=>{
  assert.doesNotMatch(html,/data-tab="map"|Index coverage|Street demo/)
  assert.match(html,/data-tab="atlas"/)
 })
-test('configured region supplies a routed example',{skip:!existsSync('runtime/region.json')},async()=>{
- const region=JSON.parse(readFileSync('runtime/region.json'))
- assert.deepEqual(region.states,JSON.parse(readFileSync('fieldbook.json')).detailedMaps.map(s=>s.trim().toUpperCase()))
+test('active map pack supplies a routed example',{skip:!area},async()=>{
+ const region=area
+ const requested=JSON.parse(readFileSync('fieldbook.json')).detailedMaps.map(s=>s.trim().toUpperCase())
+ const mode=existsSync('runtime/.mode')?readFileSync('runtime/.mode','utf8').trim():'development'
+ if(requested.length===1&&requested[0]==='US'){
+  if(mode==='full'||region.nationwide){
+   assert.equal(new Set(region.states).size,51)
+   assert.ok(region.states.includes('DC')&&region.states.includes('AK')&&region.states.includes('HI'))
+  }else if(mode==='--smoke')assert.deepEqual(region.states,['RI'])
+  else assert.ok(region.states.length&&region.states.every(s=>/^[A-Z]{2}$/.test(s)))
+ }else assert.deepEqual(region.states,requested)
  assert.ok(region.boxes.length===region.states.length&&region.span>0)
  if(region.states.length===1&&region.states[0]==='RI'){
   assert.ok(maps().places('Providence').length)
@@ -34,7 +43,9 @@ test('semantic hits resolve to original passages',{skip:!coverage().some(s=>s.na
  assert.match(answer.mode,/Hybrid/)
  const result=answer.hits.find(h=>h.match!=='Keyword'&&typeof h.doc==='string')
  assert.ok(result)
- assert.equal(lib.document(result.doc).body[result.para],result.body)
+ const text=lib.document(result.doc).body[result.para]
+ const fragment=result.heading&&result.body.startsWith(result.heading+' — ')?result.body.slice(result.heading.length+3):result.body
+ assert.ok(text.includes(fragment))
 })
 
 test('summary index resolves back to the original Wikipedia article',{skip:!coverage().some(s=>s.name.startsWith('wikipedia_en_100')&&s.count)},async()=>{

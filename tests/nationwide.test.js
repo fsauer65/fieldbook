@@ -1,0 +1,86 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {DatabaseSync} from 'node:sqlite'
+import {similar,interpolate,nationwide} from '../nationwide.js'
+import {geocoder} from '../geocode.js'
+const dir=join(process.env.FIELD_ARCHIVES||'runtime/archives','US')
+const available=existsSync(join(dir,'places.sqlite'))
+const offline={skip:!available}
+const us=available?nationwide(dir):null
+test('one edit and transposed letters, no fuzzy street numbers',()=>{
+ assert.ok(similar('broadway','brodway')&&similar('broadway','braodway'))
+ assert.ok(!similar('broadway','braway')&&!similar('12th','13th'))
+})
+test('TIGER distance interpolation follows vertices in either direction',()=>{
+ const shape=Buffer.from(new Float64Array([0,0, .001,0, .001,.003]).buffer)
+ for(const [a,b,n] of [[100,200,125],[200,100,175]]){
+  const [lat,lon]=interpolate(shape,a,b,n)
+  assert.ok(Math.abs(lat)<1e-7&&Math.abs(lon-.001)<1e-7)
+ }
+})
+test('Clarkdale recorded point and alternate spelling',offline,()=>{
+ const geo=geocoder()
+ for(const q of ['300 North Broadway, Clarkdale, AZ 86324','300 N Broadway St Clarkdale AZ','300 Broadway 86324','300 North Broadway in Clarkdale, AZ 86324','300 N Broadway Clarkdale Arizona 86324-1234','300 N Brodway, Clarkdale AZ','300 N Broadway, Clakdale, AZ']){
+  const r=geo.search(q)[0]
+  assert.ok(r?.sources?.includes('USDOT NAD'),q)
+  assert.ok(Math.abs(r.lat-34.77601755)<.0001&&Math.abs(r.lon+112.05673478)<.0001)
+ }
+ assert.match(geo.search('300 N Brodway 86324')[0].name,/Similar spelling/)
+ assert.equal(geo.search('300 North Broadway, Clarkdale, UT 86324').length,0)
+ assert.equal(geo.search('86324')[0].kind,'zip')
+ assert.ok(!geo.search('300 S Broadway, Clarkdale, AZ 86324').some(r=>r.label?.includes('N BROADWAY')))
+})
+test('all 50 states and DC can find a numbered address using an indexed ZIP',offline,()=>{
+ const db=new DatabaseSync(join(dir,'places.sqlite'),{readOnly:true})
+ const states=db.prepare('select state from states').all()
+ assert.equal(states.length,51)
+ for(const {state} of states){
+  const file=new DatabaseSync(join(dir,state+'.sqlite'),{readOnly:true})
+  const rows=file.prepare("select zip,a,street from ranges where length(zip)=5 and a>0 and length(street)>4 limit 80").all()
+  file.close()
+  const hit=rows.some(r=>us.search(r.a+' '+r.street+' '+state+' '+r.zip).some(m=>m.state===state&&m.zip===r.zip&&Number.isFinite(m.lon)&&Number.isFinite(m.lat)))
+  assert.ok(hit,state)
+ }
+ db.close()
+})
+test('geocoder handles US city and ZIP lookups outside detailed maps',offline,()=>{
+ for(const query of ['350 Fifth Avenue New York NY 10118','1600 Pennsylvania Ave NW, Washington, DC 20500']){
+  const r=us.search(query)[0]
+  assert.ok(r&&['Address point','Estimated street location'].includes(r.accuracy),query)
+ }
+})
+test('USDA retailer search uses the ZIP and returns a named business',{skip:!existsSync(join(dir,'stores.sqlite'))},()=>{
+ const db=new DatabaseSync(join(dir,'stores.sqlite'),{readOnly:true})
+ const sample=db.prepare("select k,zip from stores where length(k)>7 and zip='86324' limit 1").get()||db.prepare('select k,zip from stores where length(k)>7 limit 1').get()
+ const rows=us.search(sample.k+' '+sample.zip)
+ assert.ok(rows.some(r=>r.kind==='retailer'&&r.zip===sample.zip))
+ db.close()
+})
+test('TIGER numeric range and parity reject a false house number',offline,()=>{
+ const db=new DatabaseSync(join(dir,'AZ.sqlite'),{readOnly:true})
+ const rows=db.prepare("select a,b,parity,street from ranges where zip='86324' and street='N Broadway'").all()
+ assert.ok(rows.some(r=>r.a===300&&r.b===662&&r.parity==='E'))
+ db.close()
+ assert.ok(!us.search('99999 N Broadway 86324').some(r=>r.source==='Census TIGER/Line'))
+})
+test('DOT address points are queried independently of Census interpolation',{skip:!existsSync(join(dir,'points-MA.sqlite'))},()=>{
+ const db=new DatabaseSync(join(dir,'points-MA.sqlite'),{readOnly:true})
+ const rows=db.prepare("select * from points where num>0 and length(street)>4 limit 100").all()
+ db.close()
+ const match=rows.some(r=>us.search(r.num+' '+r.street+' MA '+r.zip).some(hit=>hit.source==='USDOT NAD'&&hit.lat===r.lat&&hit.lon===r.lon))
+ assert.ok(match)
+})
+import {reconcile} from '../nationwide.js'
+test('retain displaced points and combine nearby compatible records',()=>{
+ const p={label:'300 N Broadway St',region:'AZ',zip:'86324',name:'Clarkdale',source:'Statewide',accuracy:'Address point',lat:34.776,lon:-112.056,score:0}
+ const federal={...p,score:0.2,source:'USDOT NAD',label:'300 North Broadway Street'}
+ const near=reconcile([{...federal,lat:34.7761},p])
+ assert.deepEqual(near[0].sources,[p.source,federal.source])
+ assert.equal(near.length,1)
+ const far=reconcile([{...federal,lat:34.779},p])
+ assert.equal(far.length,2)
+ assert.ok(far.every(r=>r.conflictMeters>300))
+ assert.equal(reconcile([p,{...federal,label:'300 S Broadway St'}]).length,2)
+})

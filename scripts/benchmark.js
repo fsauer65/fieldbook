@@ -20,6 +20,7 @@ for(const name of readdirSync(join(source,'Vectors'))){
  mkdirSync(dest,{recursive:true})
  // Only the committed prefixes are mapped. The builder appends beyond them.
  writeFileSync(join(dest,'state.json'),JSON.stringify(meta))
+ if(existsSync(join(src,'clusters')))symlinkSync(join(src,'clusters'),join(dest,'clusters'))
  for(const part of ['vectors','ids','signs'])symlinkSync(join(src,part),join(dest,part))
 }
 process.env.FIELD_ARCHIVES=resolve(snapshot)

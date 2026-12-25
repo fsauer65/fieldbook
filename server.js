@@ -1,10 +1,17 @@
-import {browseArchives,article,inventory,retrieve} from './archives.js'
+import {aerial,inventoryNAIP,previewNAIP,locate,folder as aerialFolder} from "./naip.js"
+import {area,mapsRoot} from './data-paths.js'
+import {inflateSync} from 'node:zlib'
+import {startup} from './startup.js'
+import {zones} from './zones.js'
+import {updates} from './updates.js'
+import {guidance} from './guidance.js'
+import {browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {mkdirSync} from 'node:fs'
-const geo=geocoder(fileURLToPath(new URL('./runtime/addresses.sqlite',import.meta.url)))
+const geo=geocoder()
 let saved
 import {spawn} from "node:child_process"
 import {profile,declination} from './terrain.js'
@@ -16,18 +23,76 @@ import {collections} from './collections.js'
 import {maps,plan} from './regional.js'
 import {createReadStream} from 'node:fs'
 import {answer,modelName} from './library.js'
-import {receiver,parse} from './gps.js'
+import {receiver,parse,receiverPoll} from './gps.js'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
-const area=existsSync('runtime/region.json')?JSON.parse(readFileSync('runtime/region.json')):null
-const lib=collections(), gps=receiver(), region=maps()
-const files={'/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
+const lib=collections(), gps=receiver(), pollGPS=receiverPoll(gps,process.env.FIELD_GPS_PREFS), region=maps()
+const voice=guidance()
+const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
+setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
+const files={'/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
+const imagery=aerial()
+if(process.env.FIELD_AUTO_NAIP==='1'){
+ try{imagery({action:'resume'})}catch{console.error('Unable to resume saved imagery selection.')}
+}
 const server=http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+server.address().port
  res.setHeader('Content-Security-Policy',"default-src 'self'; object-src 'none'; frame-ancestors 'none'")
  res.setHeader('Cache-Control','no-store')
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
+  if(req.url==='/layers/aerial-index'&&req.method==='GET'){
+   res.setHeader('Content-Type','application/json')
+   return res.end(JSON.stringify(inventoryNAIP()))
+  }
+  const thumb=req.url.match(/^\/layers\/preview\/(128|512)\/(-\d{4,5}_\d{4}(?:\.2x2)?\.jpg)$/)
+  if(thumb&&req.method==='GET'){
+   const file=await previewNAIP(thumb[2],Number(thumb[1]))
+   res.setHeader('Content-Type','image/jpeg')
+   const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);return
+  }
+  const aerialFile=req.url.match(/^\/layers\/naip\/(-\d{4,5}_\d{4}\.jpg)$/)
+  if(aerialFile&&req.method==='GET'){
+   const cell=aerialFile[1].slice(0,-4).split('_').map(Number)
+   const match=locate(cell,f=>existsSync(join(aerialFolder,f)))
+   if(!match){res.statusCode=404;return res.end()}
+   const file=join(aerialFolder,match.file)
+   if(match.crop)res.setHeader('X-NAIP-Crop',match.crop.join(','))
+   res.setHeader('Content-Type','image/jpeg')
+   const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);return
+  }
+  const high=req.url.match(/^\/layers\/sentinel\/(N\d{2}[WE]\d{3})\/(3|6|12|24)\/(\d{1,2})\/(\d{1,2})$/)
+  if(high&&req.method==='GET'){
+   const [,cell,z,x,y]=high
+   const file=join(process.env.FIELD_ARCHIVES||'runtime/archives','Sentinel',cell+'.sqlite')
+   if(+x>=+z||+y>=+z||!existsSync(file)){res.statusCode=404;return res.end()}
+   const db=new DatabaseSync(file,{readOnly:true})
+   try{
+    const data=db.prepare('select data from tiles where z=? and x=? and y=?').get(+z,+x,+y)?.data
+    if(!data?.length){res.statusCode=404;return res.end()}
+    res.setHeader('Content-Type',data[0]===255?'image/jpeg':'image/webp')
+    return res.end(data)
+   }finally{db.close()}
+  }
+  const layer=req.url.match(/^\/layers\/(world\.jpg|[AB]1\/[0-5]\/\d{1,2}\/\d{1,2}\.jpg|\d{1,3}-\d{1,3}\.bin)$/)
+  if(layer&&req.method==='GET'){
+   const heights=layer[1].endsWith('.bin')
+   const f=join(heights?join(mapsRoot,'elevation'):join(process.env.FIELD_ARCHIVES||'runtime/archives','Satellite'),layer[1])
+   if(!existsSync(f)){res.statusCode=404;return res.end()}
+   res.setHeader('Content-Type',heights?'application/octet-stream':'image/jpeg')
+   const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);return
+  }
+  const spl=req.url.match(/^\/spl\/(\d+)-([0-9a-f]{32})\.xml$/)
+  if(spl&&req.method==='GET'){
+   const db=new DatabaseSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','DailyMed.sqlite'),{readOnly:true})
+   try{
+    const row=db.prepare('select xml from originals join labels using(id) where id=? and part=?').get(Number(spl[1]),spl[2])
+    if(!row)throw Error('Label changed. Search again.')
+    res.setHeader('Content-Type','application/octet-stream')
+    res.setHeader('Content-Disposition','attachment; filename="DailyMed-'+spl[1]+'.xml"')
+    return res.end(inflateSync(row.xml,{maxOutputLength:33554432}))
+   }finally{db.close()}
+  }
   const pdf=req.url.match(/^\/original\/(\d+:\d+)\.pdf$/)
   if(pdf&&req.method==='GET'){
    const path=lib.pdf(pdf[1]);if(!path)throw Error('Unknown PDF')
@@ -42,14 +107,29 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
   let data=''
-  for await(const part of req){data+=part;if(data.length>4096)throw Error('Request too large')}
+  for await(const part of req){data+=part;if(data.length>(['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
+  if(req.url==="/naip")return send(imagery(body))
+  if(req.url==='/startup'){
+   if(!['status','enable','disable'].includes(body.action))throw Error('Unknown startup action.')
+   return send(await startup(body.action))
+  }
+  if(req.url==='/updates')return send(refresh.status())
+  if(req.url==='/update')return send(refresh.start(body.dataset))
+  if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
   if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area})
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
-  if(req.url==='/places')return send([...(region?.places(q.split(',')[0])||[]).slice(0,4),...(geo?.search(q,region?.places((q.split(',')[1]||'').trim().replace(/ [a-z]{2}$/i,'')))||[])])
+  if(req.url==='/places'){
+   const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')
+   const results=geo?.search(q,city?region?.places(city):[])||[]
+   const towns=/^\d/.test(q.trim())||q.includes(',')?[]:(region?.places(q)||[]).slice(0,4)
+   const exact=results.filter(r=>r.kind==='Town'&&r.k===q.trim().toLowerCase())
+   return send([...exact,...towns.filter(t=>!exact.some(r=>Math.abs(r.lat-t.lat)+Math.abs(r.lon-t.lon)<.03)),...results.filter(r=>!exact.includes(r))])
+  }
   if(req.url==='/near'&&valid(body.point))return send(geo?.near(body.point)||null)
+  if(req.url==='/zones')return send(zones(body))
   if(req.url==='/favorites'){
    if(!saved){
     const dir=join(homedir(),'Library','Application Support','Fieldbook')
@@ -62,16 +142,22 @@ const server=http.createServer(async(req,res)=>{
    return send(saved.prepare('select * from favorites order by name').all())
   }
   if(req.url==='/roads')return send(region?.draw(body)||{labels:[],roads:[]})
+  if(req.url==='/voice')return send(voice.command(body.action,body.id,gps.position()))
   if(req.url==='/trip'){
+   const active=zones().filter(z=>z.enabled)
+   if(body.zoneIds&&JSON.stringify(body.zoneIds)!==JSON.stringify(active.map(z=>z.id)))throw Error('Saved zones changed. Reopen Fieldbook to reload them.')
+   body.boxes=[...(body.boxes??[]),...active.map(z=>z.area)]
+   voice.setRoute(null)
    if(body.mode==='direct'){
+    if(body.avoid?.length||body.boxes?.length)throw Error('Compass legs cannot avoid exclusions.')
     if(!Array.isArray(body.points)||body.points.length<2||body.points.length>10||!body.points.every(valid))throw Error('Check endpoints.')
     return send({path:body.points,direct:true,decl:declination(body.points),terrain:profile(body.points)})
    }
    const result=await plan(body)
-   return send({...result,terrain:profile(result.path)})
+   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode)})
   }
   if(req.url==='/sample')return send(parse('$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'))
-  if(req.url==='/gps'){if(device!==undefined)gps.connect(device,baud);return send(gps.status())}
+  if(req.url==='/gps'){return send({...pollGPS(device,baud),voice:voice.status()})}
   if(req.url==='/ask'||req.url==='/search'){
    const query=q.trim().slice(0,350), {hits,mode}=await retrieve(query,lib)
    return send({hits,mode,...(req.url==='/ask'?await answer(query,hits):{})})
@@ -80,7 +166,7 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){res.writeHead(400);res.end(JSON.stringify({error:e.message}))}
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
-process.on('exit',()=>gps.connect(''))
+process.on('exit',()=>{refresh.stop();voice.stop();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1')spawn('/usr/bin/open',['http://127.0.0.1:'+server.address().port])

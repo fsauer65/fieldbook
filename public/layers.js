@@ -1,0 +1,211 @@
+// Canvas coordinates are linear in longitude and latitude. NASA tiles use the
+// same projection. Terrarium heights are sampled in Web Mercator.
+export function layers(cx,xy,paint){
+ const $=id=>document.getElementById(id)
+ let generation=0,overlay=null,cache=new Map()
+ const mercator=lat=>256*(1-Math.asinh(Math.tan(Math.max(-85,Math.min(85,lat))*Math.PI/180))/Math.PI)
+ const maskedTiles=new WeakSet()
+ async function tile(key){
+  if(!cache.has(key)){
+   const promise=fetch('/layers/'+key).then(async r=>{
+    if(!r.ok)return null
+    if(key.endsWith('.bin')){
+     const bytes=await r.arrayBuffer()
+     return bytes.byteLength===131072?new Int16Array(bytes):null
+    }
+    const blob=await r.blob()
+    const crop=r.headers.get('X-NAIP-Crop')
+    const bitmap=crop?await createImageBitmap(blob,...crop.split(',').map(Number),1536,1536):await createImageBitmap(blob)
+    if(blob.type==='image/webp')maskedTiles.add(bitmap)
+    return bitmap
+   }).catch(()=>null)
+   if(key.startsWith('naip/')){
+    const keys=[...cache.keys()].filter(k=>k.startsWith('naip/'))
+    if(keys.length>=6)cache.delete(keys[0])
+   }
+   if(cache.size>=80)cache.delete(cache.keys().next().value)
+   cache.set(key,promise)
+  }
+  return cache.get(key)
+ }
+ // Cache small images across pans. New downloads update only the missing
+ // parts of the viewport and leave the full-resolution zoom path intact.
+ const previews=new Map()
+ let overview,previewBytes=0,previewID=0,previewFrame
+ function schedulePaint(){
+  if(!previewFrame)previewFrame=requestAnimationFrame(()=>{previewFrame=0;paint()})
+ }
+ async function updateOverview(){
+  if(!overview)return
+  const id=++previewID,view=overview
+  const {w,s,e,n,image,done}=view,ctx=image.getContext('2d')
+  const X=lon=>Math.round((lon-w)*image.width/(e-w))
+  const Y=lat=>Math.round((n-lat)*image.height/(n-s))
+  try{
+   const files=await (await fetch('/layers/aerial-index')).json()
+   files.reverse()
+   const levels=image.width/(e-w)*.01>128?[128,512]:[128]
+   for(const level of levels)for(const file of files){
+    if(id!==previewID||overview!==view)return
+    if((done.get(file)||0)>=level)continue
+    const cacheKey=level+'/'+file
+    const [i,j]=file.split('.')[0].split('_').map(Number),size=file.includes('.2x2.')?2:1
+    if(i>=e*100||i+size<=w*100||j>=n*100||j+size<=s*100)continue
+    let bitmap=previews.get(cacheKey)
+    if(!bitmap){
+     const response=await fetch('/layers/preview/'+cacheKey)
+     if(!response.ok)continue
+     bitmap=await createImageBitmap(await response.blob())
+     if(id!==previewID||overview!==view){bitmap.close();return}
+     while(previews.size>=160||previewBytes+bitmap.width*bitmap.height*4>32*1024*1024){
+      if(!previews.size)break
+      const oldest=previews.keys().next().value
+      const old=previews.get(oldest);previewBytes-=old.width*old.height*4
+      old.close();previews.delete(oldest)
+     }
+     previewBytes+=bitmap.width*bitmap.height*4
+     previews.set(cacheKey,bitmap)
+    }
+    const x=X(i/100),y=Y((j+size)/100)
+    ctx.drawImage(bitmap,x,y,Math.max(1,X((i+size)/100)-x),Math.max(1,Y(j/100)-y))
+    done.set(file,level)
+    schedulePaint()
+   }
+  }catch{if(overview===view)$('layerInfo').textContent='Aerial previews unavailable. Check the drive.'}
+ }
+ function setOverview(w,s,e,n,enabled){
+  if(!enabled){overview=null;return}
+  if(overview&&overview.w===w&&overview.s===s&&overview.e===e&&overview.n===n&&overview.image.width===cx.canvas.width&&overview.image.height===cx.canvas.height){
+   updateOverview();return
+  }
+  const image=document.createElement('canvas')
+  image.width=cx.canvas.width;image.height=cx.canvas.height
+  overview={w,s,e,n,image,done:new Map()}
+  updateOverview()
+ }
+ async function load([w,s,e,n]){
+  const id=++generation,sat=$('satellite').checked,relief=$('relief').checked
+  const info=$('layerInfo'),notes=[]
+  overlay=null
+  const viewSpan=(e-w)*1200/cx.canvas.width
+  const aerial=$('aerial').checked&&viewSpan<=.04
+  setOverview(w,s,e,n,$('aerial').checked)
+  if(!sat&&!relief&&!aerial){info.textContent='';paint();return}
+  info.textContent='Loading local layers…'
+  const image=document.createElement('canvas')
+  const width=image.width=cx.canvas.width,height=image.height=cx.canvas.height
+  const g=image.getContext('2d')
+  const X=lon=>(lon-w)*width/(e-w),Y=lat=>(n-lat)*height/(n-s)
+  if(sat){
+   const z=Math.min(5,Math.max(0,Math.ceil(Math.log2(160/(e-w)))))
+   const count=2**z,step=90/count
+   let missing=false
+   if(w< -180||e>0||s<0){
+    const world=await tile('world.jpg')
+    if(world)g.drawImage(world,X(-180),Y(90),X(180)-X(-180),Y(-90)-Y(90))
+    else missing=true
+   }
+   for(let x=Math.max(0,Math.floor((w+180)/step));x<Math.min(2*count,(e+180)/step);x++){
+    for(let y=Math.max(0,Math.floor((90-n)/step));y<Math.min(count,(90-s)/step);y++){
+     if(id!==generation)return
+     const bitmap=await tile([x<count?'A1':'B1',z,y,x%count+'.jpg'].join('/'))
+     if(!bitmap){missing=true;continue}
+     const left=X(-180+x*step),top=Y(90-y*step)
+     g.drawImage(bitmap,left,top,width*step/(e-w)+.5,height*step/(n-s)+.5)
+    }
+   }
+   // Each cell is exactly one degree. Draw the ESA pyramid over NASA so
+   // unfinished cells and masked pixels retain the lower-resolution view.
+   let used=0,absent=0,masked=false
+   if(viewSpan<=1.6){
+    const z=[3,6,12,24].find(k=>k*viewSpan>=2.4)||24
+    for(let i=Math.floor(w*z);i<Math.ceil(e*z);i++){
+     for(let j=Math.floor(s*z);j<Math.ceil(n*z);j++){
+      if(id!==generation)return
+      const lon=Math.floor(i/z),lat=Math.floor(j/z)
+      if(lat<0||lat>=90||lon< -180||lon>=180)continue
+      const cell='N'+String(lat).padStart(2,'0')+(lon<0?'W':'E')+String(Math.abs(lon)).padStart(3,'0')
+      const key=['sentinel',cell,z,i-lon*z,z-1-(j-lat*z)].join('/')
+      const bitmap=await tile(key)
+      if(!bitmap){absent++;cache.delete(key);continue}
+      if(maskedTiles.has(bitmap))masked=true
+      used++
+      const left=Math.round(X(i/z)),top=Math.round(Y((j+1)/z))
+      g.drawImage(bitmap,left,top,Math.round(X((i+1)/z))-left,Math.round(Y(j/z))-top)
+     }
+    }
+   }
+   if(used)notes.push('ESA WorldCover · Sentinel-2 · 2021 median · 10 m source'+(absent||masked?' · partial coverage':''))
+   if(!used||absent||masked)notes.push(missing?'Some overview tiles unavailable':'NASA Blue Marble · July 2004 · overview')
+  }
+  if(aerial){
+   let count=0,empty=0
+   for(let i=Math.floor(w*100);i<Math.ceil(e*100);i++){
+    for(let j=Math.floor(s*100);j<Math.ceil(n*100);j++){
+     if(id!==generation)return
+     const key='naip/'+i+'_'+j+'.jpg'
+     const bitmap=await tile(key)
+     if(!bitmap){cache.delete(key);empty++;continue}
+     const x=Math.round(X(i/100)),y=Math.round(Y((j+1)/100))
+     g.drawImage(bitmap,x,y,Math.round(X((i+1)/100))-x,Math.round(Y(j/100))-y)
+     count++
+    }
+   }
+   if(count){
+    if(!empty)notes.length=0
+    notes.unshift('USDA NAIP · USGS · saved aerial imagery'+(empty?' · partial coverage':''))
+   }
+  }
+  if(relief){
+   const x0=Math.floor((180+w)*512/360),x1=Math.floor((180+e)*512/360)
+   const y0=Math.floor(mercator(n)),y1=Math.floor(mercator(s))
+   if((x1-x0+1)*(y1-y0+1)>48)notes.push('Zoom in for elevation')
+   else{
+    const grid=new Map()
+    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
+     if(id!==generation)return
+     const data=await tile(x+'-'+y+'.bin')
+     if(data)grid.set(x*512+y,data)
+    }
+    const tint=document.createElement('canvas')
+    tint.width=600;tint.height=525
+    const ctx=tint.getContext('2d'),pixels=ctx.createImageData(600,525)
+    let low=Infinity,high=-Infinity,center,covered=0
+    for(let j=0;j<525;j++){
+     const y=Math.floor(256*mercator(n-(j+.5)*(n-s)/525))
+     for(let i=0;i<600;i++){
+      const x=Math.floor((180+w+(i+.5)*(e-w)/600)*131072/360)
+      const data=grid.get((x>>8)*512+(y>>8))
+      if(!data)continue
+      const k=(y&255)*256+(x&255),h=data[k]
+      const slope=(x&255)&&(y&255)?(data[k-1]+data[k-256]-2*h):0
+      const shade=Math.max(-65,Math.min(55,slope*.8)),t=Math.max(0,Math.min(1,h/3000))
+      const p=(j*600+i)*4
+      pixels.data[p]=92+130*t+shade
+      pixels.data[p+1]=161-30*t+shade
+      pixels.data[p+2]=131-51*t+shade
+      pixels.data[p+3]=sat?145:255
+      low=Math.min(low,h);high=Math.max(high,h);covered++
+      if(i===300&&j===262)center=h
+     }
+    }
+    ctx.putImageData(pixels,0,0);g.drawImage(tint,0,0,width,height)
+    notes.push(!covered?'Elevation unavailable here':(center!=null?'Center ≈ '+center+' m · ':'')+'View '+low+' to '+high+' m · green low / brown high'+(covered<600*525?' · partial coverage':''))
+   }
+  }
+  if(id!==generation)return
+  overlay={image,w,s,e,n,aerial}
+  info.textContent=notes.join(' · ')
+  paint()
+ }
+ function draw(){
+  if(overlay)drawImage(overlay)
+  if(overview?.done.size&&!overlay?.aerial)drawImage(overview)
+ }
+ function drawImage({image,w,s,e,n}){
+  const [x,y]=xy([n,w]),[u,v]=xy([s,e])
+  cx.save();cx.globalAlpha=Number($('opacity').value)/100
+  cx.drawImage(image,x,y,u-x,v-y);cx.restore()
+ }
+ return {load,draw,updateOverview,wide:()=>!!overview&&!overlay?.aerial}
+}

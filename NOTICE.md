@@ -18,3 +18,23 @@ English retrieval uses Xenova/bge-small-en-v1.5, quantized ONNX export of BAAI/b
 The standalone reader includes CPython, python-libzim and libzim (GPL-3.0-or-later), ONNX Runtime, NumPy and tokenizers. See their packaged licenses and metadata. Project code and third-party components have distinct licenses. The build is intended for personal use. Distribution of a packaged binary requires separate compliance checks.
 
 Optional ranking stage uses the quantized Xenova/ms-marco-MiniLM-L-2-v2 ONNX model and tokenizer, revision b84c4fa7efd7b4801931e75773c940f002a494f5. See https://huggingface.co/Xenova/ms-marco-MiniLM-L-2-v2 and https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-2-v2 for model details and terms.
+
+MLX and MLX Metal 0.33.0 are included in GPU-enabled builds. Their license texts are in core/runtime/metal/MLX-LICENSE and MLX-METAL-LICENSE.
+
+US address lookup
+
+- US Census Bureau, 2025 TIGER/Line address range features, https://www2.census.gov/geo/tiger/TIGER2025/ADDRFEAT/ . Locations interpolated along street centerlines are estimates.
+- US Department of Transportation, National Address Database release 24, September 2026, https://data.transportation.gov/dataset/National-Address-Database-NAD-Text-File/fc2s-wawr . Coverage and point placement vary by contributing agency.
+- GeoNames US postal codes and geographical names, https://www.geonames.org/ and https://download.geonames.org/export/ . Data adapted for offline searches under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Postal centers are approximate.
+- USDA SNAP Retailer Location Data, https://www.arcgis.com/home/item.html?id=8b260f9a10b0459aa441ad8588c2251c . A snapshot of listed food retailers, not real-time business information.
+- Arizona statewide 911 address points via https://www.arcgis.com/home/item.html?id=eab3c6c60d604781a2ac186586dd2604 .
+- Utah UGRC Address Points, adapted for local indexing, https://gis.utah.gov/products/sgid/location/address-points/ (CC BY 4.0).
+- New Mexico 911 Program address points, August 2026, UNM RGIS https://rgis.unm.edu/rgis6/ . For reference only.
+- Census 2024 cartographic county boundaries for approximate reporting areas, https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html .
+- DailyMed, US National Library of Medicine, https://dailymed.nlm.nih.gov/dailymed/spl-resources-all-drug-labels.cfm . Offline human prescription and OTC SPL label text. Product labeling belongs to its respective submitters. See https://dailymed.nlm.nih.gov/dailymed/about-dailymed.cfm .
+
+## Satellite imagery
+
+ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Sentinel-2 RGBNIR annual median, v200, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Dataset](https://registry.opendata.aws/esa-worldcover-vito-composites/). Fieldbook selects RGB, applies a display curve and encodes reduced-resolution and native-resolution tiles. US coverage selection uses US Census Bureau 2024 cartographic boundary files. Overview imagery from NASA Earth Observatory, Blue Marble Next Generation, July 2004, with topography and bathymetry.
+
+USGS, USDA, The National Map: Orthoimagery. User-selected NAIP aerial imagery is exported from https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer using a geographic grid and JPEG compression. Acquisition years, native resolution and coverage vary by area.

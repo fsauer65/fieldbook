@@ -1,3 +1,8 @@
+if [[ "$mode" = full && "$("$py" -B scripts/regions.py | wc -w)" -eq 51 ]]; then
+ "$py" -B scripts/roads.py --engine runtime
+ "$py" -B scripts/us-maps.py "$b/us-maps" "$FIELD_ARCHIVES" "$node"
+ return 0
+fi
 if test -f runtime/.map-selection && test "$(cat runtime/.map-selection)" != "$states"; then
  echo 'Use a fresh source directory to change an existing map build.'; exit 1
 fi
@@ -20,7 +25,7 @@ else
  if ! test -e runtime/addresses.sqlite; then "$py" scripts/addresses.py "${roads[@]}"; fi
  "$node" scripts/aliases.js
  "$py" scripts/overview.py
- "$py" scripts/regions.py --metadata
+ "$py" scripts/regions.py --metadata $states
  "$py" scripts/elevation.py
  echo "$states" >runtime/.map-ready
 fi

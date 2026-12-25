@@ -32,7 +32,9 @@ test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync('runt
  const hit=db.search('bowline knot').find(r=>r.page)
  assert.ok(hit)
  assert.ok(existsSync(db.pdf(hit.doc)))
- assert.equal(db.document(hit.doc).body[hit.para],hit.body)
+ const section=db.document(hit.doc).body[hit.para]
+ const fragment=hit.heading&&hit.body.startsWith(hit.heading+' — ')?hit.body.slice(hit.heading.length+3):hit.body
+ assert.ok(section.includes(fragment))
  assert.ok(!db.pdf('../a'))
 })
 test('regional tile and town lookup',{skip:regional.skip||!existsSync('runtime/map.sqlite')},()=>{
@@ -54,4 +56,47 @@ test('walk and bicycle trip, invalid profile rejection',regional,async()=>{
   assert.ok(t.km>1&&t.km<3)
  }
  await assert.rejects(plan({points:[phoenix,flagstaff],mode:'unknown'}))
+})
+
+import {exclusions,intersectsBox} from '../regional.js'
+test('rectangles catch segment crossings, boundaries and invalid inputs',()=>{
+ const box=[[1,1],[0,0]]
+ assert.equal(intersectsBox([.5,-1],[.5,2],box),true)
+ assert.equal(intersectsBox([1,-1],[1,2],box),true)
+ assert.equal(intersectsBox([2,-1],[2,2],box),false)
+ assert.throws(()=>exclusions([[[0,0],[.001,.001]]],[[.0005,.0005]]),/outside/)
+ assert.throws(()=>exclusions([box],[]),/perimeter/)
+ assert.throws(()=>exclusions([[[0,0],[0,1]]],[]),/rectangle|outline/)
+})
+test('detour around a drawn area and preserve multiple intermediate stops',regional,async()=>{
+ const q={mode:'auto',points:[phoenix,[33.4484,-112.05]]}
+ const original=await plan(q)
+ const [x,y]=original.path[Math.floor(original.path.length/2)]
+ const box=[[x-.0005,y-.0005],[x+.0005,y+.0005]]
+ const detour=await plan({...q,boxes:[box]})
+ assert.ok(!detour.path.some((p,i)=>i&&intersectsBox(detour.path[i-1],p,box)))
+ const points=[phoenix,[33.447,-112.069],[33.448,-112.06],q.points[1]]
+ const trip=await plan({points,mode:'auto'})
+ assert.equal(trip.snaps.length,4)
+ assert.equal(trip.steps.filter(s=>s.arrival).length,3)
+})
+import {simplifyStroke,checkAreas,hitsArea} from '../public/route.js'
+test('freehand shapes simplify and concave areas retain their opening',()=>{
+ const circle=Array.from({length:360},(_,i)=>[300+200*Math.sin(i*Math.PI/180),300+200*Math.cos(i*Math.PI/180)])
+ const ring=simplifyStroke(circle)
+ assert.ok(ring.length>=8&&ring.length<=40)
+ const area=[[0,0],[.01,0],[.01,.01],[.005,.005],[0,.01]]
+ checkAreas([area])
+ assert.ok(hitsArea([.005,.002],[.005,.002],area))
+ assert.ok(!hitsArea([.005,.009],[.005,.009],area))
+ assert.ok(hitsArea([-.001,.002],[.02,.002],area))
+ assert.throws(()=>checkAreas([[[0,0],[.01,.01],[.01,0],[0,.01]]]),/crosses/)
+})
+test('router excludes a nonrectangular polygon',regional,async()=>{
+ const q={mode:'auto',points:[phoenix,[33.4484,-112.05]]}
+ const original=await plan(q)
+ const [x,y]=original.path[Math.floor(original.path.length/2)]
+ const shape=[[x-.0005,y-.0005],[x+.0005,y-.0005],[x,y+.0006]]
+ const trip=await plan({...q,boxes:[shape]})
+ assert.ok(!trip.path.some((p,i)=>i&&hitsArea(trip.path[i-1],p,shape)))
 })

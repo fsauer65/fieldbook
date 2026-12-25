@@ -1,3 +1,5 @@
+import {data,guides} from './data-paths.js'
+import {analyze,excerpt} from './relevance.js'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync,readdirSync,existsSync } from 'node:fs'
 import { execFile,execFileSync } from 'node:child_process'
@@ -5,7 +7,7 @@ import {promisify} from 'node:util'
 import os from 'node:os'
 const run=promisify(execFile)
 const engine='runtime/bin/llama-completion'
-const catalog=[['Qwen3 · 4B','runtime/models/qwen3-4b.gguf',8],['Qwen 2.5 · 1.5B','runtime/models/qwen-1.5b.gguf',8],['Qwen 2.5 · 0.5B','runtime/models/qwen-0.5b.gguf',4]]
+const catalog=[['Qwen3 · 4B',data+'/models/qwen3-4b.gguf',8],['Qwen 2.5 · 1.5B',data+'/models/qwen-1.5b.gguf',8],['Qwen 2.5 · 0.5B',data+'/models/qwen-0.5b.gguf',4]]
 export function memoryTier(gib,pressure){
  if(pressure>=4)return .5
  if(pressure>=2||gib<8)return 1.5
@@ -20,7 +22,7 @@ function models(){
  return catalog.filter(([,file],i)=>existsSync(engine)&&existsSync(file)&&[4,1.5,.5][i]<=tier)
 }
 export const modelName=()=>models()[0]?.[0]||'Search only'
-export function library(dir='library'){
+export function library(dir=guides){
  const docs=readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&/\.(txt|md)$/i.test(f.name)).map((f,id)=>{
   const [title,source,...body]=readFileSync(dir+'/'+f.name,'utf8').split(/\r?\n/)
   return {id,title,source,body:body.join('\n').trim().split(/\n\n+/)}
@@ -42,7 +44,11 @@ export async function answer(q,hits){
  if(busy)return {note:'Model busy. Matching passages are available below.'}
  busy=true
  try{
-  const prompt='<|im_start|>system\nAnswer briefly using only the excerpts. If the answer is missing, say "Insufficient evidence". Do not invent facts or citations.<|im_end|>\n<|im_start|>user\n'+hits.slice(0,3).map(h=>h.body.slice(0,800).replaceAll('<','')).join('\n')+'\nQuestion: '+q.replaceAll('<','')+'<|im_end|>\n<|im_start|>assistant\n'
+  const labels=hits.filter(h=>h.official)
+  const plan=analyze(q)
+  const mixed=labels.length&&(plan.needs.length||!hits[0].official||!hits[0].priority)&&hits.some(h=>!h.official)
+  const evidence=mixed?hits.filter(h=>!h.official||h===labels[0]):labels.length?[labels[0]]:hits
+  const prompt='<|im_start|>system\nAnswer each part of the question separately using only the excerpts. Explicitly name any part the evidence does not cover. Never infer a treatment or select a medication from a product label alone. Do not give individual medication or dosing instructions. If the answer is missing, say "Insufficient evidence". Do not invent facts or citations.'+(labels.length?' Attribute product claims only to the named product label. Keep general guidance separate. Do not recommend personal dosing, infer safety or interpret missing warnings. Refer to the complete label for dosing and interactions.':'')+'<|im_end|>\n<|im_start|>user\n'+evidence.slice(0,3).map(h=>(h.title.slice(0,100)+' — '+excerpt(h,plan,780)).replaceAll('<','')).join('\n')+'\nQuestion: '+q.replaceAll('<','')+'<|im_end|>\n<|im_start|>assistant\n'
   for(const [model,file] of models()){
    for(const flags of [[],['--device','none','-ngl','0']]){
     try{

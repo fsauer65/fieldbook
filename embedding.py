@@ -8,7 +8,9 @@ from tokenizers import Tokenizer
 import onnxruntime as ort
 import libzim
 MODEL='bge-small-en-v1.5-ea104dace-cls-1'
-ROOT=Path('runtime/embed')
+DATA=Path(os.environ.get('FIELD_ARCHIVES','runtime/archives'))/'Data'
+if not DATA.is_dir():DATA=Path('runtime')
+ROOT=DATA/'embed'
 def encoder(threads):
     opts=ort.SessionOptions()
     opts.intra_op_num_threads=threads

@@ -5,7 +5,7 @@ build="${BUILD_DIR:-.build}"
 dest="${1:-dist/Fieldbook.app}"
 if test -e "$dest"; then echo 'Specify a new .app path. Existing copy preserved.'; exit 1; fi
 test -x runtime/roads/router
-test -f runtime/overview.sqlite
+test -f runtime/overview.sqlite || test -f "$(dirname "$dest")/Archives/Maps/ready"
 test -f runtime/models/qwen3-4b.gguf
 test -f "$build/Qwen-LICENSE"
 cp -cR "$build/electron/Electron.app" "$dest"
@@ -16,14 +16,35 @@ mkdir -p "$core/runtime" "$app/licenses"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string Fieldbook "$contents/Info.plist"; done
 plutil -replace CFBundleIdentifier -string org.fieldbook.offline.pilot "$contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 15.0 "$contents/Info.plist"
-cp desktop.cjs "$app/"
+mkdir -p "$core/scripts"
+cp scripts/{regions,us-places,us-stores,update-data,dailymed}.py "$core/scripts/"
+cp desktop.cjs personal.cjs personal-preload.cjs "$app/"
 echo '{"name":"fieldbook","productName":"Fieldbook","version":"0.2.0","main":"desktop.cjs"}' > "$app/package.json"
-cp -cR *.js rerank.py zim.py texts.py embedding.py semantic.py package.json public library LICENSE "$core/"
-cp -cR runtime/{rerank,region.json,embed,embedders,reader,addresses.sqlite,models,bin,.dylibs,roads,library,magnet,elevation,map.sqlite,overview.sqlite} "$core/runtime/"
+cp -cR *.js medications.py rerank.py zim.py texts.py embedding.py semantic.py clustered.py acceleration.py package.json public library LICENSE "$core/"
+cp -cR runtime/{rerank,embed,embedders,reader,models,bin,.dylibs,library,magnet} "$core/runtime/"
+archives="$(dirname "$dest")/Archives"
+mkdir -p "$archives/NAIP"
+test -f "$core/naip.js"
+if test -f "$archives/Maps/ready"; then
+ mkdir -p "$core/runtime/roads"
+ cp runtime/roads/router "$core/runtime/roads/"
+else
+ cp -cR runtime/{region.json,addresses.sqlite,roads,elevation,map.sqlite,overview.sqlite} "$core/runtime/"
+fi
+data=$(mktemp -d "$archives/.release.XXXXXX")
+bash scripts/split-data.sh "$core" "$data/Data"
+if [[ "${FIELD_GPU:-auto}" != 0 && -d runtime/metal ]]; then cp -cR runtime/metal "$core/runtime/"; fi
 cp -c "$build/node-v24.24.0-darwin-arm64/bin/node" "$core/node"
 cp "$build/node-v24.24.0-darwin-arm64/LICENSE" "$app/licenses/node.txt"
 cp "$build"/electron/LICENSE* "$build"/Qwen-LICENSE "$build"/nav/pyvalhalla*/licenses/COPYING "$app/licenses/"
 cp NOTICE.md "$app/licenses/"
-codesign --force --sign - --timestamp=none "$dest"
-codesign --verify --strict "$dest"
+for part in "$dest"/Contents/Frameworks/*.framework "$dest"/Contents/Frameworks/*.app "$dest"; do
+ codesign --force --sign - --timestamp=none "$part"
+done
+codesign --verify --deep --strict "$dest"
 echo "Local ad hoc build: $dest"
+if test -e "$archives/Data"; then mv "$archives/Data" "$data/previous"; fi
+if ! mv "$data/Data" "$archives/Data"; then
+ if test -e "$data/previous"; then mv "$data/previous" "$archives/Data"; fi
+ exit 1
+fi

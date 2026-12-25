@@ -1,8 +1,104 @@
 # Fieldbook
 
-Fieldbook is an offline reference library and regional route planner for Apple silicon Macs. The build runs on the preparation Mac. The resulting application reads local archives, maps and precomputed indexes. It embeds the current query locally. It never downloads a model or builds a collection index.
+Fieldbook is an offline reference library and route planner for Apple silicon Macs. The build runs on the preparation Mac. The resulting application reads local archives, maps and precomputed indexes. It embeds the current query locally. It never downloads a model or builds a collection index.
 
-## Build
+## Required hardware
+
+| Item | What to use |
+| --- | --- |
+| Mac | Apple silicon running macOS 15 or later. The Mac provides the display, keyboard and local AI processing. |
+| Storage | A **1 TB USB stick** formatted as APFS for the full build. Prefer fast sustained writes. Back up existing files before formatting. |
+| Live navigation | [Adafruit Ultimate GPS GNSS with USB, product 4279](https://www.adafruit.com/product/4279), a compatible USB data cable and enough ports or a hub to connect both devices. |
+
+The GPS receiver is required only for live positioning and spoken turn guidance. You can browse, ask questions and plan routes with the stick alone. For navigation without satellites, carry a physical compass and a paper map.
+
+## Features and how to use them
+
+Open `Fieldbook.app` from the USB drive. Keep the adjacent `Archives` folder in place. The installed library, AI and routing work with Wi-Fi off.
+
+- **Browse and search.** Open Library and choose a category, or enter a question and select **Search Library** for matching sources. Open a result to read the original article or manual. Collections include English Wikipedia, WikiMed, DailyMed drug labels and practical guides.
+- **Ask AI.** Select **Ask AI** for a locally generated answer based on retrieved passages. Follow the citations to check important details. Treat supplemental model knowledge separately from the library evidence.
+- **Plan a route.** In **Routes**, enter addresses, places or coordinates in **From** and **To**. Select a suggested match for each address. Choose Drive, Bicycle or Walk and select **Plan route**. Use **Via** for intermediate stops. **Settings** includes an example trip.
+- **Avoid hazards.** Use **Block road** for a single obstruction or draw and name a danger zone on the map. Enable saved zones individually and replan to apply them. Offline maps cannot report current closures.
+- **Hear directions.** Connect the receiver, open **Settings → GPS receiver**, select its serial port and connect at the factory setting of **9600 baud**. Wait for a fresh fix under open sky. This Mac remembers the port until you click Stop in GPS settings. Routes shows a blue dot while the fix is fresh. Leave From blank to start there, plan the route and select **Start guidance**. Use the voice test in Settings to check audio.
+- **Navigate without GPS.** Enter a known starting point and waypoints, clear exclusions and choose **Compass legs**. Review distances and true or magnetic bearings. Straight lines can cross impassable terrain.
+- **Refresh data.** When online, open **Settings** to check for supported data updates. Keep the drive connected until the update finishes.
+
+### Map controls and offline layers
+
+In **Routes**, resize the window to expand the map. Use **Hide controls** to give the map the full width and **Show controls** to restore the route panel. Drag to pan. Scroll or pinch on the trackpad to zoom around the pointer. Use **+**, **−** and **Fit** on the map, or focus the canvas and use arrow keys and +/−. While drawing a danger zone, right-drag, Shift-drag or hold Space and drag to move the view. Polygon clicks add corners. Dragging between corners moves the view. Zoom between strokes, since an active freehand or rectangle stroke locks the view.
+
+Use the **Satellite** and **Elevation** checkboxes independently. Both start off. **Opacity** fades the background layers while roads, your route and zones stay visible.
+
+- **Satellite** switches automatically from the [NASA Blue Marble July 2004 overview](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) to the [ESA WorldCover Sentinel-2 2021 median composite](https://registry.opendata.aws/esa-worldcover-vito-composites/) at widths of 1.6 degrees or less. Zoom to 0.1 degrees or narrower for native 10 m source detail. Read the layer label to check coverage. Gaps and unpublished cells show the coarser NASA layer. Both sources are historical. See [imagery credits and modifications](NOTICE.md).
+- **Elevation** shades the existing Mapzen Terrarium elevation samples and reports approximate center height and visible sampled range in meters. Zoom in for this layer. Missing coverage remains transparent. Colors indicate terrain height and shading, not geological composition.
+
+### Save high-resolution NAIP imagery for offline use
+
+Selection happens in the desktop app. The build packages the downloader and prepares `Archives/NAIP`. It does not preselect locations. With internet access, go to **Routes → Save high-resolution aerial imagery**.
+
+1. Zoom in, choose **Select area** and drag a blue rectangle. Right-drag to pan. Finish or cancel any danger zone drawing first.
+2. Review the tile count and approximate download size, enter a name and choose **Download**. Only this step sends tile bounds to the [USGS NAIP service](https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer). Names remain on the USB. Keep Fieldbook open until saving finishes.
+3. Click the saved name to return to the area, including after restarting offline. Enable **NAIP** and zoom in to neighborhood scale. Increase opacity for clearer photos. Enable Satellite as well to fill gaps outside saved tiles.
+
+Fieldbook splits up to 10,000 selected cells into automatic batches of 100 new tiles. Each cell is 0.01 degrees square at 1,536 pixels per side (roughly 0.7 m sampling). Native detail and acquisition dates vary. Coverage is primarily the contiguous US. The date beside the name is the download date. The estimate assumes 1 MB per new cell. Shared tiles download once. Four missing adjacent cells use a single 3,072 × 3,072 request. Fieldbook stores the original grouped JPEG and displays each quadrant at native sampling, alongside older individual files. Edges, gaps and rejected large images use individual requests. The progress count measures saved cells across restarts. Fieldbook runs up to two imagery requests concurrently at 1 MiB/s each. HTTP 429 or 503 responses trigger backoff and a single request at a time for the rest of the job. **Stop** keeps complete tiles. Saved tiles appear as aerial photos beneath the roads. Pending tiles stay blue. The NAIP toggle also controls regional previews. These are generated locally in `Archives/NAIP/.previews` from the downloaded JPEGs. The map uses 128- and 512-pixel previews per cell before switching to full 1,536-pixel imagery at close zoom. Fieldbook automatically resumes unfinished downloads on launch and retries connection failures with backoff. Opening the app can therefore contact USGS for a previously requested area. **Stop** persists across restarts. Choose **Restore unfinished area** and **Download** to restart a deliberately stopped selection. Starting another download replaces the last unfinished selection and preserves its complete tiles. Back up the entire `Archives/NAIP` folder, including `areas.json`. The tiles and area names can reveal sensitive locations.
+
+### Nationwide 10 m imagery build
+
+Full builds create the NASA overview first and run `scripts/sentinel.py` after app packaging. Smoke builds skip satellite downloads. The selected road map states do not limit nationwide imagery. The builder intersects 2024 Census state boundaries for all 50 states and DC with the ESA one-degree grid. The December 2026 inventory found 1,386 available cells and ten gaps in the northwestern Hawaiian Islands. This selection includes some neighboring land and ocean. Clouds, missing pixels and seasonal artifacts are possible.
+
+Budget **650 GB of internet transfer** and provisionally **30–80 GB of USB storage** for the ESA layer. At the 6 MiB/s cap, transfer alone takes at least 29 hours. Allow multiple days including processing, retries and pauses. The script converts one source at a time with one processing thread, checks the four-level SQLite pyramid, publishes it under `Archives/Sentinel`, then removes the temporary GeoTIFF. Pan or toggle Satellite to pick up newly published cells. No app restart is required.
+
+To resume a standard checkout build after interruption, run the following from the checkout with the build Python installed.
+
+```sh
+.build/python/bin/python3 -u -B scripts/sentinel.py .build/sentinel dist/Archives
+```
+
+For a separately installed USB copy use the same cache and archive paths on each run. For example, with a prepared build Python and a drive named Fieldbook, run
+
+```sh
+.build/python/bin/python3 -u -B scripts/sentinel.py /Volumes/Fieldbook/.FieldbookBuild/sentinel /Volumes/Fieldbook/Archives --reserve 240
+```
+
+Keep the drive mounted. The builder waits during elevated system load or memory pressure. It exits when available space drops below the reserve (80 GiB by default). Rerun after freeing space. Published cells are skipped. The cache contains the source inventory in `manifest.json`. After completion, `Archives/Sentinel/coverage.json` lists cells missing at source.
+
+### Personal documents
+
+In the desktop app, open **Personal → Copy files from Mac…** and select one or more records. Fieldbook copies them into `Personal Documents` alongside `Fieldbook.app` on the drive. If a name already exists, choose **Skip**, **Keep Both** or **Replace**. Replacement overwrites the drive copy. Use **Open folder in Finder** to organize subfolders, rename or remove files. Select **Show all** to refresh after Finder changes.
+
+Search checks filenames and subfolder names, then reads document text as needed. All search terms must match. **Preview** uses macOS Quick Look. Supported text formats include searchable PDFs, DOCX, RTF, UTF-8 text, Markdown, CSV, TSV, JSON, vCards and ICS calendars. Image-only scans, locked, oversized or unreadable documents remain searchable by name. Extraction skips inputs above 64 MiB and limits extracted text to 4 MiB. There is no OCR or persistent search index for this folder.
+
+**Privacy and backups.** Personal files stay outside AI retrieval, shared library updates and the signed app. Fieldbook adds no encryption. Anyone who can read the drive can read these files. Consider encrypted APFS before adding sensitive records. Back up this folder separately and omit it when sharing Fieldbook. Keep the folder beside the app when moving to a replacement drive.
+
+## Build process and estimated completion times
+
+**Plan for several days for a first nationwide build.** These are planning estimates from a partial M2 build. A clean nationwide run has yet to be timed end to end. The standard script runs map and library stages sequentially.
+
+| Stage | Time to budget | Basis |
+| --- | --- | --- |
+| Download the national road extract | About 40 minutes | Observed for roughly 12 GB. State extracts and library downloads are additional. |
+| Build state indexes, routing and terrain | Roughly 18–30 hours | Extrapolated from the first states. National routing and validation are the largest unknowns. |
+| Download illustrated Wikipedia | About 3 hours at 100 Mbps | Ideal transfer time for 119 GiB. Allow extra time for mirrors and other collections. |
+| Embed Wikipedia summaries | Roughly 15–20 hours with tuned M2 GPU settings | Extrapolated from archive scanning at batch size 16. The default CPU build can take days. |
+| Nationwide Sentinel-2 imagery | Multiple days | About 650 GB transferred and converted incrementally after packaging. |
+| Other indexes, clustering, tests and packaging | Allow additional hours | Depends on drive speed, memory pressure and collection sizes. |
+
+### Build directly on the USB stick
+
+With Git installed and internet access available, replace `/Volumes/Fieldbook` below with the mounted drive path. Keep the Mac awake and powered throughout the build.
+
+```sh
+git clone https://github.com/fsauer65/offline_survival_ai.git
+cd offline_survival_ai
+bash scripts/build-on-volume.sh "/Volumes/Fieldbook"
+```
+
+Edit `fieldbook.json` before the last command for regional coverage. For optional GPU indexing on a compatible Mac, prefix the last command with `FIELD_METAL=1`. This uses conservative defaults. See [guarded indexing](#guarded-indexing-and-optional-gpu-acceleration) before tuning.
+
+Watch Terminal for progress. After success, open the drive in Finder, press **Command-Shift-G** and enter `/Volumes/Fieldbook/.FieldbookBuild/full/dist`. For a new stick, move **Fieldbook.app** and **Archives** together to the drive root. The script leaves an existing installation untouched. Test offline before replacing a working copy.
+
+### Build in the checkout instead
 
 Use macOS 15 or later in native arm64 mode. Use a local APFS volume with case-preserving filenames. The build uses standard macOS command-line tools including Bash, curl, ditto, rsync, codesign and shasum. Git is needed to clone the source. Python 3.12, Node 24, Electron, llama.cpp and the other build dependencies are installed inside the checkout. Internet access is required for preparation.
 
@@ -18,11 +114,23 @@ Before running the last command, optionally edit the **only configuration settin
 {"detailedMaps":["OR","WA"]}
 ```
 
-The default is Arizona, Utah and New Mexico. Use any nonempty list of unique US state postal codes or DC. The setting drives the Geofabrik downloads, graph routing, address and landmark lookup, road layers, initial map view, example trip and coarse elevation tiles. The rest of the library is the same for everyone. Only selected states have detailed routing. Routes across gaps in coverage can fail. The viewport and elevation bounds are estimated from populated places, so outlying islands and sparsely populated border areas may be omitted. Larger extracts can require substantially more memory, disk and time.
+The default `{"detailedMaps":["US"]}` builds detailed maps for all 50 states and DC. The full US extract supplies one interconnected Valhalla graph for driving, walking and cycling. Interstates, US routes and local roads use the same graph. Road access, paths and names depend on OpenStreetMap coverage. There is no road connection through Canada in a US-only extract. For a regional build choose unique postal codes. The smoke build uses Rhode Island in place of the nationwide default.
 
-**Storage and time.** Allow at least 180 GiB for the default full build and more for large regions. This is a starting budget, not an upper bound. The initial check includes existing archives. The vector builder stops at an 8 GiB free-space reserve. The illustrated English Wikipedia archive alone is about 119 GiB. Generating summaries and vectors for millions of entries on a laptop can take days. Progress and errors appear in Terminal. Leave the Mac powered and awake. Run the same command in the same checkout to resume. Run a single build at a time. Use a clean checkout to change the map selection or switch between smoke and full builds.
+State map and geocoding indexes are built one at a time. Elevation tiles use regional bounds estimated from populated places, so remote edges can be incomplete. `Archives/Maps.building` stays inactive while processing. The build checks database integrity, tests Phoenix via Denver to New York City and exercises walking and cycling in Denver before publishing `Archives/Maps`. Restart Fieldbook after publication. For an existing stick and bootstrapped checkout use `bash scripts/resume-us-maps.sh /Volumes/Fieldbook` to build or resume the US pack. Keep the USB connected. The routing graph may exceed the memory available on a small Mac. A failed build leaves the previous maps usable.
 
-For a smaller end-to-end check, use **a separate checkout** and run `bash build.sh --smoke`. This uses the same application and models, two manual collections, the 100-article English Wikipedia sample and a 128-entry indexing cap per source. The configured map set still builds completely. For a small test use `{"detailedMaps":["RI"]}`. The initial smoke budget is 20 GiB.
+**Portable layout.** Keep `Fieldbook.app` and `Archives` together. The app signs executable dependencies, scripts, interface and licenses. `Archives/Data` holds the model weights, tokenizer files, magnetic coefficients, guides, indexed manuals and any regional map pack. `Archives/Maps` holds nationwide map data. Other archives, indexes, updates and zones are siblings under `Archives`. Back up the entire folder. The app signature does not verify external data. Use trusted data sources and preserve the checksums. New data can be installed without signing the app again.
+
+**Storage and time.** Allow at least 280 GiB for the default full build and more for large regions. This is a starting budget, not an upper bound. The initial check includes existing archives. The vector builder stops at an 8 GiB free-space reserve. The illustrated English Wikipedia archive alone is about 119 GiB. Generating summaries and vectors for millions of entries on a laptop can take days. Progress and errors appear in Terminal. Leave the Mac powered and awake. Run the same command in the same checkout to resume. Run a single build at a time. Use a clean checkout to change the map selection or switch between smoke and full builds.
+
+For a smaller end-to-end check, use **a separate checkout** and run `bash build.sh --smoke`. This uses the same application and models, two manual collections, the 100-article English Wikipedia sample and a 128-entry indexing cap per source. The nationwide default uses Rhode Island for this test. Explicit regional selections build completely. For a small regional test use `{"detailedMaps":["RI"]}`. The initial smoke budget is 20 GiB.
+
+## US addresses and places
+
+A full build includes a US-wide offline geocoder independent of the detailed-map selection. The smoke build uses the regional OpenStreetMap index alone. In Routes, enter a house number, street and ZIP or a city and state. Commas are optional. ZIP alone returns an approximate postal center. Spelled-out directions, common suffixes, ordinal street numbers and one-character spelling errors are supported. Review similar spellings, estimated locations and the selected pin before travel. Coordinates outside detailed routing coverage are still searchable.
+
+The full build writes state databases under `Archives/US` and a `coverage.json` inventory. It streams the US DOT National Address Database text file from its compressed ZIP. Only numbered street addresses with usable coordinates and postal information are indexed. County and federal points can be on parcels or buildings rather than a public entrance. Census street ranges interpolate by distance along the street using side-specific number ranges and parity. An estimate does not establish that a house exists. Data providers vary by state. Units, fractional or hyphenated house numbers and unmapped roads may be missing. Businesses include selected OpenStreetMap features and SNAP retailers. Listings do not establish availability or opening hours.
+
+Run `bash scripts/nationwide.sh` after bootstrap for an address-only build. It caches the county downloads, uses a pinned 7-Zip decoder and processes the databases in sequence. Rebuild in a clean cache and output directory for a new data release. Copy the finished US directory alongside Vectors, under Archives. A future DOT release may require updating the dataset file identifier, byte count and expected table schema together. See NOTICE.md for sources.
 
 ## Output
 
@@ -83,16 +191,88 @@ Each run snapshots the committed vector prefixes in a small runtime/benchmark-* 
 
 ## Guarded indexing and optional GPU acceleration
 
-PDF extraction, vector indexing and the encoder benchmark share a per-user lock on macOS. A separate supervisor checks memory pressure, one-minute system load and worker RSS every half second. It refuses to start if macOS pressure is outside normal or load exceeds 6, and stops a worker above 512 MiB RSS. Unavailable monitoring fails closed. The vector builder retries at most twice after a minute of consecutive healthy readings, with a five-minute wait limit per attempt. RSS violations and unavailable monitoring stop the run. Restarting discards any uncommitted file tails. PDF processing and benchmarks require a manual retry. These checks reduce risk but cannot prevent a sudden system-wide stall. They do not cover map construction, downloads or unrelated apps.
+PDF extraction, vector indexing and the encoder benchmark share a per-user lock on macOS. A separate supervisor checks memory pressure, one-minute system load and worker RSS every half second. It refuses to start if macOS pressure is outside normal or load exceeds 6, and stops a worker above 640 MiB RSS. An active worker can tolerate a warning for less than three continuous seconds. Critical or unknown pressure, elevated load, excessive RSS and failed monitoring stop it on the next sample. The vector builder retries at most twice after 30 seconds of consecutive healthy readings, with a five-minute wait limit per attempt. RSS violations and unavailable monitoring stop the run. Restarting discards any uncommitted file tails. PDF processing and benchmarks require a manual retry. These checks reduce risk but cannot prevent a sudden system-wide stall. They do not cover map construction, downloads or unrelated apps.
 
-The CPU indexer uses two inference threads, batches of eight and checkpoints every 128 vectors or 10,000 entries. On a compatible Apple silicon Mac, use `FIELD_METAL=1 bash build.sh` for optional Wikipedia acceleration. It requires compatible binary MLX wheels (tested on macOS 26, M2). It uses the existing BGE weights with float16 Metal operations, up to two summaries per batch and a single summary above 128 tokens. CPU remains the default and handles the other collections. Build-time MLX is excluded from the app. CPU and GPU vectors are close but not identical. The MLX allocator budget defaults to 144 MiB with an 8 MiB cache. This is a guideline plus a peak check after each batch, not a hard system memory cap.
+The CPU indexer uses two inference threads, batches of eight and checkpoints every 128 vectors or 10,000 entries. On a compatible Apple silicon Mac, use `FIELD_METAL=1 bash build.sh` for optional Wikipedia acceleration. It requires compatible binary MLX wheels (tested on macOS 26, M2). It uses the existing BGE weights with float16 Metal operations, by default up to two summaries per batch and a single summary above 128 tokens. CPU remains the default and handles the other collections. Runtime acceleration ships MLX separately from the build-only ONNX tools. CPU and GPU vectors are close but not identical. The MLX allocator budget defaults to 256 MiB with an 8 MiB cache. This is a guideline plus a peak check after each batch, not a hard system memory cap.
 
 After setup, run the following commands individually. The comparison has a 45-second timeout and writes only to temporary storage. The last command resumes real indexing, so use it only when ready. Avoid competing workloads.
 
 ```sh
 bash scripts/install-metal.sh
 runtime/reader/bin/python3 -IB scripts/bench-encoder.py dist/Archives/wikipedia_en_all*.zim --pipeline
-runtime/reader/bin/python3 -IB scripts/vectors.py dist/Archives --only wikipedia_en_all --metal --gpu-mib 144
+runtime/reader/bin/python3 -IB scripts/vectors.py dist/Archives --only wikipedia_en_all --metal --gpu-mib 256
 ```
 
 For this benchmark, the first 2,500 archive entries are processed in both orders by adding `--gpu-first` on a second run. This is a short performance and vector agreement check, not a test of sustained indexing, answer quality or end-to-end retrieval accuracy.
+
+## Clustered retrieval and Metal inference
+
+The build creates a separate atomic `clusters` file after indexing collections of at least 100,000 vectors. Each record adds a 48-byte signature and a four-byte row number. The original vector files stay intact. Training uses deterministic spherical k-means on a sample, up to 4,096 centroids and bounded streaming partitions. Allow roughly 1 GB of additional working space for nine million rows. The reader probes at least 48 nearby clusters, shortlists by Hamming distance and rescores up to 2,048 original INT8 rows by cosine similarity. The reader falls back to the existing flat path when the file is absent, stale or truncated. Rebuild after appending data with `runtime/reader/bin/python3 -IB clustered.py dist/Archives` from the repository root. The app never trains clusters.
+
+`FIELD_IVF=0` selects the original lookup. `FIELD_PROBES=64` overrides the cluster count searched per query. `FIELD_GPU=auto` keeps short-lived cosine scoring on CPU and tries Metal for the persistent MiniLM reranker on an idle compatible Mac. `FIELD_GPU=all` also requests Metal cosine scoring. `search` or `rerank` selects only that stage, and `0` selects CPU. Embedding the question, centroid selection, binary comparisons and keyword search use CPU. Building with `FIELD_GPU=0` omits the runtime MLX package. The GPU ranker uses FP16 weights exported from the existing quantized ONNX model and may reorder close results. A busy indexing lock, unavailable Metal or a failed GPU call falls back to CPU. These defaults are heuristics pending hardware measurements.
+
+From the repository root after a build, compare the same sample against exhaustive quantized cosine search. The default prefix is 132,895 committed rows. The optional disaster set expects the August 2026 English archive and all 16 references in the selected prefix.
+
+```bash
+root=dist/Archives
+wiki=("$root"/wikipedia_en_all*.zim)
+folder="$root/Vectors/${wiki[0]##*/}"
+runtime/reader/bin/python3 -IB scripts/compare-search.py "$folder" "${wiki[0]}"
+runtime/reader/bin/python3 -IB scripts/compare-search.py "$folder" "${wiki[0]}" --gpu --disasters
+```
+
+The comparison measures vector lookup and reranking separately, excluding query encoding and article fetch. GPU runs require the indexer lock and fail on a fallback. Metal reranking uses the same eight CPU IVF candidates to isolate inference differences. A value of -1 for agreement means no cross-device comparison. For standalone Wikipedia jobs, `bash scripts/finish-search.sh` waits for the final checkpoint, runs both guarded comparisons and then builds the clustered indexes. Keep that process alive. The normal build already includes clustering.
+
+## Comparing Wikipedia GPU batches
+
+Run `runtime/reader/bin/python3 -IB scripts/bench-batches.py dist/Archives/wikipedia_en_all*.zim` after indexing. The benchmark requires the exclusive indexing lock and stops after 180 seconds. It measures three warm passes at each of 2, 4 and 8 with a 256 MiB MLX budget. The short set exercises full batches. The mixed set includes long passages, which still split down to individual inputs above 128 tokens. Timing covers tokenization and encoding, excluding ZIM reads and disk writes. Cosine and nearest-neighbor agreement use batch 2 as reference. Use `--gpu-batch 4` or `--gpu-batch 8` with the Metal vector builder to opt in. Existing jobs keep their launch settings.
+
+## Offline voice guidance on Mac
+
+In Settings under GPS receiver, select the USB serial receiver and its baud rate, connect and wait for a valid position. In Routes, leave From blank to use the current fix or choose a starting point manually. Plan a driving, cycling or walking route. Test voice uses the Mac’s current system voice. Verify that it works with networking disabled before leaving. Choose Start guidance to follow the calculated route. Mute leaves the visual cue active. Repeat reads the current cue and Stop ends guidance. Route edits cancel guidance. Keep Fieldbook running and the Mac awake.
+
+The local service checks position every half second. It projects fixes onto the route geometry and uses distance along the route for advance and near-turn prompts. It pauses when fixes are missing or five seconds old. Off-route detection is approximate, especially on parallel roads, switchbacks and crossings. It does not automatically recalculate. Stop safely and plan again from your current position if needed. Arrival refers to the mapped end of the route, which may be offset from the requested address. Compass legs and the GPS sentence simulator do not drive spoken turns.
+
+### Address reconciliation
+
+The full build downloads supplementary statewide address layers for AZ, NM and UT when listed in `fieldbook.json`. These combine local submissions. Other states currently use the national sources. For a changed state selection use a fresh address output directory. All reconciliation runs locally.
+
+For matching house numbers, ZIPs and compatible normalized streets, Fieldbook prefers statewide records, then USDOT NAD. It groups points within 100 m and displays their sources. More distant candidates remain selectable with a warning. This threshold is a review heuristic. Agencies may share data, and differences can reflect placement at an entrance versus a building. Differing ZIPs and incompatible directions stay separate. Check the map before choosing a destination.
+
+`Archives/US/reconciliation.csv` counts source records by county, including repeated units and overlapping feeds. Each row separates missing ZIPs, NAD matches within 100 m, more distant matches, and unmatched records. Inferred ZIPs are included in comparisons and counted separately. Census matches check street, numeric range and parity, without comparing an estimated position to a building. No fuzzy spelling is used in the audit. An unmatched record is a coverage or naming gap, not proof of an invalid address. New Mexico county labels use approximate Census boundaries.
+
+## Settings and optional updates
+
+Open Settings to download current USDA SNAP retailers or GeoNames US places and postal codes. Only the selected public feed is requested. Keep the drive connected until the update finishes. The app uses the bundled importer and macOS curl. A temporary directory on the drive holds the new download until integrity and coverage checks pass. The app then replaces that dataset in `Archives/Updates` and reloads search. The original US archive and checksums remain unchanged. Copy Updates along with the other archives to keep a backup current. Dates reflect when local files were written. Maps, OpenStreetMap businesses, street address sources, routing and library archives still require a new build.
+
+Settings also contains the example route, GPS parser simulation and voice test. In Routes, set both endpoints and use Add stop repeatedly or choose On map for up to eight intermediate stops. Reorder stops with Earlier and Later. Select Block road to request a point exclusion. For Block area, choose Rectangle and drag, Freehand and trace, or Polygon and click each corner followed by Finish. Inspect the red outline after simplification. Up to ten areas may have a combined perimeter of 10 km and 100 vertices including closing points. Fieldbook checks the returned route geometry against every area. Point exclusions are best effort. Compass legs do not support exclusions. Saved trips include blocked areas and ordered stops.
+
+### Reusable danger zones
+
+Draw a blocked area in Routes, choose **Save zone**, enter a unique name and save. The zone moves from the trip to **Danger zones** and starts enabled. Each checkbox persists on the drive. Locate, rename or delete a zone from the same panel. Changing exclusions clears directions and stops active guidance so you can plan again. The routing limits apply to active zones and unsaved areas together. Disabled zones stay in the library.
+
+The unencrypted file `Archives/DangerZones.sqlite` travels with the drive. Quit Fieldbook before copying it to a backup. Exported trips contain only their own unsaved areas. Opening a trip applies that drive’s current enabled zones. Anyone with access to the drive can read saved names and coordinates.
+
+### Optional startup on macOS
+
+In Settings → Startup, turn on **Open Fieldbook when this USB connects**. This registers one drive per Mac login using a user LaunchAgent. The helper listens for mounted volumes and checks the external USB volume UUID and the enrolled app signature before requesting launch. Signature verification reads the app and can take several seconds. Fieldbook also opens at login if already connected. Quitting while connected leaves it closed until the next mount or login.
+
+Keep Fieldbook.app at the volume root. After replacing or re-signing the app, turn the option back on to enroll the new signature. Enabling another stick replaces the previous enrollment. Turn the option off to unload the agent and remove the local helper, its attachment marker and the registration, located at `~/Library/LaunchAgents/org.fieldbook.usb-launch.plist` and `~/Library/Application Support/Fieldbook/Startup/mount.zsh`. macOS background item and removable volume access settings still apply.
+
+### Keeping builds off the Mac
+
+Run `bash scripts/build-on-volume.sh /Volumes/Fieldbook` to use a mounted APFS volume for the source staging area, temporary files, downloads, runtime and output. Add `--smoke` for an isolated small build. The results are in `.FieldbookBuild/full/dist` or `.FieldbookBuild/smoke/dist`. An installed application at the root of the volume is left alone. The full build can require hundreds of GiB. The build drive must stay connected. Keep a second verified copy before relying on a single drive.
+
+### Medications & pharmacology
+
+The full build includes WikiMed and downloads the US National Library of Medicine DailyMed human prescription and OTC bulk label release. These are product labels submitted to FDA. Inclusion does not imply FDA approval. The importer verifies each release file against the published checksum, preserves the original SPL XML compressed in SQLite and discards the ZIP after a successful import. The offline reader renders text and tables, without package images or figures. Download the original XML from the product reader. Review the product, labeler, strength, formulation, dates and full labeling. Offline copies cannot report live recalls. Always check current labeling before making medical decisions.
+
+Search uses name and ingredient lookup with sparse TF-IDF cosine vectors for label profiles (names, forms and indication excerpts) and WikiMed article leads. These CPU-built files are separate from the general BGE embeddings. A named product match can bring the relevant label section to the front of the evidence list. AI answers use the leading label excerpt when available. They cannot check a complete medication list or determine personal dosing.
+
+Settings checks the complete DailyMed release manifest, skips unchanged snapshots and replaces the database atomically after rebuilding and verifying search vectors. A changed release requires roughly 50 GB of network transfer and at least 16 GiB of free space. Keep the drive connected. Failed refreshes leave the installed copy intact. Completed release parts are reused when retrying the same release. `runtime/reader/bin/python3 -IB scripts/dailymed.py /path/to/Archives` runs just that refresh after bootstrap.
+
+### Section-based search
+
+The build runs `scripts/sections.py` on the indexed PDF manuals. It reconstructs the flow of text across printed pages, identifies headings, and stores reading sections in `Archives/Sections`. Headings are inferred from text layout and capitalization. Legacy scans with flattened OCR are less reliable. The first and last pages remain available as citations. Long sections have overlapping search windows to fit the embedding model. The reader always opens the logical section. New builds embed the section windows. Older vectors are mapped to overlapping text in the new section index while the original files stay intact.
+
+For multi-part questions Fieldbook embeds the original question and up to two focused queries. Search combines those ranks with full-text matches, prefers nearby concepts and tries to include evidence for different parts. It reranks at most 16 passages. Ask AI shows its primary sources first. Open More search results for additional matches. Retrieval can still miss relevant sections or retrieve historical material. Check the section and the original source before relying on a summary.

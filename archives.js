@@ -1,3 +1,5 @@
+import {data} from './data-paths.js'
+import {analyze,evidence,select,subqueries} from './relevance.js'
 import {score as neuralScore,order} from './rerank.js'
 import {execFile} from 'node:child_process'
 import {existsSync,readdirSync,statSync,readFileSync} from 'node:fs'
@@ -5,7 +7,8 @@ import {join} from 'node:path'
 const root=process.env.FIELD_ARCHIVES||'runtime/archives'
 export function inventory(){
  if(!existsSync(root))return []
- return readdirSync(root).filter(f=>/\.zim(\.part)?$/.test(f)).map(name=>{
+ const files=readdirSync(root), medicine=files.filter(f=>/^wikipedia_en_medicine.*\.zim$/.test(f)).sort().at(-1)
+ return files.filter(f=>!f.startsWith("wikipedia_en_medicine")||f===medicine).filter(f=>/\.zim(\.part)?$/.test(f)).map(name=>{
   const size=statSync(join(root,name),{throwIfNoEntry:false})?.size||0
   return {name,mb:Math.floor(size/1048576)}
  })
@@ -31,7 +34,9 @@ function reader(input,script='zim.py'){
  })
 }
 export const browseArchives=(q,names)=>reader({q:q.slice(0,120),names})
-export const article=([file,path])=>reader({file,path})
+export const article=doc=>doc[0]==='DailyMed'?reader({doc},'medications.py'):reader({file:doc[0],path:doc[1]})
+export const medicines=(q,browse=true)=>reader({q:q.slice(0,240),browse},'medications.py')
+export function clearResults(){recent=undefined}
 // Reciprocal rank fusion keeps unrelated score scales separate.
 export function candidates(keyword,semantic,terms=[]){
  const rows=new Map()
@@ -42,7 +47,7 @@ export function candidates(keyword,semantic,terms=[]){
    if(seen.has(key))return
    seen.add(key)
    const entry=rows.get(key)||{...hit,rank:0,match:method}
-   if(rows.has(key))entry.match='Keyword + semantic'
+   if(rows.has(key)){entry.match='Keyword + semantic';entry.queries=hit.queries;entry.similarity=hit.similarity}
    entry.rank+=1/(12+i)
    rows.set(key,entry)
   })
@@ -65,12 +70,16 @@ export function candidates(keyword,semantic,terms=[]){
  }
  return ranked.sort((a,b)=>b.rank-a.rank)
 }
-export function diversify(ranked,limit=8){
+export function diversify(ranked,limit=8,perDoc=2){
  const hits=[],seen=new Set(),counts=new Map()
  for(const hit of ranked){
   const doc=JSON.stringify(hit.doc),count=counts.get(doc)||0
   const fingerprint=hit.body?.toLowerCase().replace(/\W+/g,' ').trim()
-  if(count>=2||(fingerprint&&seen.has(fingerprint)))continue
+  if(fingerprint?.length>180&&hits.some(h=>{
+   const a=h.body.toLowerCase().replace(/\W+/g,' ').trim()
+   return a.includes(fingerprint.slice(45,175))||a.length>180&&fingerprint.includes(a.slice(45,175))
+  }))continue
+  if(count>=perDoc||(fingerprint&&seen.has(fingerprint)))continue
   counts.set(doc,count+1);seen.add(fingerprint);hits.push(hit)
   if(hits.length===limit)break
  }
@@ -80,32 +89,43 @@ export function fuse(keyword,semantic,terms=[]){
  return diversify(candidates(keyword,semantic,terms))
 }
 export async function shortlist(q,lib){
- const local=lib.search(q)
- const terms=q.toLowerCase().match(/[a-z0-9]{2,}/g)?.filter(w=>!['how','what','where','why','who','does','with','for','the','and','can','about','are','was','from','an','it','be','is','do','to','of','on','in','my','or','as','me'].includes(w)).slice(0,8)||[]
+ const plan=analyze(q),{terms}=plan
+ const local=lib.search(terms.join(' '),plan)
  const hasZim=terms.length&&inventory().some(f=>f.name.endsWith('.zim')&&!f.name.startsWith('zimgit-'))
  const useVectors=q.trim()&&coverage().some(c=>c.count>0)
- const [text,vec]=await Promise.allSettled([
-  hasZim?reader({q:terms.join(' ')}):[],
-  useVectors?reader({q},'semantic.py'):[]
+ const [text,vec,med]=await Promise.allSettled([
+
+  hasZim?reader({q:(plan.needs.length?terms.filter(t=>plan.topic.some(g=>g.includes(t))):terms).join(' '),terms}):[],
+  useVectors?reader({q,parts:subqueries(plan)},'semantic.py'):[],
+  terms.length&&(existsSync(join(root,'DailyMed.sqlite'))||existsSync(join(root,'WikiMed.sqlite')))?medicines(q,false):[]
  ])
  const extra=text.value||[]
- const score=r=>terms.reduce((n,t)=>n+Number(r.body.toLowerCase().includes(t))+Number(r.title.toLowerCase().includes(t))*.45,0)
- const keyword=[...local,...extra].sort((a,b)=>score(b)-score(a))
- const semantic=(vec.value||[]).map(h=>lib.resolveVector(h)).filter(Boolean)
+ const keyword=[...local,...extra].map(hit=>({hit,score:evidence(hit,plan).score}))
+  .sort((a,b)=>b.score-a.score).map(x=>x.hit)
+ const semantic=[...(vec.value||[]).map(h=>{
+  const resolved=lib.resolveVector(h)
+  return resolved&&{...resolved,queries:h.queries}
+ }).filter(Boolean),...(med.value||[])]
+ const official=semantic.filter(h=>h.official&&h.priority).slice(0,2)
  const mode=(semantic.length?'Hybrid':'Keyword')+(vec.reason?' · vector search unavailable':'')+(text.reason?' · archive text unavailable':'')
- return {pool:diversify(candidates(keyword,semantic,terms),16),mode}
+ return {pool:diversify(select(candidates(keyword,semantic,terms).filter(h=>lib.safePassage?.(h)!==false),plan,26),16,4).map(h=>lib.context?.(h)??h),mode:mode+(med.reason?' · medication index unavailable':''),official}
 }
 let recent
 export async function retrieve(q,lib){
  if(recent?.lib===lib&&recent.q===q&&Date.now()-recent.time<45000)return recent.value
- const {pool,mode}=await shortlist(q,lib)
- const value={hits:pool.slice(0,8),mode}
- if(pool.length>1&&process.env.FIELD_RERANK!=='0'&&existsSync('runtime/rerank/model_quantized.onnx')){
+ const {pool,mode,official}=await shortlist(q,lib)
+ const value={hits:pool,mode}
+ if(pool.length>1&&process.env.FIELD_RERANK!=='0'&&existsSync(data+'/rerank/model_quantized.onnx')){
   try{
    const {scores}=await neuralScore(q,pool)
-   value.hits=order(pool,scores,'neural').slice(0,8)
+   value.hits=order(pool,scores,'blend')
    value.mode+=' + MiniLM'
   }catch{value.mode+=' · reranker unavailable'}
+ }
+ value.hits=diversify(select(value.hits,analyze(q)),8,3)
+ if(official.length){
+  const pinned=official.map(h=>({...h,match:'DailyMed · '+h.section}))
+  value.hits=diversify([...pinned,...value.hits.filter(h=>!h.official)])
  }
  recent={q,lib,time:Date.now(),value}
  return value

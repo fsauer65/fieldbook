@@ -10,12 +10,12 @@ from embedding import libzim,lead,np,encoder,Tokenizer,ROOT
 from guard import check
 p=argparse.ArgumentParser()
 p.add_argument('archive',type=Path)
-p.add_argument('--gpu-mib',type=int,default=144)
+p.add_argument('--gpu-mib',type=int,default=256)
 p.add_argument('--pipeline',action='store_true')
 p.add_argument('--cpu-only',action='store_true')
 p.add_argument('--gpu-first',action='store_true')
 args=p.parse_args()
-if not 128<=args.gpu_mib<=192:p.error('GPU budget must be 128 to 192 MiB')
+if not 128<=args.gpu_mib<=256:p.error('GPU budget must be 128 to 256 MiB')
 budget=args.gpu_mib*1024**2
 if args.pipeline:
     if args.cpu_only:p.error("Pipeline comparison requires both processors")

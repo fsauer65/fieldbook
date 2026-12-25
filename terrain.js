@@ -1,3 +1,4 @@
+import {mapsRoot} from './data-paths.js'
 import {createRequire} from 'node:module'
 import {existsSync,readFileSync} from 'node:fs'
 import {leg} from './public/route.js'
@@ -6,7 +7,7 @@ const cache=new Map()
 function height([lat,lon]){
  if(Math.abs(lat)>85)return null
  const x=Math.floor((lon+180)/360*131072),y=Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)*65536)
- const name='runtime/elevation/'+(x>>8)+'-'+(y>>8)+'.bin'
+ const name=mapsRoot+'/elevation/'+(x>>8)+'-'+(y>>8)+'.bin'
  if(!cache.has(name)){
   if(!existsSync(name))return null
   if(cache.size>=64)cache.delete(cache.keys().next().value)

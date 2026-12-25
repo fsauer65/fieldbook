@@ -1,1 +1,65 @@
 *{box-sizing:border-box}body{margin:0;background:#f5f4ec;color:#183931;font:16px/1.55 system-ui}header,nav,form,footer,#prompts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;padding:18px 6vw;background:#113c34;color:white}header strong{font: bold 26px Georgia}i{color:#ffba61;font-style:normal}header small,.eyebrow{font:600 12px monospace;letter-spacing:1.4px}header small{color:#a6ddbb}main{max-width:1080px;margin:auto;padding:52px 5vw}section{max-width:830px;margin:auto}h1{font:normal clamp(40px,6vw,64px)/1.12 Georgia;letter-spacing:-2px;margin:14px 0}h2{font:normal 26px Georgia;margin:12px 0}p{color:#445c54}button,input,select{font:inherit;border-radius:8px;padding:10px 15px;background:#fffef9;border:1px solid #d7dcd1;color:inherit}button{cursor:pointer;font-weight:550;font-size:14px}button:hover{border-color:#48886c;background:#e2ebde;color:#16382d}nav button{background:none;border-color:transparent;color:#d5e4dc}.primary,.on{background:#185647;color:white;border-color:#185647}nav .on{background:#386157}form{padding:10px;background:white;border:1px solid #becfc0;border-radius:14px;margin:30px 0 14px;box-shadow:0 6px 18px #18393109}input{flex:1;min-width:180px;border:0;background:none}#prompts button{border-radius:30px;font-size:13px;padding:7px 12px;background:none}#results{margin-top:32px}article,aside{background:#fffef9;border-radius:12px;padding:22px;border:1px solid #dbe0d6;margin:12px 0;overflow-wrap:anywhere}article p:last-child{margin-bottom:0}.eyebrow,small,footer{color:#4b6a5d}footer{font-size:12px;border-top:1px solid #d9dbd0;margin-top:56px;padding:18px 0;justify-content:space-between}.warning,mark{background:#ffebcb;color:#77441d;padding:10px;border-radius:6px;font-size:14px}canvas{width:100%;cursor:crosshair;border-radius:10px}aside{margin:0;max-height:650px;overflow:auto}#shelf button{display:block;text-align:left;width:100%;padding:17px;margin:8px 0}#reader p.active{background:#ffebcb;padding:10px}select{max-width:100%}button:disabled{opacity:.5;cursor:wait}@media(max-width:760px){header small{display:none}main{padding-top:25px}aside{max-height:none}}@media print{header,button,footer{display:none}aside{max-height:none;overflow:visible}main{padding:0}}
+
+#settings article{background:#fffef9;border:1px solid #d7dcd1;border-radius:14px;padding:0 20px}
+#settings h2{margin-top:32px}
+.setting{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:18px 0}
+.setting+.setting{border-top:1px solid #e1e4d9}
+.setting p{margin:3px 0;font-size:15px}
+.setting small{color:#51635b}
+#updateStatus:not(:empty){padding:14px 0;border-top:1px solid #d7dcd1}
+
+.drugLabel>div{overflow-x:auto;margin:24px 0}
+.drugLabel>div>small{font-weight:700;color:#165647}
+.drugLabel select{max-width:100%;margin:12px 12px 0 0}
+.drugLabel table{border-collapse:collapse;font-size:14px;background:white}
+.drugLabel td,.drugLabel th{padding:6px;border:1px solid #c2c9be;vertical-align:top}
+
+/* Shared screen styling. Keep the brand header and printable pages independent. */
+@media screen {
+ body{background:#f2f4f7}
+ main{--blue:#0067da;--border:#e4e7ed;--muted:#596575;--surface:0 2px 8px #1f386110,0 1px 2px #1f38610c}
+ main:not(:has(#atlas:not([hidden]))){padding:26px clamp(16px,5vw,64px)}
+ main>section:where(:not(#atlas)){color:#20252c;font:14px/1.5 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+ main>section:where(:not(#atlas)) h1{font:680 23px/1.25 -apple-system,system-ui;letter-spacing:-.8px;margin:6px 0 12px}
+ main>section:where(:not(#atlas)) h2,#settings h2{font:650 17px/1.3 -apple-system,system-ui;letter-spacing:-.35px;margin:22px 0 9px}
+ main>section:where(:not(#atlas)) article h2:first-child{margin-top:0}
+ main .eyebrow{font:600 11px/1.5 system-ui;letter-spacing:.6px;color:var(--muted)}
+ main>section:where(:not(#atlas)) :is(p,small),main footer,#settings .setting small{color:var(--muted)}
+ main footer{border-color:var(--border);margin-top:32px}
+ main>section:where(:not(#atlas)) :is(button,input,select){
+  font:inherit;padding:9px 12px;border:0;border-radius:10px;background:#eff1f5;color:#20252c;accent-color:var(--blue)
+ }
+ main>section:where(:not(#atlas)) button{font-weight:550;color:var(--blue);background:#eef4fc}
+ main>section:where(:not(#atlas)) button:hover:enabled{background:#e2ecfa}
+ main>section:where(:not(#atlas)) button:is(.primary,.on,[aria-checked=true]){color:white;background:var(--blue)}
+ main>section:where(:not(#atlas)) button:is(.primary,.on,[aria-checked=true]):hover:enabled{background:#055bbb}
+ main>section:where(:not(#atlas)) button:disabled{cursor:default}
+ main>section:where(:not(#atlas)) :is(button,input,select,summary):focus-visible{outline:2px solid #2285fa;outline-offset:2px}
+ main>section:where(:not(#atlas)) :is(form,article),#settings article,main #library #filter,main #shelf button,main #onlineResults button{
+  background:white;border:0;border-radius:16px;box-shadow:var(--surface)
+ }
+ main>section:where(:not(#atlas)) form{padding:8px;margin:18px 0 12px}
+ main>section:where(:not(#atlas)) form input{min-width:min(220px,100%)}
+ main>section:where(:not(#atlas)) article{padding:17px 18px}
+ main>section:where(:not(#atlas)) article p,#reader p{font-size:15px;line-height:1.6;color:#313b49}
+ main #prompts button{font-size:13px;padding:6px 11px;background:white;border-radius:20px}
+ main #results{margin-top:22px}
+ main #library #filter{padding:12px 16px;margin-top:6px}
+ main #inventory,main #personalStatus{font-size:13px;font-weight:550}
+ main #shelf,main #onlineResults{padding:4px;margin:-4px}
+ main #shelf button,main #onlineResults button{padding:13px 16px;color:#20252c}
+ main #shelf.topics button{padding:16px 38px 16px 17px}
+ main #shelf.topics strong{font:620 16px/1.35 system-ui;letter-spacing:-.3px;margin-bottom:4px}
+ main #shelf.topics span{font-size:13px;color:var(--muted)}
+ main #shelf.topics button::after{font:500 23px/1 system-ui;top:50%;transform:translateY(-50%);color:var(--blue)}
+ main #shelf button:hover:enabled,main #onlineResults button:hover:enabled{background:#e5f0ff;color:#055bbb}
+ main #shelf .sources span{background:#e2e8f0;color:#394859;border-radius:8px;font-size:12px}
+ main #library summary{cursor:pointer;color:var(--blue)}
+ main #settings article{padding:0 16px}
+ main .setting{padding:13px 0;border-color:var(--border)}
+ main .setting>div:first-child{flex:1 1 min(260px,100%);min-width:0}
+ main .setting p{font-size:13px;color:var(--muted);margin:2px 0}
+ main #personalList article{padding:13px 16px}
+ main #personal small,main #settings small{font-size:12px}
+ main #autoLaunch{min-width:58px;border-radius:20px}
+}

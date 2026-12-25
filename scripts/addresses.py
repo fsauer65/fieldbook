@@ -19,7 +19,7 @@ for filename in sys.argv[1:]:
     state=codes[Path(filename).name.split('.')[0]]
     print(state,flush=True)
     db.execute('create temp table links(id,street,x,y)')
-    fp=osmium.FileProcessor(filename,osmium.osm.NODE|osmium.osm.WAY).with_locations('sparse_mem_array')
+    fp=osmium.FileProcessor(filename,osmium.osm.NODE|osmium.osm.WAY).with_locations(os.environ.get('FIELD_LOCATION_INDEX','sparse_mem_array'))
     for o in fp.with_filter(osmium.filter.KeyFilter('addr:housenumber','name')):
         t=o.tags
         n=t.get('name')

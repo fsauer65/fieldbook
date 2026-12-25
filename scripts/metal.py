@@ -6,7 +6,8 @@ sys.path.append(str(Path(os.environ.get("FIELD_MLX_DIR",".build/metal")).resolve
 import mlx.core as mx
 import onnx
 
-def encoder(budget):
+def encoder(budget,batch_size=2):
+    if batch_size not in (2,4,8,16):raise ValueError('Unsupported Metal batch size')
     if not mx.metal.is_available():raise RuntimeError('Metal unavailable')
     mx.set_default_device(mx.gpu)
     mx.set_memory_limit(budget)
@@ -36,13 +37,17 @@ def encoder(budget):
         return mx.fast.layer_norm(x,params[name+'.weight'],params[name+'.bias'],1e-12)
     def dense(x,name):
         return mx.addmm(params[name+'.bias'],x,params[name+'.weight'])
+    widths={}
     def encode(text):
+        if len(text)>batch_size:
+            return np.concatenate([encode(text[i:i+batch_size]) for i in range(0,len(text),batch_size)])
         batch=tok.encode_batch(text)
         ids=mx.array([t.ids for t in batch])
         b,n=ids.shape
-        if b>2 or (n>128 and b>1):
+        if n>128 and b>1:
             mid=b//2
             return np.concatenate([encode(text[:mid]),encode(text[mid:])])
+        widths[b]=widths.get(b,0)+1
         mask=mx.array([t.attention_mask for t in batch])[:,None,None,:].astype(mx.bool_)
         x=params['embeddings.word_embeddings.weight'][ids]+params['embeddings.token_type_embeddings.weight'][0]
         x=norm(x+params['embeddings.position_embeddings.weight'][:n],'embeddings.LayerNorm')
@@ -62,4 +67,7 @@ def encoder(budget):
         result=np.array(out/mx.linalg.norm(out,axis=1,keepdims=True))
         if mx.get_peak_memory()>budget:raise SystemExit("Metal memory budget exceeded")
         return result
+    encode.batch_size=batch_size
+    encode.metrics=lambda:dict(widths=widths,active=round(mx.get_active_memory()/2**20,2),
+        cache=round(mx.get_cache_memory()/2**20,2),peak=round(mx.get_peak_memory()/2**20,2))
     return encode

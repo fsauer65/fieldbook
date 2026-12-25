@@ -11,7 +11,7 @@ CREATE TABLE places (id INTEGER PRIMARY KEY,name,region,lat,lon,level);
 CREATE TABLE roads(id INTEGER PRIMARY KEY,level,name,path);
 CREATE VIRTUAL TABLE bounds USING rtree(id,minX,maxX,minY,maxY);
 """)
-levels={'motorway':0,'trunk':0,'primary':1,'secondary':2,'tertiary':3,'unclassified':4,'residential':4,'living_street':4,'service':5,'footway':5,'cycleway':5,'path':5,'track':5,'steps':5}
+levels={'motorway':0,'trunk':0,'primary':1,'secondary':2,'tertiary':3,'unclassified':4,'residential':4,'living_street':4,'service':5,'footway':5,'cycleway':5,'path':5,'track':5,'steps':5,'bridleway':5,'pedestrian':5,'road':5,'corridor':5}
 places=['city','town','village','hamlet','suburb','neighbourhood','locality']
 for file in sys.argv[1:]:
     region=Path(file).name.split('.')[0].replace('-',' ').title()
@@ -22,9 +22,9 @@ for file in sys.argv[1:]:
             db.execute('insert or ignore into places values(?,?,?,?,?,?)',(p.id,p.tags['name'],region,p.location.lat,p.location.lon,places.index(kind)))
     db.commit()
     print('Roads',region,flush=True)
-    fp=osmium.FileProcessor(file,osmium.osm.NODE|osmium.osm.WAY).with_locations('sparse_mem_array')
+    fp=osmium.FileProcessor(file,osmium.osm.NODE|osmium.osm.WAY).with_locations(os.environ.get('FIELD_LOCATION_INDEX','sparse_mem_array'))
     for way in fp.with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter('highway')):
-        level=levels.get(way.tags['highway'])
+        level=levels.get(way.tags['highway'].removesuffix('_link'))
         if level is None or way.tags.get('area')=='yes':continue
         coords=[(round(n.lon,5),round(n.lat,5)) for n in way.nodes if n.location.valid()]
         if len(coords)<2:continue

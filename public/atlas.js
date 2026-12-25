@@ -1,5 +1,6 @@
+import {layers} from './layers.js'
 import {drawProfile} from './profile.js'
-import {leg} from './route.js'
+import {leg,outline,checkAreas,simplifyStroke} from './route.js'
 const $=id=>document.getElementById(id)
 const button=(el,text,action)=>{const b=document.createElement('button');b.textContent=text;b.onclick=action;el.append(b)}
 const degrees=b=>((Math.round(b)%360+360)%360)+'°'
@@ -10,35 +11,285 @@ export function parsePoint(s){
  const [lat,lon]=parts.map(Number)
  if(Math.abs(lat)<=90&&Math.abs(lon)<=180)return [lat,lon]
 }
-export function atlas(api,installed,live,area){
+export function atlas(api,installed,area){
  area??={center:[39,-98],span:62,states:[],example:[]}
- $('atlas').innerHTML='<div class="eyebrow">DETAILED MAPS <span id="states"></span></div>'+
- '<h1>Plan a route</h1><div class="warning">Development map · No live road or trail conditions. Check access and closures independently.</div>'+
- '<div class="atlasgrid"><aside><small>Address, city, state · Landmark · A &amp; B · Coordinates. Choose a match and check the pin.</small>'+
- ['From','To','Via'].map((v,i)=>'<div class="line"><label for="place'+i+'">'+v+'</label><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Optional stop':'Address or town')+'"><button id="find'+i+'">Find</button></div><div class="suggest" id="options'+i+'"></div>').join('')+
- '<details id="saved"><summary>Saved places on this Mac</summary><input id="nickname" placeholder="Home, camp…"><small>Enter a name and click Save beside a stop. Stored unencrypted on this Mac.</small><div id="favorites"></div></details>'+
- '<div class="line"><button id="locate">GPS fix</button><button id="sampleTrip">Example trip</button></div>'+
- '<div class="line"><select id="travel" aria-label="Travel mode"><option value="auto">Drive</option><option value="bicycle">Bicycle</option><option value="pedestrian">Walk</option><option value="direct">Compass legs</option></select><button id="avoid">Avoid point</button></div>'+
- '<p id="picknote">Click on the map or search to add stops.</p><div id="stops"></div>'+
- '<div class="line"><button class="primary" id="go">Plan route</button><button id="clearTrip">Clear</button></div>'+
- '<div id="distance" role="status"></div><div id="directions"></div></aside>'+
- '<div class="maparea"><div class="frame"><canvas id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
- '<div class="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
+ const icons={
+  panel:'M3 4h18v16H3z M9 4v16',
+  auto:'M4 11l2-6h12l2 6 M3 11h18v7H3z M6 14h2m8 0h2M5 18v2m14-2v2',
+  pedestrian:'M15 4a1.6 1.6 0 1 1-3.2 0A1.6 1.6 0 0 1 15 4M6 13l2-4 4-2 4 5 3 1M12 8l-2 6 5 3 1 5M10 14l-2 5-4 2',
+  bicycle:'M9 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M23 16a4 4 0 1 1-8 0 4 4 0 1 1 8 0M5 16l4-8h7l-5 8-3-10H5m14 10L15 4h3',
+  direct:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5z',
+  location:'M3 11L21 3l-8 18-2-8z',
+  layers:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  plus:'M12 5v14M5 12h14'
+ }
+ const icon=id=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[id]+'"/></svg>'
+ const field=(v,i)=>'<div class="endpoint"><label for="place'+i+'">'+v+'</label><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Add a stop':'Address or place')+'"></div><div class="suggest" id="options'+i+'"></div>'
+ const modes={auto:'Drive',pedestrian:'Walk',bicycle:'Bike',direct:'Compass'}
+ $('atlas').innerHTML=`
+  <div class="routeHead">
+   <button id="controlsToggle" aria-controls="routePanel" aria-expanded="true" aria-label="Hide controls" title="Hide controls">${icon('panel')}</button>
+   <h1>Plan a route</h1>
+   <span class="offlineNote">Offline maps · Check road and trail closures before traveling</span>
+  </div>
+  <div class="atlasgrid"><aside id="routePanel">
+   <div class="modeStrip" role="group" aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<button data-mode="'+k+'" aria-pressed="'+(k==='auto')+'">'+icon(k)+v+'</button>').join('')}</div>
+   <select id="travel" hidden aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
+   <div class="endpoints">${field('From',0)}${field('To',1)}</div>
+   <div class="routeExtras"><button id="addStop" aria-expanded="false" aria-controls="waypoint">${icon('plus')}Add stop</button><button id="clearTrip">Clear</button></div>
+   <div id="waypoint" hidden>${field('Via',2)}<button id="viaMap">Choose on map</button></div>
+   <button class="primary" id="go">Plan route</button>
+   <div id="distance" role="status"></div>
+   <div id="voiceBox" class="voicebox" hidden><strong>Voice guidance</strong><div id="voiceText" role="status"></div>
+    <div class="line"><button id="voiceStart" class="primary" disabled>Start guidance</button>
+    <button id="voiceMute" hidden>Mute</button><button id="voiceRepeat" hidden>Repeat</button><button id="voiceStop" hidden>Stop</button></div>
+   </div>
+   <details id="saved"><summary>Saved places</summary><input id="nickname" placeholder="Name this place" aria-label="Place name"><small>Enter a name and click Save beside a stop. Stored unencrypted on this Mac.</small><div id="favorites"></div></details>
+   <details id="zoneLibrary"><summary>Danger zones <span id="zoneCount"></span></summary>
+    <div class="line"><button id="avoid">Block road</button><select id="shape" aria-label="Blocked area shape"><option value="box">Rectangle</option><option value="pen">Freehand</option><option value="polygon">Polygon</option></select><button id="blockArea">Block area</button><button id="finishArea" hidden>Finish</button></div>
+    <small>Checked zones apply to every route and stay on this drive.</small><div id="zones"></div></details>
+   <div id="zoneMessage" role="status"></div><p id="picknote"></p><div id="stops"></div>
+   <div id="directions"></div>
+   <details id="routeHelp"><summary>Route help</summary><small>Search by address, town, landmark, intersection or coordinates. Choose a result or press Return for coordinates. Check estimated pins. A blank From uses a fresh GPS fix when you plan. Connect a receiver in Settings.</small></details>
+  </aside>`+
+ '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label><input type="checkbox" id="relief"> Elevation</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
+ '<div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
  '<small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
  '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button></div>'+
  '<div id="terrain"></div><label>Override declination ° <input id="decl" type="number" min="-180" max="180" step="0.1" placeholder="East +"></label>'+
  '<small>Compass legs show true and WMM2025 magnetic bearings where available. Apply correction only once. West is negative. Terrain from Mapzen / AWS Terrain Tiles.</small></div></div>'
- const c=$('regional'),cx=c.getContext('2d'),W=c.width,H=c.height
- $('states').textContent=area.states.join(' · ')
- $('sampleTrip').hidden=!area.example.length
- let center=area.center,span=area.span,stops=[],avoid=[],blocking=false,trip=null,stamp=0,rev=0
+ const c=$('regional'),cx=c.getContext('2d')
+ let W=c.width,H=c.height
+ const layout=$('routePanel').parentElement,controls=$('controlsToggle')
+ controls.onclick=()=>{
+  const collapsed=layout.classList.toggle('collapsed')
+  controls.setAttribute('aria-expanded',String(!collapsed))
+  controls.title=collapsed?'Show controls':'Hide controls'
+  controls.setAttribute('aria-label',controls.title)
+  resizeMap()
+ }
+ $('sampleTrip').disabled=!area.example.length
+ let center=area.center,span=area.span,stops=[],avoid=[],boxes=[],preview=null,strokePoints=[],blocking=false,trip=null,stamp=0,rev=0
+ let savedZones=[],zoneBusy=false,zonesReady=false
+ const activeZones=()=>savedZones.filter(z=>z.enabled)
+ const allAreas=()=>[...boxes,...activeZones().map(z=>z.area)]
+ let position=null,muted=false,expiry,firstFix=true
+ function centerGPS(){
+  if(!position)return
+  center=[...position];span=.025;refresh()
+ }
+ $('recenter').onclick=centerGPS
+ function drawGPS(){
+  const dot=$('gpsDot')
+  $('recenter').hidden=!position
+  if(!position){dot.hidden=true;return}
+  const [x,y]=xy(position)
+  dot.hidden=x<0||y<0||x>W||y>H
+  dot.style.left=(100*x/W)+'%'
+  dot.style.top=(100*y/H)+'%'
+ }
+ function updateGPS(fix){
+  clearTimeout(expiry)
+  const ms=fix?10000-(Date.now()-fix.time):0
+  position=ms>0&&ms<=10000&&Number.isFinite(fix.lat)&&Number.isFinite(fix.lon)?[fix.lat,fix.lon]:null
+  $('place0').placeholder=position?'My Location':'Address or place'
+  if(position){
+   expiry=setTimeout(()=>updateGPS(null),ms)
+   if(firstFix&&!stops.length&&!blocking&&!drag&&!photoBox&&!photoBusy&&!trip)centerGPS()
+   firstFix=false
+  }
+  drawGPS()
+ }
+ function showVoice(state={},fix){
+  const matches=trip?.voiceId!=null&&state.id===trip.voiceId
+  const active=matches&&state.active
+  muted=!!state.muted
+  $('voiceStart').disabled=!trip||!!trip.direct||active
+  $('voiceStart').hidden=$('voiceTest').disabled=active
+  $('voiceMute').hidden=$('voiceStop').hidden=!active
+  $('voiceRepeat').hidden=!active||muted
+  $('voiceMute').textContent=muted?'Unmute':'Mute'
+  const ready=trip&&!trip.direct?'Ready for live GPS.':'Plan a driving, cycling or walking route.'
+  $('voiceText').textContent=(state.error?state.error+' ':'')+(matches&&state.text?
+   (muted?'Muted · ':'')+state.text:ready)
+  const previous=$('directions').querySelector('[aria-current]')
+  const selected=matches?$('directions').querySelectorAll('button')[state.index]:null
+  if(previous!==selected){
+   previous?.removeAttribute('aria-current')
+   selected?.setAttribute('aria-current','step')
+  }
+  $('voiceBox').hidden=!trip||!!trip.direct
+  if(fix!==undefined)updateGPS(fix)
+ }
+ async function control(action){
+  const id=trip?.voiceId
+  try{
+   const state=await api('voice',{action,id})
+   if(id===trip?.voiceId)showVoice(state)
+  }catch(e){$('voiceText').textContent=e.message}
+ }
+ function cancelVoice(){
+  if(trip?.voiceId!=null)api('voice',{action:'stop',id:trip.voiceId}).catch(()=>{})
+ }
+ $('voiceStart').onclick=()=>control('start')
+ $('voiceStop').onclick=()=>control('stop')
+ $('voiceMute').onclick=()=>control(muted?'unmute':'mute')
+ $('voiceRepeat').onclick=()=>control('repeat')
+ $('voiceTest').onclick=async()=>{
+  try{
+   const state=await api('voice',{action:'test'})
+   $('testAudio').textContent=state.error||'Test requested. Check your Mac’s audio output if you hear nothing.'
+  }catch(e){$('testAudio').textContent=e.message}
+ }
  const notice=t=>$('distance').textContent=t
  const latSpan=()=>span*Math.cos(center[0]*Math.PI/180)*H/W
  const xy=([lat,lon])=>[W*(.5+(lon-center[1])/span),H*(.5-(lat-center[0])/latSpan())]
  const unproject=(x,y)=>[center[0]+(.5-y/H)*latSpan(),center[1]+(x/W-.5)*span]
+ const details=document.createElement('details')
+ details.id='aerialOptions'
+ details.innerHTML='<summary>Save high-resolution aerial imagery</summary><small>USDA NAIP via USGS · contiguous US where available · historical aerial photography. Drawing stays local. Downloads send tile coordinates to USGS and resume on launch. Stop keeps the download paused.</small><div class="line"><button id="drawPhoto">Select area</button><input id="photoName" maxlength="80" placeholder="Area name" aria-label="Area name"><button class="primary" id="savePhoto" disabled>Download</button><button id="stopPhoto" hidden>Stop</button></div><div id="photoEstimate" role="status"></div><p id="photoProgress" role="status"></p><small id="photoHealth"></small><details id="photoLog" hidden><summary>Recent download errors</summary><div></div></details><div id="photoCoverage" hidden><b>Imagery · saved</b> &nbsp; <b>Blue · pending</b> &nbsp; <span id="photoCount"></span></div><div id="photoResume"></div><div id="photoAreas"></div>'
+ document.querySelector('.layerbar').after(details)
+ let photoBox=null,photoBusy=false,photoReady=false,photoTimer,photoCount=0
+ let photoCoverage
+ function coverage(view){
+  if(view&&photoCoverage?.bits===view.bits&&view.x===photoCoverage.x&&view.y===photoCoverage.y&&view.width===photoCoverage.width)return
+  const changed=photoCoverage?.bits!==view?.bits
+  photoCoverage=view
+  if(view&&changed&&$('aerial').checked){
+   if(background.wide())background.updateOverview()
+   else loadLayers()
+  }
+  $('photoCoverage').hidden=!view
+  if(view){
+   const saved=view.bits.split('1').length-1,total=view.bits.length
+   $('photoCount').textContent=saved.toLocaleString()+' of '+total.toLocaleString()+' tiles · '+(100*saved/total).toFixed(1)+'%'
+  }
+  paint()
+ }
+ function showDownload(draft){
+  const [w,s,e,n]=draft.box
+  photoBox=draft.box
+  $('photoName').value=draft.name
+  center=[(s+n)/2,(w+e)/2]
+  span=Math.max(.012,1.15*(e-w),1.15*(n-s)*W/H/Math.cos(center[0]*Math.PI/180))
+  refresh()
+ }
+ function photoButtons(){
+  $('drawPhoto').textContent=blocking==='photo'?'Cancel selection':'Select area'
+  const named=!!$('photoName').value.trim()
+  const reason=photoBusy?'Download in progress':!photoReady?$('photoEstimate').textContent:!named?'Enter an area name.':''
+  $('savePhoto').disabled=photoBusy||!photoReady||!named
+  $('savePhoto').title=reason
+  $('savePhoto').textContent=photoBusy?'Downloading…':photoReady&&!named?'Enter a name':photoReady&&!photoCount?'Save area':'Download'
+  $('photoName').disabled=photoBusy
+  $('photoEstimate').classList.toggle('ready',photoReady)
+  $('stopPhoto').hidden=!photoBusy
+  $('drawPhoto').disabled=photoBusy
+ }
+ function forgetPhoto(){
+  photoBox=null;coverage(null);photoReady=false;$('photoEstimate').textContent='Choose Select area, then drag a rectangle on the map.';photoButtons()
+ }
+ async function selectPhoto(a,b){
+  const box=[Math.min(a[1],b[1]),Math.min(a[0],b[0]),Math.max(a[1],b[1]),Math.max(a[0],b[0])]
+  photoBox=box;$('photoEstimate').textContent='Checking local tiles…';photoButtons();paint()
+  try{
+   const {total,count,coverage:view}=await api('naip',{action:'estimate',box})
+   if(photoBox!==box)return
+   coverage(view)
+   photoCount=count
+   $('photoEstimate').textContent=count?total+' tiles selected · '+count+' new · about '+count+' MB · '+(count>100?Math.ceil(count/100)+' automatic batches':'Ready to download'):'All '+total+' tiles are already offline. Save this area to bookmark it.'
+   if(!$('photoName').value.trim())$('photoName').value='Area '+coords(a)
+   photoReady=true;photoButtons()
+  }catch(e){if(photoBox===box){$('photoEstimate').textContent=e.message;photoButtons()}}
+ }
+ async function photos(action='status'){
+  if(action==='save'&&photoCount>100&&!confirm('Download about '+photoCount+' MB for '+$('photoName').value+'? Large areas can take hours. Keep the drive connected. This replaces any unfinished selection but keeps completed tiles.'))return
+  clearTimeout(photoTimer)
+  try{
+   const data=await api('naip',{action,box:photoBox,name:$('photoName').value})
+   const finished=photoBusy&&!data.busy
+   photoBusy=data.busy
+   if(photoBusy&&!photoBox&&data.draft){
+    document.querySelector('[data-tab="atlas"]').click()
+    details.open=false
+    showDownload(data.draft)
+    $('photoEstimate').textContent='Resumed from files on this drive.'
+   }
+   if((photoBusy||finished||action==='save')&&data.coverage)coverage(data.coverage)
+   $('photoProgress').textContent=data.progress
+   const errors=data.failures||[],clock=t=>new Date(t).toLocaleTimeString()
+   const current=errors[0]&&errors[0].time>=data.lastSaved?errors[0].cause:''
+   $('photoHealth').textContent=[current,data.busy&&data.limited?'One request at a time':'',data.lastSaved?'Last image saved on drive at '+clock(data.lastSaved):''].filter(Boolean).join(' · ')
+   const log=$('photoLog')
+   log.hidden=!errors.length
+   log.querySelector('div').replaceChildren(...errors.map(e=>{
+    const row=document.createElement('p')
+    row.textContent=[clock(e.time),e.cause,'Attempt '+e.attempt,e.side+'×'+e.side+' tile '+e.cell.join(', '),e.code?'curl '+e.code:'',Number.isFinite(e.seconds)?e.seconds.toFixed(1)+' s · '+e.bytes+' bytes':'',e.detail].filter(Boolean).join(' · ')
+    return row
+   }))
+   details.querySelector('summary').textContent=photoBusy?'Offline imagery · '+$('photoCount').textContent+(current?' · '+current:''):'Save high-resolution aerial imagery'
+   const resume=$('photoResume')
+   resume.replaceChildren()
+   if(!data.busy&&data.draft){
+    const draft=data.draft
+    button(resume,'Restore unfinished area · '+draft.name,()=>{
+     if(blocking==='blockArea')return notice('Finish or cancel the danger zone first.')
+     toggle(false)
+     const [w,s,e,n]=draft.box
+     $('photoName').value=draft.name
+     center=[(s+n)/2,(w+e)/2]
+     span=Math.max(.012,1.15*(e-w),1.15*(n-s)*W/H/Math.cos(center[0]*Math.PI/180))
+     refresh();selectPhoto([s,w],[n,e])
+    })
+   }
+   const list=$('photoAreas')
+   if(photoBusy)list.replaceChildren()
+   if(!photoBusy){
+    list.replaceChildren()
+    for(const {name,box,time} of data.areas){
+     button(list,name+' · '+new Date(time).toLocaleDateString(),()=>{
+      toggle(false);forgetPhoto();$('aerial').checked=true
+      const [w,s,e,n]=box
+      center=[(s+n)/2,(w+e)/2];span=Math.min(.035,Math.max(.012,1.3*(e-w),2*(n-s)))
+      refresh()
+     })
+    }
+    if(finished||action==='save'){
+     if(data.progress.startsWith('Saved')){
+      photoReady=false;$('photoName').value=''
+      $('photoEstimate').textContent='All tiles saved. Close this panel to hide the selection outline.'
+     }
+     $('aerial').checked=true;loadLayers();paint()
+    }
+   }else photoTimer=setTimeout(()=>photos(),1200)
+  }catch(e){$('photoProgress').textContent=e.message;if(photoBusy)photoTimer=setTimeout(()=>photos(),3000)}
+  photoButtons()
+ }
+ $('photoName').oninput=photoButtons
+ $('drawPhoto').onclick=()=>{
+  if(blocking==='blockArea')return notice('Finish or cancel the danger zone first.')
+  $('photoProgress').textContent='';$('photoHealth').textContent='';$('photoLog').hidden=true;forgetPhoto();toggle(blocking==='photo'?false:'photo')
+  if(blocking==='photo')$('photoEstimate').textContent='Drag a rectangle on the map. Right-drag to pan.'
+ }
+ $('savePhoto').onclick=()=>{if(!$('aerial').checked){$('aerial').checked=true;loadLayers()}photos('save')}
+ $('stopPhoto').onclick=()=>photos('cancel')
+ details.ontoggle=()=>{
+  if(!details.open&&blocking==='photo')toggle(false)
+  if(!details.open&&!photoBusy&&!photoReady&&photoCoverage)forgetPhoto()
+  paint()
+ }
+ photos()
+ const background=layers(cx,xy,paint)
+ function loadLayers(){
+  const [s,w]=unproject(0,H),[n,e]=unproject(W,0)
+  background.load([w,s,e,n])
+ }
+ $('aerial').onchange=$('satellite').onchange=$('relief').onchange=loadLayers
+ $('opacity').oninput=paint
  let cached
  async function refresh(){
   const seq=++stamp
+  loadLayers()
   const [s,w]=unproject(0,H),[n,e]=unproject(W,0)
   try{
    const latest=await api('roads',{box:[w,s,e,n]})
@@ -48,8 +299,9 @@ export function atlas(api,installed,live,area){
  }
  function paint(){
   if(!cached)return
-  const {roads,labels,limited}=cached
+  const {roads,labels:mapLabels,limited}=cached
   cx.fillStyle='#edece1';cx.fillRect(0,0,W,H);cx.lineCap='round'
+  background.draw()
   function stroke(points,color,width){
    cx.strokeStyle=color;cx.lineWidth=width;cx.beginPath()
    for(const p of points)cx.lineTo(...xy(p))
@@ -67,9 +319,19 @@ export function atlas(api,installed,live,area){
    occupied.push([x,y,width]);cx.lineWidth=5;cx.strokeStyle='#f7f6ef';cx.strokeText(text,x,y);cx.fillStyle='#17382d';cx.fillText(text,x,y)
   }
   if(trip){
-   stroke(trip.path,'#fff',13);stroke(trip.path,'#13685d',8)
+   stroke(trip.path,'#fff',13);stroke(trip.path,'#007aff',8)
+   if(span>1){
+    for(const p of stops){
+     const name=labels.get(p)?.split(' · ')[0]
+     if(name){const [x,y]=xy(p);label(name,x+26,y-20,22)}
+    }
+    for(const s of trip.steps){
+     if(!s.road||s.km<span*.8)continue
+     const [x,y]=xy(s.point);label(s.road,x+10,y+24,18)
+    }
+   }
   }
-  for(const p of labels){const [x,y]=xy([p.lat,p.lon]);label(p.name,x+8,y-10,22)}
+  for(const p of mapLabels){const [x,y]=xy([p.lat,p.lon]);label(p.name,x+8,y-10,22)}
   const named=new Set()
   for(const [,name,path] of roads){
    if(span>5||!name||named.has(name)||named.size>200)continue
@@ -82,16 +344,49 @@ export function atlas(api,installed,live,area){
    cx.fillStyle=color;cx.beginPath();cx.arc(x,y,22,0,Math.PI*2);cx.fill()
    cx.fillStyle='white';cx.font='bold 23px system-ui';cx.fillText(t,x-8,y+8)
   }
+  if(photoBox&&(details.open||photoBusy)){
+   const [w,s,e,n]=photoBox,[x,y]=xy([n,w]),[u,v]=xy([s,e])
+   cx.save();cx.fillStyle='#216bba25';cx.strokeStyle='#145aa0';cx.lineWidth=4
+   cx.beginPath();cx.rect(x,y,u-x,v-y);cx.clip()
+   if(!photoCoverage)cx.fillRect(x,y,u-x,v-y)
+   if(photoCoverage){
+    const {bits,width,x:west,y:south}=photoCoverage
+    cx.fillStyle='rgba(33,107,186,.20)'
+    for(let i=0;i<bits.length;){
+     if(bits[i]!=='0'){i++;continue}
+     const col=i%width,row=Math.floor(i/width),end=(row+1)*width
+     let j=i+1
+     while(j<end&&bits[j]==='0')j++
+     const [a,b]=xy([(south+row+1)/100,(west+col)/100])
+     const [d,f]=xy([(south+row)/100,(west+col+j-i)/100])
+     cx.fillRect(Math.floor(a),Math.floor(b),Math.ceil(d)-Math.floor(a),Math.ceil(f)-Math.floor(b))
+     i=j
+    }
+   }
+   cx.restore()
+   cx.save();cx.strokeStyle='#145aa0';cx.lineWidth=4;cx.strokeRect(x,y,u-x,v-y);cx.restore()
+  }
+  for(const box of preview?[...allAreas(),preview]:allAreas()){
+   const ring=box===preview&&$('shape').value!=='box'?box:outline(box)
+   cx.fillStyle='rgba(220,20,35,.15)';cx.strokeStyle='#b42332';cx.lineWidth=4
+   cx.beginPath()
+   for(const p of ring)cx.lineTo(...xy(p))
+   cx.closePath();cx.fill();cx.stroke()
+   const zone=savedZones.find(z=>z.area===box)
+   if(zone){const [x,y]=xy(ring[0]);label(zone.name,x+5,y-6,20)}
+   if(box===preview&&ring.length)dot(ring[0],'#b42332','•')
+  }
   stops.forEach((p,i)=>dot(p,'#103e36',String(i+1)))
+  drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
   const m=leg(unproject(0,H/2),unproject(200,H/2)).meters
   cx.fillStyle='#153f34';cx.fillRect(35,H-42,200,6)
   label(m>1500?(m/1000).toFixed(1)+' km':Math.round(m)+' m',35,H-53,22)
   label('↑ N',30,50,28)
-  $('scale').textContent=(!installed?'No map files loaded. ':limited?'Some detail hidden. Zoom in. ':'')+'Center '+coords(center)+' · Scroll to zoom, drag to pan.'
+  $('scale').textContent=(!installed?'No map files loaded. ':limited?'Some detail hidden. Zoom in. ':'')+'Center '+coords(center)+' · Scroll or pinch to zoom · Drag to pan · Right-drag or Space + drag to pan while drawing.'
  }
  function fit(){
-  const p=trip?.path||stops
+  const p=[...(trip?.path||stops),...boxes.flat()]
   if(!p.length){center=area.center;span=area.span}
   else{
    let a=90,b=-90,d=180,e=-180
@@ -102,26 +397,106 @@ export function atlas(api,installed,live,area){
   refresh()
  }
  function toggle(value){
-  blocking=value;$('avoid').classList.toggle('on',value)
-  $('picknote').textContent=value?'Select a road to request an exclusion. Check the result.':'Click the map or search to add stops in order.'
+  blocking=value;preview=null;strokePoints=[]
+  if(!photoBusy)forgetPhoto();photoButtons()
+  $('blockArea').textContent=value==='blockArea'?'Cancel':'Block area'
+  $('finishArea').hidden=value!=='blockArea'||$('shape').value!=='polygon'
+  for(const id of ['avoid','viaMap','blockArea'])$(id).classList.toggle('on',value===id)
+  c.style.cursor=value?'crosshair':''
+  $('picknote').textContent=({photo:'Drag a blue rectangle for offline imagery.',avoid:'Click a road to request an exclusion.',viaMap:'Click a stop to insert before the destination.',blockArea:({box:'Drag a rectangle.',pen:'Trace around an area and release to close it. Check the simplified outline.',polygon:'Click each corner, then choose Finish.'})[$('shape').value]+' Total perimeter limit 10 km.'})[value]||''
+  paint()
+ }
+ function focusArea(box){const bounds=[0,1].map(i=>box.map(p=>p[i]));center=bounds.map(a=>(Math.min(...a)+Math.max(...a))/2);span=Math.max(.01,...bounds.map(a=>3*(Math.max(...a)-Math.min(...a))));refresh()}
+ function editName(row,zone,area){
+  $('zoneEditor')?.remove()
+  const editor=document.createElement('div'),input=document.createElement('input')
+  editor.className='line';editor.id='zoneEditor'
+  input.placeholder='Danger zone name';input.maxLength=60;input.value=zone?.name||''
+  input.setAttribute('aria-label','Danger zone name')
+  editor.append(input)
+  const submit=()=>updateZones(zone?{action:'rename',id:zone.id,name:input.value}:{action:'save',area,name:input.value})
+  button(editor,'Save',submit);button(editor,'Cancel',()=>editor.remove())
+  input.onkeydown=e=>{if(e.key==='Enter')submit();if(e.key==='Escape')editor.remove()}
+  row.append(editor);input.focus()
+ }
+ function renderZones(){
+  const list=$('zones');list.replaceChildren()
+  $('zoneCount').textContent=activeZones().length+' of '+savedZones.length+' on'
+  if(!savedZones.length)list.textContent='Draw a blocked area, then choose Save zone.'
+  for(const zone of savedZones){
+   const row=document.createElement('div'),label=document.createElement('label'),check=document.createElement('input')
+   row.className='zoneRow';check.type='checkbox';check.checked=zone.enabled
+   check.onchange=()=>{const enabled=check.checked;check.checked=zone.enabled;updateZones({action:'toggle',id:zone.id,enabled})}
+   label.append(check,document.createTextNode(zone.name));row.append(label)
+   button(row,'Locate',()=>focusArea(zone.area))
+   button(row,'Rename',()=>editName(row,zone))
+   button(row,'Delete',()=>{if(confirm('Delete “'+zone.name+'” from this drive?'))updateZones({action:'delete',id:zone.id})})
+   list.append(row)
+  }
+ }
+ async function updateZones(request={}){
+  if(zoneBusy)return
+  zoneBusy=true;$('go').disabled=true
+  const msg=$('zoneMessage')
+  msg.textContent=''
+  try{
+   if(request.action==='toggle'&&request.enabled)checkAreas([...allAreas(),savedZones.find(z=>z.id===request.id).area])
+   const next=await api('zones',request)
+   savedZones=next;zonesReady=true
+   if(request.action==='save'){
+    boxes=boxes.filter(box=>box!==request.area)
+    $('zoneLibrary').open=true
+   }
+   renderZones()
+   if(request.action){
+    const planned=!!trip
+    const changed=request.action==='toggle'||request.action==='delete'
+    if(changed)change()
+    else{
+     if(request.action==='save')renderStops()
+     paint()
+    }
+    msg.textContent=changed&&planned?'Zones changed. Plan the route again.':'Saved on this drive.'
+   }else paint()
+  }catch(e){
+   msg.textContent=zonesReady?'Could not save. '+e.message:'Cannot load danger zones. Check the drive and reopen Fieldbook.'
+  }finally{zoneBusy=false;$('go').disabled=!zonesReady}
  }
  function change(){
-  rev++;trip=null;$('terrain').replaceChildren();$('directions').replaceChildren();notice('');$('stops').replaceChildren()
+  cancelVoice();rev++;trip=null;showVoice();$('terrain').replaceChildren();$('directions').replaceChildren();notice('');renderStops();paint()
+ }
+ function renderStops(){
+  $('stops').replaceChildren()
   for(const group of [stops,avoid])group.forEach((p,i)=>{
    const row=document.createElement('div')
-   button(row,(group===avoid?'Avoid':i+1)+' · '+(labels.get(p)||coords(p)),()=>{center=p;span=.035;refresh()})
+   const stopName=i===0?(toOnly?'To':'From'):i===stops.length-1?'To':'Via '+i
+   button(row,(group===avoid?'Avoid':(i+1)+' '+stopName)+' · '+(labels.get(p)||coords(p)),()=>{center=p;span=.035;refresh()})
    if(group===stops)button(row,'Save',()=>{
     if(!$('nickname').value.trim()){ $('saved').open=true;$('nickname').focus();return notice('Enter a name in Saved places first.') }
     favorites({name:$('nickname').value,point:p});$('nickname').value=''
    })
+   if(group===stops&&i>0&&i<stops.length-1){
+    const move=j=>{[stops[i],stops[j]]=[stops[j],stops[i]];change();sync()}
+    if(i>1)button(row,'↑ Earlier',()=>move(i-1))
+    if(i<stops.length-2)button(row,'↓ Later',()=>move(i+1))
+   }
    button(row,'×',()=>{group.splice(i,1);if(!stops.length)toOnly=false;change();sync()})
    $('stops').append(row)
   })
-  paint()
+  boxes.forEach((box,i)=>{
+   const row=document.createElement('div')
+   button(row,'Blocked area '+(i+1),()=>focusArea(box))
+   button(row,'Save zone',()=>editName(row,null,box))
+   button(row,'Remove',()=>{boxes.splice(i,1);change()})
+   $('stops').append(row)
+  })
+  $('place2').placeholder=stops.length>2?'Add via '+(stops.length-1):'Add a stop'
  }
  function add(p){
   if(!parsePoint(coords(p)))return
-  const g=blocking?avoid:stops
+  if(blocking==='blockArea')return notice('Drag on the map to block an area.')
+  if(blocking==='viaMap'){toggle(false);return choose(2,p,coords(p))}
+  const g=blocking==='avoid'?avoid:stops
   if(g.length>=10)return notice('Limit of ten points reached.')
   if(g===stops&&toOnly){stops.unshift(p);toOnly=false}else g.push(p)
   toggle(false);change();sync()
@@ -142,32 +517,58 @@ export function atlas(api,installed,live,area){
    })
   }else{
    const max=Math.max(...trip.snaps)
-   notice(trip.km.toFixed(2)+' km · '+Math.ceil(trip.seconds/60)+' min estimated · max snap '+max+' m'+(avoid.length?' · Verify excluded roads manually.':''))
+   const minutes=Math.ceil(trip.seconds/60)
+   const duration=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+minutes%60+' min'
+   notice(trip.km.toFixed(1)+' km · '+duration+' estimated · max snap '+max+' m'+(avoid.length?' · Verify excluded roads manually.':''))
    for(const step of trip.steps)button(el,step.instruction+' · '+Math.round(step.km*1000)+' m',()=>{center=step.point;span=.014;refresh()})
   }
  }
  async function go(){
+  if(!zonesReady||zoneBusy)return notice('Wait for danger zones to load.')
+  if(blocking==='blockArea')return notice('Finish or cancel the blocked area before routing.')
+  toggle(false)
   if(selected.some((s,i)=>$('place'+i).value!==s))return notice('Select a search result for each edited field before routing.')
-  if(stops.length<2)return notice('Add at least two stops.')
+  if((toOnly&&!$('place0').value.trim())||gpsStarts.has(stops[0])){
+   if(!position)return notice('Enter a start or wait for GPS.')
+   const origin=[...position]
+   gpsStarts.add(origin);choose(0,origin,'My Location')
+  }
+  if(stops.length<2)return notice(toOnly?'Enter a start or wait for GPS.':'Choose a destination.')
   const id=++rev,mode=$('travel').value
-  trip=null;$('terrain').replaceChildren();paint();$('directions').replaceChildren();notice('Calculating offline…')
+  cancelVoice();trip=null;showVoice();$('terrain').replaceChildren();paint();$('directions').replaceChildren();notice('Calculating offline…')
   try{
-   if(mode==='direct'&&avoid.length)throw Error('Clear exclusions first. Compass legs cannot route around obstacles.')
-   const result=await api('trip',{points:stops,mode,avoid})
+   if(mode==='direct'&&(avoid.length||allAreas().length))throw Error('Turn off saved zones and clear trip exclusions before using compass legs.')
+   const result=await api('trip',{points:stops,mode,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
    if(id!==rev)return
-   trip=result;directions();drawProfile(trip.terrain);fit()
+   trip=result;directions();showVoice();drawProfile(trip.terrain);fit()
   }catch(e){if(id===rev)notice(e.message)}
  }
- $('go').onclick=go;$('travel').onchange=change;$('decl').oninput=directions
- $('clearTrip').onclick=()=>{stops=[];avoid=[];toOnly=false;toggle(false);change();sync();fit()}
- $('avoid').onclick=()=>toggle(!blocking)
- $('sampleTrip').onclick=()=>{
-  stops=area.example.map(p=>[...p]);avoid=[];$('travel').value='auto';toOnly=false;toggle(false);change();sync();fit();go()
+ function syncMode(){
+  for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===$('travel').value))
  }
- $('locate').onclick=async()=>{const p=await live();if(p){add(p);fit()}else notice('No fresh GPS fix. Enter a location manually.')}
- const labels=new WeakMap(),selected=['','','']
+ for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{$('travel').value=b.dataset.mode;syncMode();change()}
+ $('addStop').onclick=()=>{
+  const field=$('waypoint')
+  field.hidden=!field.hidden;$('addStop').setAttribute('aria-expanded',String(!field.hidden))
+  if(!field.hidden)$('place2').focus()
+  else if(blocking==='viaMap')toggle(false)
+ }
+ $('go').onclick=go;$('travel').onchange=change;$('decl').oninput=directions
+ $('clearTrip').onclick=()=>{stops=[];avoid=[];boxes=[];toOnly=false;toggle(false);change();sync();fit()}
+ for(const id of ['avoid','blockArea','viaMap'])$(id).onclick=()=>{
+  if(id==='viaMap'&&stops.length<2)return notice('Choose From and To first.')
+  toggle(blocking===id?false:id)
+ }
+ toggle(false)
+ $('sampleTrip').onclick=()=>{
+  if((stops.length||avoid.length||boxes.length||[0,1,2].some(i=>$('place'+i).value.trim()))&&!confirm('Replace the current route and stops with the example trip?'))return
+  document.querySelector('[data-tab="atlas"]').click()
+  stops=area.example.map(p=>[...p]);avoid=[];boxes=[];$('travel').value='auto';toOnly=false;toggle(false);change();sync();fit();go()
+ }
+ const gpsStarts=new WeakSet(),labels=new WeakMap(),selected=['','','']
  let toOnly=false
  function sync(){
+  syncMode()
   const points=[toOnly?null:stops[0],toOnly||stops.length>1?stops.at(-1):null,null]
   points.forEach((p,i)=>{
    selected[i]=p?labels.get(p)||coords(p):''
@@ -175,7 +576,8 @@ export function atlas(api,installed,live,area){
   })
  }
  function choose(i,p,label){
-  if(blocking){add(p);fit();return}
+  if(blocking==='avoid'){add(p);fit();return}
+  toggle(false)
   labels.set(p,label)
   if(i===0){if(toOnly)stops.unshift(p);else stops[0]=p;toOnly=false}
   if(i===1){if(!stops.length)toOnly=true;stops[toOnly?0:Math.max(1,stops.length-1)]=p}
@@ -207,37 +609,153 @@ export function atlas(api,installed,live,area){
    if(p&&explicit)return choose(i,p,coords(p))
    if(p)return button(el,coords(p),()=>choose(i,p,coords(p)))
    if(q.length<2)return
-   const options=await api('places',{q})
+   let options
+   try{options=await api('places',{q})}
+   catch{if(input.value.trim()===q)el.textContent='Address lookup unavailable. Check that the drive is connected.';return}
    if(input.value.trim()!==q||selected[i]===input.value)return
    el.replaceChildren()
-   if(!options.length)el.textContent='No local match. Try a shorter street name, map pin or coordinates.'
+   if(!options.length)el.textContent='No offline match. Try a ZIP code, nearby intersection or map pin.'
    for(const item of options){
-    const point=[item.lat,item.lon],label=item.name+', '+item.region
-    button(el,label+' · '+coords(point),()=>choose(i,point,label))
+    const point=[item.lat,item.lon],label=item.name+(item.accuracy?'':', '+item.region)+(item.source?' · '+item.source:'')
+    button(el,label+' · '+coords(point),()=>{
+     choose(i,point,label)
+     if(/^[A-Z]{2}$/.test(item.region)&&!area.states.includes(item.region)){
+      notice('Outside detailed maps. Choose a covered stop or use compass legs.')
+     }
+    })
    }
   }
-  input.oninput=()=>{clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false),260)}
+  input.oninput=()=>{if(trip)change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false),260)}
   input.onkeydown=e=>{if(e.key==='Enter')search(true)}
-  $('find'+i).onclick=()=>search(true)
+
  }
- function zoom(factor){span=Math.min(150,Math.max(.004,span*factor));refresh()}
- $('plus').onclick=()=>zoom(.5);$('minus').onclick=()=>zoom(2);$('fit').onclick=fit
- c.onwheel=e=>{e.preventDefault();zoom(e.deltaY>0?1.3:.77)}
+ let drag,panStart,moved=false,forced=false,space=false,pointer,frame,timerId
  const screen=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
- let drag
- c.onpointerdown=e=>{drag=screen(e);c.setPointerCapture(e.pointerId)}
- c.onpointercancel=()=>drag=null
+ function queue(){
+  stamp++
+  if(!frame)frame=requestAnimationFrame(()=>{frame=null;paint()})
+  clearTimeout(timerId);timerId=setTimeout(refresh,130)
+ }
+ function anchor(p,x,y){
+  const lon=p[1]-(x/W-.5)*span
+  let lat=center[0]
+  for(let i=0;i<8;i++)lat=p[0]-(.5-y/H)*span*Math.cos(lat*Math.PI/180)*H/W
+  center=[Math.max(-84,Math.min(84,lat)),Math.max(-180,Math.min(180,lon))]
+  queue()
+ }
+ function zoom(factor,x=W/2,y=H/2){
+  if(drag)return
+  const p=unproject(x,y)
+  span=Math.min(150,Math.max(.004,span*factor))
+  anchor(p,x,y)
+ }
+ $('plus').onclick=()=>zoom(.6);$('minus').onclick=()=>zoom(1/.6);$('fit').onclick=fit
+ c.addEventListener('wheel',e=>{
+  e.preventDefault()
+  if(drag)return
+  const delta=e.deltaY*(e.deltaMode===1?18:e.deltaMode===2?300:1)
+  zoom(Math.exp(Math.max(-.65,Math.min(.65,delta*(e.ctrlKey?.012:.003)))),...screen(e))
+ },{passive:false})
+ c.oncontextmenu=e=>e.preventDefault()
+ const arrows={ArrowLeft:[.25,0],ArrowRight:[-.25,0],ArrowUp:[0,.25],ArrowDown:[0,-.25]}
+ window.addEventListener('keydown',e=>{
+  if($('atlas').hidden||e.target.closest('input,textarea,select')||e.target.closest('button')&&!c.matches(':hover')||e.metaKey||e.ctrlKey)return
+  if(e.code==='Space'){space=true;e.preventDefault();c.style.cursor='grab';return}
+  if(e.target!==c||drag)return
+  if(arrows[e.key]){
+   const [dx,dy]=arrows[e.key];anchor(center,W*(.5+dx),H*(.5+dy))
+  }else if(['+','=','-'].includes(e.key))zoom(e.key==='-'?1/.6:.6)
+  else return
+  e.preventDefault()
+ })
+ function cursor(){c.style.cursor=space?'grab':blocking?'crosshair':'grab'}
+ window.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;cursor()}})
+ window.addEventListener('blur',()=>{space=false;cursor()})
+ const shape=()=>$('shape').value
+ $('shape').onchange=()=>{if(blocking==='blockArea')toggle('blockArea')}
+ function commitArea(points){
+  try{
+   if(shape()!=='box'&&points.length<3)throw Error('An outline needs at least three corners.')
+   checkAreas([...allAreas(),points])
+  }catch(e){toggle('blockArea');notice(e.message);return}
+  boxes.push(points);toggle(false);change()
+ }
+ $('finishArea').onclick=()=>commitArea(preview||[])
+ c.onpointerdown=e=>{
+  if(drag)return
+  c.focus({preventScroll:true})
+  pointer=e.pointerId
+  drag=screen(e);moved=false
+  forced=space||e.button===2||e.button===1||e.ctrlKey||e.shiftKey
+  panStart=unproject(...drag)
+  if(forced)c.style.cursor='grabbing'
+  if(!forced&&blocking==='blockArea'&&shape()==='pen')strokePoints=[drag]
+  if(c.isConnected&&e.isTrusted)c.setPointerCapture(e.pointerId)
+ }
+ c.onpointermove=e=>{
+  if(!drag||pointer!==e.pointerId)return
+  const point=screen(e)
+  if(!forced&&blocking==='photo'){
+   const a=panStart,b=unproject(...point)
+   const cells=(p,q)=>Math.ceil(Math.max(p,q)*100-1e-8)-Math.floor(Math.min(p,q)*100+1e-8)
+   const count=cells(a[0],b[0])*cells(a[1],b[1])
+   $('photoEstimate').textContent=count.toLocaleString()+' tiles · '+(count>10000?'Too large. Reduce to 10,000 tiles or fewer.':'Release to check download size.')
+   photoBox=[a[1],a[0],b[1],b[0]];paint();return
+  }
+  if(forced||blocking!=='blockArea'||shape()==='polygon'){
+   if(!moved&&Math.hypot(point[0]-drag[0],point[1]-drag[1])<6)return
+   moved=true;c.style.cursor='grabbing';anchor(panStart,...point);return
+  }
+  if(shape()==='pen'){
+   const last=strokePoints.at(-1)
+   if(Math.hypot(last[0]-point[0],last[1]-point[1])<5)return
+   if(strokePoints.length>=600)strokePoints=simplifyStroke(strokePoints,200)
+   strokePoints.push(point)
+   preview=strokePoints.map(p=>unproject(...p))
+  }else preview=[unproject(...drag),unproject(...point)]
+  paint()
+ }
+ c.onpointercancel=e=>{
+  if(e.pointerId!==pointer)return
+  if(blocking==="photo")forgetPhoto()
+  if(!forced&&shape()!=='polygon')preview=null
+  drag=null;cursor();paint()
+ }
  c.onpointerup=e=>{
-  if(!drag)return
-  const [x,y]=screen(e),dx=drag[0]-x,dy=drag[1]-y;drag=null
+  if(!drag||pointer!==e.pointerId)return
+  const [x,y]=screen(e),dx=drag[0]-x,dy=drag[1]-y;drag=null;cursor()
+  if(!forced&&blocking==='photo'){
+   toggle(false)
+   if(Math.abs(dx)<6||Math.abs(dy)<6){$('photoEstimate').textContent='Select area again and drag a larger rectangle.';return}
+   selectPhoto(panStart,unproject(x,y));return
+  }
+  if(forced||moved||((blocking!=='blockArea'||shape()==='polygon')&&Math.hypot(dx,dy)>=6)){
+   if(moved||Math.hypot(dx,dy)>=6)anchor(panStart,x,y)
+   return
+  }
+  if(blocking==='blockArea'){
+   if(shape()==='polygon'){
+    if(!preview)preview=[]
+    if(preview.length>=99)return notice('Choose Finish or Cancel.')
+    preview.push(unproject(x,y));paint();return
+   }
+   if(shape()==='pen'){
+    const last=strokePoints.at(-1)
+    if(Math.hypot(last[0]-x,last[1]-y)>4)strokePoints.push([x,y])
+    return commitArea(simplifyStroke(strokePoints).map(p=>unproject(...p)))
+   }
+   preview=null;paint()
+   if(Math.abs(dx)<6||Math.abs(dy)<6)return notice('Drag a rectangle to block roads.')
+   return commitArea([unproject(x+dx,y+dy),unproject(x,y)])
+  }
   if(Math.hypot(dx,dy)<6){
    const p=unproject(x,y);add(p)
    api('near',{point:p}).then(r=>{if(stops.includes(p)||avoid.includes(p))$('picknote').textContent=r?'Nearest mapped feature · '+r.label+' (~'+r.distance+' m). Pin unchanged.':'No mapped feature within 200 m.'})
   }
-  else{const p=unproject(W/2+dx,H/2+dy);if(Math.abs(p[0])<85&&Math.abs(p[1])<180){center=p;refresh()}}
+
  }
  $('export').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([JSON.stringify({version:1,stops,avoid,mode:$('travel').value})],{type:'application/json'}))
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,stops,avoid,boxes,mode:$('travel').value})],{type:'application/json'}))
   const a=document.createElement('a');a.href=url;a.download='fieldbook-trip.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
  }
  $('import').onclick=()=>$('tripFile').click()
@@ -245,11 +763,46 @@ export function atlas(api,installed,live,area){
   try{
    const f=e.target.files[0];if(!f||f.size>8192)throw Error()
    const d=JSON.parse(await f.text())
-   if(d.version!==1||![...$('travel').options].some(o=>o.value===d.mode)||![d.stops,d.avoid].every(g=>Array.isArray(g)&&g.length<=10&&g.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&parsePoint(coords(p)))))throw Error()
-   stops=d.stops;avoid=d.avoid;$('travel').value=d.mode;toOnly=false;toggle(false);change();sync();fit()
+   const areas=d.version===1?[]:d.boxes
+   checkAreas([...areas,...activeZones().map(z=>z.area)])
+   if(![1,2,3].includes(d.version)||![...$('travel').options].some(o=>o.value===d.mode)||![d.stops,d.avoid].every(g=>Array.isArray(g)&&g.length<=10&&g.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&parsePoint(coords(p)))))throw Error()
+   stops=d.stops;avoid=d.avoid;boxes=areas;$('travel').value=d.mode;toOnly=false;toggle(false);change();sync();fit()
   }catch{notice('Invalid trip file.')}
   e.target.value=''
  }
+ window.addEventListener('pagehide',()=>{
+  if(trip?.voiceId!=null)fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop',id:trip.voiceId}),keepalive:true}).catch(()=>{})
+ })
  $('printTrip').onclick=()=>window.print()
- refresh()
+ const viewport=c.parentElement
+ let initialSize=true
+ function resizeMap(){
+  if($('atlas').hidden||!viewport.clientWidth||matchMedia('print').matches)return
+  const top=viewport.getBoundingClientRect().top+window.scrollY
+  const height=Math.max(340,Math.floor(window.innerHeight-top-55))
+  const cssHeight=height+'px'
+  if(viewport.style.getPropertyValue('--mapHeight')!==cssHeight)viewport.style.setProperty('--mapHeight',cssHeight)
+  // Use a uniform drawing scale on both axes, with a bounded backing store.
+  const scale=Math.min(1.55,3200/viewport.clientWidth,2400/height)
+  const width=Math.round(viewport.clientWidth*scale),rows=Math.round(height*scale)
+  if(width===W&&rows===H)return
+  if(drag){
+   if(!forced&&blocking==='blockArea'&&shape()!=='polygon')preview=null
+   drag=null;cursor()
+  }
+  const prior=W
+  W=c.width=width;H=c.height=rows
+  if(initialSize){
+   initialSize=false
+   if(photoBusy&&photoBox)showDownload({box:photoBox,name:$('photoName').value})
+   else if(trip||stops.length)fit()
+   else span=Math.min(150,Math.max(span,area.span*.5*W/H))
+  }else span=Math.max(.004,Math.min(150,span*W/prior))
+  paint();queue()
+ }
+ const observer=new ResizeObserver(resizeMap)
+ for(const element of [viewport,document.querySelector('header'),$('atlas'),details,$('layerInfo'),document.querySelector('.layerbar')])observer.observe(element)
+ window.addEventListener('resize',resizeMap)
+ updateZones();showVoice();refresh()
+ return showVoice
 }

@@ -14,7 +14,8 @@ def sources(root):
     for folder in [Path('runtime/library'),root/'Indexed']:
         for p in sorted(folder.glob('*.sqlite')):
             if p.name.startswith('wikipedia_'):continue
-            yield p
+            sections=root/'Sections'/(p.name+'.sections')
+            yield sections if sections.is_file() else p
     for p in sorted(root.glob('*.zim'),key=lambda p:(not p.name.startswith('wikipedia_en_all'),p.name)):
         if not p.name.startswith('zimgit-'):yield p
 
@@ -73,8 +74,9 @@ def generate(p,out,encode,limit=None):
     def checkpoint(cursor):
         if shutil.disk_usage(dest).free<8*1024**3:raise IOError('Stopping at 8 GiB reserve')
         pending.sort(key=lambda r:len(r[1]))
-        for start in range(0,len(pending),8):
-            ids,text=zip(*pending[start:start+8])
+        width=max(8,getattr(encode,"batch_size",8))
+        for start in range(0,len(pending),width):
+            ids,text=zip(*pending[start:start+width])
             x=encode(list(text))
             quant=np.rint(x*(127/np.maximum(abs(x).max(axis=1,keepdims=True),1e-8))).astype('i1')
             files[0].write(quant.tobytes())
@@ -82,10 +84,13 @@ def generate(p,out,encode,limit=None):
             files[2].write(np.array(ids,dtype='<u8' if practical else '<u4').tobytes())
         for f in files:f.flush();os.fsync(f.fileno())
         state.update(cursor=cursor,count=state['count']+len(pending))
+        committed=len(pending)
         pending.clear()
         temp=dest/'next.json'
         temp.write_text(json.dumps(state))
         temp.replace(manifest)
+        if hasattr(encode,'metrics') and state['count']%4096<committed:
+            print('MLX MiB',json.dumps(encode.metrics()),flush=True)
         print(p.name,cursor,'/',total,state['count'],'vectors',flush=True)
     for cursor,i,text in rows():
         if text:pending.append((i,text))
@@ -101,9 +106,10 @@ if __name__=='__main__':
     ap.add_argument('--limit',type=int,help='Smoke test cap on entries scanned per collection')
     ap.add_argument('--only',default='')
     ap.add_argument('--metal',action='store_true',help='Experimental GPU for Wikipedia summaries')
-    ap.add_argument('--gpu-mib',type=int,default=144)
+    ap.add_argument('--gpu-mib',type=int,default=256)
+    ap.add_argument('--gpu-batch',type=int,choices=(2,4,8,16),default=2)
     args=ap.parse_args()
-    if not 128<=args.gpu_mib<=192:ap.error('GPU budget must be 128 to 192 MiB')
+    if not 128<=args.gpu_mib<=256:ap.error('GPU budget must be 128 to 256 MiB')
     if args.metal and not args.only.startswith('wikipedia_'):ap.error('Use --only wikipedia_en_all with Metal')
     out=args.root/'Vectors'
     out.mkdir(exist_ok=True)
@@ -114,7 +120,7 @@ if __name__=='__main__':
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             if use_gpu and source.name.startswith('wikipedia_'):
                 from metal import encoder as gpu_encoder
-                encode=gpu_encoder(args.gpu_mib*1024**2)
+                encode=gpu_encoder(args.gpu_mib*1024**2,args.gpu_batch)
             else:encode=encoder(2)
             generate(source,out,encode,args.limit)
             del encode

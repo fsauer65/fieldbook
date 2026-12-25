@@ -10,6 +10,7 @@ def selection():
     if set(d)!={'detailedMaps'} or not isinstance(d['detailedMaps'],list) or not d['detailedMaps']:
         raise ValueError('Set detailedMaps to a nonempty list of US postal codes.')
     names=[s.strip().upper() for s in d['detailedMaps']]
+    if names==["US"]:return CODES.copy()
     if len(names)!=len(set(names)) or any(s not in states for s in names):
         raise ValueError('Use unique US state codes or DC.')
     return names
@@ -19,6 +20,8 @@ def metadata(names):
     for code in names:
         region=states[code].replace('-',' ').title()
         w,s,e,n=db.execute('select min(lon),min(lat),max(lon),max(lat) from places where region=? and level<=3 and lon<0',(region,)).fetchone()
+        if w is None:
+            w,s,e,n=db.execute('select min(lon),min(lat),max(lon),max(lat) from places where region=? and lon<0',(region,)).fetchone()
         if w is None:raise ValueError('No populated places found in '+region)
         boxes.append([max(-180,w-.45),s-.45,e+.45,n+.45])
     w,s,e,n=[fn(values) for fn,values in zip((min,min,max,max),zip(*boxes))]
@@ -28,11 +31,11 @@ def metadata(names):
     region=states[names[0]].replace('-',' ').title()
     rows=db.execute('select lat,lon from places where region=? order by level,id limit 500',(region,)).fetchall()
     start=rows[0]
-    end=min(rows[1:],key=lambda p:abs(math.dist(start,p)-.12))
+    end=min(rows[1:] or rows,key=lambda p:abs(math.dist(start,p)-.12))
     example=[start,end]
     if 'AZ' in names:example=[[33.4484,-112.074],[35.1983,-111.6513]]
     Path('runtime/region.json').write_text(json.dumps(dict(states=names,boxes=boxes,center=center,span=span,example=example)))
 if __name__=='__main__':
     names=selection()
-    if sys.argv[1:] == ['--metadata']:metadata(names)
+    if sys.argv[1:2] == ['--metadata']:metadata([codes[s] for s in sys.argv[2:]] or names)
     else:print(' '.join(states[n] for n in names))

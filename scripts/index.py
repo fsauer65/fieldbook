@@ -44,6 +44,7 @@ def build(path):
     CREATE TABLE docs(id INTEGER PRIMARY KEY,title,source,original);
     CREATE VIRTUAL TABLE passages USING fts5(doc UNINDEXED,para UNINDEXED,page UNINDEXED,kind UNINDEXED,body,tokenize='porter unicode61');
     CREATE TABLE gaps(item,reason);
+    CREATE TABLE layouts(doc,page,lines,PRIMARY KEY(doc,page));
     """)
     def gap(item,reason):db.execute('insert into gaps values (?,?)',(item,str(reason)[:250]))
     def document(title,source,original=None):
@@ -68,6 +69,8 @@ def build(path):
                             if len(recognized)>len(text):text,kind=recognized,'OCR'
                         except Exception as err:gap(item,err)
                     if not text.strip():gap(item,'No readable text')
+                    if text.strip():
+                        db.execute('insert into layouts values(?,?,?)',(doc,i+1,text))
                     for s in chunks(text):
                         insert(doc,n,i+1,kind,s);n+=1
                     page.close()

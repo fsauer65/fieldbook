@@ -1,3 +1,6 @@
+import {area,mapsRoot} from './data-paths.js'
+import {join} from 'node:path'
+import {nationwide} from './nationwide.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync} from 'node:fs'
 const abbrev={avenue:'ave',street:'st',road:'rd',drive:'dr',boulevard:'blvd',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',north:'n',east:'e',south:'s',west:'w'}
@@ -15,7 +18,44 @@ export function keys(label,kind){
  }
  return [...list]
 }
-export function geocoder(file='runtime/addresses.sqlite'){
+export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide()){
+ if(area?.nationwide&&file===join(mapsRoot,'addresses.sqlite')){
+  const open=new Map()
+  function shard(state){
+   if(!area.states.includes(state))return
+   const item=open.get(state)||geocoder(join(mapsRoot,state,'addresses.sqlite'),null)
+   if(!item)return
+   open.delete(state);open.set(state,item)
+   if(open.size>8){const oldest=open.keys().next().value;open.get(oldest).close();open.delete(oldest)}
+   return item
+  }
+  function near([lat,lon]){
+   const found=[]
+   area.boxes.forEach(([w,s,e,n],i)=>{
+    if(lat<s||lat>n||lon<w||lon>e)return
+    const row=shard(area.states[i])?.near([lat,lon])
+    if(row)found.push(row)
+   })
+   return found.sort((a,b)=>a.distance-b.distance)[0]||null
+  }
+  function search(raw,places=[]){
+   const parsed=us?.parse(raw)
+   if(parsed?.invalid)return []
+   const national=us?.search(raw,parsed)||[]
+   const states=new Set(parsed?.state?[parsed.state]:[...(parsed?.loc||[]).map(p=>p.state),...national.map(p=>p.region),...places.map(p=>p.region)])
+   const local=[]
+   for(const st of [...states].slice(0,5)){
+    const query=[parsed?.street||raw,parsed?.city,st].filter(Boolean).join(', ')
+    for(const r of shard(st)?.search(query,places)||[]){
+     if(parsed?.zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))continue
+     if(/^\d+\s/.test(raw)&&r.kind==='address'&&r.label.split(' ')[0]!==raw.trim().split(' ')[0])continue
+     local.push({...r,source:'OpenStreetMap'})
+    }
+   }
+   return [...national.slice(0,4),...local.slice(0,6),...national.slice(4)].slice(0,12)
+  }
+  return {near,search,reload(){us=nationwide()}}
+ }
  if(!existsSync(file))return
  const db=new DatabaseSync(file,{readOnly:true})
  const find=db.prepare('select p.rowid,p.* from aliases a join points p on p.rowid=a.id where a.k>=? and a.k<? limit 500')
@@ -25,7 +65,7 @@ export function geocoder(file='runtime/addresses.sqlite'){
   for(const r of rows)r.distance=Math.round(111195*Math.hypot(r.lat-lat,(r.lon-lon)*Math.cos(lat*Math.PI/180)))
   return rows.filter(r=>r.distance<=200).sort((a,b)=>a.distance-b.distance)[0]
  }
- function search(raw,places=[]){
+ function regional(raw,places=[]){
   const [street,...rest]=raw.slice(0,120).split(',')
   const [a,b]=street.split(/\s*(?:&|@|\/|\band\b)\s*/i)
   const prefix=norm(a)
@@ -47,5 +87,30 @@ export function geocoder(file='runtime/addresses.sqlite'){
   }
   return out.sort((a,b)=>Number(!a.city)-Number(!b.city)||(a.km||0)-(b.km||0)||a.label.length-b.label.length).slice(0,10)
  }
- return {search,near}
+ function search(raw,places=[]){
+  if(!us)return regional(raw,places)
+  const parsed=us.parse(raw)
+  if(parsed.invalid)return []
+  const {street,state,city,zip}=parsed
+  const house=street.match(/^(\d+)\s+/)?.[1]
+  if(zip&&!street)return us.search(raw,parsed)
+  const query=[street,city,state].filter(Boolean).join(', ')
+  const regionalRows=regional(query,places).filter(r=>{
+   if(house&&r.kind==='address'&&r.label.split(' ')[0]!==house)return false
+   if(zip&&house&&r.kind==='address'&&!r.city)return false
+   if(zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))return false
+   return true
+  }).map(r=>({...r,source:'OpenStreetMap',name:r.name+(r.kind==='address'?' · Mapped point':'')}))
+  const strong=house&&!zip&&city&&regionalRows.some(r=>r.kind==='address'&&norm(r.label)===norm(street)&&norm(r.city)===norm(city))
+  const national=us.search(raw,parsed,!strong)
+  if(zip&&house&&national.length)return national
+  const points=national.filter(r=>r.kind==='Town'&&r.k===street.toLowerCase()+' city'||r.kind==='retailer'||r.accuracy==='Address point'&&r.score<10||r.name.split(' · ')[0].toLowerCase()===street.toLowerCase())
+  return [...points,...regionalRows,...national.filter(r=>!points.includes(r))].slice(0,10)
+ }
+ return {search,near,close(){db.close()},reload(){
+  const next=nationwide()
+  if(!next)throw Error('Missing US data')
+  us?.close?.()
+  us=next
+ }}
 }

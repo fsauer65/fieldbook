@@ -1,25 +1,65 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="atlas">Routes</button><button data-tab="receiver">Receiver</button></nav><small>● &nbsp; OFFLINE PILOT</small></header>
+<link rel="stylesheet" href="atlas.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="settings">Settings</button></nav></header>
 <main>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
 <h1>Ask the library</h1>
 <p>Search the field guides or ask for a short answer with source passages.</p>
-<form id="query"><input id="q" required maxlength="350" aria-label="Question" placeholder="What does a GPS receiver do?"><button class="primary">Ask locally ↗</button><button id="search" type="button">Search only</button></form>
+<form id="query"><input id="q" required maxlength="350" aria-label="Question" placeholder="What does a GPS receiver do?"><button class="primary">Ask AI</button><button id="search" type="button">Search Library</button></form>
 <div id="prompts"><button>How does GPS work?</button><button>How do I plan a route?</button><button>What is a bowline knot?</button></div>
 <div id="results" aria-live="polite"></div>
 </section>
 <section id="library" hidden><div class="eyebrow">OFFLINE COLLECTION</div><h1>Field library</h1><button id="categories" hidden>← All categories</button><h2 id="topic" hidden></h2><input type="search" id="filter" placeholder="Search the library" aria-label="Search the library"><p id="inventory"></p><div id="shelf"></div><div id="onlineResults"></div><p id="sourceNote" hidden>Historical and scanned references may contain outdated information or OCR errors. Check the original page.</p><article id="reader" hidden></article></section>
 <section id="atlas" hidden></section>
-
-<section id="receiver" hidden><div class="eyebrow">POSITION &nbsp; / &nbsp; USB</div><h1>GPS receiver</h1>
-<p>Select your receiver’s serial port and baud rate. Connect only a GPS device.</p>
-<article><select id="devices" aria-label="Serial port"></select><select id="baud" aria-label="Baud rate"><option>4800</option><option selected>9600</option><option>38400</option><option>115200</option></select>
-<button id="connect" class="primary">Connect</button><button id="stop">Disconnect</button>
-<h2 id="status">Disconnected</h2><p id="fix"></p></article>
-<button id="verify">Test a simulated GPS sentence</button><p id="sim"></p><p>Accepts NMEA RMC and GGA. A position older than 10 seconds cannot start a route. Use your physical compass for stationary bearings.</p>
+<section id="personal" hidden>
+<div class="eyebrow">ON THIS DRIVE</div>
+<h1>Personal documents</h1>
+<p>Keep copies of deeds, wills, contacts and other records here. Originals stay on your Mac.</p>
+<form id="personalSearch">
+<input type="search" id="personalQuery" placeholder="Search names and document text" aria-label="Search personal documents" maxlength="200">
+<button class="primary">Search</button><button type="button" id="personalClear">Show all</button>
+</form>
+<p><button id="personalAdd" class="primary">Copy files from Mac…</button> <button id="personalFolder">Open folder in Finder</button></p>
+<small>Search runs on this drive without AI. Scans, locked files and unsupported formats match by name only. Fieldbook does not encrypt these files.</small>
+<p id="personalStatus" role="status"></p>
+<div id="personalList"></div>
 </section>
-<footer>Fieldbook &nbsp; / &nbsp; Development build <span>Local files only &nbsp; · &nbsp; No cloud service</span></footer>
+
+<section id="settings" hidden>
+<div class="eyebrow">FIELDBOOK</div><h1>Settings</h1>
+<h2>Startup</h2>
+<article><div class="setting">
+<div><strong>Open Fieldbook when this USB connects</strong>
+<p id="startupStatus" role="status">Checking this Mac…</p></div>
+<button id="autoLaunch" role="switch" aria-label="Open Fieldbook when this USB connects" aria-checked="false" disabled>Off</button>
+</div><button id="removeLaunch" hidden>Remove previous helper</button></article>
+<p><small>Installs a background helper for your Mac account. It checks this drive and app signature before opening. Turn it off to remove the helper.</small></p>
+<h2>GPS receiver</h2>
+<article id="receiver">
+<div class="setting"><div><strong id="status" role="status">Disconnected</strong><p id="fix"></p></div>
+<div><button id="connect" class="primary" disabled>Connect</button> <button id="stop" disabled>Disconnect</button></div></div>
+<div class="setting"><label>USB serial port <select id="devices"></select></label>
+<label>Baud rate <select id="baud"><option>4800</option><option selected>9600</option><option>38400</option><option>115200</option></select></label></div>
+</article>
+<p><small>Connect only a GPS receiver that sends NMEA RMC or GGA. This Mac reconnects to your selected port automatically. Disconnect forgets it. Starting a route from GPS requires a fix no older than 10 seconds. Use a physical compass for stationary bearings.</small></p>
+<h2>Data updates</h2>
+<p>Choose a download when you have internet access. Fieldbook saves it on this drive. Searches, routes and GPS positions stay on your Mac.</p>
+<article>
+<div class="setting"><div><strong>Food retailers</strong><p>USDA SNAP store names and addresses</p><small id="storesDate"></small></div><button data-update="stores" disabled>Update retailers</button></div>
+<div class="setting"><div><strong>Places &amp; ZIP codes</strong><p>US towns, landmarks and postal locations from GeoNames</p><small id="placesDate"></small></div><button data-update="places" disabled>Update places</button></div>
+<div class="setting"><div><strong>WikiMed</strong><p>Check Kiwix for a newer medical encyclopedia and rebuild its search index. Allow 5 GiB of free space.</p><small id="wikimedDate"></small></div><button data-update="wikimed" disabled>Check WikiMed</button></div>
+<div class="setting"><div><strong>DailyMed medications</strong><p>US human prescription and OTC labels and search vectors. Checks the NLM full release. A changed release downloads about 50 GB, one part at a time. Keep the drive connected.</p><small id="dailymedDate"></small></div><button data-update="dailymed" disabled>Check DailyMed</button></div>
+<div id="updateStatus" role="status"></div>
+</article>
+<p><small>Other businesses on the map, street addresses, routing, maps and other library archives come from the original build. Listings cannot confirm opening hours or availability.</small></p>
+<h2>Navigation tests</h2>
+<article>
+<div class="setting"><div><strong>Example trip</strong><p>Open a sample driving route in Routes.</p></div><button id="sampleTrip" disabled>Load example</button></div>
+<div class="setting"><div><strong>Voice guidance</strong><p id="testAudio" role="status">Play a sample turn instruction.</p></div><button id="voiceTest" disabled>Test voice</button></div>
+<div class="setting"><div><strong>GPS simulation</strong><p id="sim" role="status">Check the GPS parser without changing your live fix.</p></div><button id="verify">Simulate GPS</button></div>
+</article>
+</section>
+<footer>Fieldbook &nbsp; / &nbsp; Development build <span>Offline by default</span></footer>
 </main><script type="module" src="app.js"></script></html>

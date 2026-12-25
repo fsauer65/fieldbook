@@ -1,9 +1,10 @@
+import {area,mapsRoot} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync,readFileSync} from 'node:fs'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
-import {resolve} from 'node:path'
-import {leg} from './public/route.js'
+import {resolve,join,dirname} from 'node:path'
+import {leg,checkAreas,outline,hitsArea} from './public/route.js'
 const run=promisify(execFile)
 export function valid(p){
  return Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180
@@ -24,10 +25,59 @@ export function decode(line){
  while(i<line.length){a+=delta();b+=delta();path.push([a/1e6,b/1e6])}
  return path
 }
-export function maps(path='runtime/map.sqlite'){
+export function maps(path=join(mapsRoot,'map.sqlite')){
+ if(area?.nationwide&&path===join(mapsRoot,'map.sqlite')){
+  const open=new Map()
+  function shard(state){
+   let item=open.get(state)
+   if(!item)item=maps(join(mapsRoot,state,'map.sqlite'))
+   if(!item)throw Error('Missing map for '+state)
+   open.delete(state);open.set(state,item)
+   if(open.size>8){const oldest=open.keys().next().value;open.get(oldest).close();open.delete(oldest)}
+   return item
+  }
+  function draw({box}){
+   if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))throw Error('Invalid bounds')
+   const [w,s,e,n]=box,roads=[],labels=[]
+   if(e<=w||n<=s)throw Error('Empty area')
+   const wide=e-w>7
+   let limited=false
+   for(const [i,[a,b,c,d]] of area.boxes.entries()){
+    if(a>e||b>n||c<w||d<s)continue
+    const state=area.states[i]
+    if(wide){
+     const view=overview()
+     if(view)return view.draw(box)
+    }
+    const result=shard(state).draw({box})
+    labels.push(...result.labels);limited||=result.limited
+    roads.push(...result.roads.slice(0,16000-roads.length))
+    if(roads.length>=16000){limited=true;break}
+   }
+   return {roads,labels:labels.slice(0,130),limited}
+  }
+  let national
+  function overview(){
+   if(national)return national
+   const file=join(mapsRoot,'national.sqlite')
+   if(!existsSync(file))return null
+   const db=new DatabaseSync(file,{readOnly:true})
+   national={places(q){return db.prepare('select * from cities where name like ? order by level,length(name) limit 12').all(q.trim().replace(/[%_]/g,'')+'%')},draw([w,s,e,n]){
+    const rows=db.prepare('select level,name,path from roads where maxx>=? and minx<=? and maxy>=? and miny<=? limit 45000').all(w,e,s,n)
+    const labels=db.prepare('select name,lat,lon from cities where lon between ? and ? and lat between ? and ? limit 200').all(w,e,s,n)
+    return {roads:rows.map(r=>[r.level,r.name,JSON.parse(r.path)]),labels,limited:rows.length===45000}
+   }}
+   return national
+  }
+  return {draw,places(q){
+   overview()
+   return national?.places?.(q)||[]
+  }}
+ }
  if(!existsSync(path))return null
  const db=new DatabaseSync(path,{readOnly:true})
- const overview=existsSync('runtime/overview.sqlite')?new DatabaseSync('runtime/overview.sqlite',{readOnly:true}):null
+ const overviewFile=join(dirname(path),'overview.sqlite')
+ const overview=existsSync(overviewFile)?new DatabaseSync(overviewFile,{readOnly:true}):null
  function places(q){
   return db.prepare('select name,region,lat,lon from places where name like ? order by level,length(name) limit 12').all(q.trim().slice(0,80).replace(/[%_]/g,'')+'%')
  }
@@ -41,23 +91,47 @@ export function maps(path='runtime/map.sqlite'){
   const labels=db.prepare('select name,lat,lon from places where lon between ? and ? and lat between ? and ? order by level limit 80').all(w,e,s,n)
   return {labels,limited:wide?!overview:roads.length===6500,roads:roads.map(r=>[r.level,r.name,JSON.parse(r.path)])}
  }
- return {draw,places}
+ return {draw,places,close(){db.close();overview?.close()}}
+}
+export {hitsArea as intersectsBox}
+export function exclusions(boxes,points){
+ checkAreas(boxes)
+ return boxes.map(area=>{
+  if(points.some(p=>hitsArea(p,p,area)))throw Error('Move stops outside blocked areas.')
+  const ring=outline(area)
+  return [...ring,ring[0]].map(([lat,lon])=>[lon,lat])
+ })
 }
 let routing=false
-export async function plan({points,mode,avoid=[]},folder='runtime/roads'){
+export async function plan({points,mode,avoid=[],boxes=[]},folder=join(mapsRoot,'roads')){
  if(!['auto','pedestrian','bicycle'].includes(mode)||!Array.isArray(points)||points.length<2||points.length>10||!points.every(valid)||!Array.isArray(avoid)||avoid.length>12||!avoid.every(valid))throw Error('Check coordinates and mode.')
  const loc=([lat,lon])=>({lat,lon,search_cutoff:500})
- const req={locations:points.map(loc),costing:mode,units:'kilometers',exclude_locations:avoid.map(loc),shape_format:'polyline6'}
- if(!existsSync(folder+'/router'))throw Error('Routing data is not installed.')
+ const req={exclude_polygons:exclusions(boxes,points),locations:points.map(loc),costing:mode,units:'kilometers',exclude_locations:avoid.map(loc),shape_format:'polyline6'}
+ if(!existsSync(folder+'/config.json')||!existsSync('runtime/roads/router'))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  routing=true
  try{
-  const {stdout}=await run(resolve(folder,'router'),['config.json','route',JSON.stringify(req)],{cwd:folder,timeout:40000,maxBuffer:24*1024*1024})
+  const {stdout}=await run(resolve('runtime/roads/router'),['config.json','route',JSON.stringify(req)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024})
   const {trip}=JSON.parse(stdout)
   if(!trip?.legs?.length)throw Error()
   const paths=trip.legs.map(l=>decode(l.shape))
+  if(paths.length!==points.length-1||paths.some(path=>path.length<2))throw Error()
+  if(boxes.length){
+   const full=paths.flat()
+   if(full.some((p,i)=>i&&boxes.some(box=>hitsArea(full[i-1],p,box))))throw Error('Blocked area crossed')
+  }
   const snaps=[paths[0][0],...paths.map(p=>p.at(-1))].map((p,i)=>Math.round(leg(p,points[i]).meters))
-  return {path:paths.flat(),snaps,km:trip.summary.length,seconds:trip.summary.time,steps:trip.legs.flatMap((l,i)=>l.maneuvers.map(m=>({instruction:m.instruction,km:m.length,point:paths[i][m.begin_shape_index]})))}
- }catch{throw Error('No route returned. Check coverage, distance to mapped paths, exclusions and travel mode.')}
+  if(paths.some((p,i)=>i&&leg(paths[i-1].at(-1),p[0]).meters>10))throw Error('Disconnected legs')
+  let offset=0
+  const steps=trip.legs.flatMap((l,i)=>{
+   const rows=l.maneuvers.map((m,j)=>({
+    instruction:m.instruction,road:m.street_names?.find(n=>/^(I|US|Interstate)[ -]?[0-9]/i.test(n)),km:m.length,point:paths[i][m.begin_shape_index],
+    shape:offset+m.begin_shape_index,departure:j===0,arrival:j===l.maneuvers.length-1
+   }))
+   offset+=paths[i].length
+   return rows
+  })
+  return {path:paths.flat(),snaps,km:trip.summary.length,seconds:trip.summary.time,steps}
+ }catch{throw Error('No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.')}
  finally{routing=false}
 }

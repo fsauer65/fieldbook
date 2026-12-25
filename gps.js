@@ -1,4 +1,4 @@
-import {readdirSync} from 'node:fs'
+import {readdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {spawn,execFileSync} from 'node:child_process'
 export function parse(line){
  const m=line.trim().match(/^\$([^*]+)\*([a-f0-9]{2})$/i)
@@ -37,5 +37,26 @@ export function receiver(){
   function closed(){if(child===c){error='Receiver disconnected';port='';fix=null}}
   c.on('close',closed);c.on('error',closed)
  }
- return {connect,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
+ return {connect,position:()=>fix,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
+}
+
+// Only reopen a port explicitly selected on this Mac.
+export function receiverPoll(gps,file){
+ let saved,retryAt=0
+ if(file)try{saved=JSON.parse(readFileSync(file,'utf8'))}catch{}
+ return (device,baud)=>{
+  if(device!==undefined){
+   gps.connect(device,baud)
+   saved=device?{device,baud}:null
+   if(file)writeFileSync(file,JSON.stringify(saved),{mode:0o600})
+   retryAt=Date.now()+10000
+  }
+  let current=gps.status()
+  if(!current.port&&saved&&current.devices.includes(saved.device)&&Date.now()>=retryAt){
+   retryAt=Date.now()+10000
+   try{gps.connect(saved.device,saved.baud);current=gps.status()}
+   catch{current.error='Could not reconnect GPS. Retrying shortly.'}
+  }
+  return {...current,remembered:saved?.device,baud:saved?.baud}
+ }
 }

@@ -15,10 +15,16 @@ def lock(directory=None):
         raise SystemExit('Another Fieldbook indexer or benchmark is active.')
     return file
 
+WARNING='macOS memory pressure warning'
+WARNING_SECONDS=3
+RECOVERY_SECONDS=30
+
 def reason(level,load,rss):
-    if level!=1:return 'macOS memory pressure is not normal'
+    if rss>640*1024:return 'worker RSS exceeds 640 MiB'
+    if level==2 and load<=6:return WARNING
+    if level not in (1,2):return 'macOS memory pressure is not normal'
     if load>6:return 'system load is elevated'
-    if rss>512*1024:return 'worker RSS exceeds 512 MiB'
+
     return ''
 
 def check(pid=None):
@@ -31,14 +37,34 @@ def check(pid=None):
     except (ValueError,OSError,subprocess.SubprocessError):
         return 'cannot verify resource headroom'
 
+class WarningTimer:
+    def __init__(self):
+        self.since=None
+
+    def check(self,message,now):
+        if message!=WARNING:
+            self.since=None
+            return message
+        if self.since is None:self.since=now
+        return message if now-self.since>=WARNING_SECONDS else ''
+
+def recovered():
+    good=0
+    for _ in range(60):
+        time.sleep(5)
+        good=0 if check() else good+5
+        if good>=RECOVERY_SECONDS:return True
+    return False
+
 def supervise(cmd,fd,seconds=None,probe=check):
     blocked=probe()
     if blocked:return blocked
     start=time.monotonic()
+    warnings=WarningTimer()
     child=subprocess.Popen(cmd,pass_fds=(fd,))
     try:
         while child.poll() is None:
-            blocked=probe(child.pid)
+            blocked=warnings.check(probe(child.pid),time.monotonic())
             if child.poll() is not None:break
             if blocked:return blocked
             if seconds and time.monotonic()-start>seconds:return 'benchmark timeout'
@@ -69,15 +95,10 @@ def enter(kind):
             os.environ[key]='1'
         cmd=[sys.executable,'-B']+(['-I'] if sys.flags.isolated else [])+sys.argv
         for attempt in range(3):
-            why=supervise(cmd,file.fileno(),45 if kind=='bench' else None)
+            why=supervise(cmd,file.fileno(),{'bench':45,'batch-benchmark':180}.get(kind))
             if not why:raise SystemExit(0)
             print('Worker paused:',why,flush=True)
             if kind!='vectors' or attempt==2 or why.startswith(('worker','cannot')):break
-            print('Waiting for a full minute of normal readings before resuming.',flush=True)
-            good=0
-            for _ in range(60):
-                time.sleep(5)
-                good=0 if check() else good+1
-                if good==12:break
-            if good<12:break
+            print('Waiting for 30 seconds of normal readings before resuming.',flush=True)
+            if not recovered():break
         raise SystemExit('Stopped safely. Rerun when idle to resume from the last committed batch.')

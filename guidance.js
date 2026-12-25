@@ -1,0 +1,132 @@
+import {spawn} from 'node:child_process'
+import {leg} from './public/route.js'
+
+const limits={
+ auto:{near:45,advance:350,side:40,finish:22,speed:60},
+ bicycle:{near:20,advance:120,side:28,finish:14,speed:25},
+ pedestrian:{near:10,advance:50,side:22,finish:10,speed:6}
+}
+export function distance(m){
+ if(m>=1000)return +(m/1000).toFixed(1)+' kilometers'
+ return Math.max(5,Math.round(m/5)*5)+' meters'
+}
+
+// Linear reference along the actual shape, including bends and repeated roads.
+export function tracker({path,steps},mode){
+ const cfg=limits[mode]
+ if(!cfg||path.length<2||!steps.length)throw Error('Plan a road or trail route first.')
+ const at=[0]
+ for(let i=1;i<path.length;i++)at.push(at[i-1]+leg(path[i-1],path[i]).meters)
+ const end=at.at(-1)
+ if(!end)throw Error('Choose distinct route endpoints.')
+ const turns=steps.map((step,index)=>({...step,index,at:at[step.shape]}))
+ if(turns.some(t=>!Number.isFinite(t.at)))throw Error('Missing maneuver location.')
+ let progress,lastFixTime,previousTime,furthest=0,announced='',state='',bad=0
+ function locate([lat,lon],time){
+  const scale=111195*Math.cos(lat*Math.PI/180)
+  const reach=progress==null?Infinity:Math.min(500,50+cfg.speed*Math.max(0,time-previousTime)/1000)
+  let best=Infinity,along
+  for(let i=1;i<path.length;i++){
+   if(progress!=null&&at[i]<progress-100)continue
+   if(progress!=null&&at[i-1]>progress+reach)break
+   const x=(path[i-1][1]-lon)*scale,y=(path[i-1][0]-lat)*111195
+   const dx=(path[i][1]-path[i-1][1])*scale,dy=(path[i][0]-path[i-1][0])*111195
+   const t=Math.min(1,Math.max(0,-(x*dx+y*dy)/(dx*dx+dy*dy||1)))
+   const offset=at[i-1]+t*(at[i]-at[i-1])
+   const gap=Math.hypot(x+t*dx,y+t*dy)
+   if(progress!=null&&(offset>progress+reach||offset<progress-100))continue
+   if(gap<best){best=gap;along=offset}
+  }
+  return best<=cfg.side?along:null
+ }
+ function cue(status,text,index,key){
+  const speak=key!==announced
+  announced=key;state=status
+  return {status,text,index,speak}
+ }
+ return (fix,now=Date.now())=>{
+  if(!fix||!Number.isFinite(fix.time)||now-fix.time>=5000||fix.time>now){
+   return cue('waiting',progress==null?'Waiting for GPS. Connect a receiver in the Receiver tab.':'GPS signal lost. Guidance paused.',-1,'waiting')
+  }
+  if(fix.time===lastFixTime&&state!=='waiting')return
+  lastFixTime=fix.time
+  const point=[fix.lat,fix.lon]
+  const pos=locate(point,fix.time)
+  if(pos==null||pos<furthest-cfg.side){
+   if(++bad<2&&state==='tracking')return cue('checking','Checking position…',-1,announced)
+   return cue('offroute','Off route. Guidance paused. Check your position and replan if needed.',-1,'offroute')
+  }
+  const initial=progress==null
+  previousTime=fix.time;bad=0
+  progress=pos;furthest=Math.max(furthest,pos)
+  if(end-pos<=cfg.finish&&leg(point,path.at(-1)).meters<=cfg.finish){
+   return cue('arrived','You have reached the end of the planned route.',steps.length-1,'arrived')
+  }
+  // A via stop is a waypoint, not the final arrival.
+  const next=turns.find(t=>t.at>furthest-3&&!t.departure&&t.index<steps.length-1)
+  const remaining=Math.max(0,(next?.at??end)-pos)
+  const stage=remaining<=cfg.near?'near':remaining<=cfg.advance?'advance':'far'
+  const instruction=next?.arrival?'You will reach your next stop.':next?.instruction||'You will reach the end of the planned route.'
+  const departure=initial&&pos<15&&turns[0].departure&&stage!=='near'?turns[0].instruction+' ':''
+  const text=departure+(remaining<6?instruction:'In '+distance(remaining)+', '+instruction)
+  return cue('tracking',text,next?.index??steps.length-1,(next?.index??'end')+'-'+stage)
+ }
+}
+
+export function speaker(launch=spawn){
+ let child,error=''
+ function stop(){
+  if(child)child.kill()
+  child=null
+ }
+ function say(text){
+  stop();error=''
+  const proc=child=launch('/usr/bin/say',[],{stdio:['pipe','ignore','ignore']})
+  function failed(){if(child===proc)error='Speech unavailable. Check the Mac’s installed voice.'}
+  proc.on('error',failed)
+  proc.stdin.on('error',failed)
+  proc.once('close',code=>{if(code!==0)failed();if(child===proc)child=null})
+  proc.stdin.end(text.replace(/\[\[|\]\]/g,' ').slice(0,500)+'\n')
+ }
+ return {stop,say,get error(){return error}}
+}
+
+export function guidance(audio=speaker()){
+ let track,muted=false,current,route,id=0
+ function stop(){
+  audio.stop();track=null;current=null;muted=false
+ }
+ function status(){
+  return {active:!!track,muted,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
+ }
+ function update(fix,now){
+  if(!track)return
+  const next=track(fix,now)
+  if(!next)return
+  current=next
+  if(next.status==='checking')audio.stop()
+  if(next.speak&&!muted)audio.say(next.text)
+  if(next.status==='arrived')track=null
+ }
+ function setRoute(result,mode){
+  stop();route=result?{result,mode}:null;return ++id
+ }
+ function command(action,key,fix){
+  if(action==='test'&&!track){audio.say('Voice guidance test. In 200 meters, turn right onto Main Street.');return status()}
+  if(key!==id)throw Error('Route changed. Plan the route again.')
+  if(action==='stop')stop()
+  else if(action==='start'&&route){
+   stop();track=tracker(route.result,route.mode);update(fix)
+  }else if(track){
+   if(action==='mute'){muted=true;audio.stop()}
+   else if(action==='unmute'||action==='repeat'){
+    muted=false
+    const before=current
+    update(fix)
+    if(current&&(before===current||!current.speak)&&current.status!=='checking')audio.say(current.text)
+   }else throw Error('Unknown voice control.')
+  }else throw Error('Plan a road or trail route first.')
+  return status()
+ }
+ return {status,update,setRoute,command,stop}
+}
