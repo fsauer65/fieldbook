@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="settings">Settings</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button></nav></header>
 <main>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
@@ -13,6 +13,40 @@
 </section>
 <section id="library" hidden><div class="eyebrow">OFFLINE COLLECTION</div><h1>Field library</h1><button id="categories" hidden>← All categories</button><h2 id="topic" hidden></h2><input type="search" id="filter" placeholder="Search the library" aria-label="Search the library"><p id="inventory"></p><div id="shelf"></div><div id="onlineResults"></div><p id="sourceNote" hidden>Historical and scanned references may contain outdated information or OCR errors. Check the original page.</p><article id="reader" hidden></article></section>
 <section id="atlas" hidden></section>
+<section id="sky" hidden>
+<h1>Celestial navigation</h1>
+<div class="skyLayout">
+<div>
+<article>
+<form id="skyForm"><input type="search" id="skyPlace" placeholder="Address, town or coordinates" aria-label="Sky location"><button class="primary">Find</button><button type="button" id="skyGPS">Use GPS</button></form>
+<div id="skyMatches"></div><p id="skyStatus" role="status">Leave location blank for live GPS, or enter a place.</p>
+<div class="skyTools"><input type="datetime-local" id="skyTime" aria-label="Observation time"><select id="skyZone" aria-label="Time zone"><option value="local">Mac time</option><option value="utc">UTC</option></select>
+<button id="skyEarlier" aria-label="One hour earlier">−1h</button><button id="skyNow">Now</button><button id="skyLater" aria-label="One hour later">+1h</button></div>
+</article>
+<div id="skyChart" hidden>
+<div class="skyTools"><button id="skyHorizon" aria-pressed="true">Horizon</button><button id="skyOverhead" aria-pressed="false">Overhead</button><button id="skyCenter">Center object</button></div>
+<canvas tabindex="0" id="skyCanvas" width="1400" height="1400" aria-label="Sky chart. Use the arrow keys to pan in horizon view."></canvas>
+<div id="skyFacing"></div>
+<div class="skyTools"><label><input type="checkbox" checked id="skyLines"> Constellations</label><label><input type="checkbox" checked id="skyNames"> Names</label><label><input type="checkbox" id="skyRed"> Red light</label></div>
+</div>
+</div>
+<div>
+<article id="skyReading" hidden>
+<div class="eyebrow" id="skyLight"></div>
+<h2>Find an object</h2>
+<select id="skyTarget" aria-label="Celestial object"></select>
+<p id="skyAngles"></p>
+<strong>Above the horizon</strong>
+<div id="skyList"></div>
+</article>
+<article id="skyGuide">
+<h2>Using the sky</h2>
+<details open><summary>Orient the chart</summary><p>In Horizon view, face the compass direction at the bottom center. Elevation runs from 0° at the horizon to 90° directly overhead. Drag or use the arrow keys to look around.</p><p>In Overhead view, hold the chart overhead with N toward true north. East is on the left. The rim is the horizon and the center is directly overhead. The rings mark 30° and 60° altitude.</p><p>Choose a star you recognize. Face it and match its true bearing. Bearings run clockwise from north through east (90°), south (180°) and west (270°). A magnetic compass needs a local declination correction.</p></details>
+<details><summary>Find north with Polaris</summary><p>In the Northern Hemisphere, find the Big Dipper. Follow the outer bowl stars from Merak through Dubhe about five times their separation to Polaris. Select Polaris to check its position. Look down toward the horizon beneath it for approximate true north. Its altitude roughly matches your northern latitude.</p></details>
+<details><summary>Use a daytime shadow</summary><p>Never look directly at the Sun. Stand a straight stick upright on level ground. Its shadow points about 180° opposite the displayed Sun bearing. Avoid short shadows near noon and check against another landmark.</p></details>
+<details><summary>Check your assumptions</summary><p>Verify the clock, date and location. Mac time stays in this computer’s time zone even for distant places. Use UTC if unsure. Bearings near the zenith are unstable. Terrain, weather, daylight and atmospheric refraction can hide objects. Use this for orientation, not a precise position fix.</p></details>
+</article>
+</div></div></section>
 <section id="personal" hidden>
 <div class="eyebrow">ON THIS DRIVE</div>
 <h1>Personal documents</h1>

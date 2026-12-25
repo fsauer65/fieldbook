@@ -1,4 +1,4 @@
-"""Fieldbook's NAIP worker. Stage source scenes locally and publish complete RGB tiles only."""
+"""Fieldbook's NAIP worker. Publish complete JPEGs and transparent edges outside the requested area."""
 import hashlib, zipfile, io
 import resource, json, math, os, sys, subprocess, tempfile, time, shutil, re, signal
 from datetime import date
@@ -252,7 +252,42 @@ def resume_plan(root,scratch,cells,scenes):
           if any(key not in seen[c] for c in intersections(scene[2][0],cells))]
     return seen,todo
 
-def build(root,cells):
+def extras(root,src,box,nir,selection,scratch):
+    # Run only for photos already fetched for the requested grid. Never feed the
+    # extra footprint into catalog(), retries or the completion denominator.
+    west,south,east,north=selection
+    w,s,e,n=box
+    if not (0<e-w<.25 and 0<n-s<.25):return
+    for y in range(math.floor(s*100),math.ceil(n*100)):
+        for x in range(math.floor(w*100),math.ceil(e*100)):
+            if west<=x<east and south<=y<north:continue
+            name=f'{x}_{y}.jpg'
+            if (root/name).exists() or any((root/f'{x-i}_{y-j}.2x2.jpg').exists()
+                                           for i in (0,1) for j in (0,1)):continue
+            guard(root)
+            pixels,has_nir=warp(src,x,y,nir)
+            if not pixels[3].any():continue
+            # Merge adjoining edge pixels without counting a partial as a JPEG.
+            paths=pieces(scratch,(x,y))
+            edges=[root/f'{x}_{y}.png',root/'NIR'/f'{x}_{y}.png']
+            for path,edge in zip(paths,edges):
+                if edge.exists():shutil.copyfile(edge,path)
+                else:path.unlink(missing_ok=True)
+            full=encode(pixels,has_nir,paths[0],scratch,root,name)
+            for path,edge in zip(paths,edges):
+                if full:
+                    if edge.with_suffix('.jpg').exists():edge.unlink(missing_ok=True)
+                elif path.exists():
+                    edge.parent.mkdir(exist_ok=True)
+                    tmp=edge.with_suffix('.png.part')
+                    shutil.copyfile(path,tmp)
+                    tmp.replace(edge)
+                    path.unlink()
+                for level in ('128','512'):
+                    (edge.parent/'.previews'/level/edge.name).unlink(missing_ok=True)
+            report(extra=[x,y])
+
+def build(root,cells,selection=None):
     report(progress='Finding USDA aerial imagery on Microsoft Planetary Computer…')
     remaining=set(cells)
     scenes=catalog(remaining)
@@ -278,6 +313,7 @@ def build(root,cells):
                         elif pieces(scratch,cell)[0].exists():
                             seen[cell].add(key)
                             save_partial(root,scratch,cell,seen[cell])
+                    if selection:extras(root,src,box,nir,selection,scratch)
             except rasterio.errors.RasterioError:
                 report(error='Unreadable source image · retrying missing tiles via USGS')
             if i<len(scenes):report(progress=f'{i} of {len(scenes)} photos processed · downloading')
@@ -285,4 +321,6 @@ def build(root,cells):
 if __name__=='__main__':
     signal.signal(signal.SIGTERM,lambda *_:sys.exit(0))
     os.nice(12)
-    build(Path(sys.argv[1]),[tuple(p) for p in json.load(sys.stdin)])
+    request=json.load(sys.stdin)
+    if isinstance(request,list):request={'cells':request}
+    build(Path(sys.argv[1]),[tuple(p) for p in request['cells']],request.get('selection'))

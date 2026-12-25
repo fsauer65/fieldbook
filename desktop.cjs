@@ -1,4 +1,4 @@
-const {app,BrowserWindow,dialog,session}=require('electron')
+const {app,BrowserWindow,dialog,session,nativeTheme}=require('electron')
 const {spawn}=require('node:child_process')
 const path=require('node:path')
 const fs=require('node:fs')
@@ -45,9 +45,14 @@ function fail(e){
  if(!test)dialog.showErrorBox('Fieldbook could not start',String(e))
  app.exit(1)
 }
+nativeTheme.themeSource='system'
+const windowColor=()=>nativeTheme.shouldUseDarkColors?'#141619':'#f2f4f7'
+nativeTheme.on('updated',()=>{
+ for(const win of BrowserWindow.getAllWindows())win.setBackgroundColor(windowColor())
+})
 function windowFor(parent){
  const win=new BrowserWindow({width:1240,height:900,minWidth:780,minHeight:620,show:!test,parent,
-  backgroundColor:'#f5f4ec',webPreferences:{preload:parent?undefined:path.join(__dirname,'personal-preload.cjs'),backgroundThrottling:!test,nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'fieldbook'}})
+  backgroundColor:windowColor(),webPreferences:{preload:parent?undefined:path.join(__dirname,'personal-preload.cjs'),backgroundThrottling:!test,nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'fieldbook'}})
  win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(origin+'/'))e.preventDefault()})
  win.webContents.setWindowOpenHandler(({url})=>{
   if(url.startsWith(origin+'/original/'))windowFor(win).loadURL(url)

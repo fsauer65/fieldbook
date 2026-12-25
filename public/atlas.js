@@ -5,6 +5,14 @@ const $=id=>document.getElementById(id)
 const button=(el,text,action)=>{const b=document.createElement('button');b.textContent=text;b.onclick=action;el.append(b)}
 const degrees=b=>((Math.round(b)%360+360)%360)+'°'
 const coords=p=>p.map(n=>n.toFixed(5)).join(', ')
+export function gapWarning(meters,index,count,units){
+ if(meters<150*0.3048)return null
+ const distance=lengthText(meters,units)
+ const text=index===0?'Route starts '+distance+' from your starting point.':
+  index===count-1?'Route ends '+distance+' from your destination.':
+  'Route passes '+distance+' from stop '+(index+1)+'.'
+ return {text,large:meters>500*0.3048}
+}
 export function parsePoint(s){
  const parts=s.trim().split(/\s*,\s*/)
  if(parts.length!==2||!parts.every(n=>/^[+-]?\d+(\.\d+)?$/.test(n)))return
@@ -30,6 +38,11 @@ export function areaLabels(labels,span,width){
 }
 
 export function atlas(api,installed,area,units='imperial'){
+ const appearance=window.matchMedia('(prefers-color-scheme: dark)')
+ appearance.addEventListener('change',()=>{
+  paint()
+  if(trip)drawProfile(trip.terrain,units)
+ })
  const measure=m=>lengthText(m,units)
  const picker=$('units')
  picker.value=units
@@ -68,12 +81,20 @@ export function atlas(api,installed,area,units='imperial'){
   </div>
   <div class="atlasgrid"><aside id="routePanel">
    <div class="modeStrip" role="group" aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<button data-mode="'+k+'" aria-pressed="'+(k==='auto')+'">'+icon(k)+v+'</button>').join('')}</div>
+   <div id="bikeOptions" hidden>
+    <div class="modeStrip" role="group" aria-label="Bicycle route preference">
+     <button data-bike="direct" aria-pressed="true">Direct</button>
+     <button data-bike="quiet" aria-pressed="false">Quiet</button>
+     <button data-bike="shortest" aria-pressed="false">Shortest</button>
+    </div>
+    <small id="bikeHint"></small>
+   </div>
    <select id="travel" hidden aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
    <div class="endpoints">${field('From',0)}${field('To',1)}</div>
    <div class="routeExtras"><button id="addStop" aria-expanded="false" aria-controls="waypoint">${icon('plus')}Add stop</button><button id="clearTrip">Clear</button></div>
    <div id="waypoint" hidden>${field('Via',2)}<button id="viaMap">Choose on map</button></div>
    <button class="primary" id="go">Plan route</button>
-   <div id="distance" role="status"></div>
+   <div id="distance" role="status"></div><div id="routeGaps" role="status"></div>
    <div id="voiceBox" class="voicebox" hidden><strong>Voice guidance</strong><div id="voiceText" role="status"></div>
     <div class="line"><button id="voiceStart" class="primary" disabled>Start guidance</button>
     <button id="voiceMute" hidden>Mute</button><button id="voiceRepeat" hidden>Repeat</button><button id="voiceStop" hidden>Stop</button></div>
@@ -175,7 +196,19 @@ export function atlas(api,installed,area,units='imperial'){
    $('testAudio').textContent=state.error||'Test requested. Check your Mac’s audio output if you hear nothing.'
   }catch(e){$('testAudio').textContent=e.message}
  }
- const notice=t=>$('distance').textContent=t
+ const notice=t=>{
+  $('distance').textContent=t
+  if(!trip)$('routeGaps').replaceChildren()
+ }
+ function gaps(){
+  const result=[]
+  trip?.matchedStops?.forEach((road,i)=>{
+   const pin=stops[i]
+   const warning=gapWarning(leg(pin,road).meters,i,stops.length,units)
+   if(warning)result.push({...warning,pin,road})
+  })
+  return result
+ }
  const latSpan=()=>span*Math.cos(center[0]*Math.PI/180)*H/W
  const xy=([lat,lon])=>[W*(.5+(lon-center[1])/span),H*(.5-(lat-center[0])/latSpan())]
  const unproject=(x,y)=>[center[0]+(.5-y/H)*latSpan(),center[1]+(x/W-.5)*span]
@@ -184,7 +217,7 @@ export function atlas(api,installed,area,units='imperial'){
  details.innerHTML='<summary>Save high-resolution aerial imagery</summary><small>USDA NAIP via Microsoft Planetary Computer and USGS · contiguous US where available · historical aerial photography. Drawing stays local. Downloads send area coordinates to these services and resume on launch. Stop keeps the download paused.</small><div class="line"><button id="drawPhoto">Select area</button><input id="photoName" maxlength="80" placeholder="Area name" aria-label="Area name"><button class="primary" id="savePhoto" disabled>Download</button><button id="stopPhoto" hidden>Stop</button><label><input type="checkbox" id="freshPhoto"> Start over</label></div><div id="photoEstimate" role="status"></div><p id="photoProgress" role="status"></p><small id="photoHealth"></small><details id="bulkStats" hidden><summary>Bulk download performance</summary><p></p></details><details id="photoLog" hidden><summary>Recent download errors</summary><div></div></details><div id="photoCoverage" hidden><b>Imagery · saved</b> &nbsp; <b>Blue · pending</b> &nbsp; <span id="photoCount"></span></div><div id="photoResume"></div><div id="photoAreas"></div>'
  document.querySelector('.layerbar').after(details)
  let photoBox=null,photoBusy=false,photoReady=false,photoTimer,photoCount=0
- let photoCoverage
+ let photoCoverage,photoExtent,edgeRevision
  function coverage(view){
   if(view&&photoCoverage?.bits===view.bits&&view.x===photoCoverage.x&&view.y===photoCoverage.y&&view.width===photoCoverage.width)return
   const changed=photoCoverage?.bits!==view?.bits
@@ -201,8 +234,8 @@ export function atlas(api,installed,area,units='imperial'){
   paint()
  }
  function showDownload(draft){
-  const [w,s,e,n]=draft.box
-  photoBox=draft.box
+  const [w,s,e,n]=draft.extent||draft.box
+  photoBox=draft.box;photoExtent=draft.extent
   $('photoName').value=draft.name
   center=[(s+n)/2,(w+e)/2]
   span=Math.max(.012,1.15*(e-w),1.15*(n-s)*W/H/Math.cos(center[0]*Math.PI/180))
@@ -221,17 +254,17 @@ export function atlas(api,installed,area,units='imperial'){
   $('drawPhoto').disabled=photoBusy
  }
  function forgetPhoto(){
-  photoBox=null;coverage(null);photoReady=false;$('photoEstimate').textContent='Choose Select area, then drag a rectangle on the map.';photoButtons()
+  photoBox=null;photoExtent=null;coverage(null);photoReady=false;$('photoEstimate').textContent='Choose Select area, then drag a rectangle on the map.';photoButtons()
  }
  async function selectPhoto(a,b){
   const box=[Math.min(a[1],b[1]),Math.min(a[0],b[0]),Math.max(a[1],b[1]),Math.max(a[0],b[0])]
-  photoBox=box;$('photoEstimate').textContent='Checking local tiles…';photoButtons();paint()
+  photoExtent=null;photoBox=box;$('photoEstimate').textContent='Checking local tiles…';photoButtons();paint()
   try{
    const {total,count,coverage:view}=await api('naip',{action:'estimate',box})
    if(photoBox!==box)return
    coverage(view)
    photoCount=count
-   $('photoEstimate').textContent=count?total+' tiles selected · '+count+' new · about '+Math.ceil(count*1.5)+' MB saved · '+(count>=16?'Bulk download · network use may be much higher':'USGS direct'):'All '+total+' tiles are already offline. Save this area to bookmark it.'
+   $('photoEstimate').textContent=count?total+' tiles selected · '+count+' new · about '+Math.ceil(count*1.5)+' MB for selected tiles · '+(count>=16?'Bulk photos extend beyond your selection. Extra imagery is saved too and may use more space.':'USGS direct'):'All '+total+' tiles are already offline. Save this area to bookmark it.'
    if(!$('photoName').value.trim())$('photoName').value='Area '+coords(a)
    photoReady=true;photoButtons()
   }catch(e){if(photoBox===box){$('photoEstimate').textContent=e.message;photoButtons()}}
@@ -253,7 +286,15 @@ export function atlas(api,installed,area,units='imperial'){
     showDownload(data.draft)
     $('photoEstimate').textContent='Resumed from files on this drive.'
    }
-   if((photoBusy||finished||action==='save')&&data.coverage)coverage(data.coverage)
+   if((photoBusy||finished||action==='save')&&data.coverage){
+    if(data.edgeRevision!==edgeRevision&&data.edgeRevision){
+     background.invalidateEdges()
+     if($('aerial').checked)loadLayers()
+    }
+    edgeRevision=data.edgeRevision
+    photoExtent=data.extent
+    coverage(data.coverage)
+   }
    $('photoProgress').textContent=data.progress
    const errors=data.failures||[],clock=t=>new Date(t).toLocaleTimeString()
    const current=errors[0]&&errors[0].time>=data.lastSaved?errors[0].cause:''
@@ -298,11 +339,13 @@ export function atlas(api,installed,area,units='imperial'){
    if(photoBusy)list.replaceChildren()
    if(!photoBusy){
     list.replaceChildren()
-    for(const {name,box,time} of data.areas){
+    for(const {name,box,time,extent} of data.areas){
      button(list,name+' · '+new Date(time).toLocaleDateString(),()=>{
       toggle(false);forgetPhoto();$('aerial').checked=true
-      const [w,s,e,n]=box
-      center=[(s+n)/2,(w+e)/2];span=Math.min(.035,Math.max(.012,1.3*(e-w),2*(n-s)))
+      const [w,s,e,n]=extent||box
+      center=[(s+n)/2,(w+e)/2]
+      span=extent?Math.max(.012,1.12*(e-w),1.12*(n-s)*W/H/Math.cos(center[0]*Math.PI/180)):
+       Math.min(.035,Math.max(.012,1.3*(e-w),2*(n-s)))
       refresh()
      })
     }
@@ -359,7 +402,8 @@ export function atlas(api,installed,area,units='imperial'){
  }
  function drawRoads(cx,W,H,xy,span,cached,printing=false){
   const {roads,labels:mapLabels}=cached
-  cx.fillStyle=printing?'#fafafa':'#edece1';cx.fillRect(0,0,W,H);cx.lineCap='round'
+  const dark=!printing&&appearance.matches
+  cx.fillStyle=printing?'#fafafa':dark?'#19232e':'#edece1';cx.fillRect(0,0,W,H);cx.lineCap='round'
   if(!printing)background.draw()
   function stroke(points,color,width){
    cx.strokeStyle=color;cx.lineWidth=width;cx.beginPath()
@@ -368,17 +412,30 @@ export function atlas(api,installed,area,units='imperial'){
   }
   for(let i=roads.length-1;i>=0;i--){
    const [level,,path]=roads[i]
-   stroke(path.map(([x,y])=>[y,x]),printing?['#796344','#927d60','#999','#aaa','#bbb','#ccc'][level]:['#c29755','#ccad77','#beb59f','#b6b6a4','#fff','#cecdbc'][level],Math.max(1,4-level*.65))
+   stroke(path.map(([x,y])=>[y,x]),printing?['#796344','#927d60','#999','#aaa','#bbb','#ccc'][level]:dark?['#d3a465','#b18e62','#87929c','#717e8b','#57697a','#455665'][level]:['#c29755','#ccad77','#beb59f','#b6b6a4','#fff','#cecdbc'][level],Math.max(1,4-level*.65))
   }
   const occupied=[]
   function label(text,x,y,size){
    cx.font='600 '+size+'px system-ui'
    const width=cx.measureText(text).width
    if(x<1||x+width>=W||y<size||y>H||occupied.some(([u,v,w])=>Math.abs(v-y)<size+7&&x<u+w+8&&x+width+8>u))return
-   occupied.push([x,y,width]);cx.lineWidth=5;cx.strokeStyle='#f7f6ef';cx.strokeText(text,x,y);cx.fillStyle='#17382d';cx.fillText(text,x,y)
+   occupied.push([x,y,width]);cx.lineWidth=5;cx.strokeStyle=dark?'#14202b':'#f7f6ef';cx.strokeText(text,x,y);cx.fillStyle=dark?'#edf6ff':'#17382d';cx.fillText(text,x,y)
   }
   if(trip){
-   stroke(trip.path,'#fff',13);stroke(trip.path,'#007aff',8)
+   stroke(trip.path,dark?'#08264c':'#fff',13);stroke(trip.path,'#007aff',8)
+   for(const {large,pin,road} of gaps()){
+    if(!large)continue
+    cx.save()
+    stroke([pin,road],'white',9)
+    cx.setLineDash([10,7])
+    stroke([pin,road],'#bd4300',5)
+    cx.setLineDash([])
+    for(const [p,r] of [[pin,27],[road,8]]){
+     cx.beginPath();cx.arc(...xy(p),r,0,Math.PI*2)
+     cx.strokeStyle='#bd4300';cx.lineWidth=5;cx.stroke()
+    }
+    cx.restore()
+   }
    if(span>1){
     for(const p of stops){
      const name=labels.get(p)?.split(' · ')[0]
@@ -409,7 +466,7 @@ export function atlas(api,installed,area,units='imperial'){
   if(!cached)return
   const {label,dot,limited}=drawRoads(cx,W,H,xy,span,cached)
   if(photoBox&&(details.open||photoBusy)){
-   const [w,s,e,n]=photoBox,[x,y]=xy([n,w]),[u,v]=xy([s,e])
+   const [w,s,e,n]=photoExtent||photoBox,[x,y]=xy([n,w]),[u,v]=xy([s,e])
    cx.save();cx.fillStyle='#216bba25';cx.strokeStyle='#145aa0';cx.lineWidth=4
    cx.beginPath();cx.rect(x,y,u-x,v-y);cx.clip()
    if(!photoCoverage)cx.fillRect(x,y,u-x,v-y)
@@ -440,17 +497,17 @@ export function atlas(api,installed,area,units='imperial'){
    if(zone){const [x,y]=xy(ring[0]);label(zone.name,x+5,y-6,20)}
    if(box===preview&&ring.length)dot(ring[0],'#b42332','•')
   }
-  stops.forEach((p,i)=>dot(p,'#103e36',String(i+1)))
+  stops.forEach((p,i)=>dot(p,appearance.matches?'#166455':'#103e36',String(i+1)))
   drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
   const m=leg(unproject(0,H/2),unproject(200,H/2)).meters
-  cx.fillStyle='#153f34';cx.fillRect(35,H-42,200,6)
+  cx.fillStyle=appearance.matches?'#deedff':'#153f34';cx.fillRect(35,H-42,200,6)
   label(measure(m),35,H-53,22)
   label('↑ N',30,50,28)
   $('scale').textContent=(!installed?'No map files loaded. ':limited?'Some detail hidden. Zoom in. ':'')+'Center '+coords(center)+' · Scroll or pinch to zoom · Drag to pan · Right-drag or Space + drag to pan while drawing.'
  }
  function fit(){
-  const p=[...(trip?.path||stops),...boxes.flat()]
+  const p=[...(trip?.path||[]),...stops,...boxes.flat()]
   if(!p.length){center=area.center;span=area.span}
   else{
    let a=90,b=-90,d=180,e=-180
@@ -567,6 +624,7 @@ export function atlas(api,installed,area,units='imperial'){
  }
  function directions(){
   const el=$('directions');el.replaceChildren()
+  $('routeGaps').replaceChildren()
   if(!trip)return
   if(trip.direct){
    notice('Straight lines only. Terrain, obstacles and access are unchecked.')
@@ -580,10 +638,21 @@ export function atlas(api,installed,area,units='imperial'){
     el.append(info)
    })
   }else{
-   const max=Math.max(...trip.snaps)
    const minutes=Math.ceil(trip.seconds/60)
    const duration=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+minutes%60+' min'
-   notice(measure(trip.km*1000)+' · '+duration+' estimated · max snap '+measure(max)+(avoid.length?' · Verify excluded roads manually.':''))
+   notice(measure(trip.km*1000)+' · '+duration+' estimated'+(avoid.length?' · Verify excluded roads manually.':''))
+   for(const {text,large,pin,road} of gaps()){
+    const warning=document.createElement('button')
+    warning.textContent=large?'Check access. '+text+' Show gap':text
+    warning.className=large?'largeGap':''
+    warning.title='Zoom to this gap'
+    warning.onclick=()=>{
+     center=[(pin[0]+road[0])/2,(pin[1]+road[1])/2]
+     span=Math.max(.005,2*Math.abs(pin[1]-road[1]),2*Math.abs(pin[0]-road[0])*W/H/Math.cos(center[0]*Math.PI/180))
+     refresh()
+    }
+    $('routeGaps').append(warning)
+   }
    for(const step of trip.steps)button(el,step.instruction+' · '+measure(step.km*1000),()=>{center=step.point;span=.014;refresh()})
   }
  }
@@ -602,12 +671,29 @@ export function atlas(api,installed,area,units='imperial'){
   cancelVoice();trip=null;showVoice();$('terrain').replaceChildren();paint();$('directions').replaceChildren();notice('Calculating offline…')
   try{
    if(mode==='direct'&&(avoid.length||allAreas().length))throw Error('Turn off saved zones and clear trip exclusions before using compass legs.')
-   const result=await api('trip',{points:stops,mode,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
+   const result=await api('trip',{points:stops,mode,bikePreference,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
    if(id!==rev)return
    trip=result;directions();showVoice();drawProfile(trip.terrain,units);fit()
   }catch(e){if(id===rev)notice(e.message)}
  }
+ let bikePreference='direct'
+ const bikeHints={
+  direct:'Favors a direct ride, including busier roads.',
+  quiet:'Favors quieter streets and bike paths, even with detours.',
+  shortest:'Minimizes distance. May include busy roads.'
+ }
+ for(const b of document.querySelectorAll('[data-bike]'))b.onclick=()=>{
+  if(bikePreference===b.dataset.bike)return
+  const replan=!!trip
+  bikePreference=b.dataset.bike
+  syncMode()
+  change()
+  if(replan)go()
+ }
  function syncMode(){
+  $('bikeOptions').hidden=$('travel').value!=='bicycle'
+  $('bikeHint').textContent=bikeHints[bikePreference]
+  for(const b of document.querySelectorAll('[data-bike]'))b.setAttribute('aria-pressed',String(b.dataset.bike===bikePreference))
   for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===$('travel').value))
  }
  for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{$('travel').value=b.dataset.mode;syncMode();change()}
@@ -819,7 +905,7 @@ export function atlas(api,installed,area,units='imperial'){
 
  }
  $('export').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,stops,avoid,boxes,mode:$('travel').value})],{type:'application/json'}))
+  const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,stops,avoid,boxes,bikePreference,mode:$('travel').value})],{type:'application/json'}))
   const a=document.createElement('a');a.href=url;a.download='fieldbook-trip.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
  }
  $('import').onclick=()=>$('tripFile').click()
@@ -830,6 +916,8 @@ export function atlas(api,installed,area,units='imperial'){
    const areas=d.version===1?[]:d.boxes
    checkAreas([...areas,...activeZones().map(z=>z.area)])
    if(![1,2,3].includes(d.version)||![...$('travel').options].some(o=>o.value===d.mode)||![d.stops,d.avoid].every(g=>Array.isArray(g)&&g.length<=10&&g.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&parsePoint(coords(p)))))throw Error()
+   if(d.bikePreference!==undefined&&!Object.keys(bikeHints).includes(d.bikePreference))throw Error()
+   bikePreference=d.bikePreference??(d.mode==='bicycle'?'quiet':'direct')
    stops=d.stops;avoid=d.avoid;boxes=areas;$('travel').value=d.mode;toOnly=false;toggle(false);change();sync();fit()
   }catch{notice('Invalid trip file.')}
   e.target.value=''
@@ -874,6 +962,7 @@ export function atlas(api,installed,area,units='imperial'){
    if(!steps.length)return
    add(sheet,'h1','Route overview')
    add(sheet,'p',$('distance').textContent)
+   for(const {text,large} of gaps())add(sheet,'p',(large?'Check access. ':'')+text)
    await map(sheet)
    const ends=add(sheet,'div');ends.className='printEnds'
    for(const [caption,p] of [['From',points[0]],['To',points.at(-1)]]){

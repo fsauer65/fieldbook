@@ -90,6 +90,8 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
  #atlas #routePanel small,#atlas .maparea small{font-size:12px;color:#626d7d;line-height:1.45}
  #atlas .modeStrip{display:flex;gap:2px;background:#eef0f4;border-radius:13px;padding:3px;margin-bottom:15px}
  #atlas .modeStrip button{flex:1;padding:6px 3px;font-size:12px;background:none;color:#475468}
+ #atlas #bikeOptions .modeStrip{margin-bottom:5px}
+ #atlas #bikeHint{display:block;color:#526070;margin:0 4px 14px;line-height:1.35}
  #atlas .modeStrip svg{display:block;margin:0 auto 3px}
  #atlas .modeStrip [aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 5px #1b243629}
  #atlas .endpoints,#atlas #waypoint{background:#f2f4f8;border-radius:13px;position:relative}
@@ -153,3 +155,6 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
  #printedRoute li{break-inside:avoid;padding:5pt 0;border-bottom:1px solid #ccc}
  #printedRoute li::marker{font-weight:650}
 }
+
+#atlas #routeGaps button{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;background:#fff5dd;color:#744511;font:500 13px/1.4 system-ui;border:0;border-radius:9px}
+#atlas #routeGaps .largeGap{background:#ffe5d6;color:#902f00;border-left:4px solid #bd4300;font-weight:650}

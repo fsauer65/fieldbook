@@ -47,6 +47,27 @@ class BulkTest(unittest.TestCase):
             worker['checkpoint'](root,cell).write_bytes(b'truncated')
             self.assertEqual(pending({cell}),1)
 
+    def test_extra_edges_and_corners(self):
+        from unittest.mock import patch
+        from contextlib import redirect_stdout
+        import io
+        extra=worker['extras']
+        with tempfile.TemporaryDirectory() as tmp,tempfile.TemporaryDirectory() as cache:
+            root=Path(tmp)
+            def warp(src,x,y,nir):
+                pixels=np.full((5,1536,1536),75,dtype='uint8')
+                pixels[3]=255
+                pixels[3,0]=0
+                return pixels,True
+            with patch.dict(extra.__globals__,warp=warp,guard=lambda root:None),redirect_stdout(io.StringIO()):
+                extra(root,None,(-112.009,32.991,-111.981,33.019),True,
+                      (-11200,3300,-11199,3301),Path(cache))
+            for folder in (root,root/'NIR'):
+                self.assertEqual(len(list(folder.glob('*.png'))),8)
+                self.assertFalse((folder/'-11200_3300.png').exists())
+                with worker['Image'].open(folder/'-11201_3299.png') as edge:
+                    self.assertEqual(edge.getchannel('A').getextrema(),(0,255))
+
     def test_edge_is_published_only_after_both_sources(self):
         for band in (rio.enums.ColorInterp.alpha,rio.enums.ColorInterp.undefined):
             with self.subTest(band=band),tempfile.TemporaryDirectory() as tmp:

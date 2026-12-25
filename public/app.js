@@ -249,7 +249,17 @@ async function ask(generate){
 }
 $('query').onsubmit=e=>{e.preventDefault();ask(true)}
 $('search').onclick=()=>ask(false)
-let gps
+let gps,sky
+document.querySelector('[data-tab="sky"]').onclick=async()=>{
+ tab('sky')
+ try{
+  sky??=import('./sky.js').then(m=>m.setupSky(api,()=>gps))
+  ;(await sky)()
+ }catch{
+  sky=null
+  $('skyStatus').textContent='Sky chart unavailable. Check the drive and reopen Sky.'
+ }
+}
 async function poll(data={}){
  try{
   const next=await api('gps',data),select=$('devices')

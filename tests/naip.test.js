@@ -253,3 +253,32 @@ test('telemetry counts overlapping guard intervals once and freezes on completio
  now=4000;m.finish();now=9000
  assert.deepEqual(m.snapshot(),{elapsed:4,paused:3,conversions:1,warp:.1,encode:.05,complete:1,peakMiB:105,photos:1,bytes:300,transfer:2})
 })
+
+test('bulk imagery expands all four bounds without requesting surrounding gaps',async t=>{
+ const root=await mkdtemp(join(tmpdir(),'fb-edges-'))
+ t.after(()=>rm(root,{recursive:true,force:true}))
+ const {writeFile}=await import('node:fs/promises')
+ const {displayNAIP}=await import('../naip.js')
+ const box=[-112,33,-111.96,33.04]
+ let calls=0
+ const api=aerial(root,async()=>assert.fail('unexpected fallback'),1,async(dir,cells,signal,report,selection)=>{
+  calls++
+  assert.deepEqual(selection,[-11200,3300,-11196,3304])
+  for(const extra of [[-11201,3299],[-11196,3304]]){
+   await writeFile(join(dir,extra.join('_')+'.png'),'edge')
+   report({extra})
+  }
+  for(const cell of cells){
+   await writeFile(join(dir,key(cell)),'image')
+   report({saved:cell})
+  }
+ })
+ api({action:'save',box,name:'All edges'})
+ for(let i=0;i<100&&api({action:'status'}).busy;i++)await new Promise(r=>setTimeout(r,10))
+ const status=api({action:'status'})
+ assert.equal(calls,1)
+ assert.deepEqual(status.areas[0].extent,[-112.01,32.99,-111.95,33.05])
+ assert.equal(status.coverage.total,16)
+ assert.equal(displayNAIP(root).length,18)
+ assert.equal(api({action:'estimate',box:status.extent}).count,20)
+})

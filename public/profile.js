@@ -9,7 +9,8 @@ export function drawProfile(values,units){
  title.textContent='Sampled terrain · '+elevation(min)+' to '+elevation(max)+(units==='imperial'?' ft':' m')+' · coarse estimate, not trail grade'+(usable.length===values.length?'':' · gaps in coverage')
  const c=document.createElement('canvas');c.width=900;c.height=110
  const ctx=c.getContext('2d')
- ctx.fillStyle='#dce8de';ctx.fillRect(0,0,900,110)
+ const dark=window.matchMedia('(prefers-color-scheme: dark)').matches
+ ctx.fillStyle=dark?'#193634':'#dce8de';ctx.fillRect(0,0,900,110)
  ctx.beginPath();let pen=false
  values.forEach((v,i)=>{
   if(v===null){pen=false;return}
@@ -17,6 +18,6 @@ export function drawProfile(values,units){
   if(!pen)ctx.moveTo(x,y);else ctx.lineTo(x,y)
   pen=true
  })
- ctx.lineWidth=3;ctx.strokeStyle='#185647';ctx.stroke()
+ ctx.lineWidth=3;ctx.strokeStyle=dark?'#85ebd0':'#185647';ctx.stroke()
  el.append(title,c)
 }

@@ -23,7 +23,8 @@ echo '{"name":"fieldbook","productName":"Fieldbook","version":"0.2.0","main":"de
 cp -cR *.js medications.py rerank.py zim.py texts.py embedding.py semantic.py clustered.py acceleration.py package.json public library LICENSE "$core/"
 cp -cR runtime/{rerank,embed,embedders,reader,bulk,models,bin,.dylibs,library,magnet} "$core/runtime/"
 archives="$(dirname "$dest")/Archives"
-mkdir -p "$archives/NAIP"
+mkdir -p "$archives/NAIP" "$archives/sky"
+cp sky/catalog.json "$archives/sky/catalog.json"
 test -f "$core/naip.js"
 if test -f "$archives/Maps/ready"; then
  mkdir -p "$core/runtime/roads"

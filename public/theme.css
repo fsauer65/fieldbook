@@ -1,0 +1,46 @@
+/* Follow macOS, including native form controls. Print uses the light palette. */
+@media screen {
+ :root{color-scheme:light dark}
+}
+@media screen and (prefers-color-scheme:dark) {
+ :root{
+  --page:#141619;--panel:#22252a;--field:#30343b;--raised:#414752;
+  --text:#f3f5fa;--secondary:#c0c7d2;--action:#83bdff;--tint:#25394f;
+  --hover:#314a66;--selected:#095eba;--line:#424750;
+ }
+ body,body:has(#atlas:not([hidden])){background:var(--page);color:var(--text)}
+ header{background:#0b2d28;border-bottom:1px solid #31504a}
+ header nav button:hover,header nav .on{background:#29564e;color:white}
+ main,#atlas{--blue:var(--action);--muted:var(--secondary);--border:var(--line);--surface:0 1px 5px #0003}
+ main>section,#atlas{color:var(--text)}
+ main p,main small,main footer,#atlas .offlineNote,#atlas #routePanel small,#atlas .maparea small,
+ #atlas #bikeHint,#atlas #clearTrip,#atlas .endpoint label,#atlas #zoneCount{color:var(--secondary)}
+ main a,article a,.drugLabel>div>small,#skyGuide summary,#sky #skyAngles{color:var(--action)}
+ main>section article p,#reader p{color:#e0e4ec}
+ main>section :is(form,article),main #settings article,main #library #filter,
+ main #shelf button,main #onlineResults button,main #prompts button,#shelf .medicineCard,
+ #atlas #routePanel,#atlas .layerbar,#atlas #aerialOptions,#atlas .zoom,#atlas #controlsToggle,
+ #atlas .suggest:not(:empty){background:var(--panel);border-color:var(--line)}
+ main #shelf button,main #onlineResults button,#atlas .zoom button{color:var(--text)}
+ main #shelf .sources span,.drugLabel table{background:var(--field);color:var(--text)}
+ .drugLabel td,.drugLabel th,.zoneRow,#atlas .endpoint:nth-child(3),#updateStatus:not(:empty){border-color:var(--line)}
+ main>section :is(input,select),#atlas input:not([type=checkbox],[type=range]),#atlas select,
+ #atlas .modeStrip,#atlas .endpoints,#atlas #waypoint,#atlas .suggest button{background:var(--field);color:var(--text)}
+ main input::placeholder{color:#aeb6c2}
+ main>section button,#atlas button{background:var(--tint);color:var(--action)}
+ main>section button:hover:enabled,main #shelf button:hover:enabled,main #onlineResults button:hover:enabled,
+ main #prompts button:hover:enabled,#atlas button:hover,#atlas .zoom button:hover{background:var(--hover);color:white}
+ main>section button:is(.primary,.on,[aria-checked=true]),#atlas button.primary,#atlas button.on,
+ #atlas button[aria-current]{background:var(--selected);color:white}
+ #atlas .modeStrip button{background:transparent;color:var(--secondary)}
+ #atlas .modeStrip [aria-pressed=true]{background:var(--raised);color:var(--action)}
+ #atlas .voicebox{background:#203349}
+ #atlas #aerialOptions summary,#atlas #photoCoverage b:nth-child(2){color:var(--action)}
+ #atlas #zoneMessage{color:#ffafa9}
+ #atlas #photoCoverage b:first-child,#atlas #photoEstimate.ready{color:#88e2bb}
+ main .warning,main mark,#reader p.active,#atlas #routeGaps button{background:#45331b;color:#ffd396}
+ #atlas #photoEstimate{color:#ffd396}
+ #atlas #routeGaps .largeGap{background:#53281e;color:#ffbc9f;border-color:#ff915b}
+ #sky #skyChart button:hover:enabled{background:#ffffff30;color:inherit}
+}
+@media screen and (prefers-color-scheme:dark){ main>section article p.warning,main>section p.warning{color:#ffd396} }

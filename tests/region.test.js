@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
-import {maps,plan,valid} from '../regional.js'
+import {maps,plan,valid,bikeOptions} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
@@ -99,4 +99,12 @@ test('router excludes a nonrectangular polygon',regional,async()=>{
  const shape=[[x-.0005,y-.0005],[x+.0005,y-.0005],[x,y+.0006]]
  const trip=await plan({...q,boxes:[shape]})
  assert.ok(!trip.path.some((p,i)=>i&&hitsArea(trip.path[i-1],p,shape)))
+})
+
+test('bicycle preferences are restricted to the three offered profiles',()=>{
+ assert.deepEqual(bikeOptions(),{use_roads:0.7})
+ assert.deepEqual(bikeOptions('direct'),bikeOptions())
+ assert.deepEqual(bikeOptions('quiet'),{})
+ assert.deepEqual(bikeOptions('shortest'),{shortest:true})
+ assert.throws(()=>bikeOptions('unknown'))
 })

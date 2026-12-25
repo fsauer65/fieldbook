@@ -38,3 +38,21 @@ US address lookup
 ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. Sentinel-2 RGBNIR annual median, v200, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). [Dataset](https://registry.opendata.aws/esa-worldcover-vito-composites/). Fieldbook selects RGB, applies a display curve and encodes reduced-resolution and native-resolution tiles. US coverage selection uses US Census Bureau 2024 cartographic boundary files. Overview imagery from NASA Earth Observatory, Blue Marble Next Generation, July 2004, with topography and bathymetry.
 
 USGS, USDA, The National Map: Orthoimagery. User-selected NAIP aerial imagery is exported from https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer using a geographic grid and JPEG compression. Acquisition years, native resolution and coverage vary by area.
+
+
+### Offline sky chart
+
+Astronomy Engine 2.1.19 by Don Cross (MIT, license in public/astronomy.js). Star positions, names and constellation line data adapted from d3-celestial 0.7.35 by Olaf Frohn (https://github.com/ofrohn/d3-celestial). Coordinates and magnitudes use the Hipparcos identifiers.
+
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

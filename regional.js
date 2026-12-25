@@ -198,10 +198,17 @@ export function exclusions(boxes,points){
  })
 }
 let routing=false
-export async function plan({points,mode,avoid=[],boxes=[]},folder=join(mapsRoot,'roads')){
+export function bikeOptions(preference='direct'){
+ if(preference==='quiet')return {}
+ if(preference==='direct')return {use_roads:0.7}
+ if(preference==='shortest')return {shortest:true}
+ throw Error('Invalid bicycle routing preference.')
+}
+export async function plan({points,mode,bikePreference,avoid=[],boxes=[]},folder=join(mapsRoot,'roads')){
  if(!['auto','pedestrian','bicycle'].includes(mode)||!Array.isArray(points)||points.length<2||points.length>10||!points.every(valid)||!Array.isArray(avoid)||avoid.length>12||!avoid.every(valid))throw Error('Check coordinates and mode.')
  const loc=([lat,lon])=>({lat,lon,search_cutoff:500})
  const req={exclude_polygons:exclusions(boxes,points),locations:points.map(loc),costing:mode,units:'kilometers',exclude_locations:avoid.map(loc),shape_format:'polyline6'}
+ if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
  if(!existsSync(folder+'/config.json')||!existsSync('runtime/roads/router'))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  routing=true
@@ -215,7 +222,8 @@ export async function plan({points,mode,avoid=[],boxes=[]},folder=join(mapsRoot,
    const full=paths.flat()
    if(full.some((p,i)=>i&&boxes.some(box=>hitsArea(full[i-1],p,box))))throw Error('Blocked area crossed')
   }
-  const snaps=[paths[0][0],...paths.map(p=>p.at(-1))].map((p,i)=>Math.round(leg(p,points[i]).meters))
+  const matchedStops=[paths[0][0],...paths.map(p=>p.at(-1))]
+  const snaps=matchedStops.map((p,i)=>Math.round(leg(p,points[i]).meters))
   if(paths.some((p,i)=>i&&leg(paths[i-1].at(-1),p[0]).meters>10))throw Error('Disconnected legs')
   let offset=0
   const steps=trip.legs.flatMap((l,i)=>{
@@ -226,7 +234,7 @@ export async function plan({points,mode,avoid=[],boxes=[]},folder=join(mapsRoot,
    offset+=paths[i].length
    return rows
   })
-  return {path:paths.flat(),snaps,km:trip.summary.length,seconds:trip.summary.time,steps}
+  return {path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
  }catch{throw Error('No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.')}
  finally{routing=false}
 }

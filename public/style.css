@@ -69,3 +69,34 @@
 .medicineCard summary{cursor:pointer;color:var(--blue);font-weight:600}
 .drugLabel .drugTopics{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0;padding:0}
 .drugLabel .drugTopics button{font-size:14px;padding:6px 10px}
+
+#sky{max-width:1100px}
+#sky .skyLayout{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:18px}
+#sky article{margin:0 0 14px;padding:16px}
+#sky form,#sky .skyTools{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#sky #skyPlace{flex:1;min-width:160px}
+#sky #skyStatus{font-size:13px;margin:10px 0}
+#sky #skyCanvas{display:block;width:100%;border-radius:20px;cursor:crosshair}
+#skyChart .skyTools{justify-content:space-evenly;padding:10px}
+#sky #skyTarget,#skyMatches button,#skyList button{width:100%;text-align:left}
+#skyList button,#skyMatches button{margin-top:5px;font-size:13px}
+#skyList button span{float:right;font-variant-numeric:tabular-nums}
+#sky #skyAngles{color:#174e84;font-weight:600}
+#skyGuide summary{cursor:pointer;font-weight:600;color:#0067da;padding:6px 0}
+#skyGuide p{margin:6px 0 12px}
+@media(max-width:880px){#sky .skyLayout{grid-template-columns:1fr}}
+#skyChart{background:#071326;border-radius:20px;overflow:hidden;color:#ebf4ff}
+#skyChart:has(#skyRed:checked){background:#130505;color:#ff7760}
+#sky #skyCanvas{width:min(100%,max(360px,calc(100dvh - 420px)));margin:auto;border-radius:0}
+#sky #skyForm{padding:0;margin:0;box-shadow:none}
+#sky #skyReading h2{margin-top:8px}
+
+#sky #skyCanvas.horizon{width:100%;touch-action:none;cursor:grab}
+#sky #skyCanvas.horizon:active{cursor:grabbing}
+#sky #skyFacing{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+#sky #skyChart button{background:#ffffff16;color:inherit;padding:6px 12px}
+#sky #skyChart button[aria-pressed=true]{background:#ffffff38;box-shadow:inset 0 0 0 1px currentColor}
+#sky #skyChart button:disabled{opacity:.45}
+
+#sky #skyChart label{display:flex;align-items:center;gap:5px}
+#sky #skyChart input[type=checkbox]{width:auto;margin:0}

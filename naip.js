@@ -108,7 +108,7 @@ function publish(path,bytes){
  renameSync(tmp,path)
 }
 // The app owns the worker. Cancel the whole process group, including curl.
-export function bulkDownload(root,cells,signal,report){
+export function bulkDownload(root,cells,signal,report,selection){
  return new Promise((resolve,reject)=>{
   const proc=spawn('runtime/reader/bin/python3',['-IB','scripts/naip-bulk.py',root],{detached:true})
   function stop(){if(proc.pid)try{process.kill(-proc.pid,'SIGTERM')}catch{}}
@@ -128,7 +128,7 @@ export function bulkDownload(root,cells,signal,report){
    if(code===0)resolve()
    else reject(Error(detail.trim().split('\n').at(-1)||'Bulk download stopped'))
   })
-  proc.stdin.end(JSON.stringify(cells))
+  proc.stdin.end(JSON.stringify({cells,selection}))
  })
 }
 
@@ -145,8 +145,8 @@ function restartArea(root,box){
   if(x>=view.x&&x<view.x+view.width&&y>=view.y&&y<view.y+view.height)
    renameSync(join(partials,file),join(backup,file))
  }
- for(const file of inventoryNAIP(root)){
-  const [,x,y,pack]=imageName.exec(file)
+ for(const file of displayNAIP(root)){
+  const [,x,y,pack]=imageName.exec(file)||edgeName.exec(file)
   const size=pack?2:1
   if(+x<view.x||+y<view.y||+x+size>view.x+view.width||+y+size>view.y+view.height)continue
   renameSync(join(root,file),join(backup,file))
@@ -192,7 +192,7 @@ export function bulkMetrics(clock=()=>performance.now()){
 }
 export function aerial(root=folder,fetcher=download,retryMs=30000,bulk=fetcher===download?bulkDownload:null){
  const manifest=join(root,'areas.json'),pending=join(root,'pending.json')
- let metrics
+ let metrics,extent,edgeRevision=0
  let usingBulk=false,active,progress='',coverage,lastSaved=0,limited=false,streak=0
  const recoveryTarget=3
  const failures=[],waiting=new Map()
@@ -230,7 +230,7 @@ export function aerial(root=folder,fetcher=download,retryMs=30000,bulk=fetcher==
   const retries=[...waiting.values()].filter(time=>time>Date.now())
   const retryAt=retries.length?Math.min(...retries):0
   const message=usingBulk&&metrics?.waiting?'Waiting for normal memory pressure · '+progress:retryAt?'Retrying in '+Math.ceil((retryAt-Date.now())/1000)+' seconds · '+draft?.name:progress
-  return {busy:!!active,metrics:metrics?.snapshot(),usingBulk,lanes,progress:message,areas:areas(),draft,coverage,lastSaved,limited,streak,recoveryTarget,failures,retryAt}
+  return {busy:!!active,metrics:metrics?.snapshot(),usingBulk,lanes,progress:message,areas:areas(),draft,coverage,extent,edgeRevision,lastSaved,limited,streak,recoveryTarget,failures,retryAt}
  }
  async function save(job,box,name,count){
   metrics=bulkMetrics()
@@ -323,14 +323,23 @@ export function aerial(root=folder,fetcher=download,retryMs=30000,bulk=fetcher==
        if(event.lanes)lanes=event.lanes
        if(event.progress)progress=prefix+event.progress
        if(event.error)error(event.error)
+       if(event.extra&&!job.signal.aborted){
+        edgeRevision++
+        const [x,y]=event.extra,[w,s,e,n]=extent
+        const next=[Math.min(w,x/100),Math.min(s,y/100),Math.max(e,(x+1)/100),Math.max(n,(y+1)/100)]
+        if(next.some((v,i)=>v!==extent[i])){
+         extent=next
+         publish(pending,JSON.stringify({box,name,extent}))
+        }
+       }
        if(event.saved){
         const [x,y]=event.saved,index=(y-coverage.y)*coverage.width+x-coverage.x
-        if(coverage.flags[index]===48){
+        if(x>=coverage.x&&x<coverage.x+coverage.width&&y>=coverage.y&&y<coverage.y+coverage.height&&coverage.flags[index]===48){
          coverage.flags[index]=49
          saved++;lastSaved=Date.now()
         }
        }
-      })
+      },[coverage.x,coverage.y,coverage.x+coverage.width,coverage.y+coverage.height])
       metrics.clearWait()
      }
     }catch(e){if(!job.signal.aborted)error('Bulk imagery unavailable · '+e.message)}
@@ -358,7 +367,7 @@ export function aerial(root=folder,fetcher=download,retryMs=30000,bulk=fetcher==
    }
    if(job.signal.aborted)throw Error('Stopped')
    const list=areas().filter(a=>JSON.stringify(a.box)!==JSON.stringify(box))
-   publish(manifest,JSON.stringify([{name,box,time:Date.now()},...list]))
+   publish(manifest,JSON.stringify([{name,box,extent,time:Date.now()},...list]))
    publish(pending,'null')
    progress='Saved offline · '+name
   }catch{
@@ -392,7 +401,11 @@ export function aerial(root=folder,fetcher=download,retryMs=30000,bulk=fetcher==
    restartArea(root,box)
   }
   const selection=inspect(box)
-  publish(pending,JSON.stringify({box,name:name.trim()}))
+  const prior=fresh?null:status().draft
+  const {x,y,width,height}=selection.coverage
+  extent=prior?.extent&&JSON.stringify(prior.box)===JSON.stringify(box)?prior.extent:
+   [x/100,y/100,(x+width)/100,(y+height)/100]
+  publish(pending,JSON.stringify({box,name:name.trim(),...(extent.every((v,i)=>v===box[i])?{}:{extent})}))
   active=new AbortController()
   coverage=selection.coverage
   void save(active,box,name.trim(),selection.count)
@@ -406,16 +419,25 @@ export function inventoryNAIP(root=folder){
  if(!existsSync(root))return []
  return readdirSync(root).filter(file=>imageName.test(file))
 }
+const edgeName=/^(-\d{4,5})_(\d{4})\.png$/
+export function displayNAIP(root=folder){
+ const files=inventoryNAIP(root),saved=new Set(files)
+ if(existsSync(root))for(const file of readdirSync(root)){
+  const m=edgeName.exec(file)
+  if(m&&!locate([+m[1],+m[2]],name=>saved.has(name)))files.push(file)
+ }
+ return files
+}
 let preparing=Promise.resolve()
 export function previewNAIP(file,level=128,root=folder){
- const match=imageName.exec(file)
+ const match=imageName.exec(file)||edgeName.exec(file)
  if(!match||![128,512].includes(level))throw Error('Invalid image')
  const dir=join(root,'.previews',String(level)),dest=join(dir,file)
  if(existsSync(dest))return Promise.resolve(dest)
  const next=preparing.then(async()=>{
   if(existsSync(dest))return dest
   mkdirSync(dir,{recursive:true})
-  const tmp=dest+'.tmp.jpg'
+  const tmp=dest+'.tmp.'+file.slice(-3)
   await run('/usr/bin/sips',['-Z',String(level*(match[3]?2:1)),join(root,file),'--out',tmp],{timeout:15000})
   renameSync(tmp,dest)
   return dest

@@ -1,4 +1,4 @@
-import {aerial,inventoryNAIP,previewNAIP,locate,folder as aerialFolder} from "./naip.js"
+import {aerial,displayNAIP,previewNAIP,locate,folder as aerialFolder} from "./naip.js"
 import {area,mapsRoot} from './data-paths.js'
 import {inflateSync} from 'node:zlib'
 import {startup} from './startup.js'
@@ -33,7 +33,7 @@ try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
-const files={'/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
+const files={'/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
 if(process.env.FIELD_AUTO_NAIP==='1'){
@@ -50,22 +50,23 @@ const server=http.createServer(async(req,res)=>{
   const photoRoot=nir?join(aerialFolder,'NIR'):aerialFolder
   if(layerURL==='/layers/aerial-index'&&req.method==='GET'){
    res.setHeader('Content-Type','application/json')
-   return res.end(JSON.stringify(inventoryNAIP(photoRoot)))
+   return res.end(JSON.stringify(displayNAIP(photoRoot)))
   }
-  const thumb=layerURL.match(/^\/layers\/preview\/(128|512)\/(-\d{4,5}_\d{4}(?:\.2x2)?\.jpg)$/)
+  const thumb=layerURL.match(/^\/layers\/preview\/(128|512)\/(-\d{4,5}_\d{4}(?:(?:\.2x2)?\.jpg|\.png))$/)
   if(thumb&&req.method==='GET'){
    const file=await previewNAIP(thumb[2],Number(thumb[1]),photoRoot)
-   res.setHeader('Content-Type','image/jpeg')
+   res.setHeader('Content-Type',file.endsWith('.png')?'image/png':'image/jpeg')
    const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);return
   }
   const aerialFile=layerURL.match(/^\/layers\/naip\/(-\d{4,5}_\d{4}\.jpg)$/)
   if(aerialFile&&req.method==='GET'){
    const cell=aerialFile[1].slice(0,-4).split('_').map(Number)
    const match=locate(cell,f=>existsSync(join(photoRoot,f)))
-   if(!match){res.statusCode=404;return res.end()}
-   const file=join(photoRoot,match.file)
-   if(match.crop)res.setHeader('X-NAIP-Crop',match.crop.join(','))
-   res.setHeader('Content-Type','image/jpeg')
+   const edge=aerialFile[1].replace('.jpg','.png')
+   if(!match&&!existsSync(join(photoRoot,edge))){res.statusCode=404;return res.end()}
+   const file=join(photoRoot,match?.file||edge)
+   if(match?.crop)res.setHeader('X-NAIP-Crop',match.crop.join(','))
+   res.setHeader('Content-Type',file.endsWith('.png')?'image/png':'image/jpeg')
    const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res);return
   }
   const high=req.url.match(/^\/layers\/sentinel\/(N\d{2}[WE]\d{3})\/(3|6|12|24)\/(\d{1,2})\/(\d{1,2})$/)
@@ -106,6 +107,10 @@ const server=http.createServer(async(req,res)=>{
    res.setHeader('Content-Type','application/pdf')
    res.setHeader('Content-Disposition','inline; filename="manual.pdf"')
    const stream=createReadStream(path);stream.on('error',()=>res.destroy());stream.pipe(res);return
+  }
+  if(req.url==='/sky/catalog.json'&&req.method==='GET'){
+   res.setHeader('Content-Type','application/json')
+   return res.end(readFileSync(join(process.env.FIELD_ARCHIVES||'.','sky','catalog.json')))
   }
   if(Object.hasOwn(files,req.url)&&req.method==='GET'){
    const f=files[req.url]

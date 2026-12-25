@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {printView,areaLabels} from '../public/atlas.js'
+import {printView,areaLabels,gapWarning} from '../public/atlas.js'
 
 test('print overview includes all stops and route detours with margins',()=>{
  const path=[[33,-112],[45,-108],[40,-74]],points=[[33,-113],[40,-73]]
@@ -38,4 +38,12 @@ test('area names disappear at street scale on screen and in printed close-ups',(
  assert.deepEqual(areaLabels(labels,.04,1200),labels)
  const point=[33.3785447,-112.0466041]
  assert.deepEqual(areaLabels(labels,printView([point],[point],740,480,point).span,740),[])
+})
+
+test('route gaps use physical thresholds and name the affected stop',()=>{
+ assert.equal(gapWarning(39,1,2,'imperial'),null)
+ assert.equal(gapWarning(45.71,0,2,'metric'),null)
+ assert.deepEqual(gapWarning(45.72,0,2,'imperial'),{large:false,text:'Route starts 150 ft from your starting point.'})
+ assert.deepEqual(gapWarning(152.4,1,3,'metric'),{large:false,text:'Route passes 152 m from stop 2.'})
+ assert.deepEqual(gapWarning(200,2,3,'metric'),{large:true,text:'Route ends 200 m from your destination.'})
 })

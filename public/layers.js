@@ -254,5 +254,15 @@ export function layers(cx,xy,paint){
   cx.save();cx.globalAlpha=Number($('opacity').value)/100
   cx.drawImage(image,x,y,u-x,v-y);cx.restore()
  }
- return {load,draw,updateOverview,wide:()=>!!overview&&!overlay?.aerial}
+ function invalidateEdges(){
+  previewID++
+  for(const [key,bitmap] of previews)if(key.endsWith('.png')){
+   previews.delete(key)
+   previewBytes-=bitmap.width*bitmap.height*4
+   bitmap.close()
+  }
+  for(const key of cache.keys())if(key.includes('naip/'))cache.delete(key)
+  if(overview)for(const key of overview.done.keys())if(key.endsWith('.png'))overview.done.delete(key)
+ }
+ return {load,draw,updateOverview,invalidateEdges,wide:()=>!!overview&&!overlay?.aerial}
 }
