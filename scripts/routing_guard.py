@@ -6,7 +6,6 @@ import subprocess
 import time
 
 RECOVERY_SECONDS=30
-RELEASE_SECONDS=12
 
 def pressure(volume):
     if shutil.disk_usage(volume).free<50*1024**3:
@@ -36,28 +35,25 @@ def supervise(proc,volume):
             if level==4:
                 print('Critical memory pressure. Releasing routing worker.',flush=True)
                 return False
-            if level==2 and not paused:
-                proc.send_signal(signal.SIGSTOP)
-                paused=True
-                warning=time.monotonic()
-                print('Routing paused in place for memory pressure',flush=True)
-            if paused:
+            # Valhalla cannot resume a partial stage. A warning can last
+            # minutes while other jobs finish, so never expire this pause.
+            if level==2:
+                healthy=None
+                if not paused:
+                    proc.send_signal(signal.SIGSTOP)
+                    paused=True
+                    since=time.monotonic()
+                    print('Routing paused in place for memory pressure',flush=True)
+            elif paused:
                 now=time.monotonic()
-                if level==2:
+                if os.getloadavg()[0]>6:
                     healthy=None
-                    if now-warning>=RELEASE_SECONDS:
-                        print('Sustained memory pressure. Releasing routing worker.',flush=True)
-                        return False
-                else:
-                    warning=now
-                    if os.getloadavg()[0]>6:
-                        healthy=None
-                    elif healthy is None:
-                        healthy=now
-                    elif now-healthy>=RECOVERY_SECONDS:
-                        proc.send_signal(signal.SIGCONT)
-                        paused=False
-                        print('Routing resumed in place',flush=True)
+                elif healthy is None:
+                    healthy=now
+                elif now-healthy>=RECOVERY_SECONDS:
+                    proc.send_signal(signal.SIGCONT)
+                    paused=False
+                    print(f'Routing resumed in place after {now-since:.0f}s',flush=True)
             try:proc.wait(timeout=1)
             except subprocess.TimeoutExpired:pass
         if proc.returncode:raise subprocess.CalledProcessError(proc.returncode,proc.args)
@@ -106,4 +102,6 @@ def run_stage(cmd,stage,marker):
         shutil.rmtree(stage)
         backup.rename(stage)
         recover(stage)
-        print('Retrying routing stage from checkpoint',marker.name,flush=True)
+        saved=sorted(p.name for p in stage.glob('.done-*'))
+        print('Restarting routing stage targeting',marker.name,
+              'from pre-stage snapshot. Completed stages:',', '.join(saved) or 'none',flush=True)

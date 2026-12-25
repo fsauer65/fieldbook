@@ -86,16 +86,28 @@ class RoutingGuard(unittest.TestCase):
     def test_transient_warning(self):
         proc=Mock(returncode=0)
         proc.poll.side_effect=[None]*4+[0,0]
-        with patch.object(rg,'pressure',side_effect=[2,1,1,1]),patch.object(rg.time,'monotonic',side_effect=[0,1,2,3,33]),patch.object(rg.os,'getloadavg',return_value=(1,1,1)):
+        with patch.object(rg,'pressure',side_effect=[2,1,1,1]),patch.object(rg.time,'monotonic',side_effect=[0,1,2,31]),patch.object(rg.os,'getloadavg',return_value=(1,1,1)):
             self.assertTrue(rg.supervise(proc,'.'))
         self.assertEqual(proc.send_signal.call_args_list,[call(signal.SIGSTOP),call(signal.SIGCONT)])
         proc.kill.assert_not_called()
 
-    def test_release(self):
-        for levels in ([4],[2,2]):
+    def test_warning_waits_indefinitely_and_restarts_healthy_timer(self):
+        proc=Mock(returncode=0)
+        levels=[2,2,1,1,2,1,1,1,1,1]
+        proc.poll.side_effect=[None]*len(levels)+[0,0]
+        with patch.object(rg,'pressure',side_effect=levels), \
+             patch.object(rg.time,'monotonic',side_effect=[0,3600,3629,3800,3829,3830,3859,3860]) as clock, \
+             patch.object(rg.os,'getloadavg',side_effect=[(v,0,0) for v in [1,1,1,7,6,6,6]]):
+            self.assertTrue(rg.supervise(proc,'.'))
+            self.assertEqual(clock.call_count,8)
+        self.assertEqual(proc.send_signal.call_args_list,[call(signal.SIGSTOP),call(signal.SIGCONT)])
+        proc.kill.assert_not_called()
+
+    def test_critical_release_even_when_already_paused(self):
+        for levels in ([4],[2,2,4]):
             proc=Mock()
             proc.poll.return_value=None
-            with patch.object(rg,'pressure',side_effect=levels),patch.object(rg.time,'monotonic',side_effect=[0,0,12]):
+            with patch.object(rg,'pressure',side_effect=levels):
                 self.assertFalse(rg.supervise(proc,'.'))
             proc.kill.assert_called_once()
 
