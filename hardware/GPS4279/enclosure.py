@@ -24,6 +24,22 @@ base=lathe([(0,0),(R-1,0),(R,1),(R,17),(R-.2,17.2),(bore+.4,17.2),(bore,16.8),
 base=base.cut(box(-R-2,-port/2,5.4,10,port,14))
 # Tool recess opposite the cable for lifting the lid
 base=base.cut(box(R-1.6,-4,16,4,8,3))
+# Bed-supported eye on the positive X axis, below the release notch.
+# Concave shoulders spread the root into the sidewall. Preserve the inner bore.
+eye=39.25
+radius=8.8
+height=6.4
+lug=box(26,-15,0,eye-26,30,height)
+for side in (-1,1):
+    lug=lug.cut(hole(eye,side*(radius+12),-1,12,height+2))
+lug=lug.fuse(hole(eye,0,0,radius,height)).removeSplitter()
+lug=lug.cut(hole(0,0,-1,30.35,height+2)).cut(hole(eye,0,-1,5,height+2))
+lug=lug.makeFillet(1.0,[e for e in lug.Edges if e.BoundBox.ZMin>height-.01])
+lug=lug.makeChamfer(.6,[e for e in lug.Edges if e.BoundBox.ZMax<.01])
+base=base.fuse(lug).removeSplitter()
+# Check the full opening and a straight insertion path for a release pick.
+assert base.common(hole(eye,0,-1,4.99,24)).Volume<.0001
+assert base.common(box(30.5,-3.5,16.1,21,7,.9)).Volume<.0001
 posts=[(x-19.812+shift,y-12.7) for x in (2.794,37.084) for y in (2.54,22.86)]
 for x,y in posts:
     post=lathe([(0,2.3),(3,2.3),(3,2.4),(2.2,3.2),(2.2,7.6),(0,7.6)])
@@ -99,7 +115,7 @@ for i,(name,part) in enumerate([('Base',base),('Lid',lid)],1):
     xml.append('</triangles></mesh></object>')
 xml.append('</resources><build>')
 for i in (1,2):
-    xml.append(f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {55+(i-1)*70} 90 0"/>')
+    xml.append(f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {40+(i-1)*93} 90 0"/>')
 xml.append('</build></model>')
 with zipfile.ZipFile('Fieldbook-GPS.3mf','w',zipfile.ZIP_DEFLATED) as f:
     f.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
