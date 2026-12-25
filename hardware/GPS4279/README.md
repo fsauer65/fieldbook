@@ -6,7 +6,11 @@ Round snap-fit enclosure for the [Adafruit Ultimate GPS GNSS USB-C #4279](https:
 
 ## Print on a Bambu Lab printer
 
-Start a **new project** in Bambu Studio and import **Fieldbook-GPS.3mf** as two separate objects. The file contains geometry only. Select your printer and plate, choose the PCTG profile for your spool and assign both parts to that same filament. Remove unused filaments from the project. Alternatively import **Base.stl** and **Lid.stl** separately.
+Open **Fieldbook-GPS.3mf** as a **project** in Bambu Studio to preserve the local print settings. Select your actual printer, plate and spool-specific PCTG preset before slicing. The project uses a Bambu Lab A1 mini 0.4 mm reference profile and one PCTG slot.
+
+Under **Objects → Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 20% infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project or use the STLs and recreate the modifier manually.
+
+The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. STL and STEP files contain only geometry. The reinforcement has no tested load rating.
 
 Print the lid face down. The 38.8 mm Fieldbook lettering and 32.4 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 

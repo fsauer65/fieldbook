@@ -13,7 +13,11 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 
 ## Print
 
-Import **Fieldbook-Duo.3mf** as three separate objects in Bambu Studio. The geometry has no material or printer presets. Alternatively use Base.stl, Lid.stl and Slider.stl in millimeters. Keep the base floor and the two engraved faces on the bed. The lid and slider should have their tabs and rails facing up or out. Use 100% scale.
+Open **Fieldbook-Duo.3mf** as a **project** in Bambu Studio to preserve the local print settings. Select your actual printer, plate and spool-specific PCTG preset before slicing. The project uses a Bambu Lab A1 mini 0.4 mm reference profile and one PCTG slot.
+
+Under **Objects → Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 20% infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project or use the STLs and recreate the modifier manually.
+
+The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. STL and STEP files contain only geometry. The reinforcement has no tested load rating.
 
 Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 20% infill and opaque PCTG with your spool's profile. Use a compatible smooth plate for the recessed lettering. No supports are intended. Check the V tracks, snap tabs, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
 

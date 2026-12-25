@@ -170,14 +170,19 @@ lift=box(-41.5,-29.5,7,83,21,24)
 clear(lift,base)
 clear(lift,closed)
 Part.makeCompound([base,closed,door]).exportStep('Assembly.step')
-xml=['<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><resources>']
-for i,(name,part) in enumerate([('Base',base),('Lid',lid),('Slider',slider)],1):
+# Parameter-only volume spanning the whole eye plus its root inside the wall.
+# Keep it in the base's coordinate frame, outside the STL and STEP exports.
+reinforcement=box(eye-12,0,0,22,30,height)
+assert lug.cut(reinforcement).Volume<.001
+parts=[('Base',base),('Lid',lid),('Slider',slider)]
+xml=['<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">BambuStudio-02.07.01.62</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>']
+for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement)],1):
     assert part.isValid() and len(part.Solids)==1
     mesh=MeshPart.meshFromShape(Shape=part,LinearDeflection=.025,AngularDeflection=.10,Relative=False)
     mesh.removeDuplicatedPoints()
     print(name,part.Volume,mesh.CountFacets,mesh.isSolid(),mesh.Volume,flush=True)
     assert mesh.isSolid() and mesh.Volume>0
-    mesh.write(name+'.stl')
+    if i<=len(parts):mesh.write(name+'.stl')
     points,faces=mesh.Topology
     from collections import Counter
     edges=Counter(edge for a,b,c in faces for edge in [(a,b),(b,c),(c,a)])
@@ -187,11 +192,42 @@ for i,(name,part) in enumerate([('Base',base),('Lid',lid),('Slider',slider)],1):
     xml.append('</vertices><triangles>')
     xml.extend(f'<triangle v1="{a}" v2="{b}" v3="{c}"/>' for a,b,c in faces)
     xml.append('</triangles></mesh></object>')
-xml.append('</resources><build>')
+# Bambu Studio uses the component IDs to associate each mesh with its settings.
+modifier_id=len(parts)+1
+base_id=modifier_id+1
+xml.append(f'<object id="{base_id}" name="Base" type="model"><components><component objectid="1"/><component objectid="{modifier_id}"/></components></object></resources><build>')
+config=['<config>']
+plate=['<plate><metadata key="plater_id" value="1"/><metadata key="locked" value="false"/>']
 for i,px,py in [(1,80,40),(2,80,115),(3,80,125)]:
-    xml.append(f'<item objectid="{i}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
+    obj=base_id if i==1 else i
+    name=parts[i-1][0]
+    xml.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
+    config.append(f'<object id="{obj}"><metadata key="name" value="{name}"/>'
+                  '<metadata key="wall_loops" value="4"/><metadata key="sparse_infill_density" value="20%"/>'
+                  f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{name}"/></part>')
+    if i==1:
+        config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
+                      '<metadata key="name" value="Carry loop and shoulders"/>'
+                      '<metadata key="wall_loops" value="6"/>'
+                      '<metadata key="sparse_infill_density" value="100%"/>'
+                      '<metadata key="sparse_infill_pattern" value="rectilinear"/></part>')
+    config.append('</object>')
+    plate.append(f'<model_instance><metadata key="object_id" value="{obj}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{obj}"/></model_instance>')
+config.extend(plate+['</plate></config>'])
 xml.append('</build></model>')
 with zipfile.ZipFile('Fieldbook-Duo.3mf','w',zipfile.ZIP_DEFLATED) as f:
     f.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
     f.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
     f.writestr('3D/3dmodel.model',''.join(xml))
+
+    f.writestr('Metadata/model_settings.config',''.join(config))
+    import json
+    settings=dict(printer_settings_id='Bambu Lab A1 mini 0.4 nozzle',print_settings_id='0.20mm Standard @BBL A1M',printer_model='Bambu Lab A1 mini',
+                  printable_area=['0x0','180x0','180x180','0x180'],printable_height='180',inherits_group=['','',''],nozzle_diameter=['0.4'],
+                  filament_type=['PCTG'],filament_settings_id=['Generic PCTG'],
+                  filament_colour=['#18534E'],filament_is_support=['0'],
+                  filament_diameter=['1.75'],filament_density=['1.27'],
+                  layer_height='0.2',initial_layer_print_height='0.2',
+                  wall_loops='4',sparse_infill_density='20%',
+                  top_shell_layers='5',bottom_shell_layers='5')
+    f.writestr('Metadata/project_settings.config',json.dumps(settings))
