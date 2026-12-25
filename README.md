@@ -12,7 +12,7 @@ Fieldbook is an offline reference library and route planner for **Apple silicon 
 | --- | --- |
 | Mac | Apple silicon. The app declares macOS 15 as its minimum. Compatibility across all macOS 15 and later releases has not been verified. The Mac provides the display, keyboard and local AI processing. |
 | Storage | For a full build, plan on a **1 TB APFS USB drive**. Final and peak storage needs have not been verified on a complete nationwide build. Prefer fast sustained writes. Back up existing files before formatting. |
-| Live navigation | [Adafruit Ultimate GPS GNSS with USB, product 4279](https://www.adafruit.com/product/4279), a compatible USB data cable and enough ports or a hub to connect both devices. |
+| Live navigation | [Adafruit Ultimate GPS GNSS with USB, product 4279](https://www.adafruit.com/product/4279), a compatible USB data cable and enough ports or a hub to connect both devices. [Printable USB-C receiver case](hardware/GPS4279/README.md). |
 
 The GPS receiver is required only for live positioning and spoken turn guidance. You can browse, ask questions and plan routes on a compatible Mac without a GPS receiver. For navigation without satellites, carry a physical compass and a paper map.
 
