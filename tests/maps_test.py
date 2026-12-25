@@ -116,6 +116,23 @@ class RoutingGuard(unittest.TestCase):
             rg.recover('.')
             self.assertEqual(sleep.call_count,82)
 
+    def test_thread_limits(self):
+        self.assertEqual(rg.worker_limit('initialize',8,1,10),1)
+        for first in ('parserelations','parsenodes','buildareas'):
+            self.assertEqual(rg.worker_limit(first,8,1,10),2)
+        for load,busy,expected in [(2,40,4),(4,40,3),(5,40,2),(6,40,1),(1,92,1)]:
+            self.assertEqual(rg.worker_limit('build',8,load,busy),expected)
+        self.assertEqual(rg.worker_limit('enhance',2,1,10),1)
+
+    def test_command_preserves_inputs(self):
+        cmd=['valhalla','-j','1','-s','build','-e','build','us.pbf']
+        with patch.object(rg.os,'cpu_count',return_value=8),patch.object(rg.os,'getloadavg',return_value=(1,)),patch.object(rg.subprocess,'check_output',return_value=b'50 30'):
+            for ceiling in [4,2,1]:
+                attempt,jobs=rg.stage_command(cmd,ceiling)
+                self.assertEqual(jobs,ceiling)
+                self.assertEqual(attempt,cmd[:2]+[str(ceiling)]+cmd[3:])
+                self.assertEqual(cmd[2],'1')
+
     def test_low_disk(self):
         with patch.object(rg.shutil,'disk_usage',return_value=Mock(free=1)):
             with self.assertRaisesRegex(RuntimeError,'50 GiB'):rg.pressure('.')
@@ -141,13 +158,17 @@ class RoutingGuard(unittest.TestCase):
             marker=stage/'.done-build'
             (stage/'config.json').write_text('{}')
             (stage/'data').write_text('original')
+            attempts=[]
             def finish(proc,path):
                 proc.wait()
                 self.assertEqual((path/'data').read_text(),'original!')
-                return recover.called
+                attempts.append(proc.args[-3])
+                return len(attempts)==3
             with patch.object(rg,'ready',return_value=True),patch.object(rg,'supervise',side_effect=finish),patch.object(rg,'recover') as recover:
-                rg.run_stage([sys.executable,'-c',"open('data','a').write('!')"],stage,marker)
+                with patch.object(rg.os,'cpu_count',return_value=8),patch.object(rg.os,'getloadavg',return_value=(1,)),patch.object(rg.subprocess,'check_output',return_value=b'50 30'):
+                    rg.run_stage([sys.executable,'-c',"open('data','a').write('!')",'-j','1','-s','build'],stage,marker)
             self.assertTrue(marker.exists())
-            recover.assert_called_once()
+            self.assertEqual(attempts,["4","2","1"])
+            self.assertEqual(recover.call_count,2)
 
 if __name__=='__main__':unittest.main()

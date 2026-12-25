@@ -79,9 +79,37 @@ def restore(stage):
         if stage.exists():shutil.rmtree(stage)
         backup.rename(stage)
 
+def worker_limit(first,cores,load,busy,ceiling=4):
+    # One graph writer. Only Valhalla schedules work within a stage.
+    if first=='initialize' or load>=5.5 or busy>=85:return 1
+    available=min(ceiling,max(1,cores-2))
+    if first in ('parserelations','parsenodes','buildareas'):
+        available=min(available,2)
+    if load>=4.5 or busy>=70:available=min(available,2)
+    elif load>=3.5 or busy>=55:available=min(available,3)
+    return max(1,available)
+
+def stage_command(cmd,ceiling):
+    if '-j' not in cmd or '-s' not in cmd:return cmd,1
+    first=cmd[cmd.index('-s')+1]
+    cores=os.cpu_count() or 1
+    load=os.getloadavg()[0]
+    try:
+        values=subprocess.check_output(['/bin/ps','-A','-o','%cpu='],timeout=3).split()
+        busy=sum(map(float,values))/cores if values else 100
+    except (OSError,ValueError,subprocess.SubprocessError):
+        busy=100
+    jobs=worker_limit(first,cores,load,busy,ceiling)
+    result=list(cmd)
+    result[result.index('-j')+1]=str(jobs)
+    print('Valhalla',first,'thread limit',jobs,'load',round(load,2),
+          'CPU estimate',round(busy,1),'%',flush=True)
+    return result,jobs
+
 def run_stage(cmd,stage,marker):
     # Keep the input directory intact. Valhalla mutates intermediate files
     # in place, so a marker alone cannot roll back an interrupted write.
+    ceiling=4
     backup=stage.with_name(stage.name+'.before-'+marker.name)
     if not ready(stage):recover(stage)
     while True:
@@ -89,7 +117,8 @@ def run_stage(cmd,stage,marker):
         try:
             subprocess.run(['/bin/cp','-cR',backup,stage],check=True)
             if not ready(stage):recover(stage)
-            with subprocess.Popen(cmd,cwd=stage) as proc:
+            attempt,jobs=stage_command(cmd,ceiling)
+            with subprocess.Popen(attempt,cwd=stage) as proc:
                 complete=supervise(proc,stage)
             if complete:marker.touch()
         except BaseException:
@@ -99,6 +128,7 @@ def run_stage(cmd,stage,marker):
         if complete:
             shutil.rmtree(backup)
             return
+        ceiling=max(1,jobs//2)
         shutil.rmtree(stage)
         backup.rename(stage)
         recover(stage)
