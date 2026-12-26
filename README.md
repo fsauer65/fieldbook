@@ -130,6 +130,8 @@ Summaries work best with English text. If you can’t select words in a scanned 
 2. Expand **Find nearby**, type “camping supplies” and choose **Route start**. Click **Find**.
 3. Match the letters in the list to the pins on the map. Choose a store to set it as **To**. Check the street address and pin, then click **Plan route**.
 
+![Find nearby results for camping supplies around downtown Phoenix, with store addresses and matching lettered pins on the map](docs/screenshots/find-nearby.png)
+
 To search around your current GPS position, choose **GPS or route start**. To look ahead, zoom in on the next town, choose **Map center** and click **Find** again. You can also start on **Ask** by typing “nearest place to buy camping supplies” and clicking **Find on map**.
 
 Distances are straight lines within about 25 miles (40 km). The trip by road may be longer. “Near” means the street is a landmark, not a confirmed address. Open **Place details** in the stop list for available hours, contact information, services and accessibility. Offline listings can be incomplete or outdated. They can’t confirm current hours, stock or emergency services.
