@@ -4,6 +4,16 @@ Round screw-on enclosure for the [Adafruit Ultimate GPS GNSS USB-C #4279](https:
 
 ![CAD preview of closed case, base and lid](Screw-on.png)
 
+## Receiver and USB-C access
+
+Use **plate 2** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four empty posts take the lid screws. The overhead view shows how the board fits against the curved wall.
+
+| Receiver installed | Overhead | Cable connected |
+|:---:|:---:|:---:|
+| [![Round with the GPS board installed](Round.png)](Round.png) | [![Round with the covers removed](RoundTop.png)](RoundTop.png) | [![Straight USB-C plug in the Round case](RoundCable.png)](RoundCable.png) |
+
+Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
+
 ## Hardware
 
 Use the matching screw-on base and lid together. The earlier snap-fit parts are incompatible. Each case takes **eight M2 × 6 mm Phillips pan-head thread-forming screws for plastic** (6 mm measured under the head). Four secure the PCB and four secure the lid. Check the head size against the tested CAD envelope of 4.2 mm diameter × 1.8 mm high.

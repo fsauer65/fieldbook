@@ -4,6 +4,16 @@
 
 This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https://www.adafruit.com/product/4279) and has a separate sliding cover for a stored USB drive. The amber block in the preview represents the drive. The model has three printable parts. All are specific to Duo. The [round GPS case](../GPS4279/) is a separate design.
 
+## Receiver and USB-C access
+
+Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four empty posts take the lid screws. The overhead view shows the storage bay with the slider removed.
+
+| Receiver installed | Overhead | Cable connected |
+|:---:|:---:|:---:|
+| [![Duo with the GPS board installed](Duo.png)](Duo.png) | [![Duo with the covers removed](DuoTop.png)](DuoTop.png) | [![Straight USB-C plug in the Duo case](DuoCable.png)](DuoCable.png) |
+
+Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
+
 ## Slider fit
 
 The carry loop is centered on the 68 mm side. The revised slider has closer-fitting rails and a wider catch to reduce movement while latched. The base pocket and rails are unchanged.

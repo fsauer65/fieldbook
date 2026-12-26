@@ -18,6 +18,10 @@ The GPS receiver is required only for live positioning and spoken turn guidance.
 
 Open the [two-plate GPS case project](hardware/Fieldbook-Cases.3mf) in Bambu Studio. Choose plate 1 for Duo with the revised USB slider or plate 2 for the round GPS case. Each uses eight M2 × 6 mm Phillips pan-head thread-forming screws for plastic, four for the receiver and four for the lid.
 
+| [Plate 1 · Duo](hardware/GPS4279-Duo/README.md) | [Plate 2 · Round GPS](hardware/GPS4279/README.md) |
+|:---:|:---:|
+| [![Duo with the receiver connected and USB storage closed](hardware/GPS4279-Duo/DuoCable.png)](hardware/GPS4279-Duo/README.md) | [![Round case with the receiver connected](hardware/GPS4279/RoundCable.png)](hardware/GPS4279/README.md) |
+
 ## Features and how to use them
 
 Open `Fieldbook.app` from the USB drive. Keep the adjacent `Archives` folder in place. Once the required data is present, reading, local AI and route planning work with Wi-Fi off. Updates and new imagery downloads require internet access. An unfinished aerial download can reconnect automatically on launch.
