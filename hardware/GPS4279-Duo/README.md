@@ -6,9 +6,9 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 
 ## Slider fit
 
-The carry loop is centered on the 68 mm side. The revised slider has a wider catch to reduce movement while latched. The base pocket and rails are unchanged.
+The carry loop is centered on the 68 mm side. The revised slider has closer-fitting rails and a wider catch to reduce movement while latched. The base pocket and rails are unchanged.
 
-The slider has 0.15 mm nominal clearance per side and 0.20 mm horizontal clearance at each sloping rail face. The spring catch projects 0.48 mm into the original 3.30 mm pocket. At the track edge it spans 3.10 mm. The shallow entry ramp eases insertion and the steeper opening face resists sliding out. Centered nominal travel to first contact is 0.10 mm, with full retraction at 0.46 mm. These figures describe the CAD geometry. The slot root is rounded. Try the empty case first and check that the cover stays closed when tilted. Do not force a binding slider. The CAD checks do not predict printed friction, release force or fatigue.
+The slider has 0.15 mm nominal clearance per side and 0.16 mm horizontal clearance at each 45° rail face, giving 0.32 mm of total vertical play when centered. The spring catch projects 0.50 mm into the original 3.30 mm pocket. At the track edge it spans 3.18 mm. The shallow entry ramp eases insertion and the steeper opening face resists sliding out. Centered nominal travel to first contact is 0.06 mm, with full retraction at about 0.405 mm. These figures describe the CAD geometry. The slot root is rounded. Try the empty case first and check that the cover stays closed when tilted. Do not force a binding slider. The CAD checks do not predict printed friction, release force or fatigue.
 
 ## Check the fit
 
