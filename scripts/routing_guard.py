@@ -5,12 +5,13 @@ import shutil
 import struct
 import subprocess
 import time
+from pathlib import Path
 from build_pressure import critical, imagery_active, wait_for_clear, terminate
 
 
 def supervise(proc,stage):
     while proc.poll() is None:
-        if critical() and not imagery_active(stage.parent.parent):
+        if critical() and not imagery_active(Path(os.environ.get('FIELD_ARCHIVES',stage.parent.parent))):
             print('Critical pressure, releasing routing worker',flush=True)
             terminate(proc)
             return False
@@ -92,7 +93,7 @@ def run_stage(cmd,stage,marker):
                     pending=pending or rows[-1:]
                     print('Local tiles to rebuild',len(pending),'of',len(rows),flush=True)
                     manifest.write_text(json.dumps({'tiles':pending}))
-            with subprocess.Popen(cmd,cwd=stage,start_new_session=True) as proc:
+            with subprocess.Popen(cmd,cwd=stage,start_new_session=True,env=dict(os.environ,TMPDIR=str(stage),SQLITE_TMPDIR=str(stage))) as proc:
                 finished=supervise(proc,stage)
             if finished:
                 if local:

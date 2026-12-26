@@ -2,6 +2,7 @@
 import fcntl,valhalla,json,subprocess,sys,shutil,os
 from routing_guard import run_stage,restore
 from pathlib import Path
+from routing_storage import thread_count,staged_build,RESERVE
 
 def engine(runtime):
     (runtime/'roads').mkdir(parents=True,exist_ok=True)
@@ -12,14 +13,17 @@ def build(folder,files,external):
     # Older, unguarded stages mutated their inputs in place. Leave them intact.
     stage=folder.with_name(folder.name+('.guarded' if external else '.building'))
     if external:restore(stage)
+    archives=os.environ.get('FIELD_ARCHIVES')
+    internal=external and archives and stage.parent.stat().st_dev!=Path(archives).stat().st_dev
     stage.mkdir(parents=True,exist_ok=True)
     tiles=stage/'tiles'
     tiles.mkdir(exist_ok=True)
+    cores=os.cpu_count()
     cfg=valhalla.get_config(tile_dir=str(tiles),tile_extract='')
     cfg['mjolnir'].update(max_cache_size=192000000 if external else 128000000,include_construction=False)
     if external:
         cfg['mjolnir'].update(use_lru_mem_cache=True,lru_mem_cache_hard_control=True,
-                              concurrency=1,shortcut_caching=False)
+                              concurrency=thread_count(cores),shortcut_caching=False)
     cfg['service_limits']['auto']['max_distance']=12000000
     cfg['mjolnir']['admin']=str(stage/'admins.sqlite')
     cfg['mjolnir']['timezone']=str(stage/'timezones.sqlite')
@@ -38,8 +42,13 @@ def build(folder,files,external):
     for first,last in stages[completed+1:]:
         marker=stage/('.done-'+last)
         if marker.exists():continue
-        print('Building road network',first,last,flush=True)
-        cmd=[binary/'valhalla_build_tiles','-c',config,'-j',str(min(4,os.cpu_count() or 1)) if external else '2','-s',first,'-e',last,*files]
+        if internal and shutil.disk_usage(stage).free<RESERVE:
+            raise RuntimeError('Free SSD space before resuming routing at '+str(stage))
+        jobs=thread_count(cores,first)
+        cfg['mjolnir']['concurrency']=jobs
+        config.write_text(json.dumps(cfg))
+        print('Building road network',first,last,'threads',jobs,flush=True)
+        cmd=[binary/'valhalla_build_tiles','-c',config,'-j',str(jobs),'-s',first,'-e',last,*files]
         if external and sys.platform=='darwin':
             run_stage(cmd,stage,marker)
         else:
@@ -60,5 +69,12 @@ if __name__=='__main__':
         with (folder.parent/'.routing.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
             if not (folder/'config.json').is_file():
-                build(folder,sys.argv[2:],True)
+                node=os.environ.get('FIELD_ROUTING_NODE')
+                if node and len(sys.argv)==3:
+                    repo=Path(__file__).resolve().parents[1]
+                    def validate(root):
+                        subprocess.run([node,repo/'scripts/check-us-routing.mjs',root],cwd=repo,check=True)
+                    staged_build(folder,Path(sys.argv[2]).resolve(),build,validate)
+                else:
+                    build(folder,sys.argv[2:],True)
     else:build(Path(sys.argv[1]).resolve(),sys.argv[2:],False)

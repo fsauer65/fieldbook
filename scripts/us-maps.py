@@ -239,7 +239,7 @@ def main():
     cache.mkdir(exist_ok=True,parents=True)
     root=args.archives.resolve()/'Maps.building'
     if (root.with_name('Maps')/'ready').exists():return
-    os.environ.update(FIELD_EXTERNAL_MAPS='1',FIELD_ARCHIVES=str(args.archives.resolve()),OSMIUM_POOL_THREADS='2',OSMIUM_MAX_INPUT_QUEUE_SIZE='4',FIELD_LOCATION_INDEX='sparse_file_array',TMPDIR=str(cache),SQLITE_TMPDIR=str(cache))
+    os.environ.update(FIELD_EXTERNAL_MAPS='1',FIELD_ROUTING_NODE=str(args.node.resolve()),FIELD_ARCHIVES=str(args.archives.resolve()),OSMIUM_POOL_THREADS='2',OSMIUM_MAX_INPUT_QUEUE_SIZE='4',FIELD_LOCATION_INDEX='sparse_file_array',TMPDIR=str(cache),SQLITE_TMPDIR=str(cache))
     node=args.node.resolve()
     os.environ.setdefault('FIELD_MAP_WORKERS','2')
     lockname=('assist-graph.lock' if args.graph else 'assist-states.lock') if args.assist else 'build.lock'

@@ -26,6 +26,7 @@ runtime/reader/bin/python3 -IB tests/guard_test.py
 runtime/reader/bin/python3 -IB tests/medication_test.py
 runtime/reader/bin/python3 -IB tests/sections_test.py
 runtime/reader/bin/python3 -IB tests/maps_test.py
+runtime/reader/bin/python3 -IB tests/routing_storage_test.py
 runtime/reader/bin/python3 -IB tests/naip_bulk_test.py
 "$py" -B tests/cleanup_test.py
 "$py" -B tests/sentinel_test.py
