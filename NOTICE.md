@@ -28,15 +28,6 @@ MLX and MLX Metal 0.33.0 are included in GPU-enabled builds. Their license texts
 - GeoNames US postal codes and geographical names, https://www.geonames.org/ and https://download.geonames.org/export/ . Data adapted for offline searches under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Postal centers are approximate.
 - USDA SNAP Retailer Location Data, https://www.arcgis.com/home/item.html?id=8b260f9a10b0459aa441ad8588c2251c . A snapshot of listed food retailers, not real-time business information.
 
-### Earlier builds
-
-Older drives may retain supplemental address files. The current builder and search engine skip them. Credits for those archived files follow.
-
-- [911 address points](https://www.arcgis.com/home/item.html?id=eab3c6c60d604781a2ac186586dd2604)
-- [UGRC Address Points](https://www.arcgis.com/home/item.html?id=3f4f7a8efcd147febeca8bacaea67a14), adapted for local indexing under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- 911 Program address points, August 2026, [UNM RGIS](https://rgis.unm.edu/rgis6/). For reference only.
-- Census 2024 cartographic county boundaries for approximate reporting areas, https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html .
-
 ## Drug labels
 
 - DailyMed, US National Library of Medicine, https://dailymed.nlm.nih.gov/dailymed/spl-resources-all-drug-labels.cfm . Offline human prescription and OTC SPL label text. Product labeling belongs to its respective submitters. See https://dailymed.nlm.nih.gov/dailymed/about-dailymed.cfm .
