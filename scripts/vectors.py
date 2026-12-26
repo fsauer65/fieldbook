@@ -12,6 +12,13 @@ if __package__:from .read_ahead import prefetch
 else:from read_ahead import prefetch
 from embedding import np,MODEL,libzim,encoder,lead,read,sqlite_id
 
+def practical_page(name,path):
+    if name.startswith('ifixit_') and path.startswith('User/'):
+        return False
+    if '.stackexchange.' in name:
+        return bool(re.match(r'^questions/[0-9]+/',path))
+    return True
+
 def sources(root):
     for folder in [Path('runtime/library'),root/'Indexed']:
         for p in sorted(folder.glob('*.sqlite')):
@@ -60,7 +67,7 @@ def generate(p,out,encode,limit=None):
                 text=''
                 if not e.is_redirect and not e.path.startswith(('Category:','Template:','File:','Special:','Wikipedia:','Help:','Portal:','Talk:','Module:','MediaWiki:')):
                     if practical:
-                        if '.stackexchange.' in p.name and not re.match(r'^questions/[0-9]+/',e.path):
+                        if not practical_page(p.name,e.path):
                             yield i+1,i,''
                             continue
                         paragraphs=read(z,e.path)

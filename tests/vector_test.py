@@ -73,6 +73,22 @@ class TestIndex(unittest.TestCase):
                 self.assertEqual((final['count'],final['skipped'],final['cursor']),(270,30,300))
                 self.assertEqual(sorted(np.fromfile(out/src.name/'ids','<u4')),[i for i in range(300) if i%10])
 
+    def test_ifixit_profile_skip_on_resume(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            src=root/'ifixit_en_all_test.zim'
+            paths=['Guide/1','User/2/Name','Device/3','User/4/Name']
+            archive=SimpleNamespace(uuid='test',entry_count=len(paths),
+                get_entry_by_id=lambda i:SimpleNamespace(is_redirect=False,path=paths[i],title=str(i)))
+            out=self.folder(root)
+            def encode(rows):return np.ones((len(rows),384),dtype='f')
+            with patch('scripts.vectors.libzim.reader.Archive',return_value=archive),patch('scripts.vectors.read',return_value=['x'*50]) as read:
+                generate(src,out,encode,1)
+                generate(src,out,encode)
+                self.assertEqual([c.args[1] for c in read.call_args_list],['Guide/1','Device/3'])
+                self.assertEqual(list(np.fromfile(out/src.name/'ids','<u8')),[0,2<<32])
+                self.assertEqual(json.loads((out/src.name/'state.json').read_text())['cursor'],4)
+
     def test_weight_blocks(self):
         w=np.arange(1024*384,dtype='u1').reshape(-1,384)
         zero=np.array(127,dtype='u1')
