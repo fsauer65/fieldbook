@@ -41,11 +41,13 @@ Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wal
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 30% gyroid infill and the matching spool profile. Print the slider **FIELDBOOK side up** with its flat back on the bed. The centers of the D, B and both O letters then print on solid plastic. The GPS lid still prints face down. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 30% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
 
 ### Stencil lid
 
-Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. The separate USB slider still prints **FIELDBOOK side up**.
+Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. The USB slider also prints **FIELDBOOK side down**.
+
+![USB slider viewed from the build plate](SliderFace.png)
 
 The saved X1 Carbon profile uses 20 mm/s on the first layer, 30 mm/s for first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
 

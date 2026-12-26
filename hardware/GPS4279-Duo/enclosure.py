@@ -66,7 +66,7 @@ for x,y in posts:
     post=lathe([(0,2.3),(3,2.3),(3,2.4),(2.2,3.2),(2.2,7.6),(0,7.6)])
     post.translate(V(x,y,0))
     base=base.fuse(post).cut(hole(x,y,1.8,pilot/2,7)).cut(Part.makeCone(pilot/2,1.25,.4,V(x,y,7.2)))
-# Model face down here. Flip only the slider for printing. Lid y in [-34,3.75], slider y in [4.35,34].
+# Both covers print with their lettering against the plate. Lid y in [-34,3.75], slider y in [4.35,34].
 lid=rounded(-49,-34,0,98,37.75,2.2,6)
 lid=lid.fuse(box(-49,-20,0,98,23.75,2.2))
 skirt=rounded(-49,-34,2,98,37.75,2.4,6).fuse(box(-49,-20,2,98,23.75,2.4))
@@ -136,6 +136,20 @@ b=word.BoundBox
 # Preserve the original capital F height. The round O extends slightly past it.
 scale=6.0/letters[0][0].BoundBox.YLength
 word=word.transformGeometry(App.Matrix(scale,0,0,-scale*b.Center.x,0,-scale,0,19.2+scale*b.Center.y,0,0,1,0,0,0,0,1))
+# Bridge the counters as on the GPS lid. Use 1 mm ties for the smaller lettering.
+ties=[]
+for char,solid in zip('FIELDBOOK',word.Solids):
+    if char not in 'DBO':continue
+    face=max((f for f in solid.Faces if f.BoundBox.ZMax<.0001),key=lambda f:f.Area)
+    assert len(face.Wires)==(3 if char=='B' else 2)
+    for wire in sorted(face.Wires,key=lambda w:w.Length)[:-1]:
+        c=wire.BoundBox.Center
+        if char=='B':
+            ties.append(box(c.x,c.y-.5,-1,solid.BoundBox.XMax-c.x+.1,1,3))
+        else:
+            ties.append(box(c.x-.5,solid.BoundBox.YMin-.1,-1,1,c.y-solid.BoundBox.YMin+.1,3))
+assert len(ties)==5
+word=word.cut(Part.makeCompound(ties))
 print('Word',word.BoundBox)
 assert word.isValid() and len(word.Solids)==9
 assert word.BoundBox.XMax<24.35 and word.BoundBox.XMin>-24.35
@@ -194,6 +208,7 @@ base=base.removeSplitter()
 lid=lid.removeSplitter()
 # No loose islands in the first three 0.20 mm layers.
 for level in (.2,.4,.59):
+    assert len(slider.common(box(-52,4,0,104,31,level)).Solids)==1
     skin=lid.common(box(-52,-40,0,104,48,level))
     print('connected face',level,len(skin.Solids))
     assert len(skin.Solids)==1
@@ -287,11 +302,8 @@ Part.makeCompound([base,closed,door]).exportStep('Assembly.step')
 reinforcement=box(eye-12,-16,0,22,32,height)
 assert lug.cut(reinforcement).Volume<.001
 # Place the flat back on the bed. All letter counters start on a solid layer.
-print_slider=slider.copy()
-print_slider.rotate(V(),V(1,0,0),180)
-print_slider.translate(V(0,38.4,4.8))
-assert abs(print_slider.BoundBox.ZMin)<1e-5
-parts=[('Base',base),('Lid',lid),('Slider',print_slider)]
+assert abs(slider.BoundBox.ZMin)<1e-5
+parts=[('Base',base),('Lid',lid),('Slider',slider)]
 xml=['<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">BambuStudio-02.07.01.62</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>']
 for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement)],1):
     assert part.isValid() and len(part.Solids)==1
