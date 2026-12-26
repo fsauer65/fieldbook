@@ -22,15 +22,18 @@ The lid has 4.8 mm diameter recesses 2.0 mm deep and 2.4 mm through holes. Each 
 
 ## Print on a Bambu Lab printer
 
-Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 2 · Round GPS** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 5 (Bambu PLA Matte) for prototyping. Confirm the spool and plate before printing. For PETG or PCTG, assign the correct material preset to every part, re-slice and check the pilot fit again.
+Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 2 · Round GPS** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 1, 3D-Fuel Pro PCTG. The saved High Temp Plate setting uses a 70°C bed and 260°C nozzle. Check the physical plate and spool before printing. If you change either preset, slice again and verify the temperatures in Preview.
 
-Under **Objects → Round GPS - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 30% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
+The project uses outer walls first and a 5 mm outer brim. Remove the brim before test fitting. Default print acceleration is 5,000 mm/s², outer wall acceleration is 2,500 mm/s² and first-layer acceleration is 250 mm/s². The base uses 30 mm/s outer walls, 75 mm/s inner walls and 50 mm/s top surfaces.
+
+
+Under **Objects → Round GPS - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 10% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
 Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (4.9 mm capitals), and 28.9 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 
-- Start with opaque PLA, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 30% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
+- Start with Pro PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 10% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
 - Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
 - This is a CAD-checked prototype. Test the lid on the empty base first. Print tolerances and screw pilot sizes vary by material and printer.
 
@@ -44,7 +47,7 @@ The base has a 6.4 mm thick integral tab opposite USB-C with a 10 mm through-hol
 
 Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. Check the centers of the P, D, B and both O letters in Preview.
 
-The saved X1 Carbon profile uses 20 mm/s on the first layer, 30 mm/s for first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
+The saved X1 Carbon profile uses 10 mm/s on the first layer, 15 mm/s for first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
 
 ## Assembly
 

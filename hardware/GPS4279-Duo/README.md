@@ -35,13 +35,16 @@ The lid has 4.8 mm diameter recesses 2.0 mm deep and 2.4 mm through holes. Each 
 
 ## Print
 
-Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 5 (Bambu PLA Matte) for prototyping. Confirm the spool and plate before printing. For PETG or PCTG, assign the correct material preset to every part, re-slice and check the pilot fit again.
+Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 1, 3D-Fuel Pro PCTG. The saved High Temp Plate setting uses a 70°C bed and 260°C nozzle. Check the physical plate and spool before printing. If you change either preset, slice again and verify the temperatures in Preview.
 
-Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 30% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
+The project uses outer walls first and a 5 mm outer brim. Remove the brim before test fitting. Default print acceleration is 5,000 mm/s², outer wall acceleration is 2,500 mm/s² and first-layer acceleration is 250 mm/s². The base uses 30 mm/s outer walls, 75 mm/s inner walls and 50 mm/s top surfaces.
+
+
+Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 10% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 30% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. The slider uses a 0.32 mm brim gap to keep the spring slot clear.
 
 ### Stencil lid
 
@@ -49,7 +52,7 @@ Print the GPS lid **face down without supports**. Four intentional breaks in the
 
 ![USB slider viewed from the build plate](SliderFace.png)
 
-The saved X1 Carbon profile uses 20 mm/s on the first layer, 30 mm/s for first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
+The saved X1 Carbon profile uses 10 mm/s on the first layer, 15 mm/s for first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
 
 ## Assemble and use
 

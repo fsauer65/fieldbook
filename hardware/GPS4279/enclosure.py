@@ -230,12 +230,7 @@ if project.exists():
         saved=json.loads(old.read('Metadata/project_settings.config'))
         if saved.get('printer_model')=='Bambu Lab X1 Carbon' and len(saved.get('filament_type',[]))>=5:
             profile=saved
-# Use the support-free lid test settings for the shared print profile.
-if profile:
-    for key,value in [('initial_layer_speed','20'),('initial_layer_infill_speed','30'),('bridge_speed','25')]:
-        profile[key]=[value]*len(profile[key]) if isinstance(profile.get(key),list) else value
-    profile['elefant_foot_compensation']='0.08'
-    profile['enable_support']='0'
+# Preserve the saved material and process settings during regeneration.
 config=['<config>']
 plate=['<plate><metadata key="plater_id" value="1"/><metadata key="locked" value="false"/>']
 for i,px,py in [(1,40,90),(2,133,90)]:
@@ -244,10 +239,16 @@ for i,px,py in [(1,40,90),(2,133,90)]:
     name=parts[i-1][0]
     xml.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
     config.append(f'<object id="{obj}"><metadata key="name" value="{name}"/>'
-                  '<metadata key="wall_loops" value="4"/><metadata key="sparse_infill_density" value="30%"/><metadata key="sparse_infill_pattern" value="gyroid"/>'
+                  '<metadata key="wall_loops" value="4"/>'
                   f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{name}"/></part>')
-    if profile:
-        config[-1]=config[-1].replace('<metadata key="wall_loops"', '<metadata key="extruder" value="5"/><metadata key="wall_loops"')
+    overrides='<metadata key="extruder" value="1"/>'
+    if name=='Base':
+        overrides+=('<metadata key="outer_wall_speed" value="30,30"/>'
+                    '<metadata key="inner_wall_speed" value="75,75"/>'
+                    '<metadata key="top_surface_speed" value="50,50"/>')
+    if name=='Slider':
+        overrides+='<metadata key="brim_object_gap" value="0.32"/>'
+    config[-1]=config[-1].replace('<part id=',overrides+'<part id=')
     if i==1:
         config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
                       '<metadata key="name" value="Carry loop and shoulders"/>'
@@ -271,6 +272,6 @@ with zipfile.ZipFile('Fieldbook-GPS.3mf','w',zipfile.ZIP_DEFLATED) as f:
                   filament_colour=['#18534E'],filament_is_support=['0'],
                   filament_diameter=['1.75'],filament_density=['1.27'],
                   layer_height='0.2',initial_layer_print_height='0.2',
-                  wall_loops='4',sparse_infill_density='30%',sparse_infill_pattern='gyroid',
+                  wall_loops='4',sparse_infill_density='10%',sparse_infill_pattern='gyroid',
                   top_shell_layers='5',bottom_shell_layers='5')
     f.writestr('Metadata/project_settings.config',json.dumps(profile or settings))
