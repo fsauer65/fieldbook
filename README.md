@@ -1,241 +1,270 @@
 # Fieldbook
 
-## User guide
+Fieldbook lets you read books, ask questions, keep personal records and plan trips in the US without an internet connection.
 
-### Executive overview
+[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [Personal](#personal) · [Routes](#routes) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
 
-Fieldbook puts a reference library, a private notebook and US maps on a USB drive. Open it on an **Apple silicon Mac** to look up a repair, read a manual, plan a trip or follow directions without internet access. The Mac runs the app and its AI models. A GPS receiver is optional for planning and required for live positioning and spoken turns.
+## Get started
 
-| Where to go | What you can do |
+You’ll need a USB drive with Fieldbook on it and a Mac with an Apple M-series chip running macOS 15 or later. To check, open **Apple menu → About This Mac** and look for **Chip** and **macOS**. Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).
+
+1. Plug in the drive. In **Finder**, click its name under **Locations**.
+2. Double-click **Fieldbook**. It may appear as **Fieldbook.app**. Leave the **Archives** folder beside it. That’s where your books and maps are.
+3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
+
+**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. You can also try **Settings → Navigation tests → Load example**. Test each Mac you plan to use. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
+
+You can plan trips without GPS. To see your position on the map or hear spoken directions, connect a [USB GPS receiver](#live-gps-and-voice).
+
+**When do I need the internet?** You can use what’s already on the drive offline. Connect to get updates, download aerial photos or save files from websites. Some guides open on the publisher’s website. Save what you need before leaving home.
+
+**Before unplugging the drive**, save your notes, [lock Personal](#backups-and-privacy) if you use a password, and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
+
+## Ask
+
+Enter a question or a few words, then choose how you want to read the results.
+
+| Choose | What you’ll see |
 | --- | --- |
-| [Ask](#ask) | Search the installed collection for passages or get a short AI draft and check its sources. |
-| [Library](#library) | Browse field guides, PDFs, Wikipedia, iFixit and Stack Exchange. Look up [medications](#medications) in WikiMed and DailyMed. |
-| [Personal](#personal) | Link notes, import and search files, preview media, summarize attachments and protect the collection with a password. |
-| [Routes](#routes) | Find addresses, plan drives, walks and bike rides, add stops, avoid hazards, save places and trips, and print directions. |
-| [Map layers](#map-layers) | Inspect terrain and satellite imagery. Save detailed aerial photos for offline use and explore near infrared where available. |
-| [Navigation](#navigation) | Follow a route with USB GPS and voice prompts, or use compass bearings from a known starting point. |
-| [Sky](#sky) | Find stars, planets, the Sun and Moon for a place and time. Orient the chart, preview another hour or switch to red light. |
-| [Settings](#settings) | Choose a theme and units, manage USB startup, test GPS and voice, and update selected datasets. |
-
-[Get started](#get-started) · [Back up your drive](#backups-and-privacy) · [GPS cases](#gps-cases) · [Build guide](BUILD.md)
-
-### Get started
-
-Use an Apple silicon Mac running macOS 15 or later. Fieldbook runs from a prepared drive without a separate runtime, AI server or cloud account. The drive holds the app and data. Start the Mac normally. If you only have the source code, follow the [build guide](BUILD.md) to prepare a drive.
-
-1. Connect the drive. Open **Fieldbook.app** in Finder and leave **Archives** beside it. The app is signed locally and has not been notarized. Test it on each Mac you plan to use. Leave macOS security checks enabled.
-2. Turn Wi-Fi off. In **Library → General reference**, search for **Compass** and open the article. In **Ask**, try **What is a bowline knot?**
-3. Open **Settings → Navigation tests → Load example**. Check that the map and directions appear. Try a route in the area you plan to visit, too.
-4. If you have a receiver, [check your position and voice prompts](#live-gps-and-voice) before leaving. Keep a paper map and compass available.
-
-**What needs a connection?** Reading, search, local AI, installed maps and GPS work offline. Updates, new aerial photos, URL imports and online field guides use the internet. An unfinished aerial download can reconnect at launch. Use **Stop** to keep it paused.
-
-The screenshots below show a prepared drive. Your available books, map coverage and search results depend on its contents.
-
-### Ask
-
-Enter a question in **Ask**. Use **Search Library** when you want to compare passages yourself. Use **Ask AI** for a draft based on up to three passages. You can start reading the results while the model works.
+| **Ask AI** | A short answer based on up to three passages from your library. You can read the passages while you wait. |
+| **Search Library** | The matching passages so you can compare sources yourself. |
 
 ![Ask AI answering a question about a bowline, with matching passages underneath](docs/screenshots/answer.png)
 
-In this example, the first match is **Water bowline**. Open **Bowline knot** as well to check which knot the answer describes. The list shows related passages. It does not tie every statement to a source.
+### Why did this result come first?
 
-- Select a result title to read it in context. For scanned manuals, choose **Original PDF** to check the printed page against the extracted text.
-- Expand **More search results** to see additional matches. If results drift off topic, try a short phrase or split the question into two searches.
-- Check the edition and date. A local model can omit qualifications, invent details or stop mid-answer.
+Fieldbook looks for both the words you typed and passages about the same idea. A matching title, an exact phrase or several important words close together can move a result higher. If you ask about two things, Fieldbook tries to find passages for both.
 
-### Library
+**A close match can still be the wrong answer.** In the example above, **Water bowline** appears first. If you want the standard knot, open **Bowline knot** and compare the instructions. The order tells you how well a passage seems to match your question. It doesn’t tell you how current or reliable the advice is.
 
-Choose a category to narrow your search, or use **Search the library** to search across collections. **All categories** returns to the shelf.
+- **Check an answer.** Click a title to read the surrounding text. For a scanned manual, choose **Original PDF** to check numbers, diagrams and the wording on the printed page.
+- **Compare sources.** Expand **More search results**. The AI uses only a few short passages and can miss details or make mistakes.
+- **Narrow the search.** Try “iPhone 13 battery replacement” instead of “replace phone battery.” If the answer covers only part of your question, ask each part separately.
+- **If you see “Insufficient evidence,”** the passages didn’t give the AI enough to answer. Try **Search Library** or look in a specific category in **Library**.
+
+## Library
+
+Choose a category to browse or search within it. Click **All categories** to go back. Use **Search the library** to look across collections.
 
 ![Field library with seven categories including Outdoor skills and General reference](docs/screenshots/library.png)
 
-For a known article, open **General reference** and type its title. Exact Wikipedia titles appear first. For browsing, try a topic such as **Astronomy** or **Geography**.
+To find a Wikipedia article, open **General reference** and type its title. Try **Compass**. If the exact title is available, it appears first.
 
 ![The offline Compass article with navigation arrows, archive month and Contents menu](docs/screenshots/reader.png)
 
-In the reader, use **Contents** to jump to a heading. Follow an underlined link, then use the arrows to retrace your steps. **Library** or **Return to Ask** brings back the results you started from. The source and archive month appear above the article. The screenshot shows [Compass on English Wikipedia](https://en.wikipedia.org/wiki/Compass).
+- Choose **Contents** to jump to a section. Click an underlined word to follow a link.
+- Use the back and forward arrows to revisit articles. Click **Library** or **Return to Ask** to get back to your results.
+- Check the source and date above the article. Some pictures, links and videos may be missing from the offline copy.
 
-Archived pages can include pictures and tables. External requests and page scripts are blocked, so some media and interactive features are unavailable. If a WikiMed link is missing, Fieldbook also checks the installed English Wikipedia.
+### Medications
 
-#### Medications
+Open **Library → Medications & pharmacology**. Search for a medicine by name or active ingredient, such as **ibuprofen**.
 
-Open **Library → Medications & pharmacology**. Search for an ingredient or product, such as **ibuprofen**. Choose **WikiMed** for an overview or expand **Product labels** to compare DailyMed entries. Select the exact labeler, strength and formulation, then use **Jump to section**.
+- Choose **WikiMed** for a general explanation.
+- Expand **Product labels** for DailyMed instructions and warnings. Match the company, strength and type of medicine to your package. For example, tablets and liquid may have different instructions. Use **Jump to section** to find the part you need.
 
 ![An ibuprofen search with a WikiMed overview and a collapsed list of product labels](docs/screenshots/medications.png)
 
-Check the label date and full text. Inclusion in DailyMed does not establish FDA approval. The offline reader displays text and tables and offers the original XML. Images, figures and recent changes may be missing. Fieldbook cannot check current recalls, review a complete medication list or determine personal doses. Verify current labeling before making decisions.
+Read the full label and check the date. A DailyMed listing alone doesn’t mean the FDA has approved the product. Photos and recent changes may be missing. Fieldbook can’t check current recalls, review all your medicines together or tell you what dose to take.
 
-**MSF field guides** opens the publisher’s PDFs online. For offline access, import a permitted copy into **Personal**.
+Click **MSF field guides** to open the publisher’s website. To read a guide offline, save a copy you have permission to keep and import it into **Personal**.
 
-### Personal
+## Personal
 
-Use **Personal** for your own notes and files. They stay separate from the shared library and Ask results.
+Keep notes and files together on your drive. For example, you can make a page for a hike, link it to a packing list and attach a trail guide. Use **Search** in **Personal** to find your own pages and files. They stay out of **Ask** and **Library**.
 
 ![Saturday hike page linking to a packing list with a text attachment and Summarize button](docs/screenshots/personal.png)
 
-#### Make a linked notebook
+### Make a linked notebook
 
-1. Select **New page**, name it **Saturday hike**, and write a note. Start a heading with `# ` and type `[[Packing list]]` to link another page.
-2. Press **⌘S**. Select a dashed link to create the missing page. **Linked from** shows which pages refer to the current one. Renaming a page keeps the old name as an alias.
-3. Choose **Edit → Attach file** to reuse a document. **Import files** copies a file from the Mac. **From URL** downloads a direct public HTTPS file up to 2 GiB. Save the page to keep the attachment links.
-4. Use **Archive** to hide an old page. Restore it from **Archived**. Detaching a file leaves its copy on the drive.
+1. Click **New page**, name it **Saturday hike** and write a note. Press **Command–S** to save.
+2. Type `[[Packing list]]` in the note and save again. If the link has a dashed underline, click it to create that page.
+3. Open **Packing list**. Under **Linked from**, click **Saturday hike** to return to the first note. Links still work if you rename a page.
 
-#### Find and summarize files
+Choose **Archive** to hide a page. Open **Archived** to restore it.
 
-- **Import files** in the sidebar copies files into **Personal Documents** beside the app. For duplicate names, choose **Skip**, **Keep Both** or **Replace**. Replace overwrites the drive copy. Renaming or moving an attached file in Finder breaks its link.
-- **Search** matches all your terms against names, folders and readable text. Searchable PDFs, DOCX, RTF, plain text, Markdown, CSV, TSV, JSON, vCards and calendars are supported. Scans without text, locked files and files over 64 MiB remain searchable by name. Text extraction stops at 4 MiB. Personal does not run optical character recognition on scans.
-- Choose an attachment name for **Quick Look** or **Show media** for supported images, audio and video up to 32 MiB.
-- On a saved page, choose **Summarize → Create summary** for a PDF, DOCX, RTF, Markdown or text attachment. Try a short page range for long PDFs. Compare the local draft with the original, especially names and figures. Choose **Add to page draft**, then save. A summary stays as written if the file changes. Long documents can take several minutes. The summarizer works best in English and may omit currency figures when combining sections.
+### Add a file to a page
 
-See [Backups and privacy](#backups-and-privacy) before enabling password protection.
+- Click **Import files** to copy files from your Mac. If a name is already in use, **Keep Both** preserves both copies. **Replace** overwrites the copy on the drive.
+- To save a file from a website, click **From URL** and paste a direct link to the file. Use a public link starting with `https://`. Files can be up to about 2 GB.
+- **Already on the drive?** Open the page, click **Edit → Attach file** and choose the file. Save the page to keep the link.
 
-### Routes
+Removing an attachment from a page leaves the file on the drive. Moving or renaming it in Finder can break the link.
 
-#### Plan a trip by street address
+### Find and summarize files
 
-Try this short drive if your maps cover the example area. Otherwise substitute two nearby addresses, including their ZIP codes.
+Search by filename or by words inside a document. Try fewer words if you get no results. For scans, locked documents and very large files, try the filename first. Fieldbook may only search the beginning of a long document.
 
-1. Open **Routes** and choose **Drive**. Enter `300 W Aspen Ave 86001` in **From** and select the matching suggestion.
-2. Enter `1 E Route 66 86001` in **To**. Choose the match and check the two numbered pins.
-3. Select **Plan route**. Check the distance and time, then select a direction to zoom to that turn. If the route ends short of the destination, inspect the last stretch before setting out.
+Click an attachment’s name to preview it. **Show media** lets you view pictures or play supported audio and video on the page.
+
+1. To summarize a document, save the page and click **Summarize → Create summary** beside the attachment. For a long PDF, try a few pages at a time.
+2. Read the preview. It can take several minutes. Check names, amounts and dates against the original.
+3. Choose **Add to page draft**, then save the page. If you replace the file later, create a new summary.
+
+Summaries work best with English text. If you can’t select words in a scanned PDF, Fieldbook may be unable to summarize it.
+
+[Protect your notes and attachments with a password](#backups-and-privacy).
+
+## Routes
+
+### Plan a trip by street address
+
+1. Open **Routes** and choose **Drive**, **Walk** or **Bike**. If you can’t see the address boxes, use the button beside **Plan a route** to show the left panel and scroll to the top.
+2. Enter an address with a city and state or ZIP code in **From**. Choose a suggestion. Repeat in **To**. For a short drive in Flagstaff, Arizona, try **300 W Aspen Ave 86001** and **1 E Route 66 86001**.
+3. Check both numbered pins. Click **Plan route** to see the distance, estimated time and directions. Click any direction to zoom in on that turn.
 
 ![Planned drive between 300 W Aspen Ave and 1 E Route 66 with both saved street addresses and numbered pins](docs/screenshots/address-route.png)
 
-The screenshot uses saved street names to keep the fields short. To do the same, expand **Saved places**, enter a name such as `300 W Aspen Ave`, and choose **Save** beside the matching stop. Next time, use **From**, **To** or **Via** beside that name.
+**Can’t find an address?** Try a street number and ZIP code, a landmark or two streets that cross. A ZIP code alone shows roughly the center of the area. Check that the pin is near the entrance you want. If the route stops short, look closely at the last stretch.
 
-**If an address is missing**, try a street number and ZIP, a city and state, a nearby intersection or a landmark. A ZIP alone marks an approximate postal center. An estimated street location is calculated along a road. Even a recorded address point may be on a building rather than its entrance. Check warnings about similar spellings or conflicting locations.
+Fieldbook may find an address even when the drive lacks roads for part of the trip. Offline maps can’t tell you about current closures. Check access before leaving and carry a paper map and compass.
 
-An address may be searchable beyond your installed road network. Driving, cycling and walking need connected map coverage for the whole trip. Offline maps cannot confirm current access or closures.
+### Add stops, save and print
 
-#### Add stops, save and print
+- For a bike ride, choose **Direct**, **Quiet** or **Shortest**. **Quiet** favors quieter roads and bike paths, which may add distance.
+- To add a stop, fill in **From** and **To**, then click **Add stop**. Search or click **Choose on map**. Add up to eight stops. Use **Earlier** and **Later** to change their order.
+- To keep a favorite place, expand **Saved places**. Name a stop and click **Save** beside it. Next time, choose **From**, **To** or **Via** beside its name. **Via** adds it as a stop along the way.
+- Click **Save trip** to keep a file you can open later with **Open trip**. The file remembers your stops and places you blocked for that trip. Saved danger zones depend on which drive you’re using.
+- Choose **Print** or press **Command–P**. You’ll get an overview, close-up street maps at both ends and step-by-step directions.
+- To start another trip, scroll to the top of the left panel and click **Clear**.
 
-- **Walk** uses walking routes. For **Bike**, choose **Direct**, **Quiet** or **Shortest**. Quiet favors quieter roads and bike paths and can add distance.
-- Set both endpoints, then choose **Add stop**. Search for a stop or select **Choose on map**. Add up to eight intermediate stops and reorder them with **Earlier** and **Later**.
-- **Save trip** exports a JSON file. **Open trip** restores the stops and trip-specific exclusions. Saved danger zones come from the drive you are using.
-- Choose **Print** or press **⌘P** in Routes. The printout includes the whole route, street maps at both ends and the directions. It uses offline roads independently of screen zoom and downloaded photos.
+### Avoid a blocked road or area
 
-#### Avoid a blocked road or area
-
-Expand **Danger zones**. For a single obstruction, choose **Block road** and mark it on the map. Check the proposed detour because point exclusions are best effort.
+Open **Danger zones**. Choose **Block road** and click the obstruction on the map. Check that the suggested route goes around it.
 
 ![Danger zones expanded beside the Aspen Avenue route with the satellite layer enabled](docs/screenshots/address-zones.png)
 
-For a larger closure, choose a shape and **Block area**. Drag a **Rectangle**, trace **Freehand**, or click the corners of a **Polygon** and choose **Finish**. Check the red outline. To pan while drawing, right-drag, Shift-drag or hold Space and drag.
+For a larger area, choose a shape and click **Block area**. Drag a **Rectangle**, draw **Freehand**, or choose **Polygon**, click each corner and select **Finish**. To move the map while drawing, hold the space bar and drag.
 
-Select **Save zone** and give it a unique name to reuse it. Checked zones apply to every road route on this drive. You can locate, rename, disable or delete them. Changes stop guidance and clear directions, so choose **Plan route** again. Active zones and unsaved areas share a limit of ten areas, 10 km of perimeter and 100 vertices including closing points.
+Check the red outline. Click **Save zone** and give it a name. A checked zone applies to future driving, walking and biking routes on this drive. Uncheck it to allow travel through the area again. Changes stop guidance and clear directions, so click **Plan route** again.
 
-### Map layers
+If Fieldbook won’t accept a shape, try a smaller area or fewer corners. You can use up to ten areas at once, including ones you haven’t saved.
 
-Drag to pan, scroll or pinch to zoom, and choose **Fit** to bring the trip back into view. Use **Hide controls** to expand the map. With the map focused, the arrow keys and **+** and **−** work too.
+## Map layers
 
-| Layer | How to read it |
+In **Routes**, drag the map to move around. Scroll or pinch to zoom. Click **Fit** to bring the trip back into view. Choose **Hide controls** for a larger map.
+
+Use **Layers** to choose what appears behind the roads. Move **Opacity** to fade the background if the roads are hard to see.
+
+| Layer | What it shows |
 | --- | --- |
-| **Satellite** | Zoom from the NASA overview into available Sentinel-2 imagery. Read the layer label to see which source is visible. Gaps fall back to the overview. The NASA overview dates to 2004 and the Sentinel-2 composite to 2021. |
-| **Elevation** | Zoom in to see terrain shading, approximate center height and the visible sampled range in meters. Missing coverage is transparent. |
-| **NAIP** | Show aerial photos you saved on this drive. The save date can be much later than the capture date. A bulk download may include additional coverage outside your rectangle. |
-| **Near infrared** | Where available, brighter areas reflect more near-infrared sunlight. This experimental layer cannot show heat or provide night vision. Turn it off to return to color. |
+| **Satellite** | A broad view from 2004 and more detailed pictures from 2021 where available. Check the label to see which view you’re looking at. |
+| **Elevation** | Shading to show hills and valleys. Zoom in to see the approximate height at the center of the map. |
+| **NAIP** | Detailed aerial photos you’ve saved on this drive. The date you saved a photo can be years after it was taken. |
+| **Near infrared** | Brighter areas reflect more light that’s invisible to the eye. This view can’t show heat or provide night vision. Turn it off to return to color. |
 
-Use **Opacity** to fade the background while keeping roads, routes and zones visible. Map data © OpenStreetMap contributors, ODbL, via Geofabrik. See [imagery and map credits](NOTICE.md).
+Map data © OpenStreetMap contributors, ODbL, via Geofabrik. See [map and photo credits](NOTICE.md).
 
-#### Save aerial imagery
+### Save aerial imagery
 
-While online, find the area in **Routes** and expand **Save high-resolution aerial imagery**. Coverage varies across the contiguous US.
+While online, find the area in **Routes** and expand **Save high-resolution aerial imagery**. Photos are available for parts of the lower 48 states.
 
 ![Aerial imagery controls above the route between the two street addresses](docs/screenshots/address-aerial.png)
 
-1. Finish or cancel any zone drawing. Zoom in, choose **Select area** and drag a rectangle. Drawing stays local.
-2. Check the tile count and storage estimate. Name the area and choose **Download**. The request sends the selected bounds to Microsoft Planetary Computer or USGS. Names stay local. Transfers may use tens of gigabytes and exceed the final saved size. Fieldbook reserves 10 GiB of free space.
-3. Leave Fieldbook open. Blue cells are pending. For a stalled job, expand **Recent download errors** or **Bulk download performance**. When complete, select the saved name and enable **NAIP** to check it offline.
+1. Finish or cancel any danger zone you’re drawing. Choose **Select area** and drag a rectangle.
+2. Check the estimated space. If it’s too much, select a smaller area. Name the area and click **Download**. The photo provider receives the location you selected. The name stays on your drive.
+3. Leave Fieldbook open. Blue squares show what’s still waiting. Photos appear as they’re saved. A large area can take hours and use tens of gigabytes.
+4. Once it finishes, turn off Wi-Fi, click the saved name and turn on **NAIP** to check your photos.
 
-**Stop** keeps a download paused across launches. Choose **Restore unfinished area → Download** to resume. **Start over** moves existing photos and partial downloads within the selection aside, including coverage shared with other saved areas. Back up the imagery first.
+An unfinished download can resume when you reopen Fieldbook. **Stop** keeps it paused. Choose **Restore unfinished area → Download** to continue. If progress stops, open **Recent download errors**.
 
-### Navigation
+**Back up your photos before choosing Start over.** It sets aside photos and unfinished downloads in the selected area, including photos shared with other saved areas.
 
-#### Live GPS and voice
+## Navigation
 
-1. Connect a USB GPS receiver that sends NMEA RMC or GGA sentences. Open **Settings → GPS receiver**, select its serial port and baud rate (default **9600**) and choose **Connect**. This Mac remembers the port until you choose **Disconnect**.
-2. Wait under open sky for a fresh fix. In **Routes**, look for the blue dot. Leave **From** blank to use a position no older than ten seconds. Select a destination and plan a driving, walking or cycling route.
-3. In **Settings → Navigation tests**, choose **Test voice** with Wi-Fi off. **Simulate GPS** checks the message parser without changing your position or starting guidance.
-4. In **Routes**, choose **Start guidance**. Keep the Mac awake and Fieldbook open. **Mute** keeps visual cues, **Repeat** repeats the current cue, and **Stop** ends guidance.
+### Live GPS and voice
 
-Prompts pause if the position is missing or five seconds old. Edits cancel guidance. Fieldbook does not automatically reroute. If you leave the route, stop safely and plan again from your current location.
+Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafruit.com/product/4279). You’ll need room to plug in both the drive and the receiver. Use a cable that carries data as well as power.
 
-#### Compass legs
+1. Plug in the receiver. In **Settings → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
+2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. This Mac remembers your choice until you click **Disconnect**.
+3. Wait outside with a clear view of the sky. Look for a blue dot in **Routes**. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
+4. Before leaving, try **Settings → Navigation tests → Test voice** with Wi-Fi off. Check your Mac’s volume if you hear nothing.
+5. Return to **Routes** and click **Start guidance**. Keep Fieldbook open and the Mac awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
 
-Choose **Compass** for direct distances and bearings between known points. Enter a starting address and destination, clear trip exclusions and turn off saved zones. Check true and magnetic bearings. If you override declination, enter west as negative and apply the correction only once. Straight lines can cross obstacles. Compass legs have no spoken turns.
+If the location is more than ten seconds old, wait for a fresh reading before planning. Spoken instructions pause if the receiver goes five seconds without a new position.
 
-### Sky
+**If you miss a turn**, stop somewhere safe. Fieldbook won’t automatically change the route. Clear **From**, plan again from your current position and restart guidance. Editing a route stops spoken directions.
 
-Open **Sky** and search for an address such as `801 SW 10th Ave 97205`. Choose **Find** and select the matching street address. For your current position, choose **Use GPS** with a connected receiver.
+### Compass legs
+
+Choose **Compass** to see the straight-line distance and direction between two known places. Enter your start and destination, clear any roads or areas blocked for this trip, and turn off saved danger zones. Remember to turn them back on before planning another road trip.
+
+Use **magnetic north** with a regular compass. If your compass already corrects for the difference between magnetic and true north, use **true north**. Straight lines can cross rivers, cliffs or private land. Check the terrain first. Compass routes have no spoken turns.
+
+## Sky
+
+Open **Sky**, type an address or town, click **Find** and choose a match. To try the example below, enter **801 SW 10th Ave 97205**. With a connected receiver, choose **Use GPS** for your current location.
 
 ![Sky address search showing 801 Southwest 10th Avenue in Portland](docs/screenshots/sky-find.png)
 
-Choose **Polaris** under **Find an object** and select **Center object**. The chart below shows the Portland example at 06:00 UTC on December 21, 2026. Follow the dashed line down to the bearing scale. Polaris is close to true north, about 46° above the horizon in this example.
+### Find north using Polaris
+
+Choose **Horizon**. Under **Find an object**, select **Polaris** and click **Center object**. Follow the dashed line down to the direction along the bottom. Polaris is close to true north. In this Portland example, it’s about 46° above the horizon.
 
 ![Horizon chart centered on Polaris with a dashed line to north](docs/screenshots/sky-address.png)
 
-- **Horizon** shows the direction to face at the bottom center. Drag, scroll or use the arrows to look around. Select a named star for its true bearing and altitude.
-- **Overhead** puts the horizon at the rim and the point directly above you in the center. Orient north toward true north. East appears on the left.
-- Switch between **Mac time** and **UTC**. Mac time follows the computer’s time zone even for a distant address. Editing the date or stepping an hour freezes the preview. **Now** resumes the live clock.
-- Toggle constellation lines, names or **Red light**. Red light dims the whole Sky tab without changing the other tabs.
+- **Horizon** shows the direction to face along the bottom and how high to look along the side. Drag or use the arrow keys to look around. Click a named star to see its direction and height.
+- **Overhead** shows the whole sky. The center is directly above you. The horizon is the outer edge. Point the top of the chart toward true north. East appears on the left.
+- **Now** follows the clock. Change the date or step forward or back an hour to preview the sky at another time. Click **Now** to return to live viewing.
+- **Mac time** follows your Mac’s time zone, even for a distant address. **UTC** uses the same clock worldwide.
+- **Red light** dims the whole Sky page. You can also show or hide names and constellation lines.
 
-The chart includes 5,044 stars, five planets, the Sun and Moon. Check the clock and location. Terrain, weather and daylight may obscure objects. The chart helps you orient yourself from a known location. It cannot determine your position from a sighting.
+Check the location and time if the sky looks wrong. Hills, clouds and daylight can hide objects. The chart helps you find directions from a known place. It can’t tell you where you are from a star sighting.
 
-### Settings
+## Settings
 
-Choose **Appearance → Auto** to follow macOS, or select **Light** or **Dark**. Under **Navigation**, switch between miles and feet or kilometers and meters. The choice applies to maps, directions, voice and printouts on this Mac.
+Under **Appearance**, choose **Auto** to follow your Mac’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
 
 ![GPS receiver settings and the four data updates available on a prepared drive](docs/screenshots/settings.png)
 
-#### Update offline data
+### Update offline data
 
-Connect to the internet and choose one dataset under **Data updates**. Keep the drive connected until the update finishes. Check the local date afterward.
+Connect to the internet and open **Settings → Data updates**. Choose one update and keep the drive connected until it finishes. Check the date shown afterward.
 
-| Setting | What changes |
+| Button | What it updates |
 | --- | --- |
-| **Update retailers** | USDA SNAP store names and addresses. Listings cannot confirm availability or opening hours. |
-| **Update places** | GeoNames towns, landmarks and ZIP locations. Street addresses and road maps stay unchanged. |
-| **Check WikiMed** | Medical encyclopedia and search index. Allow 5 GiB free. |
-| **Check DailyMed** | US prescription and over-the-counter labels. A changed release can transfer about 50 GB and requires at least 16 GiB free. |
+| **Update retailers** | Names and addresses of stores that accept SNAP. Check hours and availability separately. |
+| **Update places** | Towns, landmarks and ZIP codes. Street addresses and roads stay the same. |
+| **Check WikiMed** | The medical encyclopedia. Allow about 6 GB of free space. |
+| **Check DailyMed** | US medicine labels. An update can download about 50 GB. Allow about 18 GB of free space. |
 
-The general English Wikipedia archive, base maps, routing, street addresses and other map businesses come with the prepared drive.
+These buttons don’t update general Wikipedia articles, road maps or street addresses.
 
-#### Open automatically on this Mac
+### Open automatically on this Mac
 
-Keep **Fieldbook.app** at the root of the USB drive. In **Settings → Startup**, turn on **Open Fieldbook when this USB connects**. The helper recognizes one drive and app signature per Mac login. It also opens the app at login if the drive is connected.
+Keep **Fieldbook.app** on the drive beside **Archives**, outside any other folder. Under **Settings → Startup**, turn on **Open Fieldbook when this USB connects**. If the drive is already connected when you sign in, Fieldbook opens then too.
 
-Quitting leaves it closed until the next connection or login. Enrolling another drive replaces the previous one. After replacing the app, enable startup again. Turning the switch off removes the helper. macOS permissions for background items and removable drives still apply.
+You can choose one drive per Mac account. Choosing another replaces the previous one. If you replace the app, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
 
-### Backups and privacy
+## Backups and privacy
 
-| What to preserve | Where it lives |
+### Protect your notes and files
+
+1. Make a backup first. Close any personal files you have open.
+2. Choose **Personal → Password protection**. Pick a unique password of at least 12 characters and keep it somewhere safe, separate from the drive. **Fieldbook can’t recover a forgotten password.**
+3. Leave the drive connected while Fieldbook protects your files. When you’re done using them, choose **Lock Personal**. Switching tabs leaves the files open to other apps. If locking fails, close any open files and try again.
+
+The password protects only **Personal**. Original files on your Mac, earlier copies, previews, trips, saved places, photos and danger zones may still be readable. Keep backups private.
+
+### Make a backup
+
+Lock **Personal**, quit Fieldbook and copy these items to a separate drive. Copy whole folders so you don’t miss hidden notes or unfinished downloads.
+
+| What to keep | What to copy |
 | --- | --- |
-| App, reference data, updates and maps | Keep **Fieldbook.app** and the entire **Archives** folder together. |
-| Saved imagery and zones | **Archives/NAIP** and **Archives/DangerZones.sqlite** can reveal locations. Keep the entire imagery folder, including partial downloads. |
-| Notes and attachments | **Personal Documents** includes a hidden **.wiki** folder. Copy the whole folder. If protected, back up the locked **Fieldbook Personal.sparsebundle** instead. |
-| Saved places | Stored unencrypted on this Mac. Export trips to move routes to another machine. |
+| Fieldbook, books, maps, updates, aerial photos and danger zones | **Fieldbook.app** and the entire **Archives** folder. Keep them side by side. |
+| Notes and attachments | The entire **Personal Documents** folder. If you use password protection, copy **Fieldbook Personal.sparsebundle** while Personal is locked. |
+| Trips | Use **Save trip** and copy the saved files. **Saved places** stay on the Mac where you entered them. |
 
-**Protect Personal.** Back up the folder, close its files and choose **Personal → Password protection**. Use a unique passphrase of at least 12 characters and store it separately. There is no recovery service. Keep the drive connected while Fieldbook copies and verifies the files in an encrypted disk image. Links and special files can prevent the transfer. Earlier copies on flash storage may remain recoverable.
+Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note and plan a route. Before sharing a drive, remember that saved photos and danger zones can reveal locations.
 
-**Lock before ejecting.** Switching tabs leaves Personal mounted and readable by other apps. Choose **Lock Personal**, quit Fieldbook and eject the drive in Finder. If locking fails, close open files and retry. After a crash, check Disk Utility for a mounted image. Protection covers Personal only. Original files, backups, Quick Look caches, trips, imagery and zones are outside it.
+## GPS cases
 
-Keep a separate backup and test it by itself with Wi-Fi off. Exclude personal records and saved locations from shared copies.
-
-### GPS cases
-
-The [Adafruit USB GPS receiver #4279](https://www.adafruit.com/product/4279) connects through a USB data cable. You need connections for both the drive and the receiver. The Duo stores a disconnected drive. Remove it from the compartment to use it.
-
-Open the [two-plate GPS case project](hardware/Fieldbook-Cases.3mf) in Bambu Studio. Choose plate 1 for Duo with the revised USB slider or plate 2 for the round GPS case. Each uses eight M2 × 6 mm Phillips pan-head thread-forming screws for plastic, four for the receiver and four for the lid.
+If you have a 3D printer, open the [Fieldbook case designs](hardware/Fieldbook-Cases.3mf) in Bambu Studio. Choose plate 1 for the **Duo**, which stores your USB drive, or plate 2 for the **round GPS case**. Take the drive out of the Duo to use it. Click a picture for assembly instructions.
 
 | [Plate 1 · Duo](hardware/GPS4279-Duo/README.md) | [Plate 2 · Round GPS](hardware/GPS4279/README.md) |
 |:---:|:---:|
 | [![Duo with the receiver connected and USB storage closed](hardware/GPS4279-Duo/DuoCable.png)](hardware/GPS4279-Duo/README.md) | [![Round case with the receiver connected](hardware/GPS4279/RoundCable.png)](hardware/GPS4279/README.md) |
-
----
-
-## Build guide
-
-[Build Fieldbook from source](BUILD.md) to prepare a drive or refresh an installation. The guide covers hardware and storage estimates, regional coverage, smoke tests, full builds, verification, recovery and performance tuning.
 
 [Data sources and licenses](NOTICE.md) · [Project license](LICENSE)
