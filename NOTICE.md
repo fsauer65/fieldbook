@@ -1,6 +1,6 @@
-# Fieldbook notices and data credits
+# Fieldbook — Data Sources and Licenses
 
-Project code MIT. This local test build is for personal use. It has no redistribution clearance for the collected manuals. Keep the data private pending a collection-by-collection rights review.
+Fieldbook’s source code is available under the MIT License. The software and data listed below have their own terms. This build is intended for personal use. Keep the collected manuals private until redistribution rights have been verified for each collection.
 
 OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright
 Nationwide and regional extracts from Geofabrik. https://download.geofabrik.de/north-america/us.html
