@@ -7,7 +7,12 @@ os.chdir(Path(__file__).resolve().parent)
 pilot=1.70 # M2 x 6 plastic thread-forming screw, check manufacturer's pilot
 side_gap=.10  # per side
 rail_gap=.11  # horizontal offset between matching 45 degree flanks
-catch=.60     # free projection beyond groove at the spring nose
+# Seam latch dimensions in print orientation, positive z points into case.
+beam=2.2
+keeper=1.4
+half_stem=5.6
+ear=8.0
+root=22.5
 port=18.0
 R=49.0 # half width
 shift=-25.5 # PCB center relative to case
@@ -43,8 +48,8 @@ for side in [-1,1]:
     corner=hole(side*43,-28,17.1,6,4.5).common(box(43.3 if side==1 else -49,-34,17,5.7,6,5))
     base=base.fuse(cheek).fuse(corner)
     base=base.cut(prism([(side*x,z) for x,z in [(43,17.1),(44.8,18.9),(44.8,19.1),(43,20.9)]],'Y',-36,31.7))
-# Side pocket for slider leaf detent
-base=base.cut(prism([(43.2,17),(45.4,18.8),(45.4,19.2),(43.2,21)],'Y',-27.65,3.3))
+# Reinforce the divider under the button to limit downward travel.
+base=base.fuse(box(-5.1,-3.9,16,10.2,2.45,1.4))
 # Bed-supported eye on the positive X axis.
 # Concave shoulders spread the root into the sidewall. Leave the GPS bay clear.
 eye=56.25
@@ -81,29 +86,31 @@ slider=box(-half,4.35,0,2*half,29.65,4.8)
 for sign in (-1,1):
     section=[(42.9,2.5-tip+42.9),(tip,2.5),(tip,2.7),(42.9,2.7+tip-42.9)]
     slider=slider.fuse(prism([(sign*x,z) for x,z in section],'Y',5.25,23.2))
-# Keep the original base track and pocket for retrofit. Round the slot root.
-slot=box(40.3,9.55,-1,1.1,20.45,7).fuse(hole(40.85,9.55,-1,.55,7))
-slider=slider.cut(slot).cut(box(40.3,29,-1,6,1,7))
-# An asymmetric tooth fills the existing pocket. The entry face cams in
-# gently. The pull face rises quickly and remains removable without tools.
-land=44.8
-preload=.23 # nominal inward travel at both pocket edges
-entry=.72
-release=1.45
-back=24.35-preload/entry
-front=27.65+preload/release
-def tooth_face(z):
-    pts=[V(land+dx,y,z) for dx,y in [
-        (-.32,back-.32/entry),(catch,back+catch/entry),
-        (catch,front-catch/release),(-.32,front+.32/release)]]
-    return Part.Face(Part.makePolygon(pts+pts[:1]))
-mid=tooth_face(2.5).extrude(V(0,0,.2))
-# Match the sloping sides of the pocket and taper into the existing V rail.
-bump=mid.fuse(tooth_face(2.5).extrude(V(-2.25,0,-1.8)))
-bump=bump.fuse(tooth_face(2.7).extrude(V(-2.25,0,1.8))).removeSplitter()
-bump=bump.common(box(42.95,23,0,3,6,5))
-rail_body=slider.copy()
-slider=slider.fuse(bump)
+# Two ledges over a clearance channel in the screw-on GPS cover.
+lid=lid.cut(box(-8.6,-2.05,-1,17.2,7,9))
+for x in (-9,6.2):
+    lid=lid.fuse(prism([(2,0),(3.75,0),(3.75,.65),(3.2,keeper),(2,keeper)],'X',x,2.8))
+# Leave a 1.25 mm relief slot on each side of the 11.2 mm leaf.
+# Radius both slot tips and blend the underside into the thick plate.
+slider=slider.cut(box(-6.85,3,-1,13.7,root-3,7))
+for x in (-6.225,6.225):
+    slider=slider.cut(hole(x,root,-1,.625,7))
+# Keep the pad thin for travel, with a stiffer 2.2 mm spring toward the root.
+leaf=prism([(-1.65,0),(root+.5,0),(root+.5,beam),(7,beam),(3.4,1.8),(-1.65,1.8)],'X',-half_stem,2*half_stem)
+leaf=leaf.fuse(prism([(20.3,beam),(22.5,3.8),(22.5,beam)],'X',-half_stem,11.2))
+slider=slider.fuse(leaf).removeSplitter()
+blend=[e for e in slider.Edges if abs(e.CenterOfMass.y-20.3)<.001 and abs(e.CenterOfMass.z-beam)<.001 and e.Length>10]
+assert len(blend)==1
+slider=slider.makeFillet(2.0,blend)
+# Flush pressure pad with three shallow grip grooves over the free end.
+for y in (1.35,3.4,5.45):
+    slider=slider.cut(rounded(-3.5,y-.55,-.5,7,1.1,.9,.5))
+# Ramped ears cam below the ledges during insertion. Square rear faces lock.
+wings=[]
+for x in (-ear,half_stem):
+    wing=prism([(-1.65,1.65),(0,0),(1.75,0),(1.75,2.0),(-1.65,2.0)],'X',x,ear-half_stem)
+    wings.append(wing)
+    slider=slider.fuse(wing)
 # Recessed thumb grips.
 for x in (-30,30):
     for y in (15,19,23):
@@ -135,7 +142,7 @@ word=Part.makeCompound(ink)
 b=word.BoundBox
 # Preserve the original capital F height. The round O extends slightly past it.
 scale=6.0/letters[0][0].BoundBox.YLength
-word=word.transformGeometry(App.Matrix(scale,0,0,-scale*b.Center.x,0,-scale,0,19.2+scale*b.Center.y,0,0,1,0,0,0,0,1))
+word=word.transformGeometry(App.Matrix(scale,0,0,-scale*b.Center.x,0,-scale,0,28.5+scale*b.Center.y,0,0,1,0,0,0,0,1))
 # Bridge the counters as on the GPS lid. Use 1 mm ties for the smaller lettering.
 ties=[]
 for char,solid in zip('FIELDBOOK',word.Solids):
@@ -209,7 +216,7 @@ base=base.removeSplitter()
 lid=lid.removeSplitter()
 # No loose islands in the first three 0.20 mm layers.
 for level in (.2,.4,.59):
-    assert len(slider.common(box(-52,4,0,104,31,level)).Solids)==1
+    assert len(slider.common(box(-52,-3,0,104,38,level)).Solids)==1
     skin=lid.common(box(-52,-40,0,104,48,level))
     print('connected face',level,len(skin.Solids))
     assert len(skin.Solids)==1
@@ -219,11 +226,7 @@ def assembled(shape):
     copy.translate(V(0,0,21.6))
     return copy
 closed=assembled(lid)
-# Approximate the seated spring by shifting the contact nose alone for
-# clearance checks and STEP. Export the free spring in the printable mesh.
-seated=bump.copy()
-seated.translate(V(-preload,0,0))
-door=assembled(rail_body.fuse(seated).cut(word).removeSplitter())
+door=assembled(slider)
 assert door.isValid() and len(door.Solids)==1
 def clear(a,b):
     overlap=a.common(b).Volume
@@ -247,29 +250,42 @@ print('USB-C setback',R+shift-21,'mm')
 for part in (closed,base,door):
     for env in (drive,board,cable,box(-4.952+shift,7.508,9.2,16,16,9.6),box(-4.8+shift,2.8,9.2,16.6,4.1,1.4),box(5.87+shift,8.3,3.2,13.4,13.4,4.39),box(10.77+shift,4.8,3.2,3.6,20.4,4.39)):
         clear(part,env)
-# Only the detent may deflect during travel.
-rigid=assembled(rail_body)
-for travel in (1,3,10,18,25,29,32):
+# The unpressed latch must block extraction even at the bottom of the rail play.
+for dx in (-side_gap,side_gap):
+    for w in wings:
+        hook=assembled(w)
+        hook.translate(V(dx,-.4,-rail_gap))
+        assert hook.common(closed).Volume>.15
+# Outside the flexing tip, the rigid slider clears the entire withdrawal path.
+rigid=door.cut(box(-8.2,-7,15,16.4,10,8))
+for travel in (0,.25,.5,1,2,3,4,5,6,8,12,18,25,29,32):
     trial=rigid.copy()
     trial.translate(V(0,-travel,0))
-    clear(trial,base)
-    clear(trial,drive)
-    clear(trial,closed)
-# Both shoulders meet at the same nominal deflection. Even with the
-# slider at the far side of the track, there is no designed free travel.
-assert side_gap<rail_gap and side_gap<preload<catch
-for shift_x in (0,-side_gap,side_gap):
-    for direction,slope in ((1,release),(-1,entry)):
-        for distance in (0,.03,.1,.2,.3,.5,.8,1,2,4,6,7,8,9,10):
-            travel=direction*distance
-            deflection=min(catch,preload+distance*slope)+shift_x
-            nose=assembled(bump)
-            nose.translate(V(shift_x-deflection,-travel,0))
-            clear(nose,base)
-            if distance<=.2:
-                nose.translate(V(.02,0,0))
-                assert nose.common(base).Volume>1e-6
-print('Seated spring deflection',preload,'full release travel',(catch-preload)/release)
+    for env in (base,drive,closed):clear(trial,env)
+# Approximate local displacement with a cantilever under a point force.
+# Check conservative upper and lower bounds for each longitudinal strip.
+def flex(y):
+    length=20.3-3.4
+    t=(20.3-y)/length
+    return (t*t*(3-t)/2 if t<1 else 1+1.5*(t-1))*1.45
+for k in range(24):
+    y=-1.65+k*.15
+    # Only the ears cross the ledges. The center moves through the 12.4 mm gap.
+    assert flex(y+.15)-rail_gap>keeper
+    assert 21.6-2.0-flex(y)-rail_gap>17.2
+assert 21.6-1.8-flex(-1.65)-rail_gap>17.4
+assert 21.6-2.0-flex(-1.65)-rail_gap>16
+# Check the ear sliding past the keeper at each increment of release.
+for travel in (.35,1,2,3,4,5,5.5,6):
+    for shift_x in (-side_gap,side_gap):
+        for w in wings:
+            hook=assembled(w)
+            hook.translate(V(shift_x,-travel,rail_gap-flex(1.75)))
+            clear(hook,closed)
+            hook.translate(V(0,0,flex(1.75)-flex(-1.65)-2*rail_gap))
+            clear(hook,base)
+            clear(hook,drive)
+print('Nominal pad stroke 1.45 mm. Shoulder stroke',flex(1.75))
 # Test the full rail at small lateral and vertical offsets.
 for dx,dz in ((side_gap-.01,0),(.01-side_gap,0),(0,rail_gap-.01),(0,-rail_gap+.01)):
     trial=rigid.copy()
@@ -306,7 +322,8 @@ assert lug.cut(reinforcement).Volume<.001
 assert abs(slider.BoundBox.ZMin)<1e-5
 parts=[('Base',base),('Lid',lid),('Slider',slider)]
 xml=['<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">BambuStudio-02.07.01.62</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>']
-for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement)],1):
+spring_zone=box(-8.1,-1.65,0,16.2,26.55,4.8)
+for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement),('Spring reinforcement',spring_zone)],1):
     assert part.isValid() and len(part.Solids)==1
     mesh=MeshPart.meshFromShape(Shape=part,LinearDeflection=.025,AngularDeflection=.10,Relative=False)
     mesh.removeDuplicatedPoints()
@@ -324,8 +341,11 @@ for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement)],1):
     xml.append('</triangles></mesh></object>')
 # Bambu Studio uses the component IDs to associate each mesh with its settings.
 modifier_id=len(parts)+1
-base_id=modifier_id+1
-xml.append(f'<object id="{base_id}" name="Base" type="model"><components><component objectid="1"/><component objectid="{modifier_id}"/></components></object></resources><build>')
+spring_id=modifier_id+1
+base_id=spring_id+1
+slider_id=base_id+1
+xml.append(f'<object id="{base_id}" name="Base" type="model"><components><component objectid="1"/><component objectid="{modifier_id}"/></components></object>')
+xml.append(f'<object id="{slider_id}" name="Slider" type="model"><components><component objectid="3"/><component objectid="{spring_id}"/></components></object></resources><build>')
 # Retain the saved X1 Carbon print settings on regeneration.
 import json
 project=Path('Fieldbook-Duo.3mf')
@@ -339,8 +359,8 @@ if project.exists():
 config=['<config>']
 plate=['<plate><metadata key="plater_id" value="1"/><metadata key="locked" value="false"/>']
 for i,px,py in [(1,80,40),(2,80,115),(3,80,125)]:
-    if profile: px,py=120,{1:79.5,2:160.5,3:173.5}[i]
-    obj=base_id if i==1 else i
+    if profile: px,py=120,{1:79.5,2:160.5,3:181.5}[i]
+    obj={1:base_id,2:2,3:slider_id}[i]
     name=parts[i-1][0]
     xml.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
     config.append(f'<object id="{obj}"><metadata key="name" value="{name}"/>'
@@ -351,8 +371,8 @@ for i,px,py in [(1,80,40),(2,80,115),(3,80,125)]:
         overrides+=('<metadata key="outer_wall_speed" value="30,30"/>'
                     '<metadata key="inner_wall_speed" value="75,75"/>'
                     '<metadata key="top_surface_speed" value="50,50"/>')
-    if name=='Slider':
-        overrides+='<metadata key="brim_object_gap" value="0.32"/>'
+    if name in ('Slider','Lid'):
+        overrides+='<metadata key="brim_object_gap" value="0.48"/>'
     config[-1]=config[-1].replace('<part id=',overrides+'<part id=')
     if i==1:
         config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
@@ -360,11 +380,16 @@ for i,px,py in [(1,80,40),(2,80,115),(3,80,125)]:
                       '<metadata key="wall_loops" value="6"/>'
                       '<metadata key="sparse_infill_density" value="100%"/>'
                       '<metadata key="sparse_infill_pattern" value="zig-zag"/></part>')
+    if i==3:
+        config.append(f'<part id="{spring_id}" subtype="modifier_part">'
+                      '<metadata key="name" value="Central spring and root"/>'
+                      '<metadata key="sparse_infill_density" value="100%"/>'
+                      '<metadata key="sparse_infill_pattern" value="zig-zag"/></part>')
     config.append('</object>')
     plate.append(f'<model_instance><metadata key="object_id" value="{obj}"/><metadata key="instance_id" value="0"/><metadata key="identify_id" value="{obj}"/></model_instance>')
 config.extend(plate+['</plate></config>'])
 xml.append('</build></model>')
-with zipfile.ZipFile('Fieldbook-Duo.3mf','w',zipfile.ZIP_DEFLATED) as f:
+with zipfile.ZipFile(project,'w',zipfile.ZIP_DEFLATED) as f:
     f.writestr('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>')
     f.writestr('_rels/.rels','<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Target="/3D/3dmodel.model" Id="rel0" Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel"/></Relationships>')
     f.writestr('3D/3dmodel.model',''.join(xml))

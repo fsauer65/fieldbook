@@ -1,8 +1,8 @@
 # Fieldbook Duo · GPS and USB storage
 
-![Closed case, drive access and open base](Screw-on.png)
+![Press the center tab, slide the cover outward and lift out the drive](Screw-on.png)
 
-This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https://www.adafruit.com/product/4279) and has a separate sliding cover for a stored USB drive. The amber block in the preview represents the drive. The model has three printable parts. All are specific to Duo. The [round GPS case](../GPS4279/) is a separate design.
+This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https://www.adafruit.com/product/4279) and has a separate sliding cover for a stored USB drive. **Print the base, GPS lid and USB slider as a matched set.** The center latch uses features on all three parts. Keep the [previous side-catch parts](https://github.com/fsauer65/fieldbook/tree/49c624c/hardware/GPS4279-Duo) together. The [round GPS case](../GPS4279/) is a separate design.
 
 ## Receiver and USB-C access
 
@@ -14,11 +14,13 @@ Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The fou
 
 Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
 
-## Slider fit
+## Center release
 
-The carry loop is centered on the 68 mm side. The revised slider has closer-fitting rails and a wider catch to reduce movement while latched. The base pocket and rails are unchanged.
+**To close**, slide the cover toward the GPS lid until both shoulders snap into place. The 45° ramps are designed to depress the spring automatically. Check that the center tab has sprung back up and that a gentle pull on the outer grips leaves the cover locked.
 
-The slider body spans 86.40 mm across the tracks, with 0.10 mm nominal clearance per side. Each 45° rail face has 0.11 mm horizontal clearance, giving 0.22 mm total vertical play when centered. The catch projects 0.60 mm beyond the groove when free. Its spring flexes inward about 0.23 mm in the centered, latched position, keeping both shoulders in contact with the original 3.30 mm pocket. The entry ramp is shallower than the release ramp. These figures describe the CAD geometry. The slot root is rounded. Try the empty case first and check that the cover stays closed when tilted. Do not force a binding slider. The CAD checks do not predict printed friction, release force or fatigue.
+**To open**, press the three short grooves at the center seam straight down about 1.5 mm. Hold the button down while pulling the slider toward you for the first 6 mm. Release the button and pull the slider off. If the button binds, ease the slider toward the GPS lid to unload the shoulders. Avoid prying the spring.
+
+The GPS lid has two ledges that capture the square shoulders. A stop on the base limits downward travel. The 11.2 mm wide spring is 2.2 mm thick along the beam and tapers to 1.8 mm at the pad before the grip grooves. The slider spans 86.40 mm across the tracks with 0.10 mm nominal clearance per side and 0.11 mm horizontal clearance at each 45° rail face. CAD checks cover engagement and release with the drive installed. Retention, release force and spring life still need physical testing.
 
 ## Check the fit
 
@@ -42,9 +44,9 @@ The project uses outer walls first and a 5 mm outer brim. Remove the brim before
 
 Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 10% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
 
-The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
+Under **Objects → Duo - Slider → Central spring and root**, verify 100% rectilinear infill. Check that both slots are open and the center spring is solid in Preview. The STL files alone omit the reinforcement settings.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. The slider uses a 0.32 mm brim gap to keep the spring slot clear.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and spring slots in slice preview. Clear any strings and first-layer flare from sliding surfaces. Both covers use a 0.48 mm brim gap. Clear any brim remnants around the ledges and the two shoulders.
 
 ### Stencil lid
 
@@ -52,14 +54,14 @@ Print the GPS lid **face down without supports**. Four intentional breaks in the
 
 ![USB slider viewed from the build plate](SliderFace.png)
 
-The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Both the walls and the diagonal fill should show 15 mm/s. A PCTG test print confirmed the revised slider fit.
+The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Both the walls and the diagonal fill should show 15 mm/s.
 
 ## Assemble and use
 
-1. Fit the slider to the empty base first. With the USB-C port at left and carry eye at right, the storage bay faces you. Hold the lettering upright, spring slot on the right. Start the rails at the front and push away from you until the detent engages. Pull toward you using the grip grooves to remove the cover. If it binds, stop and check the rails for debris or excess material.
+1. Remove the brims. Orient the case with the USB-C port on the left, carry eye on the right and storage bay toward you. Check the rails for debris.
 2. Install the optional CR1220, then mount the receiver antenna up and USB-C facing left. Use four M2 × 6 mm Phillips pan-head screws for plastic in the 1.70 mm pilot holes. Verify the pilot size with your screws and tighten by hand. Check USB-C access.
 3. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
-4. Lay the drive flat across both shelves. Slide the cover closed. To retrieve the drive, slide the cover completely off and lift the drive through the central finger recess. The GPS compartment stays closed. The slider is removable and has no captive stop.
+4. Test the latch with the bay empty. Start the slider in the tracks with the grooved center button pointing toward the GPS lid and follow the [closing and opening instructions](#center-release). Once both shoulders engage and release reliably, lay the drive flat across the shelves and test again. Lift the drive through the central finger recess after removing the slider.
 5. Thread a lanyard or split ring through the eye. Check the screws and drive retention before carrying. The eye has no tested load rating and the case is unsealed.
 
 ## Design files
