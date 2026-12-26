@@ -1,9 +1,10 @@
 import {area,mapsRoot} from './data-paths.js'
 import {join} from 'node:path'
-import {nationwide} from './nationwide.js'
+import {leg} from './public/route.js'
+import {nationwide,streetParts,match} from './nationwide.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync} from 'node:fs'
-const abbrev={avenue:'ave',street:'st',road:'rd',drive:'dr',boulevard:'blvd',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',north:'n',east:'e',south:'s',west:'w'}
+const abbrev={avenue:'ave',street:'st',str:'st',road:'rd',drive:'dr',boulevard:'blvd',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',north:'n',east:'e',south:'s',west:'w'}
 export function norm(text){
  return (text.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().match(/[a-z0-9]+/g)||[]).map(w=>Object.hasOwn(abbrev,w)?abbrev[w]:w).join(' ')
 }
@@ -18,15 +19,35 @@ export function keys(label,kind){
  }
  return [...list]
 }
+// Address and landmark rows from the same OSM feature share their coordinates.
+// A neighboring building's house number is never a business address.
+export function streetHint(rows,lat,lon){
+ const addresses=rows.filter(r=>r.kind==='address'&&r.label)
+ const exact=new Set(addresses.filter(r=>r.lat===lat&&r.lon===lon).map(r=>r.label))
+ if(exact.size===1)return [...exact][0]
+ const closest=addresses.map(r=>({label:r.label,d:leg([lat,lon],[r.lat,r.lon]).meters}))
+  .filter(r=>r.d<=120).sort((a,b)=>a.d-b.d)[0]
+ const street=closest?.label.match(/^\d+[A-Za-z]?(?:[-/]\d+)?\s+([^\d].*|\d+(?:st|nd|rd|th)\s+.+)$/i)?.[1]
+ return street?'Near '+street:''
+}
+export function businessLabel(row,geo){
+ if(!row.business&&row.kind!=='landmark'&&row.kind!=='retailer')return row
+ const business=row.business||row.label
+ if(!business)return row
+ const street=row.address||geo?.street?.(row.lat,row.lon,row.state)||''
+ const streetLine=[street,row.city,[row.state,row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')
+ return {...row,business,streetLine,name:[business,streetLine].filter(Boolean).join(', ')}
+}
 export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide()){
  if(area?.nationwide&&file===join(mapsRoot,'addresses.sqlite')){
   const open=new Map()
   function shard(state){
    if(!area.states.includes(state))return
-   const item=open.get(state)||geocoder(join(mapsRoot,state,'addresses.sqlite'),null)
+   if(open.has(state))return open.get(state)
+   const item=geocoder(join(mapsRoot,state,'addresses.sqlite'),null)
    if(!item)return
-   open.delete(state);open.set(state,item)
-   if(open.size>8){const oldest=open.keys().next().value;open.get(oldest).close();open.delete(oldest)}
+   open.set(state,item)
+   // Retain prepared prefix queries across keystrokes. Each shard has a small page cache.
    return item
   }
   function near([lat,lon]){
@@ -38,13 +59,19 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
    })
    return found.sort((a,b)=>a.distance-b.distance)[0]||null
   }
-  function search(raw,places=[]){
+  function search(raw,places=[],origin=null){
    const parsed=us?.parse(raw)
    if(parsed?.invalid)return []
    const national=us?.search(raw,parsed)||[]
    const states=new Set(parsed?.state?[parsed.state]:[...(parsed?.loc||[]).map(p=>p.state),...national.map(p=>p.region),...places.map(p=>p.region)])
    const local=[]
-   for(const st of [...states].slice(0,5)){
+   // Without a locality the national ZIP index cannot select a state.
+   // Query indexed OSM prefixes only once we have a meaningful street fragment.
+   const unqualified=parsed&&!parsed.state&&!parsed.city&&!parsed.zip&&
+    /^\d+ (?:[nsew]{1,2} )?[a-z0-9]{3}/.test(norm(parsed.street))
+   const targets=unqualified?area.states:[...states].slice(0,5)
+   const distance=r=>origin?leg(origin,[r.lat,r.lon]).meters:0
+   for(const st of targets){
     const query=[parsed?.street||raw,parsed?.city,st].filter(Boolean).join(', ')
     for(const r of shard(st)?.search(query,places)||[]){
      if(parsed?.zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))continue
@@ -52,12 +79,37 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
      local.push({...r,source:'OpenStreetMap'})
     }
    }
+   // Only relax the street spelling after exact and prefix lookups fail.
+   // A house number, street direction and numbered road must still agree.
+   const house=parsed?.street.match(/^(\d+)\s+(.+)$/)
+   if(house&&!local.length&&!national.length){
+    const target=streetParts(house[2])
+    if(target.name.length>=4&&!/\d/.test(target.name)){
+     for(const st of targets){
+      const short=[house[1],target.dir.split('/')[0],target.name.slice(0,1)].filter(Boolean).join(' ')
+      const query=[short,parsed.city,st].filter(Boolean).join(', ')
+      for(const r of shard(st)?.search(query,places,true)||[]){
+       if(r.kind!=='address'||r.label.split(' ')[0]!==house[1])continue
+       if(parsed.zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))continue
+       const parts=streetParts(r.label.replace(/^\d+ /,''))
+       if(!Number.isFinite(match(target,parts))||target.dir&&target.dir!==parts.dir)continue
+       local.push({...r,source:'OpenStreetMap · Similar spelling'})
+      }
+     }
+    }
+   }
+   if(unqualified){
+    const key=norm(parsed.street)
+    const rank=r=>Number(!keys(r.label,r.kind).includes(key))*2+Number(!r.city)
+    local.sort((a,b)=>rank(a)-rank(b)||distance(a)-distance(b)||a.label.length-b.label.length)
+   }
    return [...national.slice(0,4),...local.slice(0,6),...national.slice(4)].slice(0,12)
   }
-  return {near,search,reload(){us=nationwide()}}
+  return {near,search,street:(lat,lon,state)=>shard(state)?.street(lat,lon),reload(){for(const item of open.values())item.close();open.clear();us?.close();us=nationwide()}}
  }
  if(!existsSync(file))return
  const db=new DatabaseSync(file,{readOnly:true})
+ if(!us)db.exec('PRAGMA cache_size=-128')
  const find=db.prepare('select p.rowid,p.* from aliases a join points p on p.rowid=a.id where a.k>=? and a.k<? limit 500')
  const around=db.prepare('select p.* from nearby n join points p on p.rowid=n.id where n.a<=? and n.b>=? and n.c<=? and n.d>=?')
  function near([lat,lon]){
@@ -65,7 +117,7 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
   for(const r of rows)r.distance=Math.round(111195*Math.hypot(r.lat-lat,(r.lon-lon)*Math.cos(lat*Math.PI/180)))
   return rows.filter(r=>r.distance<=200).sort((a,b)=>a.distance-b.distance)[0]
  }
- function regional(raw,places=[]){
+ function regional(raw,places=[],wide=false){
   const [street,...rest]=raw.slice(0,120).split(',')
   const [a,b]=street.split(/\s*(?:&|@|\/|\band\b)\s*/i)
   const prefix=norm(a)
@@ -85,10 +137,10 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
    seen.add(row.lat+','+row.lon+row.label)
    out.push({...row,name:[row.label,row.city||(row.km!=null?row.km+' km from '+ref.name:'')].filter(Boolean).join(', '),region:row.state})
   }
-  return out.sort((a,b)=>Number(!a.city)-Number(!b.city)||(a.km||0)-(b.km||0)||a.label.length-b.label.length).slice(0,10)
+  return out.sort((a,b)=>Number(!a.city)-Number(!b.city)||(a.km||0)-(b.km||0)||a.label.length-b.label.length).slice(0,wide?500:10)
  }
- function search(raw,places=[]){
-  if(!us)return regional(raw,places)
+ function search(raw,places=[],wide=false){
+  if(!us)return regional(raw,places,wide)
   const parsed=us.parse(raw)
   if(parsed.invalid)return []
   const {street,state,city,zip}=parsed
@@ -107,7 +159,10 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
   const points=national.filter(r=>r.kind==='Town'&&r.k===street.toLowerCase()+' city'||r.kind==='retailer'||r.accuracy==='Address point'&&r.score<10||r.name.split(' · ')[0].toLowerCase()===street.toLowerCase())
   return [...points,...regionalRows,...national.filter(r=>!points.includes(r))].slice(0,10)
  }
- return {search,near,close(){db.close()},reload(){
+ function street(lat,lon){
+  return streetHint(around.all(lon+.005,lon-.005,lat+.002,lat-.002),lat,lon)
+ }
+ return {search,near,street,close(){db.close()},reload(){
   const next=nationwide()
   if(!next)throw Error('Missing US data')
   us?.close?.()

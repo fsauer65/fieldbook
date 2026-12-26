@@ -4,13 +4,14 @@
 
 For live navigation, plug in the [Adafruit USB GPS receiver](#live-gps-and-voice). As long as it can pick up GPS satellite signals, Fieldbook can show your position on the map and give you spoken turn-by-turn directions without a phone or network connection.
 
-[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [Personal](#personal) · [Routes](#routes) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
+[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [Personal](#personal) · [Routes](#routes) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
 
 ## What’s inside Fieldbook
 
 - **A library for the field and the workshop.** Browse English Wikipedia, follow illustrated iFixit repair guides, or look up practical advice on gardening, outdoor skills, home repairs, vehicle maintenance and amateur radio. Find health articles in WikiMed and medication labels in DailyMed.
 - **An AI assistant that works offline.** Ask a question in your own words. Fieldbook searches for both keywords and related ideas, then gives you a short answer with the original passages so you can check it yourself. Everything runs on your Mac.
 - **Nationwide route planning.** Find addresses and plan driving, walking and cycling trips across all 50 states and DC. Add stops, draw areas to avoid and print maps with turn-by-turn directions. Connect a USB GPS receiver to see your position and hear each turn.
+- **[Find nearby](#find-a-place-nearby).** Search offline for what you need, even if you don’t know the business name. Look for camping supplies near your starting point or a grocery store in the next town, then choose a result for directions.
 - **A closer look at the terrain.** Explore elevation and nationwide satellite imagery with 10-meter detail where available. Before a trip, draw a box around a town or trail to download high-resolution aerial photos for offline use. Coverage varies across the lower 48 states. Switch to near infrared for another view of vegetation.
 - **Compass navigation.** Plot a course beyond the road with distances and compass bearings between waypoints.
 - **Sky — your offline star chart.** Choose a location or use GPS to see what’s overhead. Pan across the horizon, find north with Polaris or preview tonight’s sky before sunset. Switch to red light to help preserve your night vision.
@@ -20,7 +21,7 @@ For live navigation, plug in the [Adafruit USB GPS receiver](#live-gps-and-voice
 
 You’ll need a USB drive with Fieldbook on it and a Mac with an Apple M-series chip running macOS 15 or later. To check, open **Apple menu → About This Mac** and look for **Chip** and **macOS**. Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).
 
-**How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **268 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
+**How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **271 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
 
 1. Plug in the drive. In **Finder**, click its name under **Locations**.
 2. Double-click **Fieldbook**. It may appear as **Fieldbook.app**. Leave the **Archives** folder beside it. That’s where your books and maps are.
@@ -121,10 +122,23 @@ Summaries work best with English text. If you can’t select words in a scanned 
 
 ## Routes
 
+### Find a place nearby
+
+**Try finding camping supplies before you leave town.** You can do this without GPS or an internet connection.
+
+1. Open **Routes** and select your starting address in **From**.
+2. Expand **Find nearby**, type “camping supplies” and choose **Route start**. Click **Find**.
+3. Match the letters in the list to the pins on the map. Choose a store to set it as **To**. Check the street address and pin, then click **Plan route**.
+
+To search around your current GPS position, choose **GPS or route start**. To look ahead, zoom in on the next town, choose **Map center** and click **Find** again. You can also start on **Ask** by typing “nearest place to buy camping supplies” and clicking **Find on map**.
+
+Distances are straight lines within about 25 miles (40 km). The trip by road may be longer. “Near” means the street is a landmark, not a confirmed address. Open **Place details** in the stop list for available hours, contact information, services and accessibility. Offline listings can be incomplete or outdated. They can’t confirm current hours, stock or emergency services.
+
+
 ### Plan a trip by street address
 
 1. Open **Routes** and choose **Drive**, **Walk** or **Bike**. If you can’t see the address boxes, use the button beside **Plan a route** to show the left panel and scroll to the top.
-2. Enter an address with a city and state or ZIP code in **From**. Choose a suggestion. Repeat in **To**. For a short drive in Flagstaff, Arizona, try **300 W Aspen Ave 86001** and **1 E Route 66 86001**.
+2. Start typing the house number and street in **From**. Add a city and state or ZIP code to narrow the suggestions. Choose a match. Repeat in **To**. For a short drive in Flagstaff, Arizona, try **300 W Aspen Ave 86001** and **1 E Route 66 86001**.
 3. Check both numbered pins. Click **Plan route** to see the distance, estimated time and directions. Click any direction to zoom in on that turn.
 
 ![Planned drive between 300 W Aspen Ave and 1 E Route 66 with both saved street addresses and numbered pins](docs/screenshots/address-route.png)

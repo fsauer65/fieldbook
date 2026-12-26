@@ -8,11 +8,33 @@ import {updates} from './updates.js'
 import {guidance} from './guidance.js'
 import {wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
+import {businessResults} from './business.js'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {homedir} from 'node:os'
 import {mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const geo=geocoder()
+let finding=false
+async function nearby(q,origin){
+ if(typeof q!=='string'||q.trim().length<2||q.length>350||!valid(origin))throw Error('Choose a location and enter a place or service.')
+ if(finding)throw Error('A nearby search is already running.')
+ finding=true
+ try{
+  return await new Promise((resolve,reject)=>{
+   const child=spawn('runtime/reader/bin/python3',['-IB','nearby.py'],{stdio:['pipe','pipe','ignore'],timeout:30000})
+   const failed=()=>reject(Error('Nearby search unavailable. Check that the drive is connected.'))
+   let output=''
+   child.stdout.on('data',chunk=>output+=chunk)
+   child.once('error',failed)
+   child.stdin.on('error',failed)
+   child.once('close',code=>{
+    if(code!==0)return failed()
+    try{resolve(JSON.parse(output))}catch{failed()}
+   })
+   child.stdin.end(JSON.stringify({q,origin}))
+  })
+ }finally{finding=false}
+}
 let saved
 import {spawn} from "node:child_process"
 import {profile,declination} from './terrain.js'
@@ -168,12 +190,16 @@ const server=http.createServer(async(req,res)=>{
    return send({...article,url})
   }
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
+  if(req.url==='/nearby'){
+   const data=await nearby(q,body.origin)
+   return send({...data,results:businessResults(data.results,geo)})
+  }
   if(req.url==='/places'){
    const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')
-   const results=geo?.search(q,city?region?.places(city):[])||[]
+   const results=geo?.search(q,city?region?.places(city):[],valid(body.origin)?body.origin:null)||[]
    const towns=/^\d/.test(q.trim())||q.includes(',')?[]:(region?.places(q)||[]).slice(0,4)
    const exact=results.filter(r=>r.kind==='Town'&&r.k===q.trim().toLowerCase())
-   return send([...exact,...towns.filter(t=>!exact.some(r=>Math.abs(r.lat-t.lat)+Math.abs(r.lon-t.lon)<.03)),...results.filter(r=>!exact.includes(r))])
+   return send([...exact,...towns.filter(t=>!exact.some(r=>Math.abs(r.lat-t.lat)+Math.abs(r.lon-t.lon)<.03)),...businessResults(results.filter(r=>!exact.includes(r)),geo)])
   }
   if(req.url==='/near'&&valid(body.point))return send(geo?.near(body.point)||null)
   if(req.url==='/zones')return send(zones(body))

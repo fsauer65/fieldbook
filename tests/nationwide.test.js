@@ -122,3 +122,39 @@ test('national validation accepts corroborated local points only for the same ne
   assert.ok(!valid(changes))
  }
 })
+
+test('nationwide street prefixes work without a city and respect explicit states',async t=>{
+ const {mkdirSync,writeFileSync}=await import('node:fs')
+ const {execFileSync}=await import('node:child_process')
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-prefix-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ mkdirSync(join(root,'Maps','WA'),{recursive:true})
+ mkdirSync(join(root,'US'))
+ writeFileSync(join(root,'Maps','ready'),'ready')
+ writeFileSync(join(root,'Maps','region.json'),JSON.stringify({nationwide:true,states:['OR','WA']}))
+ const places=new DatabaseSync(join(root,'US','places.sqlite'))
+ places.exec(`create table states(state,name);
+ insert into states values ('OR','oregon'),('WA','washington');
+ create table zip(zip,k,city,state);
+ insert into zip values ('97201','portland','Portland','OR'),('98101','seattle','Seattle','WA')`)
+ places.close()
+ const db=new DatabaseSync(join(root,'Maps','WA','addresses.sqlite'))
+ db.exec(`create table points(label,city,state,kind,lat,lon);
+ create table aliases(k,id);
+ create table nearby(id,a,b,c,d);
+ insert into points values ('123 East Portland Street','Seattle','WA','address',47,-122);
+ insert into aliases values ('123 e portland st',1),('123 portland st',1)`)
+ db.close()
+ // Load the map configuration in a separate process, independent of installed data.
+ execFileSync(process.execPath,['--input-type=module','-e',`
+  import {geocoder} from './geocode.js'
+  import assert from 'node:assert/strict'
+  const geo=geocoder()
+  for(const q of ['123 E Portland','123 Portland','123 E Port','123 E Protland','123 E Portland str Seattle WA']){
+   assert.equal(geo.search(q)[0]?.label,'123 East Portland Street',q)
+  }
+  for(const q of ['123 E Portland St OR','124 E Portland','124 E Protland','123 W Protland','123 E Portland St WA 97201']){
+   assert.deepEqual(geo.search(q),[],q)
+  }
+ `],{env:{...process.env,FIELD_ARCHIVES:root}})
+})

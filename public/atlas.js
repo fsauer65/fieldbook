@@ -71,7 +71,7 @@ export function atlas(api,installed,area,units='imperial'){
   plus:'M12 5v14M5 12h14'
  }
  const icon=id=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[id]+'"/></svg>'
- const field=(v,i)=>'<div class="endpoint"><label for="place'+i+'">'+v+'</label><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Add a stop':'Address or place')+'"></div><div class="suggest" id="options'+i+'"></div>'
+ const field=(v,i)=>'<div class="endpoint"><label for="place'+i+'">'+v+'</label><div class="stopField"><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Add a stop':'Address or place')+'" aria-describedby="street'+i+'"><small id="street'+i+'" hidden></small></div></div><div class="suggest" id="options'+i+'"></div>'
  const modes={auto:'Drive',pedestrian:'Walk',bicycle:'Bike',direct:'Compass'}
  $('atlas').innerHTML=`
   <div class="routeHead">
@@ -80,6 +80,12 @@ export function atlas(api,installed,area,units='imperial'){
    <span class="offlineNote">Offline maps · Check road and trail closures before traveling</span>
   </div>
   <div class="atlasgrid"><aside id="routePanel">
+   <details id="nearPanel"><summary>Find nearby</summary>
+    <form id="nearForm"><input id="nearQuery" type="search" aria-label="Place or service" required minlength="2" maxlength="350" placeholder="Camping supplies, hospital…"><button>Find</button></form>
+    <select id="nearOrigin" aria-label="Search around"><option value="auto">GPS or route start</option><option value="start">Route start</option><option value="center">Map center</option></select>
+    <small id="nearStatus" role="status">Choose a start or zoom in to search the map center.</small>
+    <div class="suggest" id="nearResults"></div>
+   </details>
    <div class="modeStrip" role="group" aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<button data-mode="'+k+'" aria-pressed="'+(k==='auto')+'">'+icon(k)+v+'</button>').join('')}</div>
    <div id="bikeOptions" hidden>
     <div class="modeStrip" role="group" aria-label="Bicycle route preference">
@@ -124,6 +130,7 @@ export function atlas(api,installed,area,units='imperial'){
   resizeMap()
  }
  $('sampleTrip').disabled=!area.example.length
+ let nearPins=[]
  let center=area.center,span=area.span,stops=[],avoid=[],boxes=[],preview=null,strokePoints=[],blocking=false,trip=null,stamp=0,rev=0
  let savedZones=[],zoneBusy=false,zonesReady=false
  const activeZones=()=>savedZones.filter(z=>z.enabled)
@@ -497,6 +504,7 @@ export function atlas(api,installed,area,units='imperial'){
    if(zone){const [x,y]=xy(ring[0]);label(zone.name,x+5,y-6,20)}
    if(box===preview&&ring.length)dot(ring[0],'#b42332','•')
   }
+  if($('nearPanel').open)nearPins.forEach((p,i)=>dot(p,'#7943bf',String.fromCharCode(65+i)))
   stops.forEach((p,i)=>dot(p,appearance.matches?'#166455':'#103e36',String(i+1)))
   drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
@@ -586,12 +594,35 @@ export function atlas(api,installed,area,units='imperial'){
  function change(){
   cancelVoice();rev++;trip=null;showVoice();$('terrain').replaceChildren();$('directions').replaceChildren();notice('');renderStops();paint()
  }
+ function businessDetails(parent,item){
+  if(!item?.info)return
+  const info=item.info
+  const readable=s=>s.replaceAll('_',' ').replaceAll('=',' · ')
+  const pairs=obj=>Object.entries(obj||{}).map(([k,v])=>readable(k)+' — '+readable(v)).join(', ')
+  const details=document.createElement('details')
+  details.className='businessDetails'
+  const heading=document.createElement('summary')
+  heading.textContent='Place details'
+  details.append(heading)
+  for(const [key,value] of [['Category',readable(item.category)],['Hours',info.hours],['Phone',info.phone],['Website',info.website],['Services',pairs(info.services)],['Accessibility',pairs(info.accessibility)]]){
+   if(!value)continue
+   const line=document.createElement('div'),label=document.createElement('strong')
+   label.textContent=key
+   line.append(label,document.createTextNode(value))
+   details.append(line)
+  }
+  const note=document.createElement('small')
+  note.textContent='OpenStreetMap · Offline listing. Hours and services may have changed.'
+  details.append(note)
+  parent.append(details)
+ }
  function renderStops(){
   $('stops').replaceChildren()
   for(const group of [stops,avoid])group.forEach((p,i)=>{
    const row=document.createElement('div')
    const stopName=i===0?(toOnly?'To':'From'):i===stops.length-1?'To':'Via '+i
    button(row,(group===avoid?'Avoid':(i+1)+' '+stopName)+' · '+(labels.get(p)||coords(p)),()=>{center=p;span=.035;refresh()})
+   if(group===stops)businessDetails(row,businesses.get(p))
    if(group===stops)button(row,'Save',()=>{
     if(!$('nickname').value.trim()){ $('saved').open=true;$('nickname').focus();return notice('Enter a name in Saved places first.') }
     favorites({name:$('nickname').value,point:p});$('nickname').value=''
@@ -715,20 +746,25 @@ export function atlas(api,installed,area,units='imperial'){
   document.querySelector('[data-tab="atlas"]').click()
   stops=area.example.map(p=>[...p]);avoid=[];boxes=[];$('travel').value='auto';toOnly=false;toggle(false);change();sync();fit();go()
  }
- const gpsStarts=new WeakSet(),labels=new WeakMap(),selected=['','','']
+ const gpsStarts=new WeakSet(),labels=new WeakMap(),businesses=new WeakMap(),selected=['','','']
  let toOnly=false
  function sync(){
   syncMode()
   const points=[toOnly?null:stops[0],toOnly||stops.length>1?stops.at(-1):null,null]
   points.forEach((p,i)=>{
-   selected[i]=p?labels.get(p)||coords(p):''
+   const business=businesses.get(p)
+   const street=$('street'+i)
+   street.textContent=business?.streetLine||''
+   street.hidden=!street.textContent
+   selected[i]=p?business?.business||labels.get(p)||coords(p):''
    $('place'+i).value=selected[i];$('options'+i).replaceChildren()
   })
  }
- function choose(i,p,label){
+ function choose(i,p,label,item){
   if(blocking==='avoid'){add(p);fit();return}
   toggle(false)
   labels.set(p,label)
+  if(item?.business)businesses.set(p,item)
   if(i===0){if(toOnly)stops.unshift(p);else stops[0]=p;toOnly=false}
   if(i===1){if(!stops.length)toOnly=true;stops[toOnly?0:Math.max(1,stops.length-1)]=p}
   if(i===2){
@@ -760,22 +796,25 @@ export function atlas(api,installed,area,units='imperial'){
    if(p)return button(el,coords(p),()=>choose(i,p,coords(p)))
    if(q.length<2)return
    let options
-   try{options=await api('places',{q})}
+   try{options=await api('places',{q,origin:position||(!toOnly&&stops[0])||center})}
    catch{if(input.value.trim()===q)el.textContent='Address lookup unavailable. Check that the drive is connected.';return}
    if(input.value.trim()!==q||selected[i]===input.value)return
    el.replaceChildren()
    if(!options.length)el.textContent='No offline match. Try a ZIP code, nearby intersection or map pin.'
    for(const item of options){
-    const point=[item.lat,item.lon],label=item.name+(item.accuracy?'':', '+item.region)+(item.source?' · '+item.source:'')
+    const point=[item.lat,item.lon],label=item.name+(item.accuracy||item.business?'':', '+item.region)+(item.source?' · '+item.source:'')
     button(el,label+' · '+coords(point),()=>{
-     choose(i,point,label)
+     choose(i,point,label,item)
      if(/^[A-Z]{2}$/.test(item.region)&&!area.states.includes(item.region)){
       notice('Outside current routing coverage. You can still view available maps or use compass legs.')
      }
     })
    }
   }
-  input.oninput=()=>{if(trip)change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false),260)}
+  input.oninput=()=>{
+   const street=$('street'+i)
+   street.hidden=!street.textContent||input.value!==selected[i]
+   if(trip)change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false),260)}
   input.onkeydown=e=>{if(e.key==='Enter')search(true)}
 
  }
@@ -1017,5 +1056,63 @@ export function atlas(api,installed,area,units='imperial'){
  for(const element of [viewport,document.querySelector('header'),$('atlas'),details,$('layerInfo'),document.querySelector('.layerbar')])observer.observe(element)
  window.addEventListener('resize',resizeMap)
  updateZones();showVoice();refresh()
+ const nearForm=$('nearForm'),nearQuery=$('nearQuery'),nearStatus=$('nearStatus'),nearResults=$('nearResults')
+ let nearRev=0
+ $('nearPanel').ontoggle=()=>paint()
+ function resetNearby(){
+  nearRev++;nearPins=[];paint()
+  nearResults.replaceChildren()
+  nearStatus.textContent='Choose a start or zoom in to search the map center.'
+ }
+ nearQuery.oninput=resetNearby
+ $('nearOrigin').onchange=resetNearby
+ nearForm.onsubmit=async e=>{
+  e.preventDefault()
+  resetNearby()
+  const id=nearRev,q=nearQuery.value.trim()
+  const auto=$('nearOrigin').value==='auto'
+  const start=$('nearOrigin').value!=='center'&&!toOnly&&selected[0]===$('place0').value&&stops[0]
+  const gps=auto&&position
+  if(!gps&&!start&&($('nearOrigin').value==='start'||span>3)){
+   nearStatus.textContent=$('nearOrigin').value==='start'?'Select a From address below, then press Find.':'Zoom to a town or select a From address below, then press Find.'
+   return
+  }
+  const origin=gps||start||center
+  const where=gps?'GPS position':start?'route start':'map center'
+  nearStatus.textContent='Searching near '+where+'…'
+  nearForm.querySelector('button').disabled=true
+  try{
+   const {results,partial}=await api('nearby',{q,origin})
+   if(id!==nearRev)return
+   nearStatus.textContent=(partial?'Partial coverage. ':'')+(results.length?'Possible matches':'No close matches')+' within '+measure(40000)+' of '+where+'. Straight-line distances. Services and stock unverified.'
+   if(/emergency|hospital|medical|urgent/i.test(q))nearStatus.textContent+=' Emergency care is not confirmed.'
+   nearPins=results.map(r=>[r.lat,r.lon])
+   if(nearPins.length){
+    focusArea([origin,...nearPins])
+    nearStatus.textContent+=' Choose a result to set To.'
+   }
+   for(const [i,r] of results.entries()){
+    const result=document.createElement('button')
+    const title=document.createElement('strong'),line=document.createElement('small')
+    title.textContent=String.fromCharCode(65+i)+' · '+(r.business||r.name)
+    line.textContent=[r.streetLine,measure(r.meters)+' · '+r.source].filter(Boolean).join('\n')
+    result.append(title,line)
+    nearResults.append(result)
+    result.onclick=()=>{
+     nearPins=[];toggle(false)
+     choose(1,[r.lat,r.lon],r.name,r)
+     $('nearPanel').open=false
+    }
+   }
+  }catch(err){if(id===nearRev)nearStatus.textContent=err.message}
+  finally{nearForm.querySelector('button').disabled=false}
+ }
+ showVoice.findNearby=q=>{
+  if(layout.classList.contains('collapsed'))controls.click()
+  $('nearPanel').open=true
+  $('routePanel').scrollTop=0
+  resetNearby();nearQuery.value=q;nearQuery.focus()
+  if(q.length>=2)nearForm.requestSubmit()
+ }
  return showVoice
 }

@@ -26,6 +26,9 @@ if test "$mode" = full; then
 else
  runtime/reader/bin/python3 -IB scripts/vectors.py "$FIELD_ARCHIVES" "${args[@]}"
 fi
+if test "$mode" = full; then
+ runtime/reader/bin/python3 -IB scripts/place-vectors.py "$FIELD_ARCHIVES" --with-businesses
+fi
 runtime/reader/bin/python3 -IB clustered.py "$FIELD_ARCHIVES"
 if test "$mode" = full; then runtime/reader/bin/python3 -IB scripts/release-search.py "$FIELD_ARCHIVES"; fi
 if [[ "${FIELD_GPU:-auto}" != 0 ]]; then

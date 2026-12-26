@@ -4,7 +4,7 @@ import {join} from 'node:path'
 import {leg} from './public/route.js'
 
 const plain=s=>String(s||'').normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()
-const aliases={north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw',street:'st',avenue:'ave',av:'ave',road:'rd',drive:'dr',boulevard:'blvd',way:'way',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',square:'sq',crossing:'xing',freeway:'fwy',expressway:'expy',route:'rte',turnpike:'tpke',plaza:'plz',heights:'hts',center:'ctr',mount:'mt',first:'1st',second:'2nd',third:'3rd',fourth:'4th',fifth:'5th',sixth:'6th',seventh:'7th',eighth:'8th',ninth:'9th',tenth:'10th'}
+const aliases={north:'n',south:'s',east:'e',west:'w',northeast:'ne',northwest:'nw',southeast:'se',southwest:'sw',street:'st',str:'st',avenue:'ave',av:'ave',road:'rd',drive:'dr',boulevard:'blvd',way:'way',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',square:'sq',crossing:'xing',freeway:'fwy',expressway:'expy',route:'rte',turnpike:'tpke',plaza:'plz',heights:'hts',center:'ctr',mount:'mt',first:'1st',second:'2nd',third:'3rd',fourth:'4th',fifth:'5th',sixth:'6th',seventh:'7th',eighth:'8th',ninth:'9th',tenth:'10th'}
 const directions=new Set('n s e w ne nw se sw'.split(' '))
 const types=new Set('st ave rd dr blvd way ln ct hwy pkwy cir pl ter trl sq xing fwy expy rte tpke plz hts ctr'.split(' '))
 export function streetParts(text){
@@ -121,6 +121,9 @@ export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archiv
   if(!city&&!cities(plain(street),state).length){
    const words=street.split(' ')
    for(let i=Math.min(5,words.length-1);i>=1;i--){
+    // A town name can also be the street name. Keep a street after the number.
+    const remaining=words.slice(1,-i)
+    if(/^\d+ /.test(street)&&remaining.every(w=>directions.has(aliases[w.toLowerCase()]||w.toLowerCase())))continue
     const candidate=plain(words.slice(-i).join(' '))
     if((zip?loc.some(p=>p.k===candidate):cities(candidate,state).length)&&(!/^\d+ /.test(street)||words.length-i>=2)){
      city=candidate;street=words.slice(0,-i).join(' ');break
@@ -163,7 +166,7 @@ export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archiv
     const matches=stores.prepare('select * from stores where '+filter+'k>=? and k<? limit 10').all(...args,key,key+'~')
     for(const r of matches){
      if(city&&plain(r.city)!==city)continue
-     retail.push({...r,region:r.state,name:[r.name,r.address,r.city,r.zip].filter(Boolean).join(', '),kind:'retailer',source:'USDA retailer'})
+     retail.push({...r,business:r.name,region:r.state,name:[r.name,r.address,r.city,r.zip].filter(Boolean).join(', '),kind:'retailer',source:'USDA retailer'})
     }
    }
    const nearby=marks.filter(r=>!loc.length||loc.some(p=>leg([r.lat,r.lon],[p.lat,p.lon]).meters<40000))

@@ -158,3 +158,23 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 
 #atlas #routeGaps button{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;background:#fff5dd;color:#744511;font:500 13px/1.4 system-ui;border:0;border-radius:9px}
 #atlas #routeGaps .largeGap{background:#ffe5d6;color:#902f00;border-left:4px solid #bd4300;font-weight:650}
+@media screen {
+ #nearPanel {margin:0 0 12px}
+ #atlas #nearForm {display:flex;gap:6px;margin:8px 0;padding:0;background:none;box-shadow:none}
+ #atlas #nearQuery {flex:1;min-width:0;width:0}
+ #nearStatus {display:block;margin:8px 0;line-height:1.4}
+ #nearResults {max-height:32vh;overflow-y:auto}
+ #atlas #nearResults button {width:100%;text-align:left;white-space:normal}
+}
+@media print {#nearPanel {display:none}}
+
+#atlas .stopField {flex:1;min-width:0}
+#atlas .stopField input {display:block;width:100%}
+#atlas #routePanel .stopField small:not([hidden]) {display:block;padding:0 2px 8px;overflow-wrap:anywhere;line-height:1.35}
+#atlas .endpoints:has(.stopField small:not([hidden])):before {display:none}
+
+#atlas #nearResults button small {display:block;white-space:pre-line;overflow-wrap:anywhere}
+#atlas #routePanel .businessDetails {width:100%;overflow-wrap:anywhere;font-size:13px}
+#atlas #routePanel .businessDetails summary {color:var(--blue);padding:6px 0}
+#atlas .businessDetails strong {display:block;margin-top:5px}
+#atlas .businessDetails small {display:block;margin:7px 0}

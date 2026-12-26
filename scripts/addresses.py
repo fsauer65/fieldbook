@@ -9,8 +9,9 @@ import osmium
 from pathlib import Path
 def norm(s):
     return ' '.join(re.findall('[a-z0-9]+',s.lower()))
-def point_row(label,city,x,y,kind):
-    return label,city,state,round(y,6),round(x,6),norm(label),kind
+categories=('amenity','shop','tourism','natural','leisure','emergency','aeroway','historic','man_made')
+def point_row(label,city,x,y,kind,category='',street_address=''):
+    return label,city,state,round(y,6),round(x,6),norm(label),kind,category,street_address
 
 def segments(filename):
     links,points=[],[]
@@ -28,7 +29,7 @@ def records(filename):
         n=t.get('name')
         road=t.get('highway')
         address=t.get('addr:housenumber') and t.get('addr:street')
-        poi=n and any(k in t for k in ('amenity','shop','tourism','natural','leisure','emergency','aeroway','historic','man_made'))
+        poi=n and any(k in t for k in categories)
         link=o.is_way() and n and road in ('motorway','trunk','primary','secondary','tertiary','residential','unclassified','living_street')
         if not (address or poi or link):continue
         if o.is_node():
@@ -49,15 +50,18 @@ def records(filename):
             if west>east:continue
             x,y=(west+east)/2,(south+north)/2
         city=t.get('addr:city','')
-        if address:yield False,point_row(t['addr:housenumber']+' '+t['addr:street'],city,x,y,'address')
-        if poi:yield False,point_row(n,city,x,y,'landmark')
+        street_address=' '.join(filter(None,[t.get('addr:housenumber'),t.get('addr:street')])) if t.get('addr:street') else ''
+        if address:yield False,point_row(street_address,city,x,y,'address')
+        if poi:
+            tags=' '.join(k+'='+t[k] for k in categories+('healthcare','sport') if k in t)
+            yield False,point_row(n,city,x,y,'landmark',tags,street_address)
 
 with building('runtime/addresses.sqlite',sys.argv[1:]) as db:
     db.executescript("""
     pragma journal_mode=off;
     pragma synchronous=off;
     pragma temp_store=file;
-    create table points(label,city,state,lat,lon,key,kind);
+    create table points(label,city,state,lat,lon,key,kind,category,address);
     create virtual table nearby using rtree(id,a,b,c,d);
     """)
     for filename in sys.argv[1:]:
@@ -68,11 +72,11 @@ with building('runtime/addresses.sqlite',sys.argv[1:]) as db:
         # index before the large junction sort starts.
         for links,points in prefetch(segments(filename)):
             db.executemany('insert into links values(?,?,?,?)',links)
-            db.executemany('insert into points values(?,?,?,?,?,?,?)',points)
+            db.executemany('insert into points values(?,?,?,?,?,?,?,?,?)',points)
         print('junctions',flush=True)
         db.execute('create index linkid on links(id)')
         for a,b,x,y in db.execute('select distinct a.street,b.street,a.x,a.y from links a join links b using(id) where a.street<b.street'):
-            db.execute('insert into points values(?,?,?,?,?,?,?)',point_row(a+' & '+b,'',x,y,'intersection'))
+            db.execute('insert into points values(?,?,?,?,?,?,?,?,?)',point_row(a+' & '+b,'',x,y,'intersection'))
         db.execute('drop table links')
         db.commit()
         print(db.execute('select kind,count(*) from points group by kind').fetchall(),flush=True)

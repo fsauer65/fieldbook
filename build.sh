@@ -23,7 +23,10 @@ source scripts/prepare.sh
 source scripts/bootstrap.sh
 source scripts/map-build.sh
 if test "$mode" = full; then "$py" -B scripts/satellite.py "$b/nasa" "$FIELD_ARCHIVES"; fi
-if test "$mode" = full; then bash scripts/nationwide.sh; fi
+if test "$mode" = full; then
+ bash scripts/nationwide.sh
+ "$py" -B scripts/businesses.py "$FIELD_ARCHIVES" "$b/us-maps"
+fi
 source scripts/library-build.sh
 runtime/reader/bin/python3 -IB tests/guard_test.py
 runtime/reader/bin/python3 -IB tests/medication_test.py
@@ -34,6 +37,8 @@ runtime/reader/bin/python3 -IB tests/naip_bulk_test.py
 "$py" -B tests/cleanup_test.py
 "$py" -B tests/sentinel_test.py
 runtime/reader/bin/python3 -IB tests/vector_test.py
+runtime/reader/bin/python3 -IB tests/nearby_test.py
+runtime/reader/bin/python3 -IB tests/business_test.py
 FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
 "$node" --test tests/*.test.js
 if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(date +%s).app"; fi

@@ -20,13 +20,13 @@ Use macOS 15 or later in native arm64 mode. Use a local APFS volume with case-pr
 
 Use a fast **1 TB APFS drive** for a full build. Back up the drive before formatting. A finished copy fits on a 512 GB drive. Peak build space was not measured because downloads, temporary routing files and final output coexist for only part of the run.
 
-Budget **about 268 GB** for a fresh nationwide installation with no user data. This estimate uses the measured size of Fieldbook.app and the standard Archives contents, excluding build files. It includes about 127 GB for illustrated English Wikipedia, 56 GB for maps and routing, and 41 GB for nationwide 10 m satellite imagery. Sizes are decimal GB and vary by release.
+Budget **about 271 GB** for a fresh nationwide installation with no user data. This includes a projected 3 GB for nearby place search. The baseline uses the measured size of Fieldbook.app and the standard Archives contents, excluding build files. It includes about 127 GB for illustrated English Wikipedia, 56 GB for maps and routing, and 41 GB for nationwide 10 m satellite imagery. Sizes are decimal GB and vary by release.
 
 The full build checks for at least 280 GiB (301 GB) of free space plus existing `dist/Archives` combined, with at least 10 GiB free. These are startup checks only. Vector indexing reserves 8 GiB of free space. For faster routing, allow roughly 180 GiB free on the Mac’s internal SSD. Staging requires the larger of 112 GiB or ten times the road extract size, plus 64 GiB of headroom. Otherwise routing uses the build volume.
 
 ### Estimated nationwide build time
 
-**Allow 3–4 days.** We estimate **50–79 hours** of processing and downloads if the later optimizations run from the start. The original build included tuning, restarts and overlapping jobs. We have yet to time a clean run end to end.
+**Allow 3–4 days.** We estimate **53–83 hours** of processing and downloads if the later optimizations run from the start. The original build included tuning, restarts and overlapping jobs. We have yet to time a clean run end to end.
 
 The estimates assume an eight-core M2 with 8 GB of memory, internal SSD staging, a fast USB drive, sustained downloads around 150 Mbps or better and Metal indexing with batches of 16. The table adds the major phases in sequence and accounts for parallel work within each phase.
 
@@ -40,7 +40,8 @@ The estimates assume an eight-core M2 with 8 GB of memory, internal SSD staging,
 | Other search indexes | 5–8 | Encode remaining collections and cluster vectors |
 | Nationwide satellite imagery | 10–16 | Download and convert 1,386 cells with adaptive parallelism |
 | Final checks and packaging | 1–2 | Test, package, validate datasets and clean up |
-| **Total** | **50–79** | **Excludes Apple notarization and interruptions** |
+| Nearby place indexes | 3–4 | Encode business, town and landmark names with geographic lookup cells |
+| **Total** | **53–83** | **Excludes Apple notarization and interruptions** |
 
 The final 784 satellite cells took about 5 hours 49 minutes, or 135 cells per hour. At that pace the whole layer would take just over 10 hours. The upper estimate allows for slower cells and retries. Five recorded routing passes after parsing took about 13.6 hours before the final tuning. The map budget also covers parsing and state processing. CPU-only indexing, slower mirrors or routing directly on USB can extend the schedule.
 
@@ -214,6 +215,31 @@ PYTHONPATH="$b/nav:$b/modules" "$b/python/bin/python3" -B scripts/benchmark-rout
 ```
 
 ## US addresses and places
+
+### Nearby place search
+
+Full builds run `scripts/place-vectors.py` after the library vectors. The reference drive contains 5.74 million place records including overlapping sources. At 500–700 records per second, encoding takes roughly 2.3–3.2 hours before overhead. It reads USDA SNAP retailers, GeoNames towns and landmarks, and the nationwide map’s OpenStreetMap landmarks. Fresh map imports retain selected feature tags. The supplementary business catalog also works with older state maps. Residential addresses use indexed spelling and prefix searches.
+
+The builder commits every 2,048 records to per-source SQLite files under `Archives/PlaceSearch`. Each row stores a geographic cell and a 384-byte BGE vector. A matching source resumes from the last committed row. After bootstrap, run `runtime/reader/bin/python3 -IB scripts/place-vectors.py "$FIELD_ARCHIVES" --with-businesses` from the prepared checkout to resume independently. Use the same Metal settings as the main build. Stop the worker before ejecting. Settings updates regenerate the matching national place or retailer index before publishing the new data. Wait for indexing to finish before updating either source.
+
+Nearby search checks the local area first, then compares the query with place names and available categories. Partial coverage means one or more relevant indexes are missing, changed or still being built. Tags and names are clues only. A listed facility may no longer provide the service.
+
+
+### Business catalogs and targeted refresh
+
+The full build runs `scripts/businesses.py` against the same Geofabrik state extracts used for maps. Each state writes an independent SQLite catalog under `Archives/Businesses`. Named or branded OpenStreetMap nodes and ways retain their feature IDs, addresses, categories, contact fields, hours, services and accessibility where tagged. Relations are outside this importer’s coverage. The app can read completed catalogs while other states are still building. Older place indexes can match a unique listing by exact name and coordinates. Enriched indexes use the feature ID.
+
+To backfill a nationwide installation from a prepared checkout, export `FIELD_ARCHIVES` as the absolute path to the drive’s Archives directory. Use a separate scratch directory for these downloads. Stop any other catalog importer before starting the first command.
+
+```bash
+export PYTHONPATH="$PWD/.build/modules"
+.build/python/bin/python3 -B scripts/businesses.py "$FIELD_ARCHIVES" .build/business-inputs --discard-downloads
+FIELD_METAL=1 FIELD_GPU_BATCH=16 runtime/reader/bin/python3 -B scripts/queue-business.py "$FIELD_ARCHIVES"
+```
+
+The queue waits for all national and state place indexes and all catalogs before taking the encoder lock. The refresh copies unaffected vectors, updates category and service text and adds newly found businesses. Intermediate state databases end in `.enriching`. Each publishes by rename after row counts, vector widths and SQLite integrity checks pass. Rerun the commands after an interruption. Completed matching catalogs and refreshed states are skipped. This is a backfill, not live tracking of changes in OpenStreetMap. The original state maps and routing graph stay intact.
+
+### Address sources
 
 The full build includes a nationwide offline geocoder regardless of detailed map selection. The smoke test uses only its regional OpenStreetMap index. Address matching supports spelled-out directions, common suffixes, ordinal street numbers and one-character spelling errors. See [address search and routing](README.md#routes) for a worked example.
 

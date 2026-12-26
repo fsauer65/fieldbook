@@ -36,7 +36,7 @@ def refresh(root,name):
         except BlockingIOError:
             print('busy',flush=True)
             return 1
-        if shutil.disk_usage(out).free < (350 if name=='stores' else 1100)*1024**2:
+        if shutil.disk_usage(out).free < (9 if name=='stores' else 11)*1024**3:
             print('space',flush=True)
             return 1
         with tempfile.TemporaryDirectory(dir=out,prefix='.refresh-') as folder:
@@ -51,6 +51,9 @@ def refresh(root,name):
             path=stage/(name+'.sqlite')
             validate(path,name)
             with path.open('rb') as f:os.fsync(f.fileno())
+            print('embedding',flush=True)
+            subprocess.run([sys.executable,'-IB',str(scripts/'place-vectors.py'),str(stage),name],check=True)
+            (stage/'PlaceSearch'/path.name).replace(out/('search-'+path.name))
             path.replace(out/path.name)
     return 0
 

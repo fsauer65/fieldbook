@@ -34,6 +34,24 @@ def verify_sentinel(archives,cache):
         with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as conn:
             if conn.execute('select count(*) from tiles').fetchone()!=(765,):raise ValueError(db)
 
+def verify_places(archives):
+    for key in ['stores','places',*CODES]:
+        path=archives/'PlaceSearch'/(key+'.sqlite')
+        if key in ('stores','places') and (archives/'Updates'/path.name).exists():
+            path=archives/'Updates'/('search-'+path.name)
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as db:
+            processed,total,done=db.execute('select processed,total,done from status').fetchone()
+            if not done or not total or processed!=total:
+                raise ValueError(f'Incomplete place search index for {key}')
+            if db.execute('select count(*) from poi where length(vector)=384').fetchone()[0]!=total:
+                raise ValueError(f'Invalid place vectors for {key}')
+            if key in CODES:
+                catalog=archives/'Businesses'/(key+'.sqlite')
+                with closing(sqlite3.connect(catalog.as_uri()+'?mode=ro',uri=True)) as data:
+                    version,n=data.execute('select version,total from catalog').fetchone()
+                    if not n or db.execute('select version from enrichment').fetchone()!=(version,) or db.execute('select count(distinct osm) from poi').fetchone()[0]!=n:
+                        raise ValueError(f'Incomplete business coverage for {key}')
+
 def main():
     ap=argparse.ArgumentParser(description=__doc__)
     ap.add_argument('volume',type=Path)
@@ -79,6 +97,8 @@ def main():
     check('medications',lambda:run(node,'scripts/check-medication.cjs',app,archives))
     check('Sentinel',lambda:verify_sentinel(archives,cache))
     check('addresses',addresses)
+    if args.checkout or (archives/'PlaceSearch').exists():
+        check('nearby places',lambda:verify_places(archives))
     check('NASA imagery',dataset='satellite')
     check('maps',maps,'maps')
     if failures:raise SystemExit('Failed validation: '+', '.join(failures))

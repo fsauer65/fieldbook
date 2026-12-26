@@ -35,6 +35,8 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(name==='dailymed'&&/^(Downloading|Importing|Imported|Checked labels|dm_spl_|Medication vectors|Vectors ready)/.test(line))message=line.replace('dm_spl_release_human_','DailyMed ').replace('.zip','').replaceAll('_',' ')
    if(line==='busy')busy=true
    if(line==='space')space=true
+   if(line==='embedding')message='Building offline place search…'
+   if(/^(stores|places) [0-9]+ of [0-9]+/.test(line))message='Indexing places · '+line.split(' ').slice(1,4).join(' ')
    if(line==='checking')message='Checking database integrity and coverage…'
    if(line==='indexing')message=name==='wikimed'?'Indexing WikiMed…':name==='dailymed'?'Creating medication vectors…':'Indexing places and ZIP codes…'
    if(/^records \d+$/.test(line))message='Downloaded '+Number(line.slice(8)).toLocaleString()+' retailer records…'

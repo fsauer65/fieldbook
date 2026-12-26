@@ -346,6 +346,10 @@ $('verify').onclick=async()=>{
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
 const showVoice=atlas(api,initial.regional,initial.area,initial.units)
+$('mapSearch').onclick=()=>{
+ tab('atlas')
+ showVoice.findNearby($('q').value.trim())
+}
 poll();setInterval(()=>poll(),2000)
 
 const updateButtons=[...document.querySelectorAll('[data-update]')]
