@@ -226,6 +226,11 @@ class RoutingGuard(unittest.TestCase):
                 self.assertEqual(attempt,cmd[:2]+[str(ceiling)]+cmd[3:])
                 self.assertEqual(cmd[2],'1')
 
+    def test_monitor_timeout_holds_until_healthy(self):
+        timeout=rg.subprocess.TimeoutExpired('sysctl',2)
+        with patch.object(rg.shutil,'disk_usage',return_value=Mock(free=100*2**30)),patch.object(rg.subprocess,'check_output',side_effect=[timeout,b'1',timeout,b'4']):
+            self.assertEqual([rg.pressure('.') for _ in range(4)],[2,1,2,4])
+
     def test_low_disk(self):
         with patch.object(rg.shutil,'disk_usage',return_value=Mock(free=1)):
             with self.assertRaisesRegex(RuntimeError,'50 GiB'):rg.pressure('.')

@@ -10,8 +10,13 @@ RECOVERY_SECONDS=30
 def pressure(volume):
     if shutil.disk_usage(volume).free<50*1024**3:
         raise RuntimeError('Routing stopped: less than 50 GiB free')
-    level=int(subprocess.check_output(
-        ['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],timeout=2))
+    try:
+        level=int(subprocess.check_output(
+            ['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],timeout=2))
+    except subprocess.TimeoutExpired:
+        # Reuse the warning path so missing samples reset the recovery timer.
+        print('Memory pressure check timed out. Holding work until healthy readings return.',flush=True)
+        return 2
     if level not in (1,2,4):
         raise RuntimeError('Routing stopped: unknown memory pressure level')
     return level
