@@ -1,6 +1,5 @@
 """Fetch public AWS Terrarium elevation tiles, quantize to whole metres."""
-import json, math, io, sys, time, requests, concurrent.futures
-from PIL import Image
+import json, math, io, sys, time, concurrent.futures
 from pathlib import Path
 from array import array
 out=Path('runtime/elevation')
@@ -11,6 +10,8 @@ def fetch(pair):
     x,row=pair
     dest=out/f'{x}-{row}.bin'
     if dest.exists() and dest.stat().st_size==131072:return
+    import requests
+    from PIL import Image
     for i in range(3):
         try:
             r=requests.get(f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/9/{x}/{row}.png',timeout=20)

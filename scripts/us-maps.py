@@ -207,6 +207,8 @@ def pipeline(codes,cache,root,node,workers,graph=False,assist=False,full=False):
     scratch=cache/'parallel' if assist else cache
     scratch.mkdir(exist_ok=True)
     def validate_graph():
+        from routing_storage import prepare_route_cache
+        prepare_route_cache(root)
         run([node,repo/'scripts/check-us-routing.mjs',root],repo)
         print('Routing validated',flush=True)
     if graph:

@@ -214,8 +214,8 @@ export async function plan({points,mode,bikePreference,avoid=[],boxes=[]},folder
  routing=true
  try{
   const {stdout}=await run(resolve('runtime/roads/router'),['config.json','route',JSON.stringify(req)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024})
-  const {trip}=JSON.parse(stdout)
-  if(!trip?.legs?.length)throw Error()
+  const {trip,error,error_code}=JSON.parse(stdout)
+  if(!trip?.legs?.length)throw Error(error ? `Valhalla ${error_code??''} ${error}` : 'No route legs returned')
   const paths=trip.legs.map(l=>decode(l.shape))
   if(paths.length!==points.length-1||paths.some(path=>path.length<2))throw Error()
   if(boxes.length){
@@ -235,6 +235,12 @@ export async function plan({points,mode,bikePreference,avoid=[],boxes=[]},folder
    return rows
   })
   return {path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
- }catch{throw Error('No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.')}
+ }catch(err){
+  const timedOut=err.killed && err.signal==='SIGTERM'
+  const message=timedOut?'Route calculation timed out. Try a shorter leg.':'No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.'
+  const reason=timedOut?'Valhalla exceeded 90 seconds':err.signal||err.code||err.message
+  const detail=[reason,err.stderr?.trim().slice(-1500),err.stdout?.trim().slice(0,500)].filter(Boolean).join('\n')
+  throw Error(message,{cause:Error(detail)})
+ }
  finally{routing=false}
 }

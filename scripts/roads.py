@@ -2,7 +2,7 @@
 import fcntl,valhalla,json,subprocess,sys,shutil,os
 from routing_guard import run_stage,restore
 from pathlib import Path
-from routing_storage import thread_count,staged_build,RESERVE
+from routing_storage import thread_count,staged_build,RESERVE,prepare_route_cache
 
 def engine(runtime):
     (runtime/'roads').mkdir(parents=True,exist_ok=True)
@@ -73,6 +73,7 @@ if __name__=='__main__':
                 if node and len(sys.argv)==3:
                     repo=Path(__file__).resolve().parents[1]
                     def validate(root):
+                        prepare_route_cache(root)
                         subprocess.run([node,repo/'scripts/check-us-routing.mjs',root],cwd=repo,check=True)
                     staged_build(folder,Path(sys.argv[2]).resolve(),build,validate)
                 else:

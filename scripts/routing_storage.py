@@ -1,5 +1,7 @@
 """Persistent internal SSD staging for nationwide Valhalla builds."""
 import hashlib
+import json
+import tempfile
 import os
 from pathlib import Path
 import plistlib
@@ -101,6 +103,21 @@ def verified_copy(source, target):
     if digest(tmp) != checksum.digest():
         raise IOError('Routing copy failed verification: ' + str(target))
     tmp.replace(target)
+
+
+def prepare_route_cache(root):
+    # Build-time cache limits cause eviction churn during cross-country searches.
+    # Apply only after graph construction, including resumed USB and SSD builds.
+    path = root / 'roads' / 'config.json'
+    config = json.loads(path.read_text())
+    reader = config['mjolnir']
+    if reader.get('max_cache_size', 0) >= 512000000:
+        return
+    reader['max_cache_size'] = 512000000
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode='w', delete=False) as tmp:
+        json.dump(config, tmp)
+    os.chmod(tmp.name, path.stat().st_mode & 0o777)
+    os.replace(tmp.name, path)
 
 
 def staged_build(target, source, build, validate):

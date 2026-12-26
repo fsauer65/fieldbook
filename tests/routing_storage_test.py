@@ -10,6 +10,17 @@ import routing_storage as rs
 
 
 class RoutingStorage(unittest.TestCase):
+    def test_runtime_cache_on_resume(self):
+        import json
+        self.target.mkdir()
+        config = self.target / 'config.json'
+        for old in (128000000, 192000000, 768000000):
+            data = {'mjolnir': {'max_cache_size': old, 'tile_dir': 'tiles', 'lru_mem_cache_hard_control': True}}
+            config.write_text(json.dumps(data))
+            rs.prepare_route_cache(self.root)
+            data['mjolnir']['max_cache_size'] = max(old, 512000000)
+            self.assertEqual(json.loads(config.read_text()), data)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
