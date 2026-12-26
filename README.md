@@ -20,6 +20,8 @@ For live navigation, plug in the [Adafruit USB GPS receiver](#live-gps-and-voice
 
 You’ll need a USB drive with Fieldbook on it and a Mac with an Apple M-series chip running macOS 15 or later. To check, open **Apple menu → About This Mac** and look for **Chip** and **macOS**. Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).
 
+**How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **268 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
+
 1. Plug in the drive. In **Finder**, click its name under **Locations**.
 2. Double-click **Fieldbook**. It may appear as **Fieldbook.app**. Leave the **Archives** folder beside it. That’s where your books and maps are.
 3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.

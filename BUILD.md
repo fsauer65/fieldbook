@@ -16,22 +16,35 @@ For the implementation details, see [maps and routing](#maps-and-routing), [addr
 
 Use macOS 15 or later in native arm64 mode. Use a local APFS volume with case-preserving filenames. The build uses standard macOS command-line tools including Bash, curl, ditto, rsync, codesign and shasum. Git is needed to clone the source. Python 3.12, Node 24, Electron, llama.cpp and the other build dependencies are installed inside the checkout. Internet access is required for preparation.
 
-For a full build, plan on a fast **1 TB APFS drive**. Back up the drive before formatting. Peak and final space requirements for a complete nationwide run remain unverified.
+### Storage
 
-The full build starts only if free space plus the size of `dist/Archives` totals at least 280 GiB and at least 10 GiB is free. Passing this check does not guarantee enough room to finish. Temporary files, downloads, the routing graph and the output can coexist during the build. The vector builder stops at an 8 GiB free-space reserve. The illustrated English Wikipedia archive alone is about 119 GiB. Generating summaries and vectors for millions of entries on a laptop can take days.
+Use a fast **1 TB APFS drive** for a full build. Back up the drive before formatting. A finished copy fits on a 512 GB drive. Peak build space was not measured because downloads, temporary routing files and final output coexist for only part of the run.
+
+Budget **about 268 GB** for a fresh nationwide installation with no user data. This estimate uses the measured size of Fieldbook.app and the standard Archives contents, excluding build files. It includes about 127 GB for illustrated English Wikipedia, 56 GB for maps and routing, and 41 GB for nationwide 10 m satellite imagery. Sizes are decimal GB and vary by release.
+
+The full build checks for at least 280 GiB (301 GB) of free space plus existing `dist/Archives` combined, with at least 10 GiB free. These are startup checks only. Vector indexing reserves 8 GiB of free space. For faster routing, allow roughly 180 GiB free on the Mac’s internal SSD. Staging requires the larger of 112 GiB or ten times the road extract size, plus 64 GiB of headroom. Otherwise routing uses the build volume.
+
+### Estimated nationwide build time
+
+**Allow 3–4 days.** We estimate **50–79 hours** of processing and downloads if the later optimizations run from the start. The original build included tuning, restarts and overlapping jobs. We have yet to time a clean run end to end.
+
+The estimates assume an eight-core M2 with 8 GB of memory, internal SSD staging, a fast USB drive, sustained downloads around 150 Mbps or better and Metal indexing with batches of 16. The table adds the major phases in sequence and accounts for parallel work within each phase.
+
+| Phase | Hours | What the estimate includes |
+| --- | ---: | --- |
+| Setup and models | 1–2 | Install tools and download local AI models |
+| Maps, routing and terrain | 18–26 | Download road data, build state indexes and generate the nationwide routing graph with stage-specific thread counts |
+| Addresses and places | 2–4 | Download, reconcile and index records |
+| Library | 4–7 | Download Wikipedia and other archives, extract text from scans and process medical references |
+| Wikipedia search | 9–14 | Encode 7.04 million summaries at an assumed sustained 140–220 per second |
+| Other search indexes | 5–8 | Encode remaining collections and cluster vectors |
+| Nationwide satellite imagery | 10–16 | Download and convert 1,386 cells with adaptive parallelism |
+| Final checks and packaging | 1–2 | Test, package, validate datasets and clean up |
+| **Total** | **50–79** | **Excludes Apple notarization and interruptions** |
+
+The final 784 satellite cells took about 5 hours 49 minutes, or 135 cells per hour. At that pace the whole layer would take just over 10 hours. The upper estimate allows for slower cells and retries. Five recorded routing passes after parsing took about 13.6 hours before the final tuning. The map budget also covers parsing and state processing. CPU-only indexing, slower mirrors or routing directly on USB can extend the schedule.
 
 Progress and errors appear in Terminal. Leave the Mac powered and awake. Run the same command in the same checkout to resume. Run a single build at a time. Use a clean checkout to change the map selection or switch between smoke and full builds.
-
-**Plan for several days for a first nationwide build.** These are planning estimates from a partial M2 build. A clean nationwide run has yet to be timed end to end. The standard script runs map and library stages sequentially.
-
-| Stage | Time to budget | Basis |
-| --- | --- | --- |
-| Download the national road extract | About 40 minutes | Observed for roughly 12 GB. State extracts and library downloads are additional. |
-| Build state indexes, routing and terrain | Roughly 18–30 hours | Extrapolated from the first states. National routing and validation are the largest unknowns. |
-| Download illustrated Wikipedia | About 3 hours at 100 Mbps | Ideal transfer time for 119 GiB. Allow extra time for mirrors and other collections. |
-| Embed Wikipedia summaries | Roughly 15–20 hours with tuned M2 GPU settings | Extrapolated from archive scanning at batch size 16. The default CPU build can take days. |
-| Nationwide Sentinel-2 imagery | Multiple days | About 650 GB transferred and converted incrementally after packaging. |
-| Other indexes, clustering, tests and packaging | Allow additional hours | Depends on drive speed, memory pressure and collection sizes. |
 
 ## Map coverage
 
@@ -86,7 +99,7 @@ bash scripts/build-on-volume.sh "/Volumes/Fieldbook"
 bash build.sh
 ```
 
-For optional GPU indexing on a compatible Mac, prefix the chosen full build command with `FIELD_METAL=1`. See [guarded indexing](#guarded-indexing-and-optional-gpu-acceleration) before tuning. To keep cached map inputs, set `FIELD_KEEP_BUILD_CACHE=1` before starting.
+To match the timing estimates, prefix either full build command with `FIELD_METAL=1 FIELD_GPU_BATCH=16`. The commands above use CPU indexing by default. See [guarded indexing](#guarded-indexing-and-optional-gpu-acceleration) before tuning. To keep cached map inputs, set `FIELD_KEEP_BUILD_CACHE=1` before starting.
 
 ### What the script does
 
@@ -212,7 +225,7 @@ Run `bash scripts/nationwide.sh` after bootstrap for an address-only build. It d
 
 Full builds create the NASA overview first and run `scripts/sentinel.py` after app packaging. Smoke builds skip satellite downloads. The selected road map states do not limit nationwide imagery. The builder intersects 2024 Census state boundaries for all 50 states and DC with the ESA one-degree grid. The December 2026 inventory found 1,386 available cells and ten gaps in the northwestern Hawaiian Islands. This selection includes some neighboring land and ocean. Clouds, missing pixels and seasonal artifacts are possible.
 
-Budget **650 GB of internet transfer** and provisionally **30–80 GB of USB storage** for the ESA layer. Allow multiple days for transfer, processing, retries and pauses. Each curl transfer is capped at 12 MiB/s. The script checks the four-level SQLite pyramid and publishes it under `Archives/Sentinel`. Pan or toggle Satellite to pick up newly published cells.
+Budget **about 650 GB of internet transfer** for the ESA layer. The finished layer occupied about **41 GB** on the reference drive, already included in the 268 GB estimate. At 100 Mbps, the transfer alone takes at least 14.4 hours. The script checks the four-level SQLite pyramid and publishes it under `Archives/Sentinel`. Pan or toggle Satellite to pick up newly published cells.
 
 Sentinel runs up to six downloads and two conversions concurrently, with eight inputs in flight. Partial downloads resume by byte offset. Each converter commits one pyramid row at a time to a temporary SQLite database. After a restart it skips complete rows and checks all 765 tiles before publishing each cell.
 
@@ -313,13 +326,11 @@ Run `FIELD_ARCHIVES=/Volumes/Fieldbook/Archives node scripts/benchmark-library.j
 
 ## Guarded indexing and optional GPU acceleration
 
-PDF extraction, vector indexing and the encoder benchmark share a per-user lock on macOS. A separate supervisor checks memory pressure, one-minute system load and worker RSS every half second. It refuses to start if macOS pressure is outside normal or load exceeds 6, and stops a worker above 640 MiB RSS. An active worker can tolerate a warning for less than three continuous seconds. Critical or unknown pressure, elevated load, excessive RSS and failed monitoring stop it on the next sample.
+PDF extraction, vector indexing and the encoder benchmark share a per-user lock on macOS. During vector indexing and clustering, the supervisor checks system memory pressure every half second. Critical pressure or a failed reading stops the worker. The supervisor keeps the lock, checks every five seconds and resumes from the last checkpoint after 30 healthy seconds. PDF extraction and benchmarks use stricter limits and may require a manual retry.
 
-During memory pressure or elevated load the vector supervisor waits indefinitely with the worker stopped and the lock held. It checks every five seconds and automatically resumes from the latest checkpoint after 30 consecutive healthy seconds, with no retry limit. RSS violations and unavailable monitoring stop the run. Restarting discards any uncommitted file tails. PDF processing and benchmarks require a manual retry. These checks reduce risk but cannot prevent a sudden system-wide stall. They do not cover map construction, downloads or unrelated apps.
+Archive indexing reads one batch ahead. The writer flushes vector files before publishing checkpoints at document boundaries after 128 vectors or 10,000 entries. CPU indexing uses up to six threads and batches of eight.
 
-Wikipedia indexing reads at most one extra batch ahead of encoding. Only the writer publishes checkpoints, after flushing the corresponding vector files. The CPU indexer uses two inference threads, batches of eight and checkpoints every 128 vectors or 10,000 entries.
-
-On a compatible Apple silicon Mac, use `FIELD_METAL=1 bash build.sh` for optional acceleration of Wikipedia and reference collections. It requires compatible binary MLX wheels (tested on macOS 26, M2). It uses the existing BGE weights with float16 Metal operations, by default up to two summaries per batch and a single summary above 128 tokens. CPU remains the default. Runtime acceleration ships MLX separately from the build-only ONNX tools. CPU and GPU vectors are close but not identical. The MLX allocator budget defaults to 256 MiB with an 8 MiB cache. This is a guideline plus a peak check after each batch, not a hard system memory cap.
+For the optimized build use `FIELD_METAL=1 FIELD_GPU_BATCH=16 bash build.sh` or apply the same variables to the USB command. Metal requires compatible MLX wheels and uses the BGE weights with float16 operations. Enabling Metal alone defaults to batches of two. Long inputs are split into smaller batches. CPU and GPU vectors can differ slightly.
 
 After setup, run the following commands individually. The comparison has a 45-second timeout and writes only to temporary storage. The last command resumes real indexing, so use it only when ready. Avoid competing workloads.
 
