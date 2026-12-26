@@ -1,5 +1,7 @@
 """Remove reproducible map inputs only after a successful full build."""
 import argparse
+import os
+import shutil
 import fcntl
 import json
 from contextlib import ExitStack
@@ -8,7 +10,7 @@ from pathlib import Path
 from regions import CODES, selection, states
 
 
-def cleanup(root, nationwide, apply=False, installed=False, dataset=None):
+def cleanup(root, nationwide, apply=False, installed=False, dataset=None, finish=False):
     if dataset not in (None,"maps","satellite"):raise ValueError("Unknown cleanup dataset")
     root = root.resolve()
     cache = root / ('.FieldbookBuild' if installed else '.build')
@@ -99,6 +101,11 @@ def cleanup(root, nationwide, apply=False, installed=False, dataset=None):
         # Check the entire allowlist before the first unlink. Never recurse.
         files = [require(p) for p in candidates if local(p).exists()]
         size = sum(p.stat().st_size for p in files)
+        if finish:
+            if installed or dataset is not None or apply:
+                raise ValueError("Final cleanup requires a full checkout validation")
+            finish_build(root)
+            return files
         if apply:
             for path in files:
                 path.unlink()
@@ -107,11 +114,57 @@ def cleanup(root, nationwide, apply=False, installed=False, dataset=None):
         return files
 
 
+def finish_build(root):
+    """Called only after successful validation, with the builder locks held."""
+    cache, runtime, dist = root/'.build', root/'runtime', root/'dist'
+    for path in (cache, runtime, dist, dist/'Archives', dist/'Fieldbook.app',
+                 dist/'Archives/Data'):
+        if path.is_symlink() or not path.is_dir():
+            raise ValueError(f"Missing or linked build directory: {path}")
+
+    # Refuse to strand output links into the disposable workspace.
+    def fail(error):
+        raise error
+
+    for parent, dirs, files in os.walk(dist, onerror=fail):
+        for name in dirs + files:
+            path = Path(parent)/name
+            if path.is_symlink() and not path.resolve().is_relative_to(dist):
+                raise ValueError(f"Output depends on an external link: {path}")
+
+    # Preserve prior packaged apps and any developer-owned runtime collections.
+    backups = list(cache.glob('Fieldbook-*.app'))
+    for path in backups:
+        target = dist/path.name
+        if path.is_symlink() or target.exists() or target.is_symlink():
+            raise ValueError(f"Cannot safely preserve backup: {path}")
+    for path in backups:
+        path.rename(dist/path.name)
+    generated = set("""
+        .mode .map-selection .map-ready .dylibs addresses.sqlite bin bulk elevation
+        embed embedders engine.tgz library magnet map.sqlite metal models
+        overview.sqlite reader region.json rerank roads
+    """.split())
+    for path in runtime.iterdir():
+        if path.name not in generated:
+            continue
+        if path.is_symlink() or not path.is_dir():
+            path.unlink()
+        else:
+            shutil.rmtree(path)
+    if not any(runtime.iterdir()):
+        runtime.rmdir()
+    # The build Python itself is in .build. Remove this directory last.
+    shutil.rmtree(cache)
+    print("Removed temporary build files. Finished output is in dist.")
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--finish-build', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     if Path.cwd() != root:
         parser.error('Run from the build checkout')
-    cleanup(root, len(selection()) == len(CODES), args.apply)
+    cleanup(root, len(selection()) == len(CODES), args.apply, finish=args.finish_build)

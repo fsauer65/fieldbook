@@ -6,6 +6,9 @@ case "${1:-full}" in full|--smoke) mode=${1:-full};; *) echo 'Usage: bash build.
 if test -f runtime/.mode && test "$(cat runtime/.mode)" != "$mode"; then
  echo 'Use a separate clean checkout for smoke and full builds.'; exit 1
 fi
+for path in .build runtime dist dist/Archives; do
+ if test -L "$path"; then echo "Refusing linked build directory: $path"; exit 1; fi
+done
 mkdir -p dist/Archives runtime
 free=$(df -k . | awk 'END {print $4}')
 need=20
@@ -37,15 +40,16 @@ if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(da
 bash scripts/package.sh
 if test "$mode" = full; then
  "$py" -u -B scripts/sentinel.py "$b/sentinel" "$FIELD_ARCHIVES"
- cleanup_flag=""
- if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then cleanup_flag=--apply; fi
  if test "$("$py" -B scripts/regions.py | wc -w)" -eq 51; then
-  "$py" -B scripts/finish-volume.py "$PWD" --checkout $cleanup_flag
+  "$py" -B scripts/finish-volume.py "$PWD" --checkout
  else
   codesign --verify --deep --strict dist/Fieldbook.app
   "$node" scripts/check-addresses.mjs dist/Fieldbook.app
   "$node" scripts/check-medication.cjs dist/Fieldbook.app "$FIELD_ARCHIVES"
-  if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then "$py" -B scripts/cleanup.py --apply; fi
+  "$py" -B scripts/cleanup.py
+ fi
+ if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then
+  "$py" -B scripts/cleanup.py --finish-build
  fi
 fi
 echo 'Ready. Copy dist/Fieldbook.app and dist/Archives together.'

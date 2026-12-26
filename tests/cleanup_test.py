@@ -129,6 +129,44 @@ class CleanupTest(unittest.TestCase):
                     cleanup(self.root, True, True)
         self.assertTrue(self.jpg.exists())
 
+    def test_final_cleanup(self):
+        app = self.put(self.root/'dist/Fieldbook.app/Contents/info')
+        models = self.put(self.out/'Data/models/model')
+        personal = self.put(self.root/'Personal Documents/note')
+        saved = self.put(self.out/'NAIP/saved')
+        custom = self.put(self.root/'runtime/archives/custom')
+        generated = self.put(self.root/'runtime/reader/bin/python3')
+        self.put(self.cache/'Fieldbook-123.app/Contents/info')
+        self.put(self.cache/'temp/large')
+        cleanup(self.root, True, finish=True)
+        self.assertFalse(self.cache.exists())
+        self.assertFalse(generated.exists())
+        for path in (app, models, personal, saved, custom,
+                     self.root/'dist/Fieldbook-123.app/Contents/info'):
+            self.assertTrue(path.exists())
+
+    def test_final_cleanup_requires_independent_output(self):
+        (self.root/'dist/Fieldbook.app').mkdir()
+        (self.out/'Data').mkdir()
+        (self.out/'Data/model').symlink_to(self.pbf)
+        with self.assertRaises(ValueError):
+            cleanup(self.root, True, finish=True)
+        self.assertTrue(self.pbf.exists())
+        self.assertTrue(self.jpg.exists())
+
+    def test_final_cleanup_refuses_busy_or_incomplete_build(self):
+        (self.root/'dist/Fieldbook.app').mkdir()
+        (self.out/'Data').mkdir()
+        with (self.cache/'sentinel/lock').open('rb') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with self.assertRaises(BlockingIOError):
+                cleanup(self.root, True, finish=True)
+        (self.index/'ids').unlink()
+        with self.assertRaises(ValueError):
+            cleanup(self.root, True, finish=True)
+        self.assertTrue(self.pbf.exists())
+        self.assertTrue(self.jpg.exists())
+
     def test_link(self):
         (self.pbf.parent / 'wyoming.osm.pbf').symlink_to(self.jpg)
         with self.assertRaises(ValueError):

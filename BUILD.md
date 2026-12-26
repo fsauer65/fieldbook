@@ -99,7 +99,7 @@ bash scripts/build-on-volume.sh "/Volumes/Fieldbook"
 bash build.sh
 ```
 
-To match the timing estimates, prefix either full build command with `FIELD_METAL=1 FIELD_GPU_BATCH=16`. The commands above use CPU indexing by default. See [guarded indexing](#guarded-indexing-and-optional-gpu-acceleration) before tuning. To keep cached map inputs, set `FIELD_KEEP_BUILD_CACHE=1` before starting.
+To match the timing estimates, prefix either full build command with `FIELD_METAL=1 FIELD_GPU_BATCH=16`. The commands above use CPU indexing by default. See [guarded indexing](#guarded-indexing-and-optional-gpu-acceleration) before tuning. To retain the full build workspace for development or another build, set `FIELD_KEEP_BUILD_CACHE=1` before starting.
 
 ### What the script does
 
@@ -108,7 +108,7 @@ To match the timing estimates, prefix either full build command with `FIELD_META
 3. Downloads the English Wikipedia Maxi and medicine archives, medical, water, knot, food and disaster manuals, DIY, gardening, radio, mechanics and outdoors Stack Exchange, plus iFixit. Large downloads use .part files and SHA-256 verification. The build excludes proprietary Prepper Disk material, Gutenberg and supplemental video collections. See [NOTICE.md](NOTICE.md).
 4. Extracts manual PDFs, applies macOS Vision OCR where needed, and creates FTS5 indexes. Some scans remain unreadable. The build records extraction gaps. Wikipedia stays compressed. For Wikipedia the builder embeds the title and the first usable paragraph, up to 520 characters. Redirects, metadata, short entries without a usable paragraph and non-HTML content are skipped. Other practical HTML archives use individual text blocks, subject to extraction limits. Media binaries are not embedded.
 5. Writes BGE-small-en-v1.5 embeddings in resumable batches. Each collection gets int8 vectors, packed sign bits and integer source references. An atomic state.json records the model, source identity and committed cursor. Source IDs are checked against ZIM UUIDs or SQLite digests. If a source changes, move its old vector directory aside before rebuilding it. An interrupted PDF extraction is retried at collection granularity.
-6. Runs tests and packages the application. The app includes the importers needed for Settings updates. Keep the repository for rebuilding the full collection. Rebuilding preserves the prior app in .build. Copy only completed outputs.
+6. Runs tests and packages the application. The app includes the importers needed for Settings updates. Keep the repository for rebuilding the full collection. Rebuilding stages the prior app in .build and moves it to a timestamped backup in dist during final cleanup. Copy only completed outputs.
 
 ## Install and verify
 
@@ -128,7 +128,7 @@ Launch Fieldbook.app directly. Start.command in the source checkout also opens t
 
 ### Validation commands
 
-Run these checks from the build directory containing `build.sh`. For USB builds that is the hidden `.FieldbookBuild/full` or `.FieldbookBuild/smoke` directory on the drive.
+For these optional developer checks, set `FIELD_KEEP_BUILD_CACHE=1` before building so the tools remain available. Run these checks from the build directory containing `build.sh`. For USB builds that is the hidden `.FieldbookBuild/full` or `.FieldbookBuild/smoke` directory on the drive.
 
 ```sh
 export FIELD_ARCHIVES="$PWD/dist/Archives"
@@ -166,7 +166,11 @@ Retailer and place updates live in `Archives/Updates`. The original US archive a
 
 ### Cache cleanup
 
-After a full build succeeds, Fieldbook rechecks the app signature and any nationwide routing graph. It verifies output files, Sentinel coverage and Wikipedia index completion before removing cached NASA JPEGs and nationwide Geofabrik extracts. Rebuilding those maps from scratch requires downloading the inputs again. Set `FIELD_KEEP_BUILD_CACHE=1` before running the build to keep them. Smoke builds skip cleanup. From the completed build checkout, `.build/python/bin/python3 -B scripts/cleanup.py` previews eligible files. Active builder locks stop cleanup. Nationwide builds use separate checks for NASA imagery and OpenStreetMap files. A failed national address lookup, medication check or search check is reported separately and keeps its own data intact. The standalone cleanup preview remains a combined check. Archives, personal documents, saved imagery, partial downloads, address caches and app backups are retained.
+Full builds clean up automatically after **all checks pass**. The finished app and archives stay together in `dist`. On USB this is `.FieldbookBuild/full/dist`. The script removes the current build’s `.build` directory (including downloads, tools, temporary files and checkpoints) and generated runtime files. The USB wrapper also removes unchanged staged source copies. Existing installations, personal files, saved imagery, app backups and other build workspaces stay in place.
+
+If a build stops or validation fails, rerun the same command to resume. Active builder locks and output links outside `dist` prevent final cleanup. Smoke builds retain their workspace. To keep tools and cached inputs after a successful full build, prefix the build command with `FIELD_KEEP_BUILD_CACHE=1`. Otherwise future builds will need to download the tools and inputs again.
+
+The standalone `scripts/cleanup.py` preview and `scripts/finish-volume.py --apply` maintenance command cover selected map and imagery inputs only. They do not remove an installed drive’s entire workspace.
 
 ## Maps and routing
 
