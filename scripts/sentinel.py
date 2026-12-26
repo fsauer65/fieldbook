@@ -6,6 +6,7 @@ from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 from regions import CODES
+from build_pressure import monitor_images
 BASE='https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/'
 STATES='https://www2.census.gov/geo/tiger/GENZ2024/shp/cb_2024_us_state_500k.zip'
 SHA='3e81cbb6cf5f60d9b01ef3e730afa14d61ce5f784252a0b33a696135e71447bc'
@@ -18,7 +19,10 @@ def log(*parts):
 
 def pressure_level():
     if not out.is_dir():raise RuntimeError('Drive disconnected')
-    level=subprocess.check_output(['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],text=True,timeout=5).strip()
+    try:
+        level=subprocess.check_output(['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],text=True,timeout=5).strip()
+    except (OSError,subprocess.SubprocessError):
+        level='unknown'
     if shutil.disk_usage(out).free<reserve*2**30:raise RuntimeError(f'Paused to preserve {reserve} GiB. Resume when space is available.')
     return level
 
@@ -26,20 +30,18 @@ def guard():
     waiting=None
     while True:
         level=pressure_level()
-        load=os.getloadavg()[0]
-        if level=='1' and load<6:
+        if level in ('1','2') or (level!='4' and waiting is None):
             if waiting is not None:log(time.ctime(),'Resumed after',round(time.monotonic()-waiting),'seconds')
             return
         if waiting is None:waiting=time.monotonic()
-        reason='memory pressure' if level!='1' else 'system load'
-        log(time.ctime(),'Waiting for',reason,'· VM level',level,'load',round(load,2))
+        log(time.ctime(),'Waiting for memory pressure','· VM level',level)
         time.sleep(5)
 def get(url,path,size=None):
     if path.exists() and (size is None or path.stat().st_size==size):return
     guard()
     tmp=Path(str(path)+'.part')
     if not size or not tmp.exists() or tmp.stat().st_size!=size:
-        subprocess.run(['curl','-fsSL','--max-time','1500','--speed-limit','4096','--speed-time','90','--retry','4','--limit-rate','12M',*(['-C','-'] if size else []),'-o',str(tmp),url],check=True)
+        subprocess.run(['curl','-fsSL','--max-time','1500','--speed-limit','4096','--speed-time','90','--retry','4',*(['-C','-'] if size else []),'-o',str(tmp),url],check=True)
     if size and tmp.stat().st_size!=size:raise ValueError('Size mismatch '+url)
     tmp.replace(path)
 def name(x,y):
@@ -94,7 +96,10 @@ def setup():
     ap.add_argument('--prefetch',action='store_true',help='Assist an already running sequential builder')
     ap.add_argument('--inventory',action='store_true')
     ap.add_argument('--reserve',type=int,default=80)
+    ap.add_argument('--worker',action='store_true',help='Internal supervised worker')
     args=ap.parse_args()
+    if not (args.worker or args.prefetch or args.inventory) and sys.platform=='darwin':
+        return monitor_images(args.archives.resolve(),[sys.executable,'-u','-B',str(Path(__file__).resolve()),*sys.argv[1:],'--worker'])
     cache=args.cache.resolve()
     reserve=args.reserve
     out=args.archives.resolve()/'Sentinel'
@@ -127,21 +132,24 @@ def convert(file,target,code,x,y):
     from PIL import Image
     from rasterio.windows import Window
     work=target.with_suffix('.building')
-    work.unlink(missing_ok=True)
     db=sqlite3.connect(work)
     try:
-        db.execute('pragma journal_mode=OFF')
-        db.execute('create table tiles(z integer,x integer,y integer,data blob,primary key(z,x,y)) without rowid')
+        db.execute('pragma journal_mode=DELETE')
+        db.execute('create table if not exists tiles(z integer,x integer,y integer,data blob,primary key(z,x,y)) without rowid')
         # Fixed true-colour curve avoids visible boundaries between adjacent files.
         curve=(255*np.clip((np.arange(65536)-80)/3700,0,1)**.62).astype('uint8')
-        with rasterio.Env(GDAL_CACHEMAX=24*1024**2),rasterio.open(file) as src:
+        with rasterio.Env(GDAL_CACHEMAX=40*1024**2),rasterio.open(file) as src:
             if src.shape!=(12000,12000) or src.tags().get('product_tile')!=code or src.crs.to_epsg()!=4326 or not np.allclose(src.bounds,[x,y,x+1,y+1]):
                 raise ValueError('Unexpected grid '+code)
             if 'Band 1: B04' not in src.tags().get('bands',''):raise ValueError('Unexpected RGB order')
             for z in (24,12,6,3):
                 step=12000//z
                 for j in range(z):
+                    # Each pyramid row is one atomic SQLite transaction.
+                    if db.execute('select count(*) from tiles where z=? and y=? and x>=0 and x<?',(z,j,z)).fetchone()[0]==z:
+                        continue
                     guard()
+                    db.execute('delete from tiles where z=? and y=?',(z,j))
                     for i in range(z):
                         values=src.read([1,2,3],window=Window(i*step,j*step,step,step),out_shape=(3,500,500))
                         rgb=curve[values].transpose(1,2,0)
@@ -153,7 +161,7 @@ def convert(file,target,code,x,y):
                                 im.save(buf,'WEBP',quality=81,method=2)
                             else:im.save(buf,'JPEG',quality=82)
                         db.execute('insert into tiles values(?,?,?,?)',(z,i,j,buf.getvalue()))
-        db.commit()
+                    db.commit()
         if db.execute('pragma quick_check').fetchone()!=('ok',) or db.execute('select count(*) from tiles').fetchone()!=(765,):
             raise ValueError('Incomplete pyramid')
     finally:db.close()
@@ -219,24 +227,6 @@ def assist_legacy(plan):
                     jobs[code]=pool.submit(offer,row)
             time.sleep(5)
 
-class Capacity:
-    """Back off immediately, add one tier per 30 seconds of headroom."""
-    def __init__(self):
-        self.tier=1
-        self.since=None
-
-    def limits(self,level,load,now):
-        if level!='1' or load>=6:
-            self.tier,self.since=0,None
-        elif load>=5.5:
-            self.tier,self.since=1,None
-        else:
-            if self.since is None:self.since=now
-            if now-self.since>=30:
-                self.tier=min(3,self.tier+1)
-                self.since=now
-        return ((0,0),(2,1),(4,2),(6,2))[self.tier]
-
 def publish(row,file):
     code,x,y,_,_=row
     target=out/(code+'.sqlite')
@@ -254,16 +244,16 @@ def pipeline(rows):
     ready=deque()
     transfers={}
     conversions={}
-    capacity=Capacity()
     previous=None
     failures=[]
     with ThreadPoolExecutor(max_workers=6) as network, ThreadPoolExecutor(max_workers=2) as images:
         while todo or ready or transfers or conversions:
             level=pressure_level()
-            load=os.getloadavg()[0]
-            limits=capacity.limits(level,load,time.monotonic())
+            # Only confirmed critical pressure stops new jobs. Keep the
+            # previous state on a failed reading.
+            limits=(0,0) if level=='4' else (6,2) if level in ('1','2') else previous or (6,2)
             if limits!=previous:
-                log(time.ctime(),'Satellite limits',*limits,'VM level',level,'load',round(load,2))
+                log(time.ctime(),'Satellite limits',*limits,'VM level',level)
                 previous=limits
             fetch,encode=limits
             while ready and len(conversions)<encode:

@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor,wait,FIRST_COMPLETED
 from graphlib import TopologicalSorter
 from heapq import heappush,heappop
 import signal
-from routing_guard import pressure
+from build_pressure import critical,wait_for_clear
 import subprocess,os,json,sys,shutil,hashlib,sqlite3,time,fcntl,argparse
 from regions import states,CODES,nationwide_order
 repo=Path(__file__).resolve().parents[1]
@@ -27,9 +27,7 @@ def acquire(cache,name,remote):
     raise ValueError('Publisher checksum mismatch '+name)
 def check(folder):
     if shutil.disk_usage(folder).free<90*1024**3:raise OSError('Less than 90 GiB free for map staging')
-    if sys.platform=='darwin':
-        while int(subprocess.check_output(['sysctl','-n','kern.memorystatus_vm_pressure_level']))!=1 or os.getloadavg()[0]>6:
-            print('Waiting for normal load',flush=True);time.sleep(30)
+    if sys.platform=='darwin':wait_for_clear()
 def run(args,work):
     check(work)
     print(Path(str(args[2] if args[1]=='-B' else args[1])).name,flush=True)
@@ -45,7 +43,7 @@ def run(args,work):
         healthy=0
         try:
             while proc.poll() is None:
-                if pressure(work)!=1:
+                if critical():
                     healthy=0
                     if not paused:
                         os.killpg(proc.pid,signal.SIGSTOP)
@@ -53,7 +51,7 @@ def run(args,work):
                         print(work.name,'paused for memory pressure',flush=True)
                 elif paused:
                     healthy+=1
-                    if healthy>=15:
+                    if healthy>=1:
                         os.killpg(proc.pid,signal.SIGCONT)
                         paused=False
                         print(work.name,'resumed',flush=True)

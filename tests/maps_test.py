@@ -1,8 +1,10 @@
 import sys,unittest,json,tempfile,os
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'scripts'))
-import signal,routing_guard as rg
-from unittest.mock import Mock,patch,call
+import routing_guard as rg
+import build_pressure as bp
+import struct
+from unittest.mock import Mock,patch
 from map_stage import building,local_scratch,RESERVE,GIB
 from map_workers import adjust,capacity
 from regions import CODES,FIPS,selection,county_order,nationwide_order
@@ -165,75 +167,38 @@ class Scheduling(unittest.TestCase):
             pipeline.__globals__['terrain'].assert_not_called()
 
 class RoutingGuard(unittest.TestCase):
-    def test_transient_warning(self):
-        proc=Mock(returncode=0)
-        proc.poll.side_effect=[None]*4+[0,0]
-        with patch.object(rg,'pressure',side_effect=[2,1,1,1]),patch.object(rg.time,'monotonic',side_effect=[0,1,2,31]),patch.object(rg.os,'getloadavg',return_value=(1,1,1)):
-            self.assertTrue(rg.supervise(proc,'.'))
-        self.assertEqual(proc.send_signal.call_args_list,[call(signal.SIGSTOP),call(signal.SIGCONT)])
-        proc.kill.assert_not_called()
+    def test_only_confirmed_critical(self):
+        with patch.object(bp.sys,'platform','darwin'),patch.object(bp.subprocess,'check_output',side_effect=[b'1',b'2',b'4',OSError()]):
+            self.assertEqual([bp.critical() for _ in range(4)],[False,False,True,False])
 
-    def test_warning_waits_indefinitely_and_restarts_healthy_timer(self):
-        proc=Mock(returncode=0)
-        levels=[2,2,1,1,2,1,1,1,1,1]
-        proc.poll.side_effect=[None]*len(levels)+[0,0]
-        with patch.object(rg,'pressure',side_effect=levels), \
-             patch.object(rg.time,'monotonic',side_effect=[0,3600,3629,3800,3829,3830,3859,3860]) as clock, \
-             patch.object(rg.os,'getloadavg',side_effect=[(v,0,0) for v in [1,1,1,7,6,6,6]]):
-            self.assertTrue(rg.supervise(proc,'.'))
-            self.assertEqual(clock.call_count,8)
-        self.assertEqual(proc.send_signal.call_args_list,[call(signal.SIGSTOP),call(signal.SIGCONT)])
-        proc.kill.assert_not_called()
-
-    def test_critical_release_even_when_already_paused(self):
-        for levels in ([4],[2,2,4]):
+    def test_one_worker(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            self.assertFalse(bp.imagery_active(root))
+            with (root/'.sentinel-supervisor.lock').open('a') as lock:
+                bp.fcntl.flock(lock,bp.fcntl.LOCK_EX)
+                self.assertTrue(bp.imagery_active(root))
+                proc=Mock(returncode=0)
+                proc.poll.side_effect=[None,0]
+                with patch.object(rg,'critical',return_value=True),patch.object(rg,'terminate') as stop:
+                    self.assertTrue(rg.supervise(proc,root/'maps/roads'))
+                    stop.assert_not_called()
             proc=Mock()
             proc.poll.return_value=None
-            with patch.object(rg,'pressure',side_effect=levels):
-                self.assertFalse(rg.supervise(proc,'.'))
-            proc.kill.assert_called_once()
+            with patch.object(rg,'critical',return_value=True),patch.object(rg,'terminate') as stop:
+                self.assertFalse(rg.supervise(proc,root/'maps/roads'))
+                stop.assert_called_once_with(proc)
 
-    def test_long_wait(self):
-        with patch.object(rg,'ready',side_effect=[False]*70+[True]*5+[False]+[True]*6),patch.object(rg.time,'sleep') as sleep:
-            rg.recover('.')
-            self.assertEqual(sleep.call_count,82)
-
-    def test_thread_limits(self):
-        self.assertEqual(rg.worker_limit('initialize',8,1,10),4)
-        self.assertEqual(rg.worker_limit('initialize',8,5,35),3)
-        self.assertEqual(rg.worker_limit('initialize',8,1,10,2),1)
-        self.assertEqual(rg.worker_limit('initialize',8,5.6,45),1)
-        self.assertEqual(rg.worker_limit('initialize',8,3,63),1)
-        self.assertEqual(rg.worker_limit('build',8,5.6,35),2)
-        self.assertEqual(rg.worker_limit('build',8,5,33),3)
-        self.assertEqual(rg.worker_limit('build',8,3,80),1)
-        self.assertEqual(rg.worker_limit('build',8,5,40,1),1)
-        for first in ('parserelations','parsenodes','buildareas'):
-            self.assertEqual(rg.worker_limit(first,8,1,10),4)
-            self.assertEqual(rg.worker_limit(first,8,4.5,10),2)
-            self.assertEqual(rg.worker_limit(first,8,3,50),2)
-            self.assertEqual(rg.worker_limit(first,8,1,10,2),2)
-        for load,busy,expected in [(2,40,4),(4,40,4),(5,40,3),(6,40,1),(1,92,1)]:
-            self.assertEqual(rg.worker_limit('build',8,load,busy),expected)
-        self.assertEqual(rg.worker_limit('enhance',2,1,10),1)
-
-    def test_command_preserves_inputs(self):
-        cmd=['valhalla','-j','1','-s','build','-e','build','us.pbf']
-        with patch.object(rg.os,'cpu_count',return_value=8),patch.object(rg.os,'getloadavg',return_value=(1,)),patch.object(rg.subprocess,'check_output',return_value=b'50 30'):
-            for ceiling in [4,2,1]:
-                attempt,jobs=rg.stage_command(cmd,ceiling)
-                self.assertEqual(jobs,ceiling)
-                self.assertEqual(attempt,cmd[:2]+[str(ceiling)]+cmd[3:])
-                self.assertEqual(cmd[2],'1')
-
-    def test_monitor_timeout_holds_until_healthy(self):
-        timeout=rg.subprocess.TimeoutExpired('sysctl',2)
-        with patch.object(rg.shutil,'disk_usage',return_value=Mock(free=100*2**30)),patch.object(rg.subprocess,'check_output',side_effect=[timeout,b'1',timeout,b'4']):
-            self.assertEqual([rg.pressure('.') for _ in range(4)],[2,1,2,4])
-
-    def test_low_disk(self):
-        with patch.object(rg.shutil,'disk_usage',return_value=Mock(free=1)):
-            with self.assertRaisesRegex(RuntimeError,'50 GiB'):rg.pressure('.')
+    def test_image_restart(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            first,second=Mock(),Mock(returncode=0)
+            first.poll.return_value=None
+            second.poll.return_value=0
+            with patch.object(bp,'critical',side_effect=[False,True,True,False,False]),patch.object(bp.time,'sleep'),patch.object(bp,'terminate') as stop,patch.object(bp.subprocess,'Popen') as spawn:
+                spawn.return_value.__enter__.side_effect=[first,second]
+                bp.monitor_images(Path(tmp),['worker'])
+                self.assertEqual(spawn.call_count,2)
+                stop.assert_any_call(first)
 
     def test_restore_after_interruption(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -249,24 +214,35 @@ class RoutingGuard(unittest.TestCase):
             self.assertFalse((stage/'partial').exists())
 
     @unittest.skipUnless(sys.platform=='darwin','APFS clone')
-    def test_stage_retry(self):
+    def test_reuse_completed_tiles(self):
         with tempfile.TemporaryDirectory() as tmp:
-            stage=Path(tmp)/'roads.building'
-            stage.mkdir()
-            marker=stage/'.done-build'
-            (stage/'config.json').write_text('{}')
-            (stage/'data').write_text('original')
-            attempts=[]
+            stage=Path(tmp)/'roads.guarded'
+            backup=Path(tmp)/'roads.guarded.before-.done-build'
+            (backup/'tiles').mkdir(parents=True)
+            (backup/'config.json').write_text('{}')
+            (backup/'.done-constructedges').touch()
+            rows=[dict(graphid=dict(level=2,tile_id=i,value=i*8+2),node_index=i) for i in (1,2)]
+            manifest=json.dumps({'tiles':rows})
+            (backup/'tiles/tile_manifest.json').write_text(manifest)
+            def write(row,partial=False):
+                t=rg.tile_path(stage/'tiles',row)
+                t.parent.mkdir(parents=True,exist_ok=True)
+                data=bytearray(280)
+                struct.pack_into('<Q',data,0,row['graphid']['value'])
+                data[16:21]=b'3.9.3'
+                struct.pack_into('<I',data,224,280)
+                t.write_bytes(data[:275] if partial else data)
+            write(rows[0])
+            write(rows[1],True)
+            rg.restore(stage)
             def finish(proc,path):
                 proc.wait()
-                self.assertEqual((path/'data').read_text(),'original!')
-                attempts.append(proc.args[-3])
-                return len(attempts)==3
-            with patch.object(rg,'ready',return_value=True),patch.object(rg,'supervise',side_effect=finish),patch.object(rg,'recover') as recover:
-                with patch.object(rg.os,'cpu_count',return_value=8),patch.object(rg.os,'getloadavg',return_value=(1,)),patch.object(rg.subprocess,'check_output',return_value=b'50 30'):
-                    rg.run_stage([sys.executable,'-c',"open('data','a').write('!')",'-j','1','-s','build'],stage,marker)
-            self.assertTrue(marker.exists())
-            self.assertEqual(attempts,["4","2","1"])
-            self.assertEqual(recover.call_count,2)
+                self.assertEqual(json.loads((path/'tiles/tile_manifest.json').read_text())['tiles'],rows[1:])
+                write(rows[1])
+                return True
+            with patch.object(rg,'supervise',side_effect=finish),patch.object(rg,'wait_for_clear'):
+                rg.run_stage([sys.executable,'-c','pass'],stage,stage/'.done-build')
+            self.assertTrue((stage/'.done-build').exists())
+            self.assertEqual((stage/'tiles/tile_manifest.json').read_text(),manifest)
 
 if __name__=='__main__':unittest.main()

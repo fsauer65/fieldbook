@@ -1,73 +1,58 @@
-"""Supervise a single nationwide Valhalla stage while the map lock is held."""
+"""Stage snapshots and local-tile recovery for Valhalla 3.9.3."""
+import json
 import os
 import shutil
-import signal
+import struct
 import subprocess
 import time
+from build_pressure import critical, imagery_active, wait_for_clear, terminate
 
-RECOVERY_SECONDS=30
 
-def pressure(volume):
-    if shutil.disk_usage(volume).free<50*1024**3:
-        raise RuntimeError('Routing stopped: less than 50 GiB free')
+def supervise(proc,stage):
+    while proc.poll() is None:
+        if critical() and not imagery_active(stage.parent.parent):
+            print('Critical pressure, releasing routing worker',flush=True)
+            terminate(proc)
+            return False
+        try:proc.wait(timeout=1)
+        except subprocess.TimeoutExpired:pass
+    if proc.returncode:raise subprocess.CalledProcessError(proc.returncode,proc.args)
+    return True
+
+
+def tile_path(folder,row):
+    gid=row['graphid']
+    tid=int(gid['tile_id'])
+    if gid['level']!=2 or not 0<=tid<1440*720 or int(gid['value'])!=tid*8+2:
+        raise ValueError('Unexpected local GraphId')
+    digits=f'{tid:09d}'
+    return folder/'2'/digits[:3]/digits[3:6]/(digits[6:]+'.gph')
+
+
+def complete(file,row):
+    # 3.9.3 baldr/graphtileheader.h, little-endian arm64 layout.
     try:
-        level=int(subprocess.check_output(
-            ['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],timeout=2))
-    except subprocess.TimeoutExpired:
-        # Reuse the warning path so missing samples reset the recovery timer.
-        print('Memory pressure check timed out. Holding work until healthy readings return.',flush=True)
-        return 2
-    if level not in (1,2,4):
-        raise RuntimeError('Routing stopped: unknown memory pressure level')
-    return level
+        with file.open('rb') as f:
+            header=f.read(272)
+            size=os.fstat(f.fileno()).st_size
+    except FileNotFoundError:return False
+    return (len(header)==272 and size>272 and header[16:22]==b'3.9.3\0'
+            and struct.unpack_from('<Q',header)[0] & ((1<<46)-1)==int(row['graphid']['value'])
+            and struct.unpack_from('<I',header,224)[0]==size)
 
-def ready(volume):
-    return pressure(volume)==1 and os.getloadavg()[0]<=6
 
-def recover(volume):
-    print('Routing waiting for 30 seconds of healthy memory and load',flush=True)
-    good=0
-    while good<RECOVERY_SECONDS:
-        time.sleep(5)
-        good=good+5 if ready(volume) else 0
+def salvage(stage,backup):
+    # Only the build pass writes independent local tiles. Never mix in
+    # partially enhanced tiles or reuse files across different snapshots.
+    manifest=backup/'tiles/tile_manifest.json'
+    if not manifest.exists() or not (backup/'.done-constructedges').exists():return
+    for row in json.loads(manifest.read_text())['tiles']:
+        src=tile_path(stage/'tiles',row)
+        dst=tile_path(backup/'tiles',row)
+        if not dst.exists() and complete(src,row):
+            dst.parent.mkdir(parents=True,exist_ok=True)
+            os.link(src,dst)
 
-def supervise(proc,volume):
-    paused=False
-    healthy=None
-    try:
-        while proc.poll() is None:
-            level=pressure(volume)
-            if level==4:
-                print('Critical memory pressure. Releasing routing worker.',flush=True)
-                return False
-            # Valhalla cannot resume a partial stage. A warning can last
-            # minutes while other jobs finish, so never expire this pause.
-            if level==2:
-                healthy=None
-                if not paused:
-                    proc.send_signal(signal.SIGSTOP)
-                    paused=True
-                    since=time.monotonic()
-                    print('Routing paused in place for memory pressure',flush=True)
-            elif paused:
-                now=time.monotonic()
-                if os.getloadavg()[0]>6:
-                    healthy=None
-                elif healthy is None:
-                    healthy=now
-                elif now-healthy>=RECOVERY_SECONDS:
-                    proc.send_signal(signal.SIGCONT)
-                    paused=False
-                    print(f'Routing resumed in place after {now-since:.0f}s',flush=True)
-            try:proc.wait(timeout=1)
-            except subprocess.TimeoutExpired:pass
-        if proc.returncode:raise subprocess.CalledProcessError(proc.returncode,proc.args)
-        return True
-    finally:
-        if proc.poll() is None:
-            # A suspended process cannot handle SIGTERM until continued.
-            proc.kill()
-            proc.wait()
 
 def restore(stage):
     # A crash can leave a partial clone or a partially written tile set.
@@ -81,74 +66,45 @@ def restore(stage):
     if marker.exists():
         shutil.rmtree(backup)
     else:
-        if stage.exists():shutil.rmtree(stage)
+        if stage.exists():
+            if marker.name=='.done-build':salvage(stage,backup)
+            shutil.rmtree(stage)
         backup.rename(stage)
 
-def worker_limit(first,cores,load,busy,ceiling=4):
-    # Load includes recent work that may have finished. Use current CPU
-    # headroom too, leaving two logical CPUs for I/O, UI and other jobs.
-    if busy>=85 or load>=6:return 1
-    available=min(ceiling,4,max(1,cores-2),max(1,int(cores*(.9-busy/100))))
-    if first in ('parserelations','parsenodes','buildareas') and (busy>=45 or load>=4.5):
-        # Each concurrent sort chunk can touch 512 MiB of mapped data.
-        available=min(available,2)
-    if load>=5.5 or busy>=70:available=min(available,2)
-    elif load>=4.5 or busy>=55:available=min(available,3)
-    if first=='initialize':
-        # ParseWays uses max(1,j-1) Lua workers, plus a reader and writer.
-        # Two threads buy no extra transform worker. Use 3 or 4 only
-        # when there is enough CPU budget for the additional queues.
-        return available if available>=3 and busy<55 else 1
-    return max(1,available)
-
-def stage_command(cmd,ceiling):
-    if '-j' not in cmd or '-s' not in cmd:return cmd,1
-    first=cmd[cmd.index('-s')+1]
-    cores=os.cpu_count() or 1
-    load=os.getloadavg()[0]
-    try:
-        values=subprocess.check_output(['/bin/ps','-A','-o','%cpu='],timeout=3).split()
-        busy=sum(map(float,values))/cores if values else 100
-    except (OSError,ValueError,subprocess.SubprocessError):
-        busy=100
-    jobs=worker_limit(first,cores,load,busy,ceiling)
-    result=list(cmd)
-    result[result.index('-j')+1]=str(jobs)
-    print('Valhalla',first,'thread limit',jobs,'load',round(load,2),
-          'CPU estimate',round(busy,1),'%',flush=True)
-    return result,jobs
 
 def run_stage(cmd,stage,marker):
-    # Keep the input directory intact. Valhalla mutates intermediate files
-    # in place, so a marker alone cannot roll back an interrupted write.
-    started=time.monotonic()
-    retries=0
-    ceiling=4
     backup=stage.with_name(stage.name+'.before-'+marker.name)
-    if not ready(stage):recover(stage)
+    started=time.monotonic()
     while True:
+        wait_for_clear()
         stage.rename(backup)
         try:
             subprocess.run(['/bin/cp','-cR',backup,stage],check=True)
-            if not ready(stage):recover(stage)
-            attempt,jobs=stage_command(cmd,ceiling)
-            with subprocess.Popen(attempt,cwd=stage) as proc:
-                complete=supervise(proc,stage)
-            if complete:marker.touch()
+            local=marker.name=='.done-build'
+            manifest=stage/'tiles/tile_manifest.json'
+            if local:
+                original=manifest.read_bytes()
+                rows=json.loads(original)['tiles']
+                if not rows:raise ValueError('Empty local tile manifest')
+                pending=[r for r in rows if not complete(tile_path(stage/'tiles',r),r)]
+                if len(pending)<len(rows):
+                    # Rerun at least one tile if interrupted during finalization.
+                    pending=pending or rows[-1:]
+                    print('Local tiles to rebuild',len(pending),'of',len(rows),flush=True)
+                    manifest.write_text(json.dumps({'tiles':pending}))
+            with subprocess.Popen(cmd,cwd=stage,start_new_session=True) as proc:
+                finished=supervise(proc,stage)
+            if finished:
+                if local:
+                    if not all(complete(tile_path(stage/'tiles',r),r) for r in rows):
+                        raise RuntimeError('Incomplete Valhalla local tiles')
+                    manifest.write_bytes(original)
+                marker.touch()
         except BaseException:
-            if stage.exists():shutil.rmtree(stage)
-            backup.rename(stage)
+            restore(stage)
             raise
-        if complete:
+        if finished:
             shutil.rmtree(backup)
-            print(time.ctime(),'Routing checkpoint',marker.name,'elapsed seconds',
-                  round(time.monotonic()-started,1),'threads',jobs,'critical retries',retries,flush=True)
+            print(time.ctime(),'Routing checkpoint',marker.name,'elapsed seconds',round(time.monotonic()-started,1),flush=True)
             return
-        retries+=1
-        ceiling=max(1,jobs//2)
-        shutil.rmtree(stage)
-        backup.rename(stage)
-        recover(stage)
-        saved=sorted(p.name for p in stage.glob('.done-*'))
-        print('Restarting routing stage targeting',marker.name,
-              'from pre-stage snapshot. Completed stages:',', '.join(saved) or 'none',flush=True)
+        restore(stage)

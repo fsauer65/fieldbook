@@ -173,21 +173,13 @@ State map, address and overview builders read ahead while processing the current
 
 When the destination is on another volume, the builder can stage these SQLite files and temporary sorts under `/private/tmp` on the Mac. It requires 64 GiB free beyond the scratch estimate, otherwise it builds on the destination. Set `FIELD_MAP_SCRATCH=0` to skip Mac staging. A staged copy is flushed, compared by SHA-256 and checked by SQLite before publication. Scratch files are removed on normal completion or a handled error. A forced shutdown may leave temporary files. Routing checkpoints and downloaded imagery stay on the build drive. A guarded routing build uses `roads.guarded` and does not reuse intermediate files from older unguarded runs.
 
-### Routing workers
+### Routing workers and recovery
 
-On macOS each stage selects a Valhalla `-j` setting from current CPU use, load and core count. The builder prefers four threads when resources allow. The initial ways pass uses 4, 3 or 1. [Valhalla's road parser](https://github.com/valhalla/valhalla/blob/3.9.3/src/mjolnir/pbfgraphparser.cc#L4854-L4905) gives both 1 and 2 a single Lua transform worker. With 3 it can use two and with 4 it can use three. The setting controls specific worker pools. Reader and decompression threads may also be active.
+macOS schedules nationwide routing and Sentinel at normal priority. CPU load and warning memory pressure do not throttle the workers. Only a confirmed system-wide critical memory reading triggers a stop. With both jobs running on the same drive, the imagery supervisor releases its worker group first because it only needs to repeat unfinished rows. If routing runs alone, it can release the active Valhalla worker. The supervisor waits for pressure to clear before retrying. A crash or reboot still requires relaunching the build.
 
-Relations, nodes and edge preparation scale back to at most two threads when load reaches 4.5 or estimated CPU use reaches 45%. These passes use [parallel sorting](https://github.com/valhalla/valhalla/blob/3.9.3/valhalla/midgard/sequence.h#L302-L345) with chunks of up to 512 MiB each. Valhalla decides how much of each pass can run concurrently. Stages run in order because they modify shared files. The [Valhalla 3.9.3 build sequence](https://github.com/valhalla/valhalla/blob/3.9.3/src/mjolnir/util.cc#L670-L855) and [OSM parser](https://github.com/valhalla/valhalla/blob/3.9.3/src/mjolnir/pbfgraphparser.cc#L4976-L5110) show how these passes share intermediate data.
+Valhalla uses up to four threads within each stage. Stages share mutable data and run in order. The builder takes an APFS clone before each stage and records success only after the worker exits successfully. Keep the drive mounted and retain both the active directory and its temporary backup for recovery.
 
-After critical memory pressure, the retry uses at most half the previous setting, rounded down with a minimum of one. Checkpoint timings include waits and retries within the current run.
-
-### Routing recovery
-
-On macOS, the routing builder pauses Valhalla in place when memory pressure rises. After 30 seconds of normal pressure and a one-minute load average of 6 or less it continues. Warning-level pressure pauses the same worker indefinitely, preserving its in-memory state. A new warning or excessive load resets the recovery timer. Critical pressure still releases the worker and restores the APFS snapshot taken before the active stage. After recovery that stage starts over. There is no retry limit for pressure.
-
-The builder checkpoints ways, relations and area ways, nodes, constructed edges and tiles separately. Before the first checkpoint (`.done-parseways`), a critical stop, reboot or disconnect can require parsing from the beginning. A retry log names the target checkpoint separately from completed stages.
-
-A memory-monitor timeout pauses work until healthy readings return. Low disk space, other failed resource checks or a Valhalla error stop the routing attempt. The existing maps remain active until validation and publication succeed.
+During local tile construction the builder checks finished tiles against the original manifest, including graph ID, Valhalla version and declared byte length. Recovery reuses those tiles from the same interrupted stage. Valhalla repeats shared preparation and receives a reduced manifest for the remaining tiles. The builder restores the full manifest before continuing. This depends on the [Valhalla 3.9.3 header layout](https://github.com/valhalla/valhalla/blob/3.9.3/valhalla/baldr/graphtileheader.h). Later passes that modify existing tiles restart from their stage snapshots. The complete graph must pass validation before publication.
 
 Use `bash scripts/resume-us-maps.sh /Volumes/Fieldbook --wait` to queue a retry behind a running map build. It waits for the entire build lock, skips completed state indexes and exits if the nationwide pack was published in the meantime. Keep the drive mounted while the command runs.
 
@@ -218,7 +210,7 @@ Full builds create the NASA overview first and run `scripts/sentinel.py` after a
 
 Budget **650 GB of internet transfer** and provisionally **30–80 GB of USB storage** for the ESA layer. Allow multiple days for transfer, processing, retries and pauses. Each curl transfer is capped at 12 MiB/s. The script checks the four-level SQLite pyramid and publishes it under `Archives/Sentinel`. Pan or toggle Satellite to pick up newly published cells.
 
-Sentinel starts with two downloads and one converter. Every 30 seconds of normal memory pressure and load below 5.5, it steps up to four downloads and two converters, then six and two. At 5.5 it scales back to two and one. At load 6 or elevated memory pressure it pauses new work and converters wait between rows. Active transfers can finish. The next available tile goes straight to a free converter, with eight source files at most in flight.
+Sentinel runs up to six downloads and two conversions concurrently, with eight inputs in flight. Partial downloads resume by byte offset. Each converter commits one pyramid row at a time to a temporary SQLite database. After a restart it skips complete rows and checks all 765 tiles before publishing each cell.
 
 Set `FIELDBOOK_SENTINEL_SCRATCH` to a dedicated local SSD directory to stage new source TIFFs while keeping published tiles on the USB. Existing USB transfers take priority. Use the same directory on restart to resume partial transfers. The converter removes each source after publication. A separate `--prefetch` helper is for an already running older sequential build only. It stages up to four upcoming inputs and does not replace active transfers.
 
@@ -234,7 +226,7 @@ For a separately installed USB copy use the same cache and archive paths on each
 .build/python/bin/python3 -u -B scripts/sentinel.py /Volumes/Fieldbook/.FieldbookBuild/sentinel /Volumes/Fieldbook/Archives --reserve 240
 ```
 
-Keep the drive mounted. The builder waits during elevated system load or memory pressure. It exits when available space drops below the reserve (80 GiB by default). Rerun after freeing space. Published cells are skipped. The cache contains the source inventory in `manifest.json`. After completion, `Archives/Sentinel/coverage.json` lists cells missing at source.
+Keep the drive mounted. The builder waits during critical memory pressure. It exits when available space drops below the reserve (80 GiB by default). Rerun after freeing space. Published cells are skipped. The cache contains the source inventory in `manifest.json`. After completion, `Archives/Sentinel/coverage.json` lists cells missing at source.
 
 ### NAIP storage and recovery
 
@@ -358,3 +350,26 @@ The comparison measures vector lookup and reranking separately, excluding query 
 ## Comparing Wikipedia GPU batches
 
 Run `runtime/reader/bin/python3 -IB scripts/bench-batches.py dist/Archives/wikipedia_en_all*.zim` after indexing. The benchmark requires the exclusive indexing lock and stops after 180 seconds. It measures three warm passes at each of 2, 4 and 8 with a 256 MiB MLX budget. The short set exercises full batches. The mixed set includes long passages, which still split down to individual inputs above 128 tokens. Timing covers tokenization and encoding, excluding ZIM reads and disk writes. Cosine and nearest-neighbor agreement use batch 2 as reference. The Metal vector builder accepts `--gpu-batch 2` (default), `4`, `8` or `16`. Larger batches may increase memory pressure. Existing jobs keep their launch settings.
+
+## Developer ID release for macOS
+
+Install the Xcode Command Line Tools. Check that xcrun finds both notarytool and stapler.
+Create a [Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) through Apple Developer using a signing request from Keychain Access, then install the certificate on the same Mac. You can also use Xcode.
+Run `xcrun notarytool store-credentials Fieldbook` interactively once.
+Keep credentials in Keychain. Run `bash scripts/release-mac.sh check` to
+check the certificate and Apple service access online.
+
+Use a trusted, fresh output from scripts/package.sh. The following command
+sends the copied application to Apple for notarization. The sibling Archives
+and personal files stay local. Use a new destination for each run.
+
+```sh
+bash scripts/release-mac.sh release dist/Fieldbook.app dist/signed-001
+```
+
+Only distribute Fieldbook-mac-arm64.zip after the command succeeds.
+The intermediate submission.zip lacks the stapled ticket. For a USB release,
+place the verified Fieldbook.app beside the matching Archives directory.
+Before publishing, test first launch from the USB on a second supported Mac
+with networking disabled, including AI, routing and opening library files.
+Re-run signing and notarization whenever the app bundle changes.

@@ -16,7 +16,7 @@ def build(folder,files,external):
     tiles=stage/'tiles'
     tiles.mkdir(exist_ok=True)
     cfg=valhalla.get_config(tile_dir=str(tiles),tile_extract='')
-    cfg['mjolnir'].update(max_cache_size=128000000,include_construction=False)
+    cfg['mjolnir'].update(max_cache_size=192000000 if external else 128000000,include_construction=False)
     if external:
         cfg['mjolnir'].update(use_lru_mem_cache=True,lru_mem_cache_hard_control=True,
                               concurrency=1,shortcut_caching=False)
@@ -30,15 +30,16 @@ def build(folder,files,external):
     # memory between them. Never publish unfinished tiles.
     stages=[('initialize','parseways'),('parserelations','parseareaways'),
             ('parsenodes','parsenodes'),('buildareas','constructedges'),
-            ('build','build'),('enhance','transit'),
-            ('bss','shortcuts'),('restrictions','cleanup')] if external else [('initialize','cleanup')]
+            ('build','build'),('enhance','enhance'),('filter','transit'),
+            ('bss','bss'),('hierarchy','hierarchy'),('shortcuts','shortcuts'),
+            ('restrictions','elevation'),('validate','validate'),('cleanup','cleanup')] if external else [('initialize','cleanup')]
     # Older builds only saved the ends of larger groups of stages.
     completed=max((i for i,(_,end) in enumerate(stages) if (stage/('.done-'+end)).is_file()),default=-1)
     for first,last in stages[completed+1:]:
         marker=stage/('.done-'+last)
         if marker.exists():continue
         print('Building road network',first,last,flush=True)
-        cmd=[binary/'valhalla_build_tiles','-c',config,'-j','1' if external else '2','-s',first,'-e',last,*files]
+        cmd=[binary/'valhalla_build_tiles','-c',config,'-j',str(min(4,os.cpu_count() or 1)) if external else '2','-s',first,'-e',last,*files]
         if external and sys.platform=='darwin':
             run_stage(cmd,stage,marker)
         else:
