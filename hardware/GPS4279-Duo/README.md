@@ -44,7 +44,7 @@ Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wal
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. The slider uses a 0.32 mm brim gap to keep the spring slot clear.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. The slider uses a 0.32 mm brim gap to keep the spring slot clear.
 
 ### Stencil lid
 
@@ -52,7 +52,7 @@ Print the GPS lid **face down without supports**. Four intentional breaks in the
 
 ![USB slider viewed from the build plate](SliderFace.png)
 
-The saved X1 Carbon profile uses 10 mm/s on the first layer, 15 mm/s for first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
+The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Both the walls and the diagonal fill should show 15 mm/s. A PCTG test print confirmed the revised slider fit.
 
 ## Assemble and use
 

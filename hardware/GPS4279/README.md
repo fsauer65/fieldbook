@@ -33,7 +33,7 @@ The modifier covers the full 6.4 mm thickness of the eye and extends into the ba
 
 Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (4.9 mm capitals), and 28.9 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 
-- Start with Pro PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 10% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
+- Start with Pro PCTG, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, and 10% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
 - Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
 - This is a CAD-checked prototype. Test the lid on the empty base first. Print tolerances and screw pilot sizes vary by material and printer.
 
@@ -47,7 +47,7 @@ The base has a 6.4 mm thick integral tab opposite USB-C with a 10 mm through-hol
 
 Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. Check the centers of the P, D, B and both O letters in Preview.
 
-The saved X1 Carbon profile uses 10 mm/s on the first layer, 15 mm/s for first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
+The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Both the walls and the diagonal fill should show 15 mm/s. The stencil design has been checked in Bambu Studio and still needs a physical test.
 
 ## Assembly
 
