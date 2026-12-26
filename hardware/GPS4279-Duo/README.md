@@ -1,20 +1,24 @@
 # Fieldbook Duo · GPS and USB storage
 
-![Press the center tab, slide the cover outward and lift out the drive](Screw-on.png)
+![Press the center tab, slide the cover outward and lift out the drive](DuoPushInstructions.png)
 
 This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https://www.adafruit.com/product/4279) and has a separate sliding cover for a stored USB drive. **Print the base, GPS lid and USB slider as a matched set.** The center latch uses features on all three parts. Keep the [previous side-catch parts](https://github.com/fsauer65/fieldbook/tree/49c624c/hardware/GPS4279-Duo) together. The [round GPS case](../GPS4279/) is a separate design.
 
 ## Receiver and USB-C access
 
-Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four empty posts take the lid screws. The overhead view shows the storage bay with the slider removed.
+Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver with the GPS lid removed. The overhead view shows the storage bay with both covers removed.
 
-| Receiver installed | Overhead | Cable connected |
+| GPS lid removed | Both covers removed | Assembled with USB-C |
 |:---:|:---:|:---:|
-| [![Duo with the GPS board installed](Duo.png)](Duo.png) | [![Duo with the covers removed](DuoTop.png)](DuoTop.png) | [![Straight USB-C plug in the Duo case](DuoCable.png)](DuoCable.png) |
+| [![Duo with the GPS board installed](DuoPushReceiver.png)](DuoPushReceiver.png) | [![Duo with the covers removed](DuoPushBase.png)](DuoPushBase.png) | [![Straight USB-C plug in the Duo case](DuoPushCable.png)](DuoPushCable.png) |
 
 Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
 
 ## Center release
+
+| Closed | Latch detail | Partly open |
+|:---:|:---:|:---:|
+| [![Duo with both covers installed](DuoPushClosed.png)](DuoPushClosed.png) | [![Three grooves on the center button and both shoulders engaged](DuoPushLatch.png)](DuoPushLatch.png) | [![Slider pulled clear of the two ledges on the GPS cover](DuoPushOpen.png)](DuoPushOpen.png) |
 
 **To close**, slide the cover toward the GPS lid until both shoulders snap into place. The 45° ramps are designed to depress the spring automatically. Check that the center tab has sprung back up and that a gentle pull on the outer grips leaves the cover locked.
 
@@ -52,7 +56,7 @@ Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three b
 
 Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. The USB slider also prints **FIELDBOOK side down**.
 
-![USB slider viewed from the build plate](SliderFace.png)
+![USB slider viewed from the build plate](DuoPushSliderFace.png)
 
 The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Both the walls and the diagonal fill should show 15 mm/s.
 

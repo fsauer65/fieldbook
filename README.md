@@ -295,6 +295,6 @@ If you have a 3D printer, open the [Fieldbook case designs](hardware/Fieldbook-C
 
 | [Plate 1 · Duo](hardware/GPS4279-Duo/README.md) | [Plate 2 · Round GPS](hardware/GPS4279/README.md) |
 |:---:|:---:|
-| [![Duo with the receiver connected and USB storage closed](hardware/GPS4279-Duo/DuoCable.png)](hardware/GPS4279-Duo/README.md) | [![Round case with the receiver connected](hardware/GPS4279/RoundCable.png)](hardware/GPS4279/README.md) |
+| [![Duo with the center latch engaged and USB-C connected](hardware/GPS4279-Duo/DuoPushCable.png)](hardware/GPS4279-Duo/README.md) | [![Round case with the receiver connected](hardware/GPS4279/RoundCable.png)](hardware/GPS4279/README.md) |
 
 [Data sources and licenses](NOTICE.md) · [Project license](LICENSE)
