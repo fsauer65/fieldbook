@@ -18,13 +18,13 @@ Under **Objects → Round GPS - Base → Carry loop and shoulders**, check for s
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Print the lid face down. The curved FIELDBOOK lettering (6 mm capitals on a 21.7 mm radius), curved GPS lettering (5.2 mm capitals), and 29.6 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
+Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (5.2 mm capitals), and 29.6 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 
 - Start with opaque PLA, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 30% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
 - Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
 - This is a CAD-checked prototype. Test the lid on the empty base first. Print tolerances and screw pilot sizes vary by material and printer.
 
-The PCB sits 3.66 mm toward the USB port. The three 3.1 mm viewing holes form a centered row at 4.88 mm pitch. Each nominal LED center is within 0.18 mm of its hole center. Use the matching 64 mm base and lid together.
+The PCB sits 7.45 mm toward the USB port. The three 3.1 mm viewing holes follow the board toward the port in a row at 4.88 mm pitch. Each nominal LED center is within 0.18 mm of its hole center. Use the matching 64 mm base and lid together.
 
 ## Carry loop
 
@@ -34,7 +34,7 @@ The base has a 6.4 mm thick integral tab opposite USB-C with a 10 mm through-hol
 
 1. Check the four 2.5 mm mounting holes against the posts. Center distances are 34.29 × 20.32 mm. Install the optional CR1220 before mounting. Allow up to 5.2 mm below the board and 10.2 mm above a 1.6 mm PCB.
 2. Place the board antenna up with the USB-C connector facing the slot. Use four M2 × 6 mm Phillips pan-head thread-forming screws for plastic. The posts have 1.70 mm pilots. Check the fastener supplier's pilot recommendation and tighten gently by hand. Keep screw heads clear of components.
-3. Test the cable before closing. The 16 × 10.6 mm opening allows the plug housing to enter the shell about 9 mm. The CAD test used a 14 × 9 mm housing. Bulky or angled plugs may need a wider opening.
+3. Test the cable before closing. The socket sits about 3.6 mm inside the 18 × 10.6 mm opening. Use the matching revised lid so its LED holes line up. The CAD test used a 14 × 9 mm housing. Bulky or angled plugs may need a wider opening.
 4. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
 5. Check the receiver and satellite fix outdoors with the emblem facing up. The case is unsealed. Keep it dry.
 

@@ -14,7 +14,7 @@ The slider has 0.15 mm nominal clearance per side and 0.20 mm horizontal clearan
 
 - The rounded body is 98 × 68 × 21.6 mm. Including the 10 mm carry eye the length is about 114.1 mm.
 - The storage bay measures 86.6 × 24.5 mm with 2 mm corner radii and 9.8 mm of vertical clearance above the shelves. The design was checked against an 83 × 21 × 9 mm rectangular envelope, based on [published YSUYVP-1TSN dimensions](https://item.rakuten.co.jp/vaps/6974095176480/). Measure the capped drive including its widest and thickest features. Allow for print tolerances and remove loose key rings before storing it.
-- The receiver's USB-C socket sits roughly 25 mm inside the opening. The cable must reach it through the 18 × 10.6 mm slot. A straight plug with a 14 × 9 mm housing was modeled. Test the plug before fitting the lid. Keep the drive disconnected while stored.
+- The USB-C socket sits about 2.5 mm inside the 18 × 10.6 mm opening. Use the revised base and lid together. The two left lid screws and LED holes have moved. A straight plug with a 14 × 9 mm housing was modeled. Test the plug before fitting the lid. Keep the drive disconnected while stored.
 - The PCB uses the [Adafruit USB-C layout](https://github.com/adafruit/Adafruit-Ultimate-GPS/blob/master/Adafruit%20Ultimate%20GPS%20USB-C.brd) with four holes on a 34.29 × 20.32 mm pattern. The three open LED ports have internal dividers.
 
 ## Hardware
@@ -36,7 +36,7 @@ Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom laye
 ## Assemble and use
 
 1. Fit the slider to the empty base first. With the USB-C port at left and carry eye at right, the storage bay faces you. Hold the lettering upright, spring slot on the right. Start the rails at the front and push away from you until the detent engages. Pull toward you using the grip grooves to remove the cover. If it binds, stop and check the rails for debris or excess material.
-2. Install the optional CR1220, then mount the receiver antenna up and USB-C facing left. Use four M2 × 6 mm pan-head screws for plastic in the 1.70 mm pilot holes. Verify the pilot size with your screws and tighten by hand. Check USB-C access.
+2. Install the optional CR1220, then mount the receiver antenna up and USB-C facing left. Use four M2 × 6 mm Phillips pan-head screws for plastic in the 1.70 mm pilot holes. Verify the pilot size with your screws and tighten by hand. Check USB-C access.
 3. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
 4. Lay the drive flat across both shelves. Slide the cover closed. To retrieve the drive, slide the cover completely off and lift the drive through the central finger recess. The GPS compartment stays closed. The slider is removable and has no captive stop.
 5. Thread a lanyard or split ring through the eye. Check the screws and drive retention before carrying. The eye has no tested load rating and the case is unsealed.
