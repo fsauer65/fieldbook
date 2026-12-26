@@ -43,6 +43,12 @@ The modifier covers the full 6.4 mm thickness of the eye and extends into the ba
 
 Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 30% gyroid infill and the matching spool profile. Print the slider **FIELDBOOK side up** with its flat back on the bed. The centers of the D, B and both O letters then print on solid plastic. The GPS lid still prints face down. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
 
+### Stencil lid
+
+Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. The separate USB slider still prints **FIELDBOOK side up**.
+
+The saved X1 Carbon profile uses 20 mm/s on the first layer, 30 mm/s for first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
+
 ## Assemble and use
 
 1. Fit the slider to the empty base first. With the USB-C port at left and carry eye at right, the storage bay faces you. Hold the lettering upright, spring slot on the right. Start the rails at the front and push away from you until the detent engages. Pull toward you using the grip grooves to remove the cover. If it binds, stop and check the rails for debris or excess material.
@@ -51,6 +57,8 @@ Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom laye
 4. Lay the drive flat across both shelves. Slide the cover closed. To retrieve the drive, slide the cover completely off and lift the drive through the central finger recess. The GPS compartment stays closed. The slider is removable and has no captive stop.
 5. Thread a lanyard or split ring through the eye. Check the screws and drive retention before carrying. The eye has no tested load rating and the case is unsealed.
 
-## Earlier snap-fit design
+## Design files
 
-The individual 3MF, STEP, STL and CAD files in this folder describe the older snap-fit case. Its parts are incompatible with the screw-on case. Running `enclosure.py` here regenerates the older design. Use the combined project linked above for the current parts.
+[Fieldbook-Duo.3mf](Fieldbook-Duo.3mf) contains this case on one plate. The STEP assembly, STL meshes and FreeCAD script in this directory match the screw-on design. The [earlier snap-fit files](https://github.com/fsauer65/fieldbook/tree/3fb1d3b/hardware/GPS4279-Duo) are incompatible.
+
+To regenerate the individual project, run `enclosure.py` with FreeCAD Python and the Part and MeshPart modules. Keep the existing 3MF beside the script to preserve its printer profile. The default lettering uses Arial Bold on macOS. Set `FIELDBOOK_FONT` to the font file on other systems and recheck clearances.

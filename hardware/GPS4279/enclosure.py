@@ -5,11 +5,11 @@ from pathlib import Path
 import os
 os.chdir(Path(__file__).resolve().parent)
 pilot=1.70 # M2 x 6 plastic thread-forming screw, check manufacturer's pilot
-bite=0.20 # radial detent interference
-port=16.0
+port=18.0
 R=32.0
 bore=R-2.6
-shift=-3.65725 # balance the unequal LED spacings around the new port centers
+shift=-7.45 # PCB center relative to case
+led_x=shift+3.65725
 pitch=4.88
 Z=V(0,0,1)
 def box(x,y,z,a,b,c):return Part.makeBox(a,b,c,V(x,y,z))
@@ -20,11 +20,11 @@ def lathe(points,arc=360,angle=0):
     return s
 def hole(x,y,z,r,h):return Part.makeCylinder(r,h,V(x,y,z))
 base=lathe([(0,0),(R-1,0),(R,1),(R,17),(R-.2,17.2),(bore+.4,17.2),(bore,16.8),
- (bore,11.8),(bore+.55,11.2),(bore+.55,10),(bore,9.4),(bore,3.2),(bore-.8,2.4),(0,2.4)])
+(bore,3.2),(bore-.8,2.4),(0,2.4)])
 base=base.cut(box(-R-2,-port/2,5.4,10,port,14))
-# Tool recess opposite the cable for lifting the lid
-base=base.cut(box(R-1.6,-4,16,4,8,3))
-# Bed-supported eye on the positive X axis, below the release notch.
+# Local clearance for the two USB-side PCB corners during insertion.
+base=base.cut(hole(0,0,6.6,30.65,12).common(box(-32,-13.35,6,12,26.7,13)))
+# Bed-supported eye on the positive X axis.
 # Concave shoulders spread the root into the sidewall. Preserve the inner bore.
 eye=39.25
 radius=8.8
@@ -37,9 +37,8 @@ lug=lug.cut(hole(0,0,-1,30.35,height+2)).cut(hole(eye,0,-1,5,height+2))
 lug=lug.makeFillet(1.0,[e for e in lug.Edges if e.BoundBox.ZMin>height-.01])
 lug=lug.makeChamfer(.6,[e for e in lug.Edges if e.BoundBox.ZMax<.01])
 base=base.fuse(lug).removeSplitter()
-# Check the full opening and a straight insertion path for a release pick.
+# The lanyard passage stays open.
 assert base.common(hole(eye,0,-1,4.99,24)).Volume<.0001
-assert base.common(box(30.5,-3.5,16.1,21,7,.9)).Volume<.0001
 posts=[(x-19.812+shift,y-12.7) for x in (2.794,37.084) for y in (2.54,22.86)]
 for x,y in posts:
     post=lathe([(0,2.3),(3,2.3),(3,2.4),(2.2,3.2),(2.2,7.6),(0,7.6)])
@@ -47,57 +46,154 @@ for x,y in posts:
     base=base.fuse(post).cut(hole(x,y,1.8,pilot/2,7)).cut(Part.makeCone(pilot/2,1.25,.4,V(x,y,7.2)))
 # Lid is built face down. Assembly transform flips around X at z=10.8.
 lid=lathe([(0,0),(R-1,0),(R,1),(R,4.2),(R-.2,4.4),(bore+.3,4.4),(bore+.3,3),(bore-.5,2.2),(0,2.2)])
-# Key fills the top of the cable notch. All hooks grow from the roof.
+# Key fills the top of the cable notch.
 lid=lid.fuse(hole(0,0,4.3,R-.25,1.3).cut(hole(0,0,4,bore+.4,2)).common(box(-R-1,-port/2+.35,4,6,port-.7,3)))
-for angle in (0,66,-66,114,-114):
-    hook=lathe([(bore-1.7,2.1),(bore-.4,2.1),(bore-.4,10.2),(bore+bite,10.9),(bore+bite,11.3),(bore-.7,12.4),(bore-1.7,12.4)],16,angle)
-    lid=lid.fuse(hook)
+# Four separate lid posts. The lid pads bear directly on their ends.
+mounts=[(x,y) for x in (-11,11) for y in (-23.3,23.3)]
+seat=2.0  # counterbore depth, leaves 2.4 mm of bearing material
+for x,y in mounts:
+    boss=lathe([(0,2.3),(4,2.3),(4,2.4),(3.2,3.2),(3.2,17.2),(0,17.2)])
+    boss.translate(V(x,y,0))
+    base=base.fuse(boss).cut(hole(x,y,12.2,pilot/2,5.2))
+    base=base.cut(Part.makeCone(pilot/2,1.15,.3,V(x,y,16.9)))
+    lid=lid.fuse(hole(x,-y,2.1,3.2,2.3))
+    lid=lid.cut(hole(x,-y,-1,1.2,6)).cut(hole(x,-y,-1,2.4,1+seat))
+    lid=lid.cut(Part.makeCone(2.65,2.4,.25,V(x,-y,0)))
 # Recessed lettering and emblem start at the bed plane. All coordinates are in print orientation.
 from os import environ
 font=Path(environ.get('FIELDBOOK_FONT','/System/Library/Fonts/Supplemental/Arial Bold.ttf'))
-letters=Part.makeWireString('Fieldbook',str(font.parent)+'/',font.name,7)
+letters=Part.makeWireString('FIELDBOOK',str(font.parent)+'/',font.name,7)
 depth=.6
 ink=[]
 for loops in letters:
     for face in Part.makeFace(loops,'Part::FaceMakerBullseye').Faces:
         ink.append(face.extrude(V(0,0,depth)))
-word=Part.makeCompound(ink)
-b=word.BoundBox
-scale=38.8/b.XLength
-word=word.transformGeometry(App.Matrix(scale,0,0,-scale*b.Center.x,0,-scale,0,16.25+scale*b.Center.y,0,0,1,0,0,0,0,1))
+# Set each letter tangent to a circular baseline inside the screw recesses.
+# The lid prints face down, so positive Y becomes the bottom in assembly.
+baseline=21.9
+cap=5.8
+scale=cap/letters[0][0].BoundBox.YLength
+width_scale=46.0/Part.makeCompound(ink).BoundBox.XLength
+inner=baseline-cap
+half=[math.atan2(.5*width_scale*f.BoundBox.XLength,inner) for f in ink]
+# Optical spacing gives curved letters less extra space than flat sides.
+gaps=[g/inner for g in (.78,.78,.75,-.20,.54,.28,.30,.45)]
+span=2*sum(half)+sum(gaps)
+cursor=-span/2
+def stencil(glyph,letter):
+    if letter not in "DBOP":return glyph
+    face=max((f for f in glyph.Faces if f.BoundBox.ZMax<.0001),key=lambda f:f.Area)
+    loops=sorted(face.Wires,key=lambda w:w.Length,reverse=True)[1:]
+    assert len(loops)==(2 if letter=='B' else 1)
+    for w in loops:
+        c=w.BoundBox.Center
+        for sign in ((-1,1) if letter=='O' else ((1,) if letter=='B' and c.y>baseline-cap/2 else (-1,))):
+            glyph=glyph.cut(box(c.x-.62,c.y if sign>0 else c.y-9,-1,1.24,9,3))
+    return glyph
+glyphs=[]
+for i,f in enumerate(ink):
+    center=f.BoundBox.Center.x
+    glyph=f.transformGeometry(App.Matrix(width_scale,0,0,-width_scale*center,
+                    0,-scale,0,baseline,0,0,1,0,0,0,0,1))
+    glyph=stencil(glyph,"FIELDBOOK"[i])
+    glyph.rotate(V(),Z,-math.degrees(cursor+half[i]))
+    cursor+=2*half[i]+(gaps[i] if i<len(gaps) else 0)
+    glyphs.append(glyph)
+word=Part.makeCompound(glyphs)
+spaces=[a.distToShape(b)[0] for a,b in zip(glyphs,glyphs[1:])]
+print('Arc degrees, gaps',math.degrees(span),spaces)
+assert min(spaces)>.5
 print('Word',word.BoundBox)
-cy=-8
+assert word.isValid() and len(word.Solids)==11
+assert word.cut(hole(0,0,-1,30.1,3)).Volume<.0001
+assert abs(lid.common(word).Volume-word.Volume)<.001
+cy=-6.8
 def ring(r,width):
     return hole(0,cy,0,r,depth).cut(hole(0,cy,-1,r-width,3))
-logo_scale=.88
-target=ring(14*logo_scale,1.85*logo_scale)
-for a in range(0,360,90):
-    tick=box(10*logo_scale,cy-logo_scale,0,(5.3 if a==90 else 8.4)*logo_scale,2*logo_scale,depth)
-    tick.rotate(V(0,cy,0),Z,a)
-    target=target.fuse(tick)
-accents=[word,target.removeSplitter(),ring(7.6*logo_scale,1.7*logo_scale),hole(0,cy,0,2.6*logo_scale,depth)]
+# Four ties keep the quadrants of the crosshair attached during printing.
+# Preserve equal arm lengths and clear the three LED holes.
+arm,stroke=14.45,1.5
+target=ring(arm*.60+stroke/2,stroke)
+for angle in (45,135,225,315):
+    gap=box(7,cy-.8,-1,4,1.6,3)
+    gap.rotate(V(0,cy,0),Z,angle)
+    target=target.cut(gap)
+target=target.fuse(box(-arm,cy-stroke/2,0,2*arm,stroke,depth))
+target=target.fuse(box(-stroke/2,cy-arm,0,stroke,2*arm,depth)).removeSplitter()
+assert target.isValid() and len(target.Solids)==1
+assert abs(target.Solids[0].CenterOfMass.y-cy)<.0001 and abs(target.Solids[0].CenterOfMass.x)<.0001
+# Top arc: the letter tops face the rim. Rotate rigid glyphs about the lid center.
+gps_letters=Part.makeWireString('GPS',str(font.parent)+'/',font.name,7)
+gps_scale=4.9/gps_letters[1][0].BoundBox.YLength
+gps_base=23.5
+top=[]
+for loops,angle in zip(gps_letters,(-11.25,0,10.75)):
+    face=Part.makeFace(loops,'Part::FaceMakerBullseye')
+    center=face.BoundBox.Center.x
+    glyph=face.extrude(V(0,0,depth)).transformGeometry(App.Matrix(
+        .74,0,0,-.74*center,0,-gps_scale,0,-gps_base,0,0,1,0,0,0,0,1))
+    glyph=stencil(glyph,"GPS"[len(top)])
+    glyph.rotate(V(),Z,angle)
+    top.append(glyph)
+gps=Part.makeCompound(top)
+assert gps.isValid() and len(gps.Solids)==3
+assert gps.cut(hole(0,0,-1,30,3)).Volume<.0001
+assert abs(lid.common(gps).Volume-gps.Volume)<.001
+gaps=[a.distToShape(b)[0] for a,b in zip(top,top[1:])]
+clearances=[gps.distToShape(hole(x,-23.3,-1,2.65,4))[0] for x in (-11,11)]
+print('GPS spacing, screw gaps, logo gap:',gaps,clearances,gps.distToShape(target)[0])
+assert min(gaps)>.55 and min(clearances)>1 and gps.distToShape(target)[0]>1.5
+accents=[word,target,gps]
 leds=[(18.439,2.667),(23.622,2.54),(28.194,2.54)]
-for x,(px,py) in zip((-pitch,0,pitch),leds):
+for x,(px,py) in zip((led_x-pitch,led_x,led_x+pitch),leds):
     assert math.hypot(px-19.812+shift-x,12.7-py-10.1)<.18
     lid=lid.cut(hole(x,10.1,-1,1.55,5))
 # Dark comb, open toward module. Tips stop 1.8 mm above the nominal PCB.
-lid=lid.fuse(box(-1.5*pitch-.6,12.4,2.1,3*pitch+1.2,1.2,8.5))
+lid=lid.fuse(box(led_x-1.5*pitch-.6,12.4,2.1,3*pitch+1.2,1.2,8.5))
 for x in (-1.5*pitch,-pitch/2,pitch/2,1.5*pitch):
-    lid=lid.fuse(box(x-.6,8.3,2.1,1.2,4.3,8.5))
+    lid=lid.fuse(box(led_x+x-.6,8.3,2.1,1.2,4.3,8.5))
+for x in (led_x-pitch,led_x,led_x+pitch):
+    assert word.distToShape(hole(x,10.1,-1,1.55,5))[0]>1
 engraving=Part.makeCompound(accents)
 lid=lid.cut(engraving)
 assert engraving.isValid() and lid.common(engraving).Volume<.0001
 base=base.removeSplitter()
 lid=lid.removeSplitter()
+for level in (.2,.4,.59):
+    skin=lid.common(box(-40,-40,0,80,80,level))
+    print('connected face',level,len(skin.Solids))
+    assert len(skin.Solids)==1
 closed=lid.copy()
 closed.rotate(V(),V(1,0,0),180)
 closed.translate(V(0,0,21.6))
 assert base.common(closed).Volume<.0001
 board=box(-19.812+shift,-12.7,7.6,39.624,25.4,1.6)
 cable=box(-40,-7,6.4,19+shift,14,9)
+# Insert from above with the lid off. Check the board corners, connector
+# and driver access at all four fasteners over the entire insertion path.
+yc=0
+for env in (box(shift-19.812,yc-12.7,7.6,39.624,25.4,22),
+            box(shift-21.5,yc-4.7,9.2,8,9.4,20)):
+    assert base.common(env).Volume<.0001
+for x,y in posts:
+    assert base.common(hole(x,y,9.2,2.35,22)).Volume<.0001
+    assert closed.common(hole(x,y,9.2,2.1,1.8)).Volume<.0001
+print('USB-C setback',R+shift-21,'mm')
 for part in (closed,base):
     for env in (board,cable,box(-4.952+shift,-7.492,9.2,16,16,9.6),box(-4.8+shift,-12.2,9.2,16.6,4.1,1.4),box(5.87+shift,-6.7,3.2,13.4,13.4,4.39),box(10.77+shift,-10.2,3.2,3.6,20.4,4.39)):
         assert part.common(env).Volume<.0001
+# Check screw head, clearance, bearing face, blind pilot and engraving.
+for x,y in mounts:
+    print('Screw clearance',word.distToShape(hole(x,-y,-1,2.65,4))[0])
+    assert engraving.distToShape(hole(x,-y,-1,2.65,4))[0]>.9
+    screw=hole(x,y,13.6,1,6).fuse(hole(x,y,19.6,2.1,1.8))
+    assert closed.common(screw).Volume<.0001
+    assert base.common(hole(x,y,12.21,.849,5)).Volume<.0001
+    assert abs(base.common(hole(x,y,12.0,1,.2)).Volume-math.pi*.2)<.0001
+    assert abs(closed.common(hole(x,y,17.2,2.1,2.4)).Volume-math.pi*(2.1**2-1.2**2)*2.4)<.0001
+    for env in (board,cable):
+        assert screw.distToShape(env)[0]>1
+    assert all(math.hypot(x-a,y-b)>6 for a,b in posts)
 Part.makeCompound([base,closed]).exportStep('Assembly.step')
 # Parameter-only volume spanning the whole eye plus its root inside the wall.
 # Keep it in the base's coordinate frame, outside the STL and STEP exports.
@@ -113,6 +209,9 @@ for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement)],1):
     assert mesh.isSolid() and mesh.Volume>0
     if i<=len(parts):mesh.write(name+'.stl')
     points,faces=mesh.Topology
+    from collections import Counter
+    edges=Counter(edge for a,b,c in faces for edge in [(a,b),(b,c),(c,a)])
+    assert all(n==1 and edges[b,a]==1 for (a,b),n in edges.items())
     xml.append(f'<object id="{i}" name="{name}" type="model"><mesh><vertices>')
     xml.extend(f'<vertex x="{v.x}" y="{v.y}" z="{v.z}"/>' for v in points)
     xml.append('</vertices><triangles>')
@@ -122,15 +221,33 @@ for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement)],1):
 modifier_id=len(parts)+1
 base_id=modifier_id+1
 xml.append(f'<object id="{base_id}" name="Base" type="model"><components><component objectid="1"/><component objectid="{modifier_id}"/></components></object></resources><build>')
+# Retain the saved X1 Carbon print settings on regeneration.
+import json
+project=Path('Fieldbook-GPS.3mf')
+profile=None
+if project.exists():
+    with zipfile.ZipFile(project) as old:
+        saved=json.loads(old.read('Metadata/project_settings.config'))
+        if saved.get('printer_model')=='Bambu Lab X1 Carbon' and len(saved.get('filament_type',[]))>=5:
+            profile=saved
+# Use the support-free lid test settings for the shared print profile.
+if profile:
+    for key,value in [('initial_layer_speed','20'),('initial_layer_infill_speed','30'),('bridge_speed','25')]:
+        profile[key]=[value]*len(profile[key]) if isinstance(profile.get(key),list) else value
+    profile['elefant_foot_compensation']='0.08'
+    profile['enable_support']='0'
 config=['<config>']
 plate=['<plate><metadata key="plater_id" value="1"/><metadata key="locked" value="false"/>']
 for i,px,py in [(1,40,90),(2,133,90)]:
+    if profile: px,py=px+38,128
     obj=base_id if i==1 else i
     name=parts[i-1][0]
     xml.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
     config.append(f'<object id="{obj}"><metadata key="name" value="{name}"/>'
                   '<metadata key="wall_loops" value="4"/><metadata key="sparse_infill_density" value="30%"/><metadata key="sparse_infill_pattern" value="gyroid"/>'
                   f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{name}"/></part>')
+    if profile:
+        config[-1]=config[-1].replace('<metadata key="wall_loops"', '<metadata key="extruder" value="5"/><metadata key="wall_loops"')
     if i==1:
         config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
                       '<metadata key="name" value="Carry loop and shoulders"/>'
@@ -156,4 +273,4 @@ with zipfile.ZipFile('Fieldbook-GPS.3mf','w',zipfile.ZIP_DEFLATED) as f:
                   layer_height='0.2',initial_layer_print_height='0.2',
                   wall_loops='4',sparse_infill_density='30%',sparse_infill_pattern='gyroid',
                   top_shell_layers='5',bottom_shell_layers='5')
-    f.writestr('Metadata/project_settings.config',json.dumps(settings))
+    f.writestr('Metadata/project_settings.config',json.dumps(profile or settings))

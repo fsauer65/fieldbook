@@ -28,7 +28,7 @@ Under **Objects → Round GPS - Base → Carry loop and shoulders**, check for s
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (5.2 mm capitals), and 29.6 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
+Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (4.9 mm capitals), and 28.9 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
 
 - Start with opaque PLA, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, and 30% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
 - Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.
@@ -40,6 +40,12 @@ The PCB sits 7.45 mm toward the USB port. The three 3.1 mm viewing holes follow 
 
 The base has a 6.4 mm thick integral tab opposite USB-C with a 10 mm through-hole. Thread a lanyard or split ring through the opening, or use a small accessory clip. If the clip gate is too large, use a split ring between it and the case. The eye prints flat and needs no supports. Keep a continuous perimeter around the opening. The eye is for carrying the GPS only and has no tested load rating.
 
+### Stencil lid
+
+Print the GPS lid **face down without supports**. Four intentional breaks in the ring join the quadrants to the surrounding face. Narrow breaks in the lettering keep the centers attached to the first layer. The engraving is 0.60 mm deep. Check the centers of the P, D, B and both O letters in Preview.
+
+The saved X1 Carbon profile uses 20 mm/s on the first layer, 30 mm/s for first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations and check the first three layers after slicing. The stencil design has been checked in Bambu Studio and still needs a physical test.
+
 ## Assembly
 
 1. Check the four 2.5 mm mounting holes against the posts. Center distances are 34.29 × 20.32 mm. Install the optional CR1220 before mounting. Allow up to 5.2 mm below the board and 10.2 mm above a 1.6 mm PCB.
@@ -48,6 +54,8 @@ The base has a 6.4 mm thick integral tab opposite USB-C with a 10 mm through-hol
 4. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
 5. Check the receiver and satellite fix outdoors with the emblem facing up. The case is unsealed. Keep it dry.
 
-## Earlier snap-fit design
+## Design files
 
-The individual 3MF, STEP, STL and CAD files in this folder describe the older snap-fit case. Its parts are incompatible with the screw-on case. Running `enclosure.py` here regenerates the older design. Use the combined project linked above for the current parts.
+[Fieldbook-GPS.3mf](Fieldbook-GPS.3mf) contains this case on one plate. The STEP assembly, STL meshes and FreeCAD script in this directory match the screw-on design. The [earlier snap-fit files](https://github.com/fsauer65/fieldbook/tree/3fb1d3b/hardware/GPS4279) are incompatible.
+
+To regenerate the individual project, run `enclosure.py` with FreeCAD Python and the Part and MeshPart modules. Keep the existing 3MF beside the script to preserve its printer profile. The default lettering uses Arial Bold on macOS. Set `FIELDBOOK_FONT` to the font file on other systems and recheck clearances.
