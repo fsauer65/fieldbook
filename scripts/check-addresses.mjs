@@ -1,5 +1,6 @@
 /* Verify through the same local HTTP service used by the desktop window.
    Usage: node scripts/check-addresses.mjs /Volumes/Fieldbook/Fieldbook.app */
+import {DatabaseSync} from 'node:sqlite'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {join,resolve,dirname} from 'node:path'
@@ -20,25 +21,32 @@ try{
   assert.ok(response.ok,result.error)
   return result
  }
- let point
- for(const q of ['300 North Broadway, Clarkdale, AZ 86324','300 N Broadway Clarkdale Arizona 86324','300 N Brodway 86324']){
-  const [r]=await call('/places',{q})
-  assert.ok(r?.sources?.includes('USDOT NAD'),q)
-  assert.ok(Math.abs(r.lat-34.77601755)<.0001&&Math.abs(r.lon+112.05673478)<.0001)
-  if(existsSync(join(root,'US','detail-AZ.sqlite'))&&r.kind==='address'){
-   assert.ok(r.sources.some(s=>s.startsWith('AZ 911')))
-   assert.ok(r.sources.includes('USDOT NAD'))
+ // Sample each jurisdiction through the packaged HTTP API. Some have
+ // Census ranges but no usable records in the current DOT release.
+ const folder=join(root,'US')
+ const coverage=JSON.parse(readFileSync(join(folder,'coverage.json')))
+ assert.equal(Object.keys(coverage.states).length,51)
+ for(const [state,counts] of Object.entries(coverage.states)){
+  assert.match(state,/^[A-Z]{2}$/)
+  const points=counts.points>0
+  const db=new DatabaseSync(join(folder,(points?'points-':'')+state+'.sqlite'),{readOnly:true})
+  let samples
+  try{
+   const query=points?'select num,street,zip,lat,lon from points':'select a as num,street,zip from ranges'
+   samples=db.prepare(query+" where length(zip)=5 and num>0 and length(street)>4 limit 80").all()
+  }finally{db.close()}
+  let found=false
+  for(const r of samples){
+   const q=[r.num,r.street,state,r.zip].join(' ')
+   const results=await call('/places',{q})
+   found=results.some(p=>p.state===state&&p.zip===r.zip&&p.kind==='address'&&
+    (points?p.source==='USDOT NAD'&&p.lat===r.lat&&p.lon===r.lon:p.source==='Census TIGER/Line'))
+   if(found)break
   }
-  console.log(q,'=>',r.name,r.source,r.lat,r.lon)
-  point=[r.lat,r.lon]
+  assert.ok(found,'No matching address from the national index for '+state)
  }
- for(const [st,q] of [['AZ','200 W Washington St, Phoenix, AZ'],['UT','451 S State St, Salt Lake City, UT 84111'],['NM','1 Civic Plaza NW, Albuquerque, NM 87102']]){
-  if(!existsSync(join(root,'US','detail-'+st+'.sqlite')))continue
-  const [r]=await call('/places',{q})
-  assert.ok(r?.source.startsWith(st+' ')&&r.sources.includes('USDOT NAD'),q)
-  console.log(q,'=>',r.name,r.source)
- }
- const invalid=await call('/places',{q:'300 North Broadway, Clarkdale, UT 86324'})
+ console.log('Verified national address lookup in all 50 states and DC')
+ const invalid=await call('/places',{q:'350 Fifth Avenue, New York, MA 10118'})
  assert.equal(invalid.length,0)
  for(const q of ['350 Fifth Avenue New York NY 10118','1600 Pennsylvania Ave NW Washington DC 20500']){
   const [r]=await call('/places',{q})
@@ -46,9 +54,10 @@ try{
   console.log(q,'=>',r.name,r.source)
  }
  const region=[join(root,'Maps/region.json'),join(root,'Data/region.json'),join(core,'runtime/region.json')].find(existsSync)
- if(region&&JSON.parse(readFileSync(region)).states.includes('AZ')){
-  const route=await call('/trip',{points:[[34.77165,-112.05419],point],mode:'auto'})
-  assert.ok(route.km>0&&route.snaps.at(-1)<100&&route.steps.length)
-  console.log('Clarkdale route',route.km,'km, endpoint snap',route.snaps.at(-1),'m')
+ const example=region&&JSON.parse(readFileSync(region)).example
+ if(example?.length===2){
+  const route=await call('/trip',{points:example,mode:'auto'})
+  assert.ok(route.km>0&&route.steps.length&&route.snaps.every(Number.isFinite))
+  console.log('Example route',route.km,'km, endpoint snap',route.snaps.at(-1),'m')
  }
 }finally{server.kill()}

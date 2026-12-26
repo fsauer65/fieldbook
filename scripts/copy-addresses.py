@@ -29,6 +29,8 @@ if manifest.exists():
         checksum,name=line.split('  ')
         done[name]=checksum
 for path in sorted(src.iterdir()):
+    # An older drive may still contain retired local feeds and audit reports.
+    if path.name.startswith('detail-') or path.name=='reconciliation.csv':continue
     if path.suffix not in ('.sqlite','.csv') and path.name!='coverage.json':continue
     file=dst/path.name
     if file.name in done and file.is_file() and file.stat().st_size==path.stat().st_size and file.stat().st_mtime_ns==path.stat().st_mtime_ns:continue

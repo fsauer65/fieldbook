@@ -1,11 +1,10 @@
 """Build a state at a time. Keep TIGER shape vertices for distance-based interpolation."""
 from pathlib import Path
 import os,sys,struct,zipfile,sqlite3,re,functools,time,json
-from regions import CODES
+from regions import FIPS,nationwide_order
 os.nice(15)
 root,out=map(Path,sys.argv[1:3])
 out.mkdir(parents=True,exist_ok=True)
-states=dict(zip('01 02 04 05 06 08 09 10 11 12 13 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 44 45 46 47 48 49 50 51 53 54 55 56'.split(),CODES,strict=True))
 codes=set(re.findall(r'href="tl_2025_(\d{5})_addrfeat.zip"',(root/'list').read_text()))
 def records(f):
     with zipfile.ZipFile(f) as z:
@@ -32,8 +31,8 @@ def records(f):
                     a,b=int(a),int(b)
                     post=row[zippos:zippos+5].decode('ascii').strip()
                     yield post,label,a,b,chr(row[parity]),geom[48:48+16*count]
-def build(code):
-    state=states[code]
+def build(state):
+    code=FIPS[state]
     counties=sorted(c for c in codes if c.startswith(code))
     if not counties:raise ValueError(state)
     path=out/(state+'.sqlite')
@@ -58,4 +57,4 @@ def build(code):
     temp.replace(path)
     print(state,len(counties),total,flush=True)
 if __name__=='__main__':
-    for key in sorted(states,key=lambda k:k not in ('04','35','49')):build(key)
+    for state in nationwide_order():build(state)

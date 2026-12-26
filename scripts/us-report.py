@@ -17,9 +17,7 @@ stats={'census':'2025','nad':'24','retailers':count('stores','stores','storesZip
 for state in CODES:
     points='points-'+state
     stats['states'][state]={'ranges':count(state,'ranges','postal'),'points':count(points,'points','postal') if (folder/(points+'.sqlite')).is_file() else 0}
-    detail='detail-'+state
-    stats['states'][state]['detail']=count(detail,'points','town') if (folder/(detail+'.sqlite')).exists() else 0
-for k in ('ranges','points','detail'):
+for k in ('ranges','points'):
     stats[k]=sum(r[k] for r in stats['states'].values())
     print(k,stats[k])
 if stats['points']<50000000:raise ValueError('NAD import is incomplete')

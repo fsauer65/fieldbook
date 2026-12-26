@@ -30,5 +30,4 @@ if ! test -s "$dest/.nad-imported"; then
  fi
 fi
 "$python" -B scripts/us-points.py "$cache" "$dest"
-source scripts/detail-build.sh
 "$python" -B scripts/us-report.py "$dest"

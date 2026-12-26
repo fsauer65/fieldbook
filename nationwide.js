@@ -173,7 +173,7 @@ export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archiv
   const num=Number(house[1]),target=streetParts(house[2])
   if(!Number.isSafeInteger(num)||!target.name)return []
 
-  function add(r,source,region,estimate=false,priority=2){
+  function add(r,source,region,estimate=false){
    const score=match(target,streetParts(r.street))+(query.corrected?10:0)
    if(!Number.isFinite(score))return
    const place=loc.find(p=>p.zip===r.zip&&p.state===region)||byZip.get(r.zip)
@@ -183,22 +183,12 @@ export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archiv
    const label=num+' '+r.street
    const [lat,lon]=estimate?interpolate(r.shape,r.a,r.b,num):[r.lat,r.lon]
    const accuracy=estimate?'Estimated street location':'Address point'
-   const note=(score>=10?'Similar spelling · ':'')+accuracy+(r.derived&&r.zip?' · ZIP inferred':'')
+   const note=(score>=10?'Similar spelling · ':'')+accuracy
    rows.push({label,lat,lon,city:town,state:region,region,zip:r.zip,source,kind:'address',accuracy,
-    name:[label,town,region+' '+r.zip].filter(Boolean).join(', ')+' · '+note+locality,score:(score>=10?10:0)+(estimate?4:priority)+(score%10)/10})
-  }
-  function detail(r,st){
-   const agency={AZ:'AZ 911',NM:'NM 911',UT:'UT UGRC'}[st]||st
-   add(r,agency+' · '+r.county,st,false,1)
-  }
-  if(state&&city&&!zip){
-   const db=open('detail-'+state)
-   if(db)for(const r of db.prepare('select * from points where city=? and num=?').all(city.toUpperCase(),num))detail(r,state)
+    name:[label,town,region+' '+r.zip].filter(Boolean).join(', ')+' · '+note+locality,score:(score>=10?10:0)+(estimate?4:2)+(score%10)/10})
   }
   const areas=loc.length?loc:zip&&state?[{state,zip}]:[]
   for(const place of areas){
-   const extra=open('detail-'+place.state)
-   if(extra)for(const r of extra.prepare('select * from points where zip=? and num=?').all(place.zip,num))detail(r,place.state)
    const pts=open('points-'+place.state)
    if(pts)for(const r of pts.prepare('select distinct * from points where zip=? and num=?').all(place.zip,num))add(r,'USDOT NAD',place.state)
   }

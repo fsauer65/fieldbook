@@ -1,6 +1,7 @@
 """Cache official county ZIPs independently for resumable nationwide builds."""
 import concurrent.futures,os,re,subprocess,sys,zipfile
 from pathlib import Path
+from regions import county_order
 os.nice(12)
 root=Path(sys.argv[1])
 root.mkdir(exist_ok=True,parents=True)
@@ -15,10 +16,8 @@ def fetch(url,path):
     temp.replace(path)
 fetch(base,root/'list')
 fetch('https://download.geonames.org/export/zip/US.zip',root/'US.zip')
-codes=sorted(set(re.findall(r'href="tl_2025_(\d{5})_addrfeat.zip"',(root/'list').read_text())))
-codes=[c for c in codes if int(c[:2])<=56]
+codes=county_order(set(re.findall(r'href="tl_2025_(\d{5})_addrfeat.zip"',(root/'list').read_text())))
 if len(codes)<3100:raise RuntimeError('Incomplete Census directory')
-codes.sort(key=lambda c:(c[:2] not in ('04','35','49'),c))
 def county(code):
     try:
         fetch(base+'tl_2025_'+code+'_addrfeat.zip',root/(code+'.zip'))

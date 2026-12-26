@@ -7,7 +7,7 @@ from heapq import heappush,heappop
 import signal
 from routing_guard import pressure
 import subprocess,os,json,sys,shutil,hashlib,sqlite3,time,fcntl,argparse
-from regions import states,CODES
+from regions import states,CODES,nationwide_order
 repo=Path(__file__).resolve().parents[1]
 py=sys.executable
 url='https://download.geofabrik.de/north-america/'
@@ -145,11 +145,12 @@ def build_graph(cache,root):
     usa=acquire(cache,'us','us')
     run([py,'-B',repo/'scripts/roads.py',root/'roads',usa],cache)
 
+# Start smaller map shards early for incremental display on a nationwide build.
 SMALL='VT WY HI ND SD NH ME ID MT WV NE DE CT'.split()
 
 def pending(codes,root,active=None):
-    return [c for c in dict.fromkeys(SMALL+list(codes)) if c in codes
-            and not (root/c/'ready').exists()
+    return [c for c in dict.fromkeys(codes)
+            if not (root/c/'ready').exists()
             and not (active and (active/('state-'+c)).exists())]
 
 def schedule(tasks,workers):
@@ -187,8 +188,14 @@ def schedule(tasks,workers):
     if errors:raise RuntimeError('Retry unfinished components '+str(errors))
 
 def metadata(root):
-    boxes=[json.loads((root/c/'region.json').read_text())['boxes'][0] for c in CODES]
-    meta=dict(states=CODES,boxes=boxes,center=[39,-98],span=65,example=[[33.4484,-112.074],[35.1983,-111.6513]],nationwide=True)
+    regions=[json.loads((root/c/'region.json').read_text()) for c in CODES]
+    boxes=[r['boxes'][0] for r in regions]
+    center=[39,-98]
+    # Use the local example closest to the national viewport center.
+    trips=[r['example'] for r in regions if r.get('example') and len(r['example'])==2
+           and r['example'][0]!=r['example'][1]]
+    example=min(trips,key=lambda trip:sum((a-b)**2 for a,b in zip(trip[0],center)),default=[])
+    meta=dict(states=CODES,boxes=boxes,center=center,span=65,example=example,nationwide=True)
     (root/'region.json').write_text(json.dumps(meta))
 
 def terrain(cache,root):
@@ -243,7 +250,8 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX if args.wait else fcntl.LOCK_EX|fcntl.LOCK_NB)
         if (root.with_name('Maps')/'ready').exists():return
         root.mkdir(exist_ok=True,parents=True)
-        pipeline([] if args.graph else args.states or CODES,cache,root,node,
+        codes=[] if args.graph else args.states or nationwide_order(repo/'fieldbook.json',us_first=SMALL)
+        pipeline(codes,cache,root,node,
                  args.workers,graph=not args.states,assist=args.assist,full=not (args.graph or args.states))
         if args.graph or args.states:return
         (root/'ready').touch()

@@ -1,8 +1,10 @@
 Field station guide
-Offline Survival AI • Pilot edition
+Fieldbook • Offline navigation and storage
 
-To plan a route in Fieldbook, open Routes. Enter a start in From and a destination in To, then select each matching result. You can use addresses, towns or coordinates. With a fresh GPS fix you can leave From blank to use your current location. Choose a travel mode and press Plan route. Review the route and directions. The offline map cannot confirm current closures or whether a road is passable.
+To plan a route in Fieldbook, open Routes. Enter a start in From and a destination in To, then select each matching result. You can use addresses, towns or coordinates. With a fresh GPS fix you can leave From blank to use your current location. Choose a travel mode and press Plan route. Review the route and directions. A full build can find US addresses outside the selected detailed maps. Both ends of a route and the roads between them need routing coverage. Check estimated address pins before leaving. The offline map cannot confirm current closures or whether a road is passable.
 
-For a USB GPS, connect a receiver that outputs NMEA RMC or GGA sentences. Open Settings, go to GPS receiver, select the matching serial port and baud rate and click Connect. A fresh fix appears as a blue dot in Routes. This Mac remembers the port until you click Disconnect. No location data is sent out.
+For a USB GPS, connect a receiver that outputs NMEA RMC or GGA sentences. Open Settings, go to GPS receiver, select the matching serial port and baud rate (9600 by default) and click Connect. A fresh fix appears as a blue dot in Routes. This Mac remembers the port until you click Disconnect. No location data is sent out.
+
+The Duo compartment stores a disconnected drive. Slide the cover off and lift the drive out before connecting it. Eject the drive before unplugging it.
 
 Keep the backup drive unplugged and stored separately. After updating the primary drive, verify its contents before refreshing the backup. Test the spare by itself with Wi-Fi off.

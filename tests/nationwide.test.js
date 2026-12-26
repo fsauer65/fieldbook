@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {similar,interpolate,nationwide} from '../nationwide.js'
@@ -83,4 +84,26 @@ test('retain displaced points and combine nearby compatible records',()=>{
  assert.equal(far.length,2)
  assert.ok(far.every(r=>r.conflictMeters>300))
  assert.equal(reconcile([p,{...federal,label:'300 S Broadway St'}]).length,2)
+})
+
+test('retired supplemental files cannot change national results',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-addresses-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ function create(name,sql){
+  const db=new DatabaseSync(join(root,name+'.sqlite'))
+  try{db.exec(sql)}finally{db.close()}
+ }
+ create('places',`create table states(state,name);
+  insert into states values ('OR','oregon');
+  create table zip(zip,k,city,state);
+  insert into zip values ('97201','portland','Portland','OR')`)
+ create('points-OR',`create table points(zip,num,street,lat,lon);
+  insert into points values ('97201',123,'Main St',45.5,-122.7)`)
+ create('detail-OR',`create table points(zip,num,street,lat,lon);
+  insert into points values ('97201',123,'Main St',45.6,-122.8)`)
+ const index=nationwide(root)
+ try{
+  const hits=index.search('123 Main St OR 97201')
+  assert.deepEqual(hits.map(r=>[r.source,r.lat,r.lon]),[['USDOT NAD',45.5,-122.7]])
+ }finally{index.close()}
 })

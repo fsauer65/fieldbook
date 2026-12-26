@@ -1,16 +1,16 @@
-# Offline developer sample
+# Fieldbook notices and data credits
 
 Project code MIT. This local test build is for personal use. It has no redistribution clearance for the collected manuals. Keep the data private pending a collection-by-collection rights review.
 
 OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright
-Regional data from Geofabrik, Arizona, Utah and New Mexico. https://download.geofabrik.de/north-america/us.html
+Nationwide and regional extracts from Geofabrik. https://download.geofabrik.de/north-america/us.html
 Mapzen Terrain Tiles via AWS Open Data, Terrarium zoom 9. https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 NOAA WMM2025 implemented by geomagnetism 0.2.0 (Apache 2.0). Computed bearings are estimates.
-Wikipedia contributors, excerpts converted to plain text from Kiwix wikipedia_en_100_full_2026-11. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ . Each article includes its original Wikipedia address for attribution and revision history.
+Wikipedia contributors, Kiwix archives `wikipedia_en_all_maxi_2026-08.zim` and `wikipedia_en_medicine_maxi_2026-10.zim` for full builds and `wikipedia_en_100_full_2026-11.zim` for smoke builds. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ . Each article includes its original Wikipedia address for attribution and revision history.
 Kiwix zimgit-knots_en_2024-08 and zimgit-water_en_2024-08. See original PDFs for authors and terms. GPS.gov and National Weather Service excerpts include original source links.
 Runtime licenses accompany this local build. llama.cpp (MIT), Qwen2.5 and Qwen3 Instruct quantizations (Apache 2.0), Node.js, Electron / Chromium, Valhalla (MIT). See README and preparation scripts for sources.
 
-Hybrid build additions
+## Offline library and search
 
 Map extracts are selected in fieldbook.json. Data credits and terms apply to every region. Additional Kiwix sources include Wikipedia Medicine, Stack Exchange (see original authors and applicable CC BY-SA revision), iFixit and ZIMgit food, medicine and post-disaster archives. Archive texts and indexes are for local use. Review each source's redistribution terms before sharing data.
 
@@ -21,16 +21,24 @@ Optional ranking stage uses the quantized Xenova/ms-marco-MiniLM-L-2-v2 ONNX mod
 
 MLX and MLX Metal 0.33.0 are included in GPU-enabled builds. Their license texts are in core/runtime/metal/MLX-LICENSE and MLX-METAL-LICENSE.
 
-US address lookup
+## US address lookup
 
 - US Census Bureau, 2025 TIGER/Line address range features, https://www2.census.gov/geo/tiger/TIGER2025/ADDRFEAT/ . Locations interpolated along street centerlines are estimates.
 - US Department of Transportation, National Address Database release 24, September 2026, https://data.transportation.gov/dataset/National-Address-Database-NAD-Text-File/fc2s-wawr . Coverage and point placement vary by contributing agency.
 - GeoNames US postal codes and geographical names, https://www.geonames.org/ and https://download.geonames.org/export/ . Data adapted for offline searches under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ . Postal centers are approximate.
 - USDA SNAP Retailer Location Data, https://www.arcgis.com/home/item.html?id=8b260f9a10b0459aa441ad8588c2251c . A snapshot of listed food retailers, not real-time business information.
-- Arizona statewide 911 address points via https://www.arcgis.com/home/item.html?id=eab3c6c60d604781a2ac186586dd2604 .
-- Utah UGRC Address Points, adapted for local indexing, https://gis.utah.gov/products/sgid/location/address-points/ (CC BY 4.0).
-- New Mexico 911 Program address points, August 2026, UNM RGIS https://rgis.unm.edu/rgis6/ . For reference only.
+
+### Earlier builds
+
+Older drives may retain supplemental address files. The current builder and search engine skip them. Credits for those archived files follow.
+
+- [911 address points](https://www.arcgis.com/home/item.html?id=eab3c6c60d604781a2ac186586dd2604)
+- [UGRC Address Points](https://www.arcgis.com/home/item.html?id=3f4f7a8efcd147febeca8bacaea67a14), adapted for local indexing under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+- 911 Program address points, August 2026, [UNM RGIS](https://rgis.unm.edu/rgis6/). For reference only.
 - Census 2024 cartographic county boundaries for approximate reporting areas, https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html .
+
+## Drug labels
+
 - DailyMed, US National Library of Medicine, https://dailymed.nlm.nih.gov/dailymed/spl-resources-all-drug-labels.cfm . Offline human prescription and OTC SPL label text. Product labeling belongs to its respective submitters. See https://dailymed.nlm.nih.gov/dailymed/about-dailymed.cfm .
 
 ## Satellite imagery

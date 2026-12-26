@@ -1,8 +1,14 @@
 # Fieldbook Duo · GPS and USB storage
 
-![Closed case, drive access and open base](Preview.png)
+![Closed case, drive access and open base](Screw-on.png)
 
 This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https://www.adafruit.com/product/4279) and has a separate sliding cover for a stored USB drive. The amber block in the preview represents the drive. The model has three printable parts. All are specific to Duo. The [round GPS case](../GPS4279/) is a separate design.
+
+## Slider fit
+
+The carry loop is centered on the 68 mm side. The revised slider has a wider catch to reduce movement while latched. The base pocket and rails are unchanged.
+
+The slider has 0.15 mm nominal clearance per side and 0.20 mm horizontal clearance at each sloping rail face. The spring catch projects 0.48 mm into the original 3.30 mm pocket. At the track edge it spans 3.10 mm. The shallow entry ramp eases insertion and the steeper opening face resists sliding out. Centered nominal travel to first contact is 0.10 mm, with full retraction at 0.46 mm. These figures describe the CAD geometry. The slot root is rounded. Try the empty case first and check that the cover stays closed when tilted. Do not force a binding slider. The CAD checks do not predict printed friction, release force or fatigue.
 
 ## Check the fit
 
@@ -11,26 +17,30 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 - The receiver's USB-C socket sits roughly 25 mm inside the opening. The cable must reach it through the 18 × 10.6 mm slot. A straight plug with a 14 × 9 mm housing was modeled. Test the plug before fitting the lid. Keep the drive disconnected while stored.
 - The PCB uses the [Adafruit USB-C layout](https://github.com/adafruit/Adafruit-Ultimate-GPS/blob/master/Adafruit%20Ultimate%20GPS%20USB-C.brd) with four holes on a 34.29 × 20.32 mm pattern. The three open LED ports have internal dividers.
 
+## Hardware
+
+Use the matching screw-on base and lid together. The earlier snap-fit parts are incompatible. Each case takes **eight M2 × 6 mm Phillips pan-head thread-forming screws for plastic** (6 mm measured under the head). Four secure the PCB and four secure the lid. Check the head size against the tested CAD envelope of 4.2 mm diameter × 1.8 mm high.
+
+The lid has 4.8 mm diameter recesses 2.0 mm deep and 2.4 mm through holes. Each screw reaches 3.6 mm into a 5.0 mm deep pilot. Both sets of posts use 1.70 mm pilots. Verify the screw supplier’s pilot recommendation before assembly. Stop if a post starts to split or the screw binds.
+
 ## Print
 
-Open **Fieldbook-Duo.3mf** as a **project** in Bambu Studio to preserve the local print settings. Select your actual printer, plate and spool-specific PCTG preset before slicing. The project uses a Bambu Lab A1 mini 0.4 mm reference profile and one PCTG slot.
+Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 5 (Bambu PLA Matte) for prototyping. Confirm the spool and plate before printing. For PETG or PCTG, assign the correct material preset to every part, re-slice and check the pilot fit again.
 
-Under **Objects → Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 30% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project or use the STLs and recreate the modifier manually.
+Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 30% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
 
-The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. STL and STEP files contain only geometry. The reinforcement has no tested load rating.
+The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 30% gyroid infill and opaque PCTG with your spool's profile. Use a compatible smooth plate for the recessed lettering. No supports are intended. Check the V tracks, snap tabs, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top and bottom layers, 30% gyroid infill and the matching spool profile. Use a compatible smooth plate for the recessed lettering. No supports are intended. Check the V tracks, lid counterbores, finger recess and narrow spring slot in slice preview. Clear any strings and first-layer flare from sliding surfaces. Use no brim inside the slot.
 
 ## Assemble and use
 
 1. Fit the slider to the empty base first. With the USB-C port at left and carry eye at right, the storage bay faces you. Hold the lettering upright, spring slot on the right. Start the rails at the front and push away from you until the detent engages. Pull toward you using the grip grooves to remove the cover. If it binds, stop and check the rails for debris or excess material.
 2. Install the optional CR1220, then mount the receiver antenna up and USB-C facing left. Use four M2 × 6 mm pan-head screws for plastic in the 1.70 mm pilot holes. Verify the pilot size with your screws and tighten by hand. Check USB-C access.
-3. Align the lid's short key with the port and the LED holes toward the slider. Press the four clips in. To remove the lid, unplug first and lift at the recess above the loop with a plastic pick.
+3. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
 4. Lay the drive flat across both shelves. Slide the cover closed. To retrieve the drive, slide the cover completely off and lift the drive through the central finger recess. The GPS compartment stays closed. The slider is removable and has no captive stop.
-5. Thread a lanyard or split ring through the eye. Check the snaps and drive retention before carrying. The eye has no tested load rating and the case is unsealed.
+5. Thread a lanyard or split ring through the eye. Check the screws and drive retention before carrying. The eye has no tested load rating and the case is unsealed.
 
-## CAD and verification
+## Earlier snap-fit design
 
-Assembly.step contains three closed-position solids. Run enclosure.py with FreeCAD Python (tested with FreeCAD 0.21 and Part and MeshPart) to regenerate the STEP, STL and 3MF files beside the script. Set FIELDBOOK_FONT to the path of Arial Bold if it is outside the default macOS location. Recheck clearances when changing fonts or dimensions.
-
-The script checks closed solids, mesh edges, simplified component envelopes, vertical drive removal, sampled rail travel and nominal engagement of the spring tip. These checks do not model material stiffness or shrinkage. This prototype has not been physically printed, fitted or load tested.
+The individual 3MF, STEP, STL and CAD files in this folder describe the older snap-fit case. Its parts are incompatible with the screw-on case. Running `enclosure.py` here regenerates the older design. Use the combined project linked above for the current parts.

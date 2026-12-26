@@ -5,7 +5,7 @@ import signal,routing_guard as rg
 from unittest.mock import Mock,patch,call
 from map_stage import building,local_scratch,RESERVE,GIB
 from map_workers import adjust,capacity
-from regions import CODES,selection
+from regions import CODES,FIPS,selection,county_order,nationwide_order
 
 class MapSettings(unittest.TestCase):
     def test_scratch_reserve(self):
@@ -42,7 +42,16 @@ class MapSettings(unittest.TestCase):
                     return selection()
                 self.assertEqual(len(set(read(['US']))),51)
                 self.assertEqual(read(['US']),CODES)
-                self.assertEqual(read(['OR','wa']),['OR','WA'])
+                self.assertEqual(nationwide_order(),CODES)
+                self.assertEqual(nationwide_order(us_first=['VT'])[:2],['VT','AL'])
+                self.assertEqual(len(set(FIPS.values())),51)
+                counties=[f+'001' for f in reversed(list(FIPS.values()))]+['41003','72001']
+                self.assertEqual(county_order(counties),sorted(counties[:-1]))
+                self.assertEqual(read(['WA','or']),['WA','OR'])
+                self.assertEqual(nationwide_order(us_first=['VT']),nationwide_order())
+                self.assertEqual(nationwide_order(),['WA','OR']+[c for c in CODES if c not in ('WA','OR')])
+                self.assertEqual(county_order(counties)[:4],['53001','41001','41003','01001'])
+                self.assertEqual(sorted(county_order(counties)),sorted(counties[:-1]))
                 with self.assertRaises(ValueError):read(['US','OR'])
                 with self.assertRaises(ValueError):read(['FL','fl'])
             finally:os.chdir(before)
@@ -52,13 +61,26 @@ class Scheduling(unittest.TestCase):
         import runpy
         self.maps=runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/us-maps.py'))
 
+    def test_national_example_uses_nearby_available_trip(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            trips=[[[45,-120],[45,-119]],[[39,-97],[39,-96]],[]]
+            for i,code in enumerate(CODES):
+                (root/code).mkdir()
+                (root/code/'region.json').write_text(json.dumps(dict(boxes=[[i,1,2,3]],example=trips[min(i,2)])))
+            self.maps['metadata'](root)
+            meta=json.loads((root/'region.json').read_text())
+            self.assertEqual(meta['states'],CODES)
+            self.assertEqual([b[0] for b in meta['boxes']],list(range(51)))
+            self.assertEqual(meta['example'],trips[1])
+
     def test_assist_avoids_active_and_complete_states(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             (root/'CA').mkdir()
             (root/'CA/ready').touch()
             (root/'state-CT').mkdir()
-            self.assertEqual(self.maps['pending'](['CA','CT','TX','VT','VT'],root,root),['VT','TX'])
+            self.assertEqual(self.maps['pending'](['CA','CT','TX','VT','VT'],root,root),['TX','VT'])
 
     def test_route_overlaps_independent_state_and_validates_after_graph(self):
         from threading import Barrier
