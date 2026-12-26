@@ -5,9 +5,9 @@ from pathlib import Path
 import os
 os.chdir(Path(__file__).resolve().parent)
 pilot=1.70 # M2 x 6 plastic thread-forming screw, check manufacturer's pilot
-side_gap=.15  # per side
-rail_gap=.16  # horizontal offset between matching 45 degree flanks
-catch=.50     # free projection beyond groove at the spring nose
+side_gap=.10  # per side
+rail_gap=.11  # horizontal offset between matching 45 degree flanks
+catch=.60     # free projection beyond groove at the spring nose
 port=18.0
 R=49.0 # half width
 shift=-25.5 # PCB center relative to case
@@ -87,7 +87,7 @@ slider=slider.cut(slot).cut(box(40.3,29,-1,6,1,7))
 # An asymmetric tooth fills the existing pocket. The entry face cams in
 # gently. The pull face rises quickly and remains removable without tools.
 land=44.8
-preload=.18 # nominal inward travel at both pocket edges
+preload=.23 # nominal inward travel at both pocket edges
 entry=.72
 release=1.45
 back=24.35-preload/entry
@@ -271,7 +271,7 @@ for shift_x in (0,-side_gap,side_gap):
                 assert nose.common(base).Volume>1e-6
 print('Seated spring deflection',preload,'full release travel',(catch-preload)/release)
 # Test the full rail at small lateral and vertical offsets.
-for dx,dz in ((.14,0),(-.14,0),(0,rail_gap-.01),(0,-rail_gap+.01)):
+for dx,dz in ((side_gap-.01,0),(.01-side_gap,0),(0,rail_gap-.01),(0,-rail_gap+.01)):
     trial=rigid.copy()
     trial.translate(V(dx,0,dz))
     clear(trial,base)

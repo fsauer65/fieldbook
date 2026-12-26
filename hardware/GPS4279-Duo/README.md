@@ -18,7 +18,7 @@ Select a render for the full-size view. The cable has a 14 × 9 mm housing. The 
 
 The carry loop is centered on the 68 mm side. The revised slider has closer-fitting rails and a wider catch to reduce movement while latched. The base pocket and rails are unchanged.
 
-The slider has 0.15 mm nominal clearance per side and 0.16 mm horizontal clearance at each 45° rail face, giving 0.32 mm of total vertical play when centered. The catch has wider shoulders to take up play along the track. The original 3.30 mm pocket and the 0.50 mm free projection are unchanged. The spring is designed to flex inward about 0.18 mm when centered and latched, so both shoulders contact the pocket. The entry ramp is shallower than the release ramp. These figures describe the CAD geometry. The slot root is rounded. Try the empty case first and check that the cover stays closed when tilted. Do not force a binding slider. The CAD checks do not predict printed friction, release force or fatigue.
+The slider body spans 86.40 mm across the tracks, with 0.10 mm nominal clearance per side. Each 45° rail face has 0.11 mm horizontal clearance, giving 0.22 mm total vertical play when centered. The catch projects 0.60 mm beyond the groove when free. Its spring flexes inward about 0.23 mm in the centered, latched position, keeping both shoulders in contact with the original 3.30 mm pocket. The entry ramp is shallower than the release ramp. These figures describe the CAD geometry. The slot root is rounded. Try the empty case first and check that the cover stays closed when tilted. Do not force a binding slider. The CAD checks do not predict printed friction, release force or fatigue.
 
 ## Check the fit
 
