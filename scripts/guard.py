@@ -27,15 +27,23 @@ def reason(level,load,rss):
 
     return ''
 
-def check(pid=None):
+UNAVAILABLE="cannot verify resource headroom"
+
+def check(pid=None,pressure_only=False):
+    probe="macOS memory pressure"
     try:
         level=int(subprocess.check_output(['/usr/sbin/sysctl','-n','kern.memorystatus_vm_pressure_level'],timeout=2))
+        if pressure_only:
+            return '' if level in (1,2) else 'macOS memory pressure is not normal'
         rss=0
         if pid:
+            probe="worker RSS"
             rss=int(subprocess.check_output(['/bin/ps','-o','rss=','-p',str(pid)],timeout=2))
+        probe="load average"
         return reason(level,os.getloadavg()[0],rss)
-    except (ValueError,OSError,subprocess.SubprocessError):
-        return 'cannot verify resource headroom'
+    except (ValueError,OSError,subprocess.SubprocessError) as exc:
+        print(f'{probe} unavailable: {type(exc).__name__} {exc}',file=sys.stderr,flush=True)
+        return UNAVAILABLE
 
 class WarningTimer:
     def __init__(self):
@@ -48,11 +56,11 @@ class WarningTimer:
         if self.since is None:self.since=now
         return message if now-self.since>=WARNING_SECONDS else ''
 
-def recovered():
+def recovered(verify_rss=False,pressure_only=False):
     good=0
     while good<RECOVERY_SECONDS:
         time.sleep(5)
-        good=0 if check() else good+5
+        good=0 if check(os.getpid() if verify_rss else None,pressure_only=pressure_only) else good+5
     return True
 
 def supervise(cmd,fd,seconds=None,probe=check):
@@ -97,12 +105,14 @@ def enter(kind):
 
 def run_guarded(kind,cmd,fd):
     # Keep the supervisor and lock alive while the worker releases its memory.
+    indexing=kind in ('vectors','clusters')
+    probe=(lambda pid=None:check(pid,pressure_only=True)) if indexing else check
     while True:
-        why=supervise(cmd,fd,{'bench':45,'batch-benchmark':180}.get(kind))
+        why=supervise(cmd,fd,{'bench':45,'batch-benchmark':180}.get(kind),probe=probe)
         if not why:raise SystemExit(0)
         print('Worker paused:',why,flush=True)
-        if kind not in ('vectors','clusters') or why not in (WARNING,'macOS memory pressure is not normal','system load is elevated'):
+        if kind not in ('vectors','clusters') or why not in (UNAVAILABLE,WARNING,'macOS memory pressure is not normal','system load is elevated'):
             raise SystemExit('Stopped safely. Rerun when idle to resume from the last committed batch.')
         print(f'Waiting for {RECOVERY_SECONDS} seconds of normal readings before resuming.',flush=True)
-        recovered()
+        recovered(pressure_only=indexing)
         print('Healthy readings restored. Resuming from the last committed batch.',flush=True)

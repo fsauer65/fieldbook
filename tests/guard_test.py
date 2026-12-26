@@ -10,6 +10,13 @@ class GuardTest(unittest.TestCase):
         self.assertTrue(reason(1,8,1))
         self.assertFalse(reason(1,1,640*1024))
         self.assertTrue(reason(1,1,640*1024+1))
+    def test_index_pressure_only(self):
+        from scripts.guard import check
+        with patch('scripts.guard.subprocess.check_output',side_effect=[b'1',b'2',b'4']) as read:
+            self.assertFalse(check(123,pressure_only=True))
+            self.assertFalse(check(123,pressure_only=True))
+            self.assertTrue(check(123,pressure_only=True))
+            self.assertEqual(read.call_count,3)
     def test_warning(self):
         timer=WarningTimer()
         self.assertFalse(timer.check(WARNING,0))
@@ -35,8 +42,15 @@ class GuardTest(unittest.TestCase):
             self.assertEqual(result.exception.code,0)
             self.assertEqual(worker.call_count,5)
             self.assertEqual(wait.call_count,4)
+    def test_missing_reading_resumes(self):
+        for kind in ('vectors','clusters'):
+            with patch('scripts.guard.supervise',side_effect=['cannot verify resource headroom',None]),patch('scripts.guard.recovered') as wait:
+                with self.assertRaises(SystemExit) as result:run_guarded(kind,[],0)
+                self.assertEqual(result.exception.code,0)
+                wait.assert_called_once_with(pressure_only=True)
+
     def test_hard_stops(self):
-        for kind,msg in [('vectors',reason(1,1,655361)),('vectors','cannot verify resource headroom'),('bench',WARNING)]:
+        for kind,msg in [('vectors',reason(1,1,655361)),('bench',WARNING)]:
             with patch('scripts.guard.supervise',side_effect=[msg,None]),patch('scripts.guard.recovered') as wait:
                 with self.assertRaises(SystemExit) as result:run_guarded(kind,[],0)
                 self.assertNotEqual(result.exception.code,0)

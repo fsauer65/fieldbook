@@ -5,6 +5,11 @@ export FIELD_ARCHIVES="${1:?Archives directory}"
 stage="${2:?isolated staging directory}"
 case "$FIELD_ARCHIVES" in /*) ;; *) echo "Use an absolute Archives path"; exit 1;; esac
 py=runtime/reader/bin/python3
+metal="${BUILD_DIR:-$FIELD_ARCHIVES/../.FieldbookBuild/work/build}/metal"
+if [[ -d "$metal/mlx" ]]; then export FIELD_MLX_DIR="${FIELD_MLX_DIR:-$metal}"; fi
+if [[ -d "${FIELD_MLX_DIR:-.build/metal}/mlx" && -d "${FIELD_MLX_DIR:-.build/metal}/onnx" ]]; then
+ export FIELD_METAL="${FIELD_METAL:-1}" FIELD_GPU_BATCH="${FIELD_GPU_BATCH:-16}"
+fi
 mkdir -p "$stage/Vectors"
 if [[ "${FIELD_SEARCH_LOCKED:-0}" != 1 ]]; then
  exec "$py" -IB -c 'import os,fcntl,sys

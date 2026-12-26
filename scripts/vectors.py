@@ -107,7 +107,7 @@ def generate(p,out,encode,limit=None):
         if hasattr(encode,'metrics') and state['count']%4096<committed:
             print('MLX MiB',json.dumps(encode.metrics()),flush=True)
         print(p.name,cursor,'/',total,state['count'],'vectors',flush=True)
-    stream=prefetch(batches()) if archive and not practical else batches()
+    stream=prefetch(batches()) if archive else batches()
     try:
         for batch in stream:checkpoint(*batch)
     finally:
@@ -123,8 +123,9 @@ if __name__=='__main__':
     ap.add_argument('--only',default='')
     ap.add_argument('--metal',action='store_true',help='Experimental GPU for Wikipedia summaries')
     ap.add_argument('--gpu-mib',type=int,default=256)
-    ap.add_argument('--gpu-batch',type=int,choices=(2,4,8,16),default=2)
+    ap.add_argument('--gpu-batch',type=int,choices=(2,4,8,16),default=int(os.environ.get('FIELD_GPU_BATCH','2')))
     args=ap.parse_args()
+    if args.gpu_batch not in (2,4,8,16):ap.error('Invalid GPU batch size')
     if not 128<=args.gpu_mib<=256:ap.error('GPU budget must be 128 to 256 MiB')
     if args.metal and not args.only.startswith('wikipedia_'):ap.error('Use --only wikipedia_en_all with Metal')
     out=args.root/'Vectors'
@@ -137,6 +138,10 @@ if __name__=='__main__':
             if use_gpu and (source.name.startswith('wikipedia_') or os.getenv('FIELD_METAL')=='1'):
                 from metal import encoder as gpu_encoder
                 encode=gpu_encoder(args.gpu_mib*1024**2,args.gpu_batch)
-            else:encode=encoder(2)
+                print('Metal encoder, batch',args.gpu_batch,flush=True)
+            else:
+                threads=min(6,os.cpu_count() or 2)
+                print('CPU encoder, threads',threads,flush=True)
+                encode=encoder(threads)
             generate(source,out,encode,args.limit)
             del encode
