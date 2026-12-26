@@ -1,5 +1,6 @@
 /* Verify through the same local HTTP service used by the desktop window.
    Usage: node scripts/check-addresses.mjs /Volumes/Fieldbook/Fieldbook.app */
+import {matchesSample} from './address-match.mjs'
 import {DatabaseSync} from 'node:sqlite'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
@@ -39,8 +40,7 @@ try{
   for(const r of samples){
    const q=[r.num,r.street,state,r.zip].join(' ')
    const results=await call('/places',{q})
-   found=results.some(p=>p.state===state&&p.zip===r.zip&&p.kind==='address'&&
-    (points?p.source==='USDOT NAD'&&p.lat===r.lat&&p.lon===r.lon:p.source==='Census TIGER/Line'))
+   found=results.some(p=>matchesSample(p,r,state,points))
    if(found)break
   }
   assert.ok(found,'No matching address from the national index for '+state)

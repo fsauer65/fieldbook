@@ -1,4 +1,6 @@
 import fcntl
+import runpy
+from unittest.mock import patch
 import sys
 import tempfile
 import unittest
@@ -85,6 +87,38 @@ class CleanupTest(unittest.TestCase):
             cleanup(self.root, True, True)
         self.assertTrue(self.jpg.exists())
         self.assertTrue(self.pbf.exists())
+
+    def test_address_failure_reports_error_but_allows_validated_outputs(self):
+        import subprocess
+        script=Path(__file__).resolve().parents[1]/'scripts/finish-volume.py'
+        main=runpy.run_path(str(script))['main']
+        self.out.rename(self.root/'Archives')
+        self.cache.rename(self.root/'.FieldbookBuild')
+        (self.root/'Fieldbook.app').mkdir()
+        self.put(self.root/'Archives/Maps/region.json','{"nationwide":true}')
+        def simulate(cmd,check):
+            if 'scripts/check-addresses.mjs' in cmd:
+                raise subprocess.CalledProcessError(1,cmd)
+        with patch.object(sys,'argv',[str(script),str(self.root),'--apply']), patch.dict('os.environ'), \
+             patch('subprocess.run',side_effect=simulate), patch.dict(main.__globals__,{
+                'verify_databases':lambda *args: None,'verify_sentinel':lambda *args: None}):
+            with self.assertRaisesRegex(SystemExit,'Failed validation: addresses'):
+                main()
+        self.assertFalse((self.root/'.FieldbookBuild/us-maps/us.osm.pbf').exists())
+        self.assertFalse((self.root/'.FieldbookBuild/nasa/5400x2700.jpg').exists())
+        self.assertTrue((self.root/'Archives/US/coverage.json').exists())
+
+    def test_independent_cleanup(self):
+        (self.out/'US/coverage.json').unlink()
+        (self.index/'ids').unlink()
+        (self.out/'Maps/WY/ready').unlink()
+        with self.assertRaises(ValueError):
+            cleanup(self.root,True,True,dataset='maps')
+        self.assertEqual(cleanup(self.root,True,True,dataset='satellite'),[self.jpg])
+        self.assertTrue(self.pbf.exists())
+        self.put(self.out/'Maps/WY/ready')
+        (self.out/'Satellite/ready').unlink()
+        self.assertEqual(cleanup(self.root,True,True,dataset='maps'),[self.pbf])
 
     def test_busy(self):
         for path in [self.cache / 'us-maps/build.lock', self.cache / 'sentinel/lock',

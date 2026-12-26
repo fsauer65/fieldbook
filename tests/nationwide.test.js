@@ -5,6 +5,7 @@ import {existsSync,mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {similar,interpolate,nationwide} from '../nationwide.js'
+import {matchesSample} from '../scripts/address-match.mjs'
 import {geocoder} from '../geocode.js'
 const dir=join(process.env.FIELD_ARCHIVES||'runtime/archives','US')
 const available=existsSync(join(dir,'places.sqlite'))
@@ -106,4 +107,18 @@ test('retired supplemental files cannot change national results',t=>{
   const hits=index.search('123 Main St OR 97201')
   assert.deepEqual(hits.map(r=>[r.source,r.lat,r.lon]),[['USDOT NAD',45.5,-122.7]])
  }finally{index.close()}
+})
+
+test('national validation accepts corroborated local points only for the same nearby address',()=>{
+ const r={num:304,street:'EAST Street',zip:'88026',lat:32.780098,lon:-108.149529}
+ const source='NM 911 · Grant'
+ const hit={label:'304 EAST ST',state:'NM',zip:r.zip,kind:'address',accuracy:'Address point',
+  lat:32.780093,lon:-108.149519,source,sources:[source,'USDOT NAD']}
+ const valid=changes=>matchesSample({...hit,...changes},r,'NM',true)
+ assert.ok(valid({}))
+ assert.ok(valid({source:'USDOT NAD',sources:['USDOT NAD'],lat:r.lat,lon:r.lon}))
+ for(const changes of [{label:'306 EAST ST'},{label:'304 WEST ST'},{lat:32.79},
+  {sources:[source]},{sources:undefined},{state:'AZ'},{zip:'88027'},{accuracy:'Estimated street location'}]){
+  assert.ok(!valid(changes))
+ }
 })

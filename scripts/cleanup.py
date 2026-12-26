@@ -8,7 +8,8 @@ from pathlib import Path
 from regions import CODES, selection, states
 
 
-def cleanup(root, nationwide, apply=False, installed=False):
+def cleanup(root, nationwide, apply=False, installed=False, dataset=None):
+    if dataset not in (None,"maps","satellite"):raise ValueError("Unknown cleanup dataset")
     root = root.resolve()
     cache = root / ('.FieldbookBuild' if installed else '.build')
     archives = root / ('Archives' if installed else 'dist/Archives')
@@ -29,9 +30,10 @@ def cleanup(root, nationwide, apply=False, installed=False):
     if installed:
         if not nationwide or not local(root/'Fieldbook.app').is_dir():
             raise ValueError('Expected installed Fieldbook drive')
-        if not read(archives/'Maps/region.json').get('nationwide'):
+        if dataset!='satellite' and not read(archives/'Maps/region.json').get('nationwide'):
             raise ValueError('Missing validated national graph')
-        for code in CODES:require(archives/'US'/(code+'.sqlite'))
+        if dataset is None:
+            for code in CODES:require(archives/'US'/(code+'.sqlite'))
     elif require(root / 'runtime/.mode').read_text().strip() != 'full':
         raise ValueError('Cleanup requires a full build')
     with ExitStack() as stack:
@@ -42,42 +44,45 @@ def cleanup(root, nationwide, apply=False, installed=False):
         lock(cache / 'sentinel/lock')
         for name in ('sentinel/prefetch.lock','search-release/release.lock'):
             if (cache/name).exists():lock(cache/name)
-        if nationwide:
+        if nationwide and dataset!='satellite':
             lock(cache / 'us-maps/build.lock')
             for name in ('assist-graph.lock','assist-states.lock'):
                 if (cache/'us-maps'/name).exists():lock(cache/'us-maps'/name)
-        if local(archives / 'Maps.building').exists():
+        if dataset!='satellite' and local(archives / 'Maps.building').exists():
             raise ValueError('Map build is unfinished')
-        require(archives / 'US/coverage.json')
-        tiles = read(cache / 'sentinel/manifest.json')['tiles']
-        if not tiles or read(archives / 'Sentinel/coverage.json')['published'] != len(tiles):
-            raise ValueError('Incomplete Sentinel coverage')
-        for code, *_ in tiles:
-            require(archives / 'Sentinel' / (code + '.sqlite'))
+        if dataset is None:
+            require(archives / 'US/coverage.json')
+            tiles = read(cache / 'sentinel/manifest.json')['tiles']
+            if not tiles or read(archives / 'Sentinel/coverage.json')['published'] != len(tiles):
+                raise ValueError('Incomplete Sentinel coverage')
+            for code, *_ in tiles:
+                require(archives / 'Sentinel' / (code + '.sqlite'))
 
-        wiki = list(archives.glob('wikipedia_en_all*.zim'))
-        if not wiki:
-            raise ValueError('Missing Wikipedia archive')
-        for source in wiki:
-            require(source)
-            lock(archives / 'Vectors' / ('.' + source.name + '.lock'))
-            dest = archives / 'Vectors' / source.name
-            state = read(dest / 'state.json')
-            if state['cursor'] != state['total'] or state['count'] <= 0:
-                raise ValueError('Incomplete Wikipedia index')
-            if state['count']>=100000:require(dest/'clusters')
-            for name, width in [('vectors', 384), ('signs', 48), ('ids', 4)]:
-                if require(dest / name).stat().st_size != width * state['count']:
-                    raise ValueError(f'Invalid Wikipedia {name}')
+            wiki = list(archives.glob('wikipedia_en_all*.zim'))
+            if not wiki:
+                raise ValueError('Missing Wikipedia archive')
+            for source in wiki:
+                require(source)
+                lock(archives / 'Vectors' / ('.' + source.name + '.lock'))
+                dest = archives / 'Vectors' / source.name
+                state = read(dest / 'state.json')
+                if state['cursor'] != state['total'] or state['count'] <= 0:
+                    raise ValueError('Incomplete Wikipedia index')
+                if state['count']>=100000:require(dest/'clusters')
+                for name, width in [('vectors', 384), ('signs', 48), ('ids', 4)]:
+                    if require(dest / name).stat().st_size != width * state['count']:
+                        raise ValueError(f'Invalid Wikipedia {name}')
 
-        satellite = archives / 'Satellite'
-        require(satellite / 'ready', marker=True)
-        require(satellite / 'world.jpg')
-        candidates = [cache / 'nasa/5400x2700.jpg']
-        for area in ('A1', 'B1'):
-            require(satellite / area / '5/31/31.jpg')
-            candidates.append(cache / 'nasa' / f'21600x21600.{area}.jpg')
-        if nationwide:
+        candidates = []
+        if dataset!='maps':
+            satellite = archives / 'Satellite'
+            require(satellite / 'ready', marker=True)
+            require(satellite / 'world.jpg')
+            candidates = [cache / 'nasa/5400x2700.jpg']
+            for area in ('A1', 'B1'):
+                require(satellite / area / '5/31/31.jpg')
+                candidates.append(cache / 'nasa' / f'21600x21600.{area}.jpg')
+        if nationwide and dataset!='satellite':
             maps = archives / 'Maps'
             require(maps / 'ready', marker=True)
             require(maps / 'national.sqlite')

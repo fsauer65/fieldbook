@@ -16,12 +16,19 @@ def complete(archives):
         if data['cursor']!=data['total'] or (data['count']>=100000 and not (path/'clusters').is_file()):return False
     return bool(sources)
 
-def verify_data(archives,cache):
+def verify_databases(archives,group):
     for code in CODES:
-        for db in [archives/'US'/(code+'.sqlite'),*(archives/'Maps'/code/(name+'.sqlite') for name in ['addresses','map','overview'])]:
+        paths=[archives/'US'/(code+'.sqlite')] if group=='addresses' else [
+            archives/'Maps'/code/(name+'.sqlite') for name in ('addresses','map','overview')]
+        for db in paths:
             with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as conn:
                 if conn.execute('pragma quick_check').fetchone()!=('ok',):raise ValueError(db)
+        print('Checked',group,code,flush=True)
+
+def verify_sentinel(archives,cache):
     plan=json.loads((cache/'sentinel/manifest.json').read_text())['tiles']
+    coverage=json.loads((archives/'Sentinel/coverage.json').read_text())
+    if not plan or coverage['published']!=len(plan):raise ValueError('Incomplete Sentinel coverage')
     for code,*_ in plan:
         db=archives/'Sentinel'/(code+'.sqlite')
         with closing(sqlite3.connect(db.as_uri()+'?mode=ro',uri=True)) as conn:
@@ -32,14 +39,17 @@ def main():
     ap.add_argument('volume',type=Path)
     ap.add_argument('--wait',action='store_true')
     ap.add_argument('--apply',action='store_true')
+    ap.add_argument('--checkout',action='store_true',help='Check dist and .build in the current full build checkout')
     args=ap.parse_args()
     root=args.volume.resolve(strict=True)
-    app=root/'Fieldbook.app'
-    archives=root/'Archives'
-    cache=root/'.FieldbookBuild'
+    if args.checkout and root!=Path(__file__).resolve().parents[1]:
+        ap.error('--checkout requires the repository root')
+    volume=root/'dist' if args.checkout else root
+    app=volume/'Fieldbook.app'
+    archives=volume/'Archives'
+    cache=root/('.build' if args.checkout else '.FieldbookBuild')
     ev=archives.stat()
-    while not complete(archives):
-        if not args.wait:raise SystemExit('Unfinished build. No cleanup.')
+    while args.wait and not complete(archives):
         print(time.ctime(),'Waiting for maps, full search and satellite publication',flush=True)
         time.sleep(300)
         if not os.path.samestat(ev,archives.stat()):raise SystemExit('Volume changed')
@@ -47,12 +57,31 @@ def main():
     node=app/'Contents/Resources/app/core/node'
     def run(*cmd):subprocess.run(cmd,check=True)
     run('codesign','--verify','--deep','--strict',app)
-    run('runtime/reader/bin/python3','-IB','scripts/release-search.py',archives)
-    run(node,'scripts/check-us-routing.mjs',archives/'Maps')
-    run(node,'scripts/check-addresses.mjs',app)
-    run(node,'scripts/check-medication.cjs',app,archives)
-    verify_data(archives,cache)
-    if not os.path.samestat(ev,archives.stat()):raise SystemExit('Volume changed')
-    cleanup(root,True,args.apply,installed=True)
+    failures=[]
+    def check(name,validate=None,dataset=None):
+        if not os.path.samestat(ev,archives.stat()):raise SystemExit('Volume changed')
+        print(time.ctime(),'Checking',name,flush=True)
+        try:
+            if validate:validate()
+            if dataset:
+                if not os.path.samestat(ev,archives.stat()):raise SystemExit('Volume changed')
+                cleanup(root,True,args.apply,installed=not args.checkout,dataset=dataset)
+        except Exception as exc:
+            print(name,'failed:',exc,flush=True)
+            failures.append(name)
+    def addresses():
+        run(node,'scripts/check-addresses.mjs',app)
+        verify_databases(archives,'addresses')
+    def maps():
+        run(node,'scripts/check-us-routing.mjs',archives/'Maps')
+        verify_databases(archives,'maps')
+    check('search',lambda:run('runtime/reader/bin/python3','-IB','scripts/release-search.py',archives))
+    check('medications',lambda:run(node,'scripts/check-medication.cjs',app,archives))
+    check('Sentinel',lambda:verify_sentinel(archives,cache))
+    check('addresses',addresses)
+    check('NASA imagery',dataset='satellite')
+    check('maps',maps,'maps')
+    if failures:raise SystemExit('Failed validation: '+', '.join(failures))
+    print('All datasets verified',flush=True)
 
 if __name__=='__main__':main()

@@ -1,8 +1,20 @@
 # Fieldbook
 
-Fieldbook lets you read books, ask questions, keep personal records and plan trips in the US without an internet connection.
+**No internet connection required.** Fieldbook puts a reference library, an AI assistant and a nationwide US atlas on one USB drive. Whether you’re heading into the backcountry, riding out a power outage or facing a total infrastructure collapse, a powered, compatible Mac and a prepared Fieldbook drive let you look up repair instructions, ask questions and plan routes even when internet and cell service are down.
+
+For live navigation, plug in the [Adafruit USB GPS receiver](#live-gps-and-voice). As long as it can pick up GPS satellite signals, Fieldbook can show your position on the map and give you spoken turn-by-turn directions without a phone or network connection.
 
 [Get started](#get-started) · [Ask](#ask) · [Library](#library) · [Personal](#personal) · [Routes](#routes) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
+
+## What’s inside Fieldbook
+
+- **A library for the field and the workshop.** Browse English Wikipedia, follow illustrated iFixit repair guides, or look up practical advice on gardening, outdoor skills, home repairs, vehicle maintenance and amateur radio. Find health articles in WikiMed and medication labels in DailyMed.
+- **An AI assistant that works offline.** Ask a question in your own words. Fieldbook searches for both keywords and related ideas, then gives you a short answer with the original passages so you can check it yourself. Everything runs on your Mac.
+- **Nationwide route planning.** Find addresses and plan driving, walking and cycling trips across all 50 states and DC. Add stops, draw areas to avoid and print maps with turn-by-turn directions. Connect a USB GPS receiver to see your position and hear each turn.
+- **A closer look at the terrain.** Explore elevation and nationwide satellite imagery with 10-meter detail where available. Before a trip, draw a box around a town or trail to download high-resolution aerial photos for offline use. Coverage varies across the lower 48 states. Switch to near infrared for another view of vegetation.
+- **Compass navigation.** Plot a course beyond the road with distances and compass bearings between waypoints.
+- **Sky — your offline star chart.** Choose a location or use GPS to see what’s overhead. Pan across the horizon, find north with Polaris or preview tonight’s sky before sunset. Switch to red light to help preserve your night vision.
+- **Your own private fieldbook.** Link notes into a personal wiki, attach photos and documents, search your files and let the offline AI summarize a PDF. Protect your pages and attachments with optional password encryption.
 
 ## Get started
 

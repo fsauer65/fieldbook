@@ -35,16 +35,17 @@ FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
 "$node" --test tests/*.test.js
 if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(date +%s).app"; fi
 bash scripts/package.sh
-if test "$mode" = full; then "$node" scripts/check-addresses.mjs dist/Fieldbook.app; fi
 if test "$mode" = full; then
- "$node" scripts/check-medication.cjs dist/Fieldbook.app "$FIELD_ARCHIVES"
  "$py" -u -B scripts/sentinel.py "$b/sentinel" "$FIELD_ARCHIVES"
- codesign --verify --deep --strict dist/Fieldbook.app
+ cleanup_flag=""
+ if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then cleanup_flag=--apply; fi
  if test "$("$py" -B scripts/regions.py | wc -w)" -eq 51; then
-  "$node" scripts/check-us-routing.mjs "$FIELD_ARCHIVES/Maps"
- fi
- if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then
-  "$py" -B scripts/cleanup.py --apply
+  "$py" -B scripts/finish-volume.py "$PWD" --checkout $cleanup_flag
+ else
+  codesign --verify --deep --strict dist/Fieldbook.app
+  "$node" scripts/check-addresses.mjs dist/Fieldbook.app
+  "$node" scripts/check-medication.cjs dist/Fieldbook.app "$FIELD_ARCHIVES"
+  if test "${FIELD_KEEP_BUILD_CACHE:-0}" != 1; then "$py" -B scripts/cleanup.py --apply; fi
  fi
 fi
 echo 'Ready. Copy dist/Fieldbook.app and dist/Archives together.'

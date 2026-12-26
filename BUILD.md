@@ -138,7 +138,7 @@ Rerun the original command with the same checkout, configuration and drive mount
 
 ### Refresh a prepared drive
 
-From the prepared development checkout, use the following commands for a drive named Fieldbook. Keep the drive mounted. The search job uses the existing reader and model files. It validates each index and swaps it into place on APFS. The previous version stays in the staging folder. The second command waits for full nationwide routing, imagery and search, checks the app, addresses, routing, medications, data integrity and index lookups, and lists removable inputs. Add `--apply` to remove only the validated build's cached map extracts and NASA source images. Both commands can be rerun after interruption.
+From the prepared development checkout, use the following commands for a drive named Fieldbook. Keep the drive mounted. The search job uses the existing reader and model files. It validates each index and swaps it into place on APFS. The previous version stays in the staging folder. The second command waits for full nationwide routing, imagery and search, checks the app, addresses, routing, medications, data integrity and index lookups, and lists removable inputs. Add `--apply` to remove cached map extracts and NASA source images independently after their respective checks pass. A failed check still produces a nonzero exit code. Both commands can be rerun after interruption.
 
 ```sh
 bash scripts/resume-search.sh /Volumes/Fieldbook/Archives /Volumes/Fieldbook/.FieldbookBuild/search-release
@@ -153,7 +153,7 @@ Retailer and place updates live in `Archives/Updates`. The original US archive a
 
 ### Cache cleanup
 
-After a full build succeeds, Fieldbook rechecks the app signature and any nationwide routing graph. It verifies output files, Sentinel coverage and Wikipedia index completion before removing cached NASA JPEGs and nationwide Geofabrik extracts. Rebuilding those maps from scratch requires downloading the inputs again. Set `FIELD_KEEP_BUILD_CACHE=1` before running the build to keep them. Smoke builds skip cleanup. From the completed build checkout, `.build/python/bin/python3 -B scripts/cleanup.py` previews eligible files. Active builder locks or incomplete outputs stop cleanup. Archives, personal documents, saved imagery, partial downloads, address caches and app backups are retained.
+After a full build succeeds, Fieldbook rechecks the app signature and any nationwide routing graph. It verifies output files, Sentinel coverage and Wikipedia index completion before removing cached NASA JPEGs and nationwide Geofabrik extracts. Rebuilding those maps from scratch requires downloading the inputs again. Set `FIELD_KEEP_BUILD_CACHE=1` before running the build to keep them. Smoke builds skip cleanup. From the completed build checkout, `.build/python/bin/python3 -B scripts/cleanup.py` previews eligible files. Active builder locks stop cleanup. Nationwide builds use separate checks for NASA imagery and OpenStreetMap files. A failed national address lookup, medication check or search check is reported separately and keeps its own data intact. The standalone cleanup preview remains a combined check. Archives, personal documents, saved imagery, partial downloads, address caches and app backups are retained.
 
 ## Maps and routing
 
