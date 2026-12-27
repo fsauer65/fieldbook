@@ -93,6 +93,20 @@ function notebook(docs){
   if(!/^(image|video|audio)\//.test(type)||(await fs.stat(file)).size>32*1024**2)return null
   return {type,bytes:await fs.readFile(file)}
  }
- return {pages,save,download,media}
+ async function session(value){
+  const dir=await folder(),file=join(dir,'session.json')
+  if(value===undefined){
+   try{
+    if(!(await fs.lstat(file)).isFile())throw Error('Invalid session')
+    return JSON.parse(await fs.readFile(file,'utf8'))
+   }catch(e){if(e.code==='ENOENT')return {};throw e}
+  }
+  const tmp=join(dir,'.'+randomUUID())
+  try{
+   await fs.writeFile(tmp,JSON.stringify(value),{mode:0o600,flag:'wx',flush:true})
+   await fs.rename(tmp,file)
+  }finally{await fs.rm(tmp,{force:true})}
+ }
+ return {pages,save,download,media,session}
 }
 module.exports={notebook}

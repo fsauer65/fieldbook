@@ -178,3 +178,40 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 #atlas #routePanel .businessDetails summary {color:var(--blue);padding:6px 0}
 #atlas .businessDetails strong {display:block;margin-top:5px}
 #atlas .businessDetails small {display:block;margin:7px 0}
+
+#atlas #routePanel .savePin{padding:6px;background:transparent;flex:none}
+#atlas #routePanel .savePin:hover{background:#1684ff20}
+#atlas #savePlace{width:min(380px,88vw);padding:22px;border:none;border-radius:18px;background:var(--panel,#fff);color:inherit;box-shadow:0 15px 55px #10192933}
+#savePlace::backdrop{background:#14233a55}
+#atlas #savePlaceForm{display:grid;gap:8px;overflow-wrap:anywhere}
+#atlas #saveHeading{margin:0 0 6px;font-size:21px}
+#atlas #savePlace label{margin-top:10px;font-weight:600}
+#atlas #savePlace input{width:100%;min-width:0}
+#atlas #savePlace .line{margin:0;justify-content:flex-end}
+#atlas #saveError{color:var(--danger,#bd362a);font-size:13px}
+#atlas #favorites p{overflow-wrap:anywhere}
+#atlas #favorites small{margin-bottom:5px}
+#atlas #savePlaceForm{margin:0;padding:0;border:none;background:transparent;box-shadow:none}
+#atlas #saveHeading{font:650 21px/1.25 -apple-system,BlinkMacSystemFont,sans-serif}
+#atlas #routePanel #savedNote:not(:empty){margin-top:8px;color:var(--blue);overflow-wrap:anywhere}
+#atlas #stopList:before{display:none}
+#atlas #stopList .endpoint{position:relative;gap:3px;padding:0 7px 0 11px}
+#atlas #stopList .endpoint:not(:first-child),#atlas #viaRows .endpoint{border-top:1px solid var(--border)}
+#atlas #stopList .viaTitle{font-size:15px;padding:7px 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#atlas #stopList .grip,#atlas #stopList .savePin{padding:8px 5px;flex:none}
+#atlas #stopList .grip{background:transparent;color:var(--muted);cursor:grab;user-select:none}
+#atlas #stopList .grip:disabled{cursor:default;opacity:.3}
+#atlas #stopList .grip:hover:not(:disabled){background:#1684ff20;color:var(--blue)}
+#atlas #stopList .pickedUp{background:#1684ff16;border-radius:10px}
+#atlas #stopList :is(.dropBefore,.dropAfter):after{content:'';position:absolute;z-index:2;left:5px;right:5px;height:3px;border-radius:4px;background:var(--blue);box-shadow:0 0 0 2px #1684ff22;pointer-events:none}
+#atlas #stopList .dropBefore:after{top:-2px}
+#atlas #stopList .dropAfter:after{bottom:-2px}
+#atlas #tripDialog{width:min(410px,88vw);max-height:80vh;overflow:auto;background:var(--panel,#fff);color:inherit;border:none;border-radius:18px;padding:22px;box-shadow:0 15px 55px #10192933}
+#atlas #tripDialog::backdrop{background:#14233a55}
+#atlas #tripHeading{margin:0 0 14px;font:650 21px/1.25 -apple-system,BlinkMacSystemFont,sans-serif}
+#atlas #saveTripForm:not([hidden]){display:grid;gap:10px;background:none;box-shadow:none;border:0;margin:0;padding:0}
+#atlas #saveTripForm[hidden]{display:none}
+#atlas #tripList .line button:first-child{flex:1;overflow-wrap:anywhere;text-align:left}
+#atlas #closeTrip{margin-left:auto}
+#atlas .suggest button small{display:block;margin-top:3px;font-weight:400;color:inherit}
+#atlas #routeGaps .arrivalAccess::first-letter{color:#d35a15}

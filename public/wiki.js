@@ -91,7 +91,7 @@ function historyButton(label,path){
  button.append(icon(path))
  return button
 }
-export function encyclopedia(api,tab){
+export function encyclopedia(api,tab,record=()=>{}){
  const reader=document.getElementById('reader')
  let stack=[],index=-1,origin,serial=0,view
  function stop(){
@@ -186,6 +186,7 @@ export function encyclopedia(api,tab){
    view.back.disabled=false
    view.status.textContent=entry.fragment&&!view.anchors.has(entry.fragment)?'Section unavailable. Showing article.':''
    position(entry)
+   record({kind:'Reading',title:reader.querySelector('nav strong')?.textContent||entry.id[1],doc:entry.id,para:entry.para})
   }catch{
    if(request!==serial)return
    if(view)view.status.textContent='That article is unavailable offline.'
@@ -198,5 +199,17 @@ export function encyclopedia(api,tab){
   tab('library')
   return go({id,para})
  }
- return {start,stop}
+ function snapshot(){
+  if(index<0)return null
+  remember()
+  return {stack,index,origin}
+ }
+ async function restore(state){
+  if(!state?.stack?.[state.index])return
+  stop()
+  stack=state.stack;origin=state.origin
+  tab('library')
+  await go(stack[state.index],state.index)
+ }
+ return {start,stop,snapshot,restore}
 }

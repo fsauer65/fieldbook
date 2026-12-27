@@ -139,7 +139,7 @@ function render(chart,target,view){
  ctx.restore()
 }
 
-export async function setupSky(api,receiver){
+export async function setupSky(api,receiver,saved){
  const response=await fetch('/sky/catalog.json')
  if(!response.ok)throw Error('Catalog unavailable')
  const catalog=await response.json()
@@ -300,5 +300,16 @@ export async function setupSky(api,receiver){
  $('GPS').onclick=()=>{place.value='';find()}
  document.addEventListener('visibilitychange',()=>refresh())
  setInterval(()=>refresh(),1000)
- return ()=>refresh(true)
+ if(saved){
+  manual=saved.manual;place.value=saved.place||''
+  if(saved.instant&&Number.isFinite(+new Date(saved.instant)))instant=new Date(saved.instant)
+  zone.value=saved.zone||'local';target.value=saved.target||'11767'
+  if(Number.isFinite(saved.view?.az)&&Number.isFinite(saved.view.alt))view=saved.view
+  for(const id of ['Lines','Names','Red'])$(id).checked=!!saved[id]
+  $(saved.horizon?'Horizon':'Overhead').click()
+ }
+ const draw=()=>refresh(true)
+ draw.snapshot=()=>({manual,place:place.value,instant,zone:zone.value,target:target.value,view,horizon,
+  Red:$('Red').checked,Lines:$('Lines').checked,Names:$('Names').checked})
+ return draw
 }

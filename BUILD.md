@@ -125,7 +125,7 @@ Use **⌘⇧G** in Finder to open hidden directories. Copy **Fieldbook.app** and
 
 Keep `Fieldbook.app` and `Archives` together. The build signs the app bundle, which includes the runtime, interface and licenses. `Archives/Data` holds the model weights, tokenizer files, magnetic coefficients, guides, indexed manuals and any regional map pack. `Archives/Maps` holds nationwide map data. Other archives, indexes, updates and zones are siblings under `Archives`. Back up the entire folder. The app signature does not verify external data. Use trusted data sources and preserve the checksums. New data can be installed without signing the app again.
 
-Launch Fieldbook.app directly. Start.command in the source checkout also opens the built app. No server installation, package manager or cloud account is needed on the destination. The desktop window uses an ephemeral loopback service. Saved places are stored unencrypted in the current Mac user's Library/Application Support/Fieldbook/locations.sqlite. Export trips to move them between machines.
+Launch Fieldbook.app directly. Start.command in the source checkout also opens the built app. No server installation, package manager or cloud account is needed on the destination. The desktop window uses an ephemeral loopback service. Saved places are stored unencrypted in `Archives/SavedPlaces.sqlite` on the drive. Named trips and activity use `Archives/Trips.sqlite` and `Archives/Activity.sqlite`. Appearance, units and the last selected receiver are under `Archives/Settings`. Do not bundle or clean these as generated data. Personal drafts use `.wiki/session.json` inside the active Personal folder, including the encrypted volume when enabled. The Mac-specific launch agent and its signed-app registration stay with the host.
 
 ### Validation commands
 
@@ -161,7 +161,7 @@ bash scripts/resume-search.sh /Volumes/Fieldbook/Archives /Volumes/Fieldbook/.Fi
 
 ### Local settings and recovery
 
-The optional startup helper uses `~/Library/LaunchAgents/org.fieldbook.usb-launch.plist` and `~/Library/Application Support/Fieldbook/Startup/mount.zsh`. After replacing or re-signing the app, [enroll it again](README.md#open-automatically-on-this-mac). Saved places are in `~/Library/Application Support/Fieldbook/locations.sqlite`.
+The optional startup helper uses `~/Library/LaunchAgents/org.fieldbook.usb-launch.plist` and `~/Library/Application Support/Fieldbook/Startup/mount.zsh`. After replacing or re-signing the app, [enroll it again](README.md#open-automatically-on-this-mac). Saved places are in `Archives/SavedPlaces.sqlite` on the drive.
 
 Retailer and place updates live in `Archives/Updates`. The original US archive and its checksums stay intact. Preserve the updates folder when copying an installation. For backup details, see [Backups and privacy](README.md#backups-and-privacy).
 

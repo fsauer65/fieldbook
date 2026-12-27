@@ -101,6 +101,7 @@ ipcMain.handle('personal',async(event,action,arg)=>{
   const docs=require('./personal.cjs').personal(await vault.location())
   const notebook=require('./notebook.cjs').notebook(docs)
   if(action==='summary')return await summarize(docs,arg,data=>{if(!event.sender.isDestroyed())event.sender.send('personal-summary-progress',data)})
+  if(action==='session')return await notebook.session(arg)
   if(action==='pages')return await notebook.pages()
   if(action==='save')return await notebook.save(arg)
   if(action==='download')return await notebook.download(arg)
@@ -134,7 +135,8 @@ function fail(e){
  if(!test)dialog.showErrorBox('Fieldbook could not start',String(e))
  app.exit(1)
 }
-const themeFile=path.join(app.getPath('userData'),'appearance.txt')
+const settings=path.join(volume,'Archives','Settings')
+const themeFile=path.join(settings,'appearance.txt')
 const themes=['system','light','dark']
 let theme='system'
 try{
@@ -174,7 +176,7 @@ app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
  ses.setPermissionRequestHandler((wc,perm,cb)=>cb(false))
  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(origin+'/')&&!/^(blob:|chrome-extension:|chrome:|data:|about:)/.test(d.url)}))
- server=spawn(path.join(root,'node'),['server.js'],{cwd:root,env:{FIELD_GPS_PREFS:test?'':path.join(app.getPath('userData'),'receiver.json'),FIELD_AUTO_NAIP:test?'0':'1',FIELD_GPU:process.env.FIELD_GPU||'auto',FIELD_IVF:process.env.FIELD_IVF||'1',FIELD_PROBES:process.env.FIELD_PROBES||'0',FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(path.dirname(path.dirname(path.dirname(process.execPath))),'..','Archives'),PATH:'/usr/bin:/bin',PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
+ server=spawn(path.join(root,'node'),['server.js'],{cwd:root,env:{FIELD_GPS_PREFS:test?'':path.join(settings,'receiver.json'),FIELD_AUTO_NAIP:test?'0':'1',FIELD_GPU:process.env.FIELD_GPU||'auto',FIELD_IVF:process.env.FIELD_IVF||'1',FIELD_PROBES:process.env.FIELD_PROBES||'0',FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(path.dirname(path.dirname(path.dirname(process.execPath))),'..','Archives'),PATH:'/usr/bin:/bin',PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
  let error=''
  server.stderr.on('data',b=>{error=(error+b).slice(-1000)})
  server.on('error',fail)
@@ -184,8 +186,22 @@ app.whenReady().then(()=>{
    origin=String(data).trim()
    if(!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin))throw Error('Invalid service URL')
    main=windowFor()
+   let flushed=false,flushing=false
    main.on('close',e=>{
     if(documentsBusy){e.preventDefault();return}
+    if(!test&&!flushed&&!main.webContents.isCrashed()){
+     e.preventDefault()
+     if(flushing)return
+     flushing=true
+     main.webContents.executeJavaScript('window.flushFieldbook?.()').then(()=>{
+      flushed=true;main.close()
+     }).catch(()=>{
+      flushing=false
+      const result=dialog.showMessageBoxSync(main,{message:'Could not save your session',detail:'Check that the drive is writable. Quitting now may lose recent changes.',buttons:['Keep editing','Quit without saving'],cancelId:0})
+      if(result===1){flushed=true;main.destroy()}
+     })
+     return
+    }
     main.closeFilePreview()
    })
    main.on('closed',()=>{main=null;app.quit()})

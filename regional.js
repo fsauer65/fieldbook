@@ -197,6 +197,32 @@ export function exclusions(boxes,points){
   return [...ring,ring[0]].map(([lat,lon])=>[lon,lat])
  })
 }
+// Only the final uninterrupted approach counts. Road use says nothing about ownership.
+export function arrivalAccess(edges,path){
+ const access=new Set(['parking_aisle','driveway'])
+ let i=edges.length
+ while(i&&access.has(edges[i-1].use))i--
+ if(!i||i===edges.length)return
+ const road=edges[i-1],entry=edges[i],index=entry.begin_shape_index
+ if(road.use!=='road'||!Number.isInteger(index)||index<=0||index>=path.length-1||
+    road.end_shape_index!==index||edges.at(-1).end_shape_index!==path.length-1)return
+ return {point:path[index],road:road.names?.[0]||'',kind:entry.use==='driveway'?'Driveway':'Parking area'}
+}
+async function traceArrival(folder,path){
+ // Bound the extra work even on cross-country trips. Never substitute a nearby route.
+ const tail=path.slice(-256)
+ const request={shape:tail.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',
+  filters:{action:'include',attributes:['edge.names','edge.use','edge.begin_shape_index','edge.end_shape_index','shape']}}
+ try{
+  const {stdout}=await run(resolve('runtime/roads/router'),['config.json','trace_attributes',JSON.stringify(request)],
+   {cwd:folder,timeout:3000,maxBuffer:1024*1024})
+  const trace=JSON.parse(stdout)
+  if(!trace.shape||!trace.edges)return
+  const matched=decode(trace.shape)
+  if(matched.length!==tail.length||matched.some((p,i)=>leg(p,tail[i]).meters>1))return
+  return arrivalAccess(trace.edges,tail)
+ }catch{return undefined} // Optional guidance must never prevent routing.
+}
 let routing=false
 export function bikeOptions(preference='direct'){
  if(preference==='quiet')return {}
@@ -234,7 +260,8 @@ export async function plan({points,mode,bikePreference,avoid=[],boxes=[]},folder
    offset+=paths[i].length
    return rows
   })
-  return {path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
+  const access=mode==='auto'?await traceArrival(folder,paths.at(-1)):undefined
+  return {access,path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
  }catch(err){
   const timedOut=err.killed && err.signal==='SIGTERM'
   const message=timedOut?'Route calculation timed out. Try a shorter leg.':'No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.'

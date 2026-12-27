@@ -43,3 +43,12 @@ test('no private-network URLs, non-HTTPS requests or symlink storage',async t=>{
  await fs.symlink(dir,join(await docs.folder(),'.wiki'))
  await assert.rejects(book.pages())
 })
+
+test('draft survives reopening inside Personal without becoming a page or a file search result',async t=>{
+ const {book,dir,docs}=await setup(t)
+ const state={draft:{title:'Private',body:'unsaved text',files:[]},dirty:true}
+ await book.session(state)
+ assert.deepEqual(await notebook(personal(dir)).session(),state)
+ assert.deepEqual(await book.pages(),[])
+ assert.equal((await docs.search('')).total,0)
+})

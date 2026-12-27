@@ -40,3 +40,14 @@ test('only show a house number for one exact coordinate match',()=>{
  assert.equal(hint([pin],33.01),'')
  assert.equal(hint([{...pin,kind:'landmark'}]),'')
 })
+
+test('numbered streets allow omitted ordinal suffixes without changing numbers',async()=>{
+ const {streetParts,match}=await import('../nationwide.js')
+ const score=(q,label)=>match(streetParts(q),streetParts(label))
+ for(const n of ['1st','2nd','3rd','11th','12th','13th','21st','56th','112th']){
+  assert.ok(score('N '+parseInt(n),'North '+n+' Street')<10)
+ }
+ for(const label of ['N 560th St','N 156th St','S 56th St','N 56th Ave']){
+  assert.equal(score('N 56 St',label),Infinity)
+ }
+})

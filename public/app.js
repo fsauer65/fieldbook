@@ -10,10 +10,10 @@ if(window.fieldbookAppearance){
   try{
    saved=await window.fieldbookAppearance(value)
    selector.value=saved
-   hint.textContent=saved==='system'?help:'Only Fieldbook on this Mac uses this override.'
+   hint.textContent=saved==='system'?help:'Fieldbook will use this appearance wherever you connect the drive.'
   }catch{
    if(saved)selector.value=saved
-   hint.textContent='Could not load or save the theme on this Mac.'
+   hint.textContent='Could not load or save the theme on this drive.'
   }finally{selector.disabled=!saved}
  }
  selector.onchange=()=>applyTheme(selector.value)
@@ -36,7 +36,17 @@ function tab(id){
 document.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>tab(e.dataset.tab))
 const initial=await api('library'),{model}=initial
 $('model').textContent=model
-const wiki=encyclopedia(api,tab)
+let restoring=true,opened,lastAsk,skyView,lastFix,previous='',saving=Promise.resolve(),clearing=false
+const state=await api('activity').catch(()=>({}))
+lastFix=state.lastFix
+const wiki=encyclopedia(api,tab,record)
+function unavailable(){
+ $('sessionStatus').textContent='Unable to save activity. Check that your drive is writable.'
+}
+function record(value){
+ if(restoring||clearing)return
+ return api('activity',{action:'record',value}).catch(unavailable)
+}
 async function read(id,n){
  if(Array.isArray(id)&&id[0].endsWith('.zim')){
   clearTimeout(timer);seq++
@@ -55,6 +65,8 @@ async function read(id,n){
   }
  }
  tab('library')
+ opened={kind:'Reading',title:d.title,doc:id,para:n}
+ record(opened)
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
  let jump
@@ -163,7 +175,9 @@ function titleButton(el,d){
  add(el,'button',d.title+'  ↗').onclick=()=>read(d.id)
 }
 async function renderShelf(){
+ opened=null
  const request=++seq,q=$('filter').value.trim(),home=!current&&!q
+ if(q)record({kind:'Library',title:q,topic:current?.[0]})
  const shelf=$('shelf'),results=$('onlineResults')
  results.replaceChildren();shelf.replaceChildren()
  $('reader').hidden=true;$('sourceNote').hidden=true
@@ -273,7 +287,10 @@ async function renderShelf(){
 }
 $('categories').onclick=()=>selectTopic(null)
 $('filter').oninput=()=>{seq++;clearTimeout(timer);timer=setTimeout(renderShelf,300)}
-document.querySelector('[data-tab="library"]').onclick=()=>{selectTopic(null);tab('library')}
+document.querySelector('[data-tab="library"]').onclick=()=>{
+ if(!$('library').hidden||!$('reader').hidden)selectTopic(null)
+ tab('library')
+}
 renderShelf()
 
 for(const b of $('prompts').children)b.onclick=()=>{$('q').value=b.textContent;$('query').requestSubmit()}
@@ -281,6 +298,8 @@ let turn=0
 async function ask(generate){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ lastAsk={kind:generate?'Question':'Search',title:q}
+ record(lastAsk)
  const id=++turn;r.textContent='Searching…'
  try{
   const {hits,mode}=await api('search',{q})
@@ -304,6 +323,11 @@ async function ask(generate){
   if(!generate)return
   box.textContent='Generating locally… You can read the passages now.'
   const result=await api('ask',{q})
+  const item={kind:'AI answer',title:q,text:result.text||result.note,model:result.model,
+   sources:hits.slice(0,3).map(h=>({title:h.title,doc:h.doc,para:h.para}))}
+  record(item)
+  if(id!==turn)return
+  lastAsk=item
   box.replaceChildren()
   if(!result.text){add(box,'p',result.note);return}
   const a=add(box,'article','')
@@ -318,8 +342,8 @@ let gps,sky
 document.querySelector('[data-tab="sky"]').onclick=async()=>{
  tab('sky')
  try{
-  sky??=import('./sky.js').then(m=>m.setupSky(api,()=>gps))
-  ;(await sky)()
+  sky??=import('./sky.js').then(m=>m.setupSky(api,()=>gps,state.sky))
+  skyView=await sky;skyView()
  }catch{
   sky=null
   $('skyStatus').textContent='Sky chart unavailable. Check the drive and reopen Sky.'
@@ -336,6 +360,11 @@ async function poll(data={}){
   $('stop').disabled=!next.port&&!next.remembered
   $('status').textContent=next.error||(next.live?'Live position':next.port?'Waiting for a valid fix':select.value?'Ready to connect':'No USB serial receiver detected')
   $('fix').textContent=next.fix?(next.live?'':'Stale · ')+next.fix.lat.toFixed(6)+', '+next.fix.lon.toFixed(6)+' · '+new Date(next.fix.time).toLocaleTimeString():''
+  if(next.live&&next.fix&&(!lastFix||next.fix.time-lastFix.time>30000)){
+   const {lat,lon,time}=next.fix
+   lastFix={lat,lon,time}
+  }
+  if(!next.live&&lastFix)$('fix').textContent='Last known position · '+lastFix.lat.toFixed(5)+', '+lastFix.lon.toFixed(5)+' · '+new Date(lastFix.time).toLocaleString()+' · Not live'
   gps=next;showVoice(next.voice,next.live?next.fix:null)
  }catch(e){$('status').textContent=e.message;gps=null;showVoice({},null)}
 }
@@ -345,7 +374,7 @@ $('verify').onclick=async()=>{
  const r=await api('sample')
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
-const showVoice=atlas(api,initial.regional,initial.area,initial.units)
+const showVoice=atlas(api,initial.regional,initial.area,initial.units,record)
 $('mapSearch').onclick=()=>{
  tab('atlas')
  showVoice.findNearby($('q').value.trim())
@@ -408,4 +437,105 @@ async function showStartup(action='status'){
 }
 
 import {mountNotebook} from './notebook.js'
-if(window.personal)mountNotebook(tab,window.personal)
+const flushPersonal=window.personal?mountNotebook(tab,window.personal):null
+
+function showAnswer(entry){
+ const r=$('results')
+ r.replaceChildren()
+ const box=add(r,'article','')
+ add(box,'small','Saved AI answer · '+(entry.model||'Fieldbook'))
+ add(box,'p',entry.text)
+ add(box,'div','AI draft · Check the original passages.','warning')
+ for(const source of entry.sources||[])add(box,'button',source.title+' ↗').onclick=()=>read(source.doc,source.para)
+}
+function revisit(entry){
+ $('recent').open=false
+ turn++
+ if(entry.kind==='Reading')return read(entry.doc,entry.para)
+ if(entry.kind==='Library'){
+  tab('library');wiki.stop()
+  current=topics.find(t=>t[0]===entry.topic)||null
+  $('filter').value=entry.title
+  return renderShelf()
+ }
+ if(entry.kind==='Nearby'){tab('atlas');showVoice.findNearby(entry.title);return}
+ if(entry.kind==='Location'){tab('atlas');showVoice.visit(entry);return}
+ $('q').value=entry.title
+ if(entry.text){turn++;lastAsk=entry;showAnswer(entry)}
+ else if(entry.kind==='Search')ask(false)
+ else{$('results').replaceChildren();lastAsk=null;$('q').focus()}
+}
+async function historyPage(before){
+ const list=$('historyList')
+ if(!before)list.replaceChildren()
+ try{
+  const items=await api('activity',{action:'list',before})
+  if(!items.length&&!before)list.textContent='No history yet.'
+  for(const item of items){
+   const row=add(list,'button','')
+   add(row,'small',item.kind+' · '+new Date(item.at).toLocaleString())
+   add(row,'strong',item.title)
+   row.onclick=()=>revisit(item)
+  }
+  if(items.length===25){
+   const more=add(list,'button','Earlier activity')
+   more.onclick=()=>{more.remove();historyPage(items.at(-1).id)}
+  }
+ }catch{list.textContent='Could not read history.'}
+}
+$('recent').ontoggle=()=>{if($('recent').open)historyPage()}
+function snapshot(){
+ return {tab:document.querySelector('[data-tab].on')?.dataset.tab,y:scrollY,
+  q:$('q').value,lastAsk,lastFix,topic:current?.[0],filter:$('filter').value,
+  doc:opened,wiki:wiki.snapshot(),route:showVoice.snapshot(),
+  sky:skyView?.snapshot()||state.sky}
+}
+function persist(){
+ if(restoring||clearing)return saving
+ const value=snapshot(),json=JSON.stringify(value)
+ if(previous===json)return saving
+ previous=json
+ saving=saving.then(()=>api('activity',{action:'save',value})).catch(()=>{previous='';unavailable()})
+ return saving
+}
+$('clearActivity').onclick=async()=>{
+ if(!confirm('Clear history and the last session? Fieldbook will reload. Named trips, saved places, settings and Personal will stay.'))return
+ clearing=true
+ try{
+  await flushPersonal?.()
+  await saving
+  await api('activity',{action:'clear'})
+  location.reload()
+ }catch{clearing=false;unavailable()}
+}
+async function resume(){
+ if(!state.tab)return
+ $('q').value=state.q||''
+ lastAsk=state.lastAsk
+ if(lastAsk?.text)showAnswer(lastAsk)
+ else if(state.tab==='ask'&&lastAsk?.kind==='Search'&&state.q===lastAsk.title)ask(false)
+ current=topics.find(t=>t[0]===state.topic)||null
+ $('filter').value=state.filter||''
+ const nav=Array.from(document.querySelectorAll('[data-tab]')).find(b=>b.dataset.tab===state.tab&&!b.hidden)
+ if(state.tab==='library')tab('library')
+ else nav?.click()
+ if(state.route)await showVoice.restore(state.route).catch(unavailable)
+ if(state.tab!=='library'&&(current||state.filter))await renderShelf()
+ if(state.tab==='library'){
+  await renderShelf()
+  if(state.wiki)await wiki.restore(state.wiki)
+  else if(state.doc)await read(state.doc.doc,state.doc.para)
+ }
+ if(sky)await sky
+ window.scrollTo(0,state.y||0)
+}
+await resume().catch(unavailable)
+restoring=false
+window.flushFieldbook=async()=>{await persist();await flushPersonal?.()}
+setInterval(persist,1500)
+window.addEventListener('pagehide',()=>{
+ if(!restoring&&!clearing){
+  const value=snapshot()
+  if(JSON.stringify(value)!==previous)fetch('/activity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',value}),keepalive:true}).catch(()=>{})
+ }
+})

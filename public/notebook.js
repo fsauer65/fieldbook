@@ -19,7 +19,19 @@ export function mountNotebook(tab,api){
  const nav=document.querySelector('[data-tab="personal"]')
  const main=$('nbMain'),list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
  const dialog=$('nbDialog'),options=$('nbOptions')
- let security={}
+ let security={},lastSession='',fileView=null,writing=Promise.resolve()
+ function snapshot(){
+  return {page:current?.id,draft,dirty,mode,fileView,query:query.value,history,scroll:$('nbPane').scrollTop}
+ }
+ function persist(){
+  if(!loaded||security.locked||busy)return writing
+  const json=JSON.stringify(snapshot())
+  if(json===lastSession)return writing
+  lastSession=json
+  writing=writing.catch(()=>{}).then(()=>api.session(JSON.parse(json)))
+  return writing
+ }
+ setInterval(()=>persist().catch(()=>{lastSession='';status.textContent='Could not save your draft. Check the drive.'}),1500)
  let pages=[],files=[],results=[],mode='Pages',current,draft,busy=false,dirty=false,loaded=false,urls=[],history=[]
  nav.hidden=false
  const find=t=>pages.find(p=>[p.title,...p.aliases].some(a=>fold(a)===fold(t)))
@@ -83,7 +95,7 @@ export function mountNotebook(tab,api){
   if(busy)return
   mode=key;query.value='';results=files;sidebar()
   if(!draft&&key==='Files'){
-   current=null;reset()
+   current=null;fileView=null;reset()
    add(main,'h1','Files')
    add(main,'p','Choose a file to preview it or see where it’s attached. Import copies files from your Mac. Originals stay in place.')
    add(main,'small','Search includes supported document text. Scans and unsupported formats match by name. Files stay on this drive.')
@@ -96,7 +108,7 @@ export function mountNotebook(tab,api){
  }
  function showFile(name){
   if(!leave())return
-  current=null;reset()
+  current=null;reset();fileView=name
   add(main,'h1',name)
   button(main,'Preview in Quick Look',()=>preview(name),'primary')
   button(main,'New page with file',()=>edit(null,'',[name]))
@@ -120,7 +132,7 @@ export function mountNotebook(tab,api){
  function open(p,remember=true){
   if(!leave())return
   if(remember&&current&&current.id!==p?.id)history.push(current.id)
-  current=p
+  current=p;fileView=null
   if(p)mode=p.archived?'Archived':'Pages'
   sidebar()
   if(!p)return welcome()
@@ -264,11 +276,7 @@ export function mountNotebook(tab,api){
  }
  $('webImport').onclick=web
  $('personalAdd').onclick=()=>run(async()=>{
-  if(!loaded){
-   setSecurity(await api.status())
-   if(security.locked)return
-   await refresh()
-  }
+  if(!loaded){await start();if(security.locked)return;busy=true}
   const {names,skipped,failed}=await api.add()
   await imported(names)
   status.textContent=names.length+' copied · '+skipped+' skipped · '+failed+' failed'
@@ -394,9 +402,20 @@ export function mountNotebook(tab,api){
  async function start(){
   setSecurity(await api.status())
   if(security.locked)return
+  if(loaded)return
+  const state=await api.session()
   await refresh()
   busy=false
-  open(pages.find(p=>p.id===current?.id)||pages.find(p=>!p.archived),false)
+  current=pages.find(p=>p.id===state.page)
+  if(state.draft){
+   edit(state.draft)
+   dirty=!!state.dirty
+  }else if(state.fileView&&files.some(f=>f.name===state.fileView))showFile(state.fileView)
+  else if(state.mode==='Files')switchMode('Files')
+  else open(current||pages.find(p=>!p.archived),false)
+  history=state.history||[]
+  if(state.query){query.value=state.query;$('personalSearch').requestSubmit()}
+  $('nbPane').scrollTop=state.scroll||0
  }
  function passwordForm(box,setup){
   function field(label){
@@ -438,7 +457,7 @@ export function mountNotebook(tab,api){
  $('nbSecurity').onclick=()=>{
   if(draft){status.textContent='Save or cancel your edits first.';return}
   if(security.protected)return run(async()=>{
-   try{setSecurity(await api.lock())}
+   try{busy=false;await persist();busy=true;setSecurity(await api.lock())}
    catch{status.textContent='Still unlocked. Close open files and Finder windows, then try again.'}
   })
   picker('Protect Personal')
@@ -460,6 +479,7 @@ export function mountNotebook(tab,api){
   }
  })
  window.addEventListener('beforeunload',e=>{
-  if(busy||dirty&&!confirm('Discard unsaved wiki edits and quit?')){e.preventDefault();e.returnValue=false}
+  if(busy||dirty&&lastSession!==JSON.stringify(snapshot())){e.preventDefault();e.returnValue=false}
  })
+ return persist
 }

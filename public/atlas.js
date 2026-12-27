@@ -5,6 +5,53 @@ const $=id=>document.getElementById(id)
 const button=(el,text,action)=>{const b=document.createElement('button');b.textContent=text;b.onclick=action;el.append(b)}
 const degrees=b=>((Math.round(b)%360+360)%360)+'°'
 const coords=p=>p.map(n=>n.toFixed(5)).join(', ')
+// Describe mapped points relative to others at the same address, never infer an entrance.
+export function addressChoices(rows){
+ const groups=new Map(),choices=[]
+ for(const row of rows){
+  const point=[row.lat,row.lon],choice={row,point}
+  if(row.kind==='address'){
+   const key=[row.label,row.city,row.state||row.region].join('|').toLowerCase()
+   if(!groups.has(key))groups.set(key,[])
+   const group=groups.get(key)
+   if(group.some(other=>leg(other.point,point).meters<2))continue
+   group.push(choice)
+  }
+  choices.push(choice)
+ }
+ let index=0
+ for(const group of groups.values()){
+  if(group.length<2)continue
+  const mid=[0,1].map(i=>{
+   const values=group.map(c=>c.point[i])
+   return (Math.min(...values)+Math.max(...values))/2
+  })
+  const vectors=group.map(c=>leg(mid,c.point))
+  const radius=Math.max(...vectors.map(v=>v.meters))
+  if(radius>1500)continue
+  group.forEach((c,i)=>{
+   const {meters,bearing}=vectors[i]
+   c.direction=meters<radius*.32?'Central':['North','Northeast','East','Southeast','South','Southwest','West','Northwest'][Math.round(bearing/45)%8]
+   c.letter=String.fromCharCode(65+index++)
+  })
+ }
+ return choices
+}
+export function nearbyRoad([lat,lon],address,roads){
+ const scale=111320*Math.cos(lat*Math.PI/180)
+ let nearest='',best=150
+ for(const [,name,path] of roads){
+  if(!name||address.toLowerCase().endsWith(' '+name.toLowerCase()))continue
+  for(let i=1;i<path.length;i++){
+   const [a,b]=path[i-1],[c,d]=path[i]
+   const x=(a-lon)*scale,y=(b-lat)*111320,u=(c-a)*scale,v=(d-b)*111320
+   const t=Math.min(1,Math.max(0,-(x*u+y*v)/(u*u+v*v||1)))
+   const distance=Math.hypot(x+t*u,y+t*v)
+   if(distance<best){nearest=name;best=distance}
+  }
+ }
+ return nearest
+}
 export function gapWarning(meters,index,count,units){
  if(meters<150*0.3048)return null
  const distance=lengthText(meters,units)
@@ -37,7 +84,7 @@ export function areaLabels(labels,span,width){
  return span*1200/width >= .03 ? labels : []
 }
 
-export function atlas(api,installed,area,units='imperial'){
+export function atlas(api,installed,area,units='imperial',record=()=>{}){
  const appearance=window.matchMedia('(prefers-color-scheme: dark)')
  appearance.addEventListener('change',()=>{
   paint()
@@ -50,7 +97,7 @@ export function atlas(api,installed,area,units='imperial'){
   picker.disabled=true
   try{
    units=(await api('units',{units:picker.value})).units
-   $('unitStatus').textContent='Saved on this Mac.'
+   $('unitStatus').textContent='Saved on this drive.'
    if(trip){directions();drawProfile(trip.terrain,units)}
    $('picknote').textContent=''
    paint()
@@ -68,10 +115,12 @@ export function atlas(api,installed,area,units='imperial'){
   direct:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M16 8l-2.5 5.5L8 16l2.5-5.5z',
   location:'M3 11L21 3l-8 18-2-8z',
   layers:'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+  grip:'M3 6h18M3 12h18M3 18h18',
+  bookmark:'M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z',
   plus:'M12 5v14M5 12h14'
  }
  const icon=id=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[id]+'"/></svg>'
- const field=(v,i)=>'<div class="endpoint"><label for="place'+i+'">'+v+'</label><div class="stopField"><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Add a stop':'Address or place')+'" aria-describedby="street'+i+'"><small id="street'+i+'" hidden></small></div></div><div class="suggest" id="options'+i+'"></div>'
+ const field=(v,i)=>'<div class="endpoint"><label for="place'+i+'">'+v+'</label><div class="stopField"><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Add a stop':'Address or place')+'" aria-describedby="street'+i+'"><small id="street'+i+'" hidden></small></div>'+(i<2?'<button class="savePin" id="savePin'+i+'" title="Save '+v+' location" aria-label="Save '+v+' location" hidden>'+icon('bookmark')+'</button>':'')+'</div><div class="suggest" id="options'+i+'"></div>'
  const modes={auto:'Drive',pedestrian:'Walk',bicycle:'Bike',direct:'Compass'}
  $('atlas').innerHTML=`
   <div class="routeHead">
@@ -96,7 +145,7 @@ export function atlas(api,installed,area,units='imperial'){
     <small id="bikeHint"></small>
    </div>
    <select id="travel" hidden aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
-   <div class="endpoints">${field('From',0)}${field('To',1)}</div>
+   <div class="endpoints" id="stopList">${field('From',0)}<div id="viaRows"></div>${field('To',1)}</div>
    <div class="routeExtras"><button id="addStop" aria-expanded="false" aria-controls="waypoint">${icon('plus')}Add stop</button><button id="clearTrip">Clear</button></div>
    <div id="waypoint" hidden>${field('Via',2)}<button id="viaMap">Choose on map</button></div>
    <button class="primary" id="go">Plan route</button>
@@ -105,7 +154,29 @@ export function atlas(api,installed,area,units='imperial'){
     <div class="line"><button id="voiceStart" class="primary" disabled>Start guidance</button>
     <button id="voiceMute" hidden>Mute</button><button id="voiceRepeat" hidden>Repeat</button><button id="voiceStop" hidden>Stop</button></div>
    </div>
-   <details id="saved"><summary>Saved places</summary><input id="nickname" placeholder="Name this place" aria-label="Place name"><small>Enter a name and click Save beside a stop. Stored unencrypted on this Mac.</small><div id="favorites"></div></details>
+   <details id="saved"><summary>Saved places</summary><small>Click the bookmark beside a stop to save it.</small><small id="savedNote" role="status"></small><div id="favorites"></div></details>
+   <dialog id="savePlace" aria-labelledby="saveHeading" aria-describedby="saveTarget saveCoords">
+    <form id="savePlaceForm">
+     <h2 id="saveHeading"></h2>
+     <strong id="saveTarget"></strong><small id="saveCoords"></small>
+     <label for="nickname">Place name</label>
+     <input id="nickname" maxlength="60" required autocomplete="off" placeholder="Home, work, trailhead…" autofocus>
+     <small>Anyone with this drive can see saved places.</small>
+     <div id="saveError" role="alert"></div>
+     <div class="line"><button type="button" id="cancelSave">Cancel</button><button class="primary" id="confirmSave">Save place</button></div>
+    </form>
+   </dialog>
+   <dialog id="tripDialog" aria-labelledby="tripHeading">
+    <h2 id="tripHeading">Save trip</h2>
+    <form id="saveTripForm"><label for="tripName">Trip name</label>
+     <input required id="tripName" maxlength="80" placeholder="Weekend trip" autocomplete="off">
+     <small>Anyone with this drive can see saved trips.</small>
+     <button class="primary">Save trip</button>
+    </form>
+    <div id="tripList"></div>
+    <p id="tripStatus" role="status"></p>
+    <div class="line"><button id="importTrip">Import JSON</button><button id="exportTrip">Export JSON</button><button id="closeTrip">Close</button></div>
+   </dialog>
    <details id="zoneLibrary"><summary>Danger zones <span id="zoneCount"></span></summary>
     <div class="line"><button id="avoid">Block road</button><select id="shape" aria-label="Blocked area shape"><option value="box">Rectangle</option><option value="pen">Freehand</option><option value="polygon">Polygon</option></select><button id="blockArea">Block area</button><button id="finishArea" hidden>Finish</button></div>
     <small>Checked zones apply to every route and stay on this drive.</small><div id="zones"></div></details>
@@ -116,7 +187,7 @@ export function atlas(api,installed,area,units='imperial'){
  '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label title="Experimental grayscale near-infrared reflectance, not thermal imagery"><input type="checkbox" id="nir"> Near infrared</label><label><input type="checkbox" id="relief"> Elevation</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
  '<div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
  '<small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
- '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button></div>'+
+ '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button><small id="tripSaved" role="status"></small></div>'+
  '<div id="terrain"></div><label>Override declination ° <input id="decl" type="number" min="-180" max="180" step="0.1" placeholder="East +"></label>'+
  '<small>Compass legs show true and WMM2025 magnetic bearings where available. Apply correction only once. West is negative. Terrain from Mapzen / AWS Terrain Tiles.</small></div></div>'
  const c=$('regional'),cx=c.getContext('2d')
@@ -130,7 +201,12 @@ export function atlas(api,installed,area,units='imperial'){
   resizeMap()
  }
  $('sampleTrip').disabled=!area.example.length
- let nearPins=[]
+ let nearPins=[],addressPins=[],lookupVersion=0
+ function dismissChoices(){
+  lookupVersion++
+  for(let i=0;i<3;i++)$('options'+i).replaceChildren()
+  if(addressPins.length){addressPins=[];paint()}
+ }
  let center=area.center,span=area.span,stops=[],avoid=[],boxes=[],preview=null,strokePoints=[],blocking=false,trip=null,stamp=0,rev=0
  let savedZones=[],zoneBusy=false,zonesReady=false
  const activeZones=()=>savedZones.filter(z=>z.enabled)
@@ -462,6 +538,15 @@ export function atlas(api,installed,area,units='imperial'){
    if(x<0||y<0||x>W||y>H)continue
    label(name,x,y,printing?22:17);named.add(name)
   }
+  if(trip?.access){
+   const [x,y]=xy(trip.access.point)
+   cx.save()
+   cx.translate(x,y)
+   cx.beginPath();cx.moveTo(0,-27);cx.lineTo(27,0);cx.lineTo(0,27);cx.lineTo(-27,0);cx.closePath()
+   cx.fillStyle='#b94705';cx.fill();cx.strokeStyle='white';cx.lineWidth=4;cx.stroke()
+   cx.beginPath();cx.moveTo(-9,8);cx.lineTo(-9,-7);cx.lineTo(9,-7);cx.lineTo(9,8);cx.stroke()
+   cx.restore()
+  }
   function dot(p,color,t){
    const [x,y]=xy(p)
    cx.fillStyle=color;cx.beginPath();cx.arc(x,y,22,0,Math.PI*2);cx.fill()
@@ -504,10 +589,11 @@ export function atlas(api,installed,area,units='imperial'){
    if(zone){const [x,y]=xy(ring[0]);label(zone.name,x+5,y-6,20)}
    if(box===preview&&ring.length)dot(ring[0],'#b42332','•')
   }
-  if($('nearPanel').open)nearPins.forEach((p,i)=>dot(p,'#7943bf',String.fromCharCode(65+i)))
+  if(!addressPins.length&&$('nearPanel').open)nearPins.forEach((p,i)=>dot(p,'#7943bf',String.fromCharCode(65+i)))
   stops.forEach((p,i)=>dot(p,appearance.matches?'#166455':'#103e36',String(i+1)))
   drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
+  for(const pin of addressPins)dot(pin.point,'#7943bf',pin.letter)
   const m=leg(unproject(0,H/2),unproject(200,H/2)).meters
   cx.fillStyle=appearance.matches?'#deedff':'#153f34';cx.fillRect(35,H-42,200,6)
   label(measure(m),35,H-53,22)
@@ -592,6 +678,7 @@ export function atlas(api,installed,area,units='imperial'){
   }finally{zoneBusy=false;$('go').disabled=!zonesReady}
  }
  function change(){
+  $('tripSaved').textContent=''
   cancelVoice();rev++;trip=null;showVoice();$('terrain').replaceChildren();$('directions').replaceChildren();notice('');renderStops();paint()
  }
  function businessDetails(parent,item){
@@ -623,15 +710,6 @@ export function atlas(api,installed,area,units='imperial'){
    const stopName=i===0?(toOnly?'To':'From'):i===stops.length-1?'To':'Via '+i
    button(row,(group===avoid?'Avoid':(i+1)+' '+stopName)+' · '+(labels.get(p)||coords(p)),()=>{center=p;span=.035;refresh()})
    if(group===stops)businessDetails(row,businesses.get(p))
-   if(group===stops)button(row,'Save',()=>{
-    if(!$('nickname').value.trim()){ $('saved').open=true;$('nickname').focus();return notice('Enter a name in Saved places first.') }
-    favorites({name:$('nickname').value,point:p});$('nickname').value=''
-   })
-   if(group===stops&&i>0&&i<stops.length-1){
-    const move=j=>{[stops[i],stops[j]]=[stops[j],stops[i]];change();sync()}
-    if(i>1)button(row,'↑ Earlier',()=>move(i-1))
-    if(i<stops.length-2)button(row,'↓ Later',()=>move(i+1))
-   }
    button(row,'×',()=>{group.splice(i,1);if(!stops.length)toOnly=false;change();sync()})
    $('stops').append(row)
   })
@@ -652,6 +730,9 @@ export function atlas(api,installed,area,units='imperial'){
   if(g.length>=10)return notice('Limit of ten points reached.')
   if(g===stops&&toOnly){stops.unshift(p);toOnly=false}else g.push(p)
   toggle(false);change();sync()
+ }
+ function accessText(access){
+  return access.kind+' entrance'+(access.road?' from '+access.road:'')
  }
  function directions(){
   const el=$('directions');el.replaceChildren()
@@ -683,6 +764,20 @@ export function atlas(api,installed,area,units='imperial'){
      refresh()
     }
     $('routeGaps').append(warning)
+   }
+   if(trip.access){
+    const access=trip.access
+    const link=document.createElement('button')
+    link.className='arrivalAccess'
+    link.textContent='◆ '+accessText(access)
+    link.title='Show the turn into the property and the destination'
+    link.onclick=()=>{
+     const p=access.point,q=stops.at(-1)
+     center=p.map((v,i)=>(v+q[i])/2)
+     span=Math.max(.004,1.7*Math.abs(p[1]-q[1]),1.7*Math.abs(p[0]-q[0])*W/H/Math.max(.1,Math.cos(center[0]*Math.PI/180)))
+     refresh()
+    }
+    $('routeGaps').append(link)
    }
    for(const step of trip.steps)button(el,step.instruction+' · '+measure(step.km*1000),()=>{center=step.point;span=.014;refresh()})
   }
@@ -746,11 +841,117 @@ export function atlas(api,installed,area,units='imperial'){
   document.querySelector('[data-tab="atlas"]').click()
   stops=area.example.map(p=>[...p]);avoid=[];boxes=[];$('travel').value='auto';toOnly=false;toggle(false);change();sync();fit();go()
  }
- const gpsStarts=new WeakSet(),labels=new WeakMap(),businesses=new WeakMap(),selected=['','','']
+ const gpsStarts=new WeakSet(),labels=new WeakMap(),businesses=new WeakMap(),addresses=new WeakMap(),selected=['','','']
  let toOnly=false
+ function endpoint(i){
+  if(i===0)return toOnly?null:stops[0]
+  return toOnly||stops.length>1?stops.at(-1):null
+ }
+ const stopList=$('stopList')
+ const routeRows=()=>[...stopList.querySelectorAll('.endpoint')]
+ let draggingStop=null
+ function updateActions(){
+  const editing=selected.some((s,i)=>$('place'+i).value!==s)
+  for(const grip of stopList.querySelectorAll('.grip'))grip.disabled=editing||!stops.length
+  for(let i=0;i<2;i++)$('savePin'+i).hidden=$('place'+i).value!==selected[i]||!endpoint(i)
+ }
+ function reorder(from,to){
+  if(from===to||!stops.length)return
+  if(blocking)return notice('Finish or cancel the map selection first.')
+  const planned=!!trip
+  if(stops.length===1)toOnly=to===1
+  else stops.splice(to,0,stops.splice(from,1)[0])
+  // A GPS fix moved out of the start position is a fixed pin.
+  for(const point of stops)if(gpsStarts.has(point))
+   labels.set(point,point===endpoint(0)?'My Location':'GPS pin · '+coords(point))
+  change();sync();resetNearby()
+  routeRows()[to].querySelector('.grip').focus()
+  if(planned&&stops.length>=2)go()
+ }
+ function clearDrop(){
+  for(const row of routeRows())row.classList.remove('dropBefore','dropAfter','pickedUp')
+  draggingStop=null
+ }
+ function targetIndex(y){
+  const rows=routeRows()
+  const i=rows.filter(row=>{
+   const r=row.getBoundingClientRect()
+   return y>r.top+r.height/2
+  }).length
+  return i>draggingStop?i-1:i
+ }
+ stopList.ondragover=e=>{
+  if(draggingStop===null)return
+  e.preventDefault();e.dataTransfer.dropEffect='move'
+  const to=targetIndex(e.clientY)
+  routeRows().forEach((row,i)=>{
+   row.classList.toggle('dropBefore',i===to&&to<draggingStop)
+   row.classList.toggle('dropAfter',i===to&&to>draggingStop)
+  })
+ }
+ stopList.ondragleave=e=>{
+  if(draggingStop!==null&&!stopList.contains(e.relatedTarget))
+   for(const row of routeRows())row.classList.remove('dropBefore','dropAfter')
+ }
+ stopList.ondrop=e=>{
+  if(draggingStop===null)return
+  e.preventDefault()
+  const from=draggingStop,to=targetIndex(e.clientY)
+  clearDrop();reorder(from,to)
+ }
+ function addGrip(row,role){
+  const grip=document.createElement('button')
+  grip.className='grip'
+  grip.innerHTML=icon('grip')
+  grip.title='Drag to reorder or use the up and down arrow keys'
+  grip.setAttribute('aria-label','Move '+role)
+  grip.draggable=true
+  grip.ondragstart=e=>{
+   if(grip.disabled||blocking){e.preventDefault();return}
+   draggingStop=routeRows().indexOf(row)
+   e.dataTransfer.effectAllowed='move'
+   e.dataTransfer.setData('application/x-fieldbook-stop',String(draggingStop))
+   const rect=row.getBoundingClientRect()
+   e.dataTransfer.setDragImage(row,e.clientX-rect.left,e.clientY-rect.top)
+   row.classList.add('pickedUp')
+  }
+  grip.ondragend=clearDrop
+  grip.onkeydown=e=>{
+   if(!['ArrowUp','ArrowDown'].includes(e.key))return
+   e.preventDefault()
+   const rows=routeRows(),from=rows.indexOf(row),to=from+(e.key==='ArrowUp'?-1:1)
+   if(rows[to])reorder(from,to)
+  }
+  row.append(grip)
+ }
+ for(const i of [0,1])addGrip($('place'+i).closest('.endpoint'),i?'destination':'starting point')
+ function viaRows(){
+  const list=$('viaRows')
+  list.replaceChildren()
+  stops.slice(1,-1).forEach((point,index)=>{
+   const role='Via '+(index+1),business=businesses.get(point)
+   const row=document.createElement('div')
+   row.className='endpoint'
+   row.innerHTML='<label></label><div class="stopField"><div class="viaTitle"></div><small></small></div><button class="savePin">'+icon('bookmark')+'</button>'
+   row.querySelector('label').textContent=role
+   const title=row.querySelector('.viaTitle')
+   title.textContent=business?.business||labels.get(point)||coords(point)
+   title.title=title.textContent
+   const street=row.querySelector('small')
+   street.textContent=business?.streetLine||''
+   street.hidden=!street.textContent
+   const save=row.querySelector('button')
+   save.title='Save '+role+' location'
+   save.setAttribute('aria-label',save.title)
+   save.onclick=()=>savePlace(point,role)
+   addGrip(row,role)
+   list.append(row)
+  })
+ }
  function sync(){
+  dismissChoices()
   syncMode()
-  const points=[toOnly?null:stops[0],toOnly||stops.length>1?stops.at(-1):null,null]
+  const points=[endpoint(0),endpoint(1),null]
   points.forEach((p,i)=>{
    const business=businesses.get(p)
    const street=$('street'+i)
@@ -759,12 +960,19 @@ export function atlas(api,installed,area,units='imperial'){
    selected[i]=p?business?.business||labels.get(p)||coords(p):''
    $('place'+i).value=selected[i];$('options'+i).replaceChildren()
   })
+  viaRows();updateActions()
  }
  function choose(i,p,label,item){
   if(blocking==='avoid'){add(p);fit();return}
   toggle(false)
   labels.set(p,label)
   if(item?.business)businesses.set(p,item)
+  if(item?.streetLine)addresses.set(p,item.streetLine)
+  else if(item?.kind==='address'||item?.kind==='intersection'){
+   const region=[item.state||item.region,item.zip].filter(Boolean).join(' ')
+   const address=[item.label,item.city,region].filter(Boolean).join(', ')
+   addresses.set(p,item.accuracy==='Estimated street location'?address+' · Estimated':address)
+  }
   if(i===0){if(toOnly)stops.unshift(p);else stops[0]=p;toOnly=false}
   if(i===1){if(!stops.length)toOnly=true;stops[toOnly?0:Math.max(1,stops.length-1)]=p}
   if(i===2){
@@ -773,22 +981,62 @@ export function atlas(api,installed,area,units='imperial'){
   }
   change();sync();fit()
  }
+ function savePlace(point,role){
+  const dialog=$('savePlace'),input=$('nickname'),confirm=$('confirmSave')
+  const item=businesses.get(point)
+  const target=item?[item.business,item.streetLine].filter(Boolean).join(' · '):labels.get(point)
+  $('saveHeading').textContent=role==='From'?'Save starting point':role==='To'?'Save destination':'Save stop '+role.slice(4)
+  $('saveTarget').textContent=target&&target!==coords(point)?target:'Map pin'
+  $('saveCoords').textContent=coords(point)
+  $('saveError').textContent=''
+  input.value=''
+  confirm.disabled=true
+  input.oninput=()=>{confirm.disabled=!input.value.trim();$('saveError').textContent=''}
+  dialog.oncancel=e=>{if(input.disabled)e.preventDefault()}
+  $('cancelSave').onclick=()=>{if(!input.disabled)dialog.close()}
+  $('savePlaceForm').onsubmit=async e=>{
+   e.preventDefault()
+   const name=input.value.trim()
+   if(!name||confirm.disabled)return
+   confirm.disabled=true;input.disabled=true
+   try{
+    await favorites({name,point,address:addresses.get(point)||''})
+    dialog.close()
+    $('saved').open=true
+    $('savedNote').textContent='Saved “'+name+'”.'
+    $('saved').scrollIntoView({block:'nearest'})
+   }catch{
+    $('saveError').textContent='Could not save this place. Try a different name or check that the drive is writable.'
+    confirm.disabled=false
+   }finally{input.disabled=false}
+  }
+  dialog.showModal()
+ }
+ for(let i=0;i<2;i++)$('savePin'+i).onclick=()=>savePlace(endpoint(i),i?'To':'From')
  async function favorites(data={}){
   try{
+   if(data.remove)$('savedNote').textContent=''
    const items=await api('favorites',data),el=$('favorites');el.replaceChildren()
+   if(!items.length)el.textContent='No saved places yet.'
    for(const item of items){
-    const row=document.createElement('p');row.textContent=item.name+' '
-    ;['From','To','Via'].forEach((v,i)=>button(row,v,()=>choose(i,[item.lat,item.lon],item.name)))
+    const row=document.createElement('p');row.textContent=item.name
+    const pin=document.createElement('small')
+    pin.textContent=item.address||coords([item.lat,item.lon])
+    pin.title=coords([item.lat,item.lon])
+    row.append(pin)
+    ;['From','To','Via'].forEach((v,i)=>button(row,v,()=>choose(i,[item.lat,item.lon],[item.name,item.address].filter(Boolean).join(' · '),{business:item.name,streetLine:item.address})))
     button(row,'Remove',()=>favorites({remove:item.name}))
     el.append(row)
    }
-  }catch{notice('Cannot save. Check the name is unique.')}
+  }catch(e){if(data.point)throw e;notice('Unable to access saved places on this drive.')}
  }
+ updateActions()
  $('saved').ontoggle=()=>{if($('saved').open)favorites()}
  for(let i=0;i<3;i++){
   const input=$('place'+i),el=$('options'+i)
   let timer
-  async function search(explicit){
+  async function search(explicit,version){
+   if(version!==lookupVersion)return
    clearTimeout(timer);el.replaceChildren()
    const q=input.value.trim(),p=parsePoint(q)
    if(!q||input.value===selected[i])return
@@ -797,25 +1045,60 @@ export function atlas(api,installed,area,units='imperial'){
    if(q.length<2)return
    let options
    try{options=await api('places',{q,origin:position||(!toOnly&&stops[0])||center})}
-   catch{if(input.value.trim()===q)el.textContent='Address lookup unavailable. Check that the drive is connected.';return}
-   if(input.value.trim()!==q||selected[i]===input.value)return
+   catch{if(version===lookupVersion&&input.value.trim()===q)el.textContent='Address lookup unavailable. Check that the drive is connected.';return}
+   if(version!==lookupVersion||input.value.trim()!==q||selected[i]===input.value)return
    el.replaceChildren()
    if(!options.length)el.textContent='No offline match. Try a ZIP code, nearby intersection or map pin.'
-   for(const item of options){
-    const point=[item.lat,item.lon],label=item.name+(item.accuracy||item.business?'':', '+item.region)+(item.source?' · '+item.source:'')
-    button(el,label+' · '+coords(point),()=>{
+   const choices=addressChoices(options)
+   addressPins=choices.filter(c=>c.letter)
+   for(const pin of choices){
+    const {row:item,point,letter,direction}=pin
+    const name=item.name+(item.accuracy||item.business?'':', '+item.region)
+    const source=item.source?' · '+item.source:''
+    const label=name+(direction?' · '+direction:'')+source
+    const result=document.createElement('button')
+    el.append(result)
+    if(letter){
+     const title=document.createElement('strong'),detail=document.createElement('small')
+     title.textContent=letter+' · '+direction+' · '+name
+     detail.textContent=coords(point)+source
+     result.append(title,detail)
+     pin.describe=road=>{if(road)detail.textContent='Near '+road+' · '+coords(point)+source}
+    }else result.textContent=label+' · '+coords(point)
+    pin.select=result.onclick=()=>{
+     dismissChoices()
+     record({kind:'Location',title:q,point,label,item})
      choose(i,point,label,item)
      if(/^[A-Z]{2}$/.test(item.region)&&!area.states.includes(item.region)){
       notice('Outside current routing coverage. You can still view available maps or use compass legs.')
      }
-    })
+    }
+   }
+   if(addressPins.length){
+    const points=addressPins.map(pin=>pin.point)
+    const bounds=[0,1].map(i=>points.map(p=>p[i]))
+    center=bounds.map(v=>(Math.max(...v)+Math.min(...v))/2)
+    const [height,width]=bounds.map(v=>Math.max(...v)-Math.min(...v))
+    span=Math.min(150,Math.max(.004,width*1.65,height*1.65*W/H/Math.max(.1,Math.cos(center[0]*Math.PI/180))))
+    refresh()
+    const [lat,lon]=center
+    if(width<.017&&height<.03){
+     const x=width/2+.0025,y=height/2+.0015
+     try{
+      const {roads}=await api('roads',{box:[lon-x,lat-y,lon+x,lat+y]})
+      if(version===lookupVersion)for(const pin of addressPins)pin.describe(nearbyRoad(pin.point,pin.row.label,roads))
+     }catch{/* Direction and coordinates remain available without road data. */}
+    }
    }
   }
   input.oninput=()=>{
+   dismissChoices()
+   const version=lookupVersion
+   updateActions()
    const street=$('street'+i)
    street.hidden=!street.textContent||input.value!==selected[i]
-   if(trip)change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false),260)}
-  input.onkeydown=e=>{if(e.key==='Enter')search(true)}
+   if(trip)change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false,version),260)}
+  input.onkeydown=e=>{if(e.key==='Enter'){dismissChoices();search(true,lookupVersion)}}
 
  }
  let drag,panStart,moved=false,forced=false,space=false,pointer,frame,timerId
@@ -938,28 +1221,104 @@ export function atlas(api,installed,area,units='imperial'){
    return commitArea([unproject(x+dx,y+dy),unproject(x,y)])
   }
   if(Math.hypot(dx,dy)<6){
+   if(!blocking&&addressPins.length){
+    let hit,limit=26
+    for(const pin of addressPins){
+     const [u,v]=xy(pin.point),d=Math.hypot(x-u,y-v)
+     if(d<limit){hit=pin;limit=d}
+    }
+    if(hit)return hit.select()
+   }
    const p=unproject(x,y);add(p)
    api('near',{point:p}).then(r=>{if(stops.includes(p)||avoid.includes(p))$('picknote').textContent=r?'Nearest mapped feature · '+r.label+' (~'+measure(r.distance)+'). Pin unchanged.':'No mapped feature within '+measure(200)+'.'})
   }
 
  }
+ const tripDialog=$('tripDialog')
+ function snapshot(){
+  return {version:3,stops,avoid,boxes,bikePreference,mode:$('travel').value,
+   places:stops.map(p=>({label:gpsStarts.has(p)?'GPS pin · '+coords(p):labels.get(p),
+    business:businesses.get(p)?.business,streetLine:addresses.get(p)}))}
+ }
+ function tripDialogMode(save){
+  $('tripHeading').textContent=save?'Save trip':'Open trip'
+  $('saveTripForm').hidden=!save
+  $('tripList').hidden=save
+  $('importTrip').hidden=save
+  $('exportTrip').hidden=!save
+  $('tripStatus').textContent=''
+  tripDialog.showModal()
+ }
+ $('closeTrip').onclick=()=>tripDialog.close()
  $('export').onclick=()=>{
-  const url=URL.createObjectURL(new Blob([JSON.stringify({version:3,stops,avoid,boxes,bikePreference,mode:$('travel').value})],{type:'application/json'}))
+  if(stops.length<2||selected.some((s,i)=>$('place'+i).value!==s))return notice('Select your start, destination and any stops first.')
+  $('tripName').value=''
+  tripDialogMode(true)
+  $('tripName').focus()
+ }
+ $('saveTripForm').onsubmit=async e=>{
+  e.preventDefault()
+  const name=$('tripName').value.trim()
+  if(!name)return
+  try{
+   await api('trips',{action:'save',name,trip:snapshot()})
+   tripDialog.close()
+   $('tripSaved').textContent='Saved “'+name+'”.'
+  }catch{$('tripStatus').textContent='Could not save. Choose a unique trip name and check the drive.'}
+ }
+ $('exportTrip').onclick=()=>{
+  const url=URL.createObjectURL(new Blob([JSON.stringify(snapshot())],{type:'application/json'}))
   const a=document.createElement('a');a.href=url;a.download='fieldbook-trip.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
  }
- $('import').onclick=()=>$('tripFile').click()
+ function listTrips(items){
+  const list=$('tripList')
+  list.textContent=items.length?'':'No saved trips yet.'
+  for(const {name} of items){
+   const row=document.createElement('div')
+   row.className='line'
+   button(row,name,async()=>{
+    try{
+     restoreTrip(await api('trips',{action:'open',name}))
+     tripDialog.close()
+    }catch{$('tripStatus').textContent='Could not open trip. Check the drive and active danger zones.'}
+   })
+   button(row,'Remove',async()=>{
+    if(!confirm('Remove “'+name+'” from the drive?'))return
+    try{listTrips(await api('trips',{action:'remove',name}))}
+    catch{$('tripStatus').textContent='Could not remove trip.'}
+   })
+   list.append(row)
+  }
+ }
+ $('import').onclick=async()=>{
+  $('tripList').textContent='Loading…'
+  tripDialogMode(false)
+  try{listTrips(await api('trips'))}
+  catch{$('tripStatus').textContent='Could not read saved trips.'}
+ }
+ $('importTrip').onclick=()=>$('tripFile').click()
  $('tripFile').onchange=async e=>{
   try{
-   const f=e.target.files[0];if(!f||f.size>8192)throw Error()
-   const d=JSON.parse(await f.text())
+   const f=e.target.files[0];if(!f||f.size>65536)throw Error()
+   restoreTrip(JSON.parse(await f.text()))
+   tripDialog.close()
+  }catch{$('tripStatus').textContent='Invalid trip file.'}
+  e.target.value=''
+ }
+ function restoreTrip(d){
    const areas=d.version===1?[]:d.boxes
    checkAreas([...areas,...activeZones().map(z=>z.area)])
    if(![1,2,3].includes(d.version)||![...$('travel').options].some(o=>o.value===d.mode)||![d.stops,d.avoid].every(g=>Array.isArray(g)&&g.length<=10&&g.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&parsePoint(coords(p)))))throw Error()
    if(d.bikePreference!==undefined&&!Object.keys(bikeHints).includes(d.bikePreference))throw Error()
+   d.stops.forEach((p,i)=>{
+    const item=d.places?.[i]
+    if(typeof item?.label==='string')labels.set(p,item.label)
+    if(typeof item?.business==='string')businesses.set(p,{business:item.business,streetLine:typeof item.streetLine==='string'?item.streetLine:''})
+    if(typeof item?.streetLine==='string')addresses.set(p,item.streetLine)
+   })
    bikePreference=d.bikePreference??(d.mode==='bicycle'?'quiet':'direct')
    stops=d.stops;avoid=d.avoid;boxes=areas;$('travel').value=d.mode;toOnly=false;toggle(false);change();sync();fit()
-  }catch{notice('Invalid trip file.')}
-  e.target.value=''
+   resetNearby()
  }
  window.addEventListener('pagehide',()=>{
   if(trip?.voiceId!=null)fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'stop',id:trip.voiceId}),keepalive:true}).catch(()=>{})
@@ -1002,6 +1361,7 @@ export function atlas(api,installed,area,units='imperial'){
    add(sheet,'h1','Route overview')
    add(sheet,'p',$('distance').textContent)
    for(const {text,large} of gaps())add(sheet,'p',(large?'Check access. ':'')+text)
+   if(route.access)add(sheet,'p','◆ '+accessText(route.access))
    await map(sheet)
    const ends=add(sheet,'div');ends.className='printEnds'
    for(const [caption,p] of [['From',points[0]],['To',points.at(-1)]]){
@@ -1055,7 +1415,7 @@ export function atlas(api,installed,area,units='imperial'){
  const observer=new ResizeObserver(resizeMap)
  for(const element of [viewport,document.querySelector('header'),$('atlas'),details,$('layerInfo'),document.querySelector('.layerbar')])observer.observe(element)
  window.addEventListener('resize',resizeMap)
- updateZones();showVoice();refresh()
+ const zonesLoaded=updateZones();showVoice();refresh()
  const nearForm=$('nearForm'),nearQuery=$('nearQuery'),nearStatus=$('nearStatus'),nearResults=$('nearResults')
  let nearRev=0
  $('nearPanel').ontoggle=()=>paint()
@@ -1068,6 +1428,7 @@ export function atlas(api,installed,area,units='imperial'){
  $('nearOrigin').onchange=resetNearby
  nearForm.onsubmit=async e=>{
   e.preventDefault()
+  dismissChoices()
   resetNearby()
   const id=nearRev,q=nearQuery.value.trim()
   const auto=$('nearOrigin').value==='auto'
@@ -1113,6 +1474,34 @@ export function atlas(api,installed,area,units='imperial'){
   $('routePanel').scrollTop=0
   resetNearby();nearQuery.value=q;nearQuery.focus()
   if(q.length>=2)nearForm.requestSubmit()
+ }
+ showVoice.visit=entry=>{focusArea([entry.point]);center=entry.point;span=.025;refresh();notice(entry.label)}
+ const layerIds=['satellite','aerial','nir','relief']
+ showVoice.snapshot=()=>({...snapshot(),toOnly,center,span,planned:!!trip,
+  fields:selected.map((s,i)=>$('place'+i).value),via:!$('waypoint').hidden,
+  nearby:nearQuery.value,origin:$('nearOrigin').value,nearOpen:$('nearPanel').open,
+  collapsed:layout.classList.contains('collapsed'),opacity:$('opacity').value,decl:$('decl').value,
+  layers:layerIds.filter(id=>$(id).checked)})
+ showVoice.restore=async d=>{
+  await zonesLoaded
+  restoreTrip(d)
+  toOnly=!!d.toOnly&&stops.length===1
+  firstFix=false
+  renderStops();sync()
+  if(d.via&&$('waypoint').hidden)$('addStop').click()
+  if(d.collapsed!==layout.classList.contains('collapsed'))controls.click()
+  for(const id of layerIds)$(id).checked=d.layers.includes(id)
+  $('opacity').value=d.opacity;$('decl').value=d.decl
+  nearQuery.value=d.nearby||'';$('nearOrigin').value=d.origin;$('nearPanel').open=d.nearOpen
+  d.fields.forEach((v,i)=>{
+   $('place'+i).value=v
+   if(v!==selected[i])$('street'+i).hidden=true
+  })
+  updateActions()
+  if(d.planned&&stops.length>=2)await go()
+  if(Array.isArray(d.center)&&d.center.length===2&&d.center.every(Number.isFinite)&&d.span>0){
+   center=d.center;span=d.span;refresh()
+  }
  }
  return showVoice
 }

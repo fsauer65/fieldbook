@@ -9,6 +9,7 @@
 <p>Ask a question, search the library or find nearby places on the map.</p>
 <form id="query"><input id="q" required maxlength="350" aria-label="Question" placeholder="What does a GPS receiver do?"><button class="primary">Ask AI</button><button id="search" type="button">Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
 <div id="prompts"><button>How does GPS work?</button><button>How do I plan a route?</button><button>What is a bowline knot?</button></div>
+<details id="recent"><summary>History</summary><div id="historyList"></div></details>
 <div id="results" aria-live="polite"></div>
 </section>
 <section id="library" hidden><div class="eyebrow">OFFLINE COLLECTION</div><h1>Field library</h1><button id="categories" hidden>← All categories</button><h2 id="topic" hidden></h2><input type="search" id="filter" placeholder="Search the library" aria-label="Search the library"><p id="inventory"></p><div id="shelf"></div><div id="onlineResults"></div><p id="sourceNote" hidden>Historical and scanned references may contain outdated information or OCR errors. Check the original page.</p><article id="reader" hidden></article></section>
@@ -72,7 +73,7 @@
 <h2>Navigation</h2>
 <article><div class="setting">
 <div><strong><label for="units">Units of measurement</label></strong>
-<p id="unitStatus" role="status">Applies to maps, directions, voice guidance and printouts on this Mac.</p></div>
+<p id="unitStatus" role="status">Applies to maps, directions, voice guidance and printouts.</p></div>
 <select id="units"><option value="imperial">Imperial (mi, ft)</option><option value="metric">Metric (km, m)</option></select>
 </div></article>
 <h2>Startup</h2>
@@ -89,9 +90,13 @@
 <div class="setting"><label>USB serial port <select id="devices"></select></label>
 <label>Baud rate <select id="baud"><option>4800</option><option selected>9600</option><option>38400</option><option>115200</option></select></label></div>
 </article>
-<p><small>Connect only a GPS receiver that sends NMEA RMC or GGA. This Mac reconnects to your selected port automatically. Disconnect forgets it. Starting a route from GPS requires a fix no older than 10 seconds. Use a physical compass for stationary bearings.</small></p>
+<p><small>Connect only a GPS receiver that sends NMEA RMC or GGA. Fieldbook remembers the selected port and speed on this drive. If the port name changes, select it again. Disconnect forgets it. Starting a route from GPS requires a fix no older than 10 seconds. Use a physical compass for stationary bearings.</small></p>
+<h2>History &amp; resume</h2>
+<article class="setting"><div><strong>Continue on another Mac</strong>
+<p>Fieldbook remembers your last view, route, searches, reading history and AI answers on this drive. Anyone with the drive can read them. Personal drafts stay inside Personal.</p>
+<small id="sessionStatus" role="status"></small></div><button id="clearActivity">Clear history &amp; session</button></article>
 <h2>Data updates</h2>
-<p>Choose a download when you have internet access. Fieldbook saves it on this drive. Searches, routes and GPS positions stay on your Mac.</p>
+<p>Choose a download when you have internet access. Fieldbook saves it on this drive. Searches, routes and GPS positions are not sent to download providers.</p>
 <article>
 <div class="setting"><div><strong>Businesses &amp; landmarks</strong>
 <p>Refresh Find nearby from OpenStreetMap via Geofabrik. Each state downloads a full extract. Allow 10 GiB free and keep the drive connected. Interrupted updates resume when Fieldbook opens.</p>

@@ -153,8 +153,9 @@ Fieldbook may find an address even when the drive lacks roads for part of the tr
 
 - For a bike ride, choose **Direct**, **Quiet** or **Shortest**. **Quiet** favors quieter roads and bike paths, which may add distance.
 - To add a stop, fill in **From** and **To**, then click **Add stop**. Search or click **Choose on map**. Add up to eight stops. Use **Earlier** and **Later** to change their order.
-- To keep a favorite place, expand **Saved places**. Name a stop and click **Save** beside it. Next time, choose **From**, **To** or **Via** beside its name. **Via** adds it as a stop along the way.
-- Click **Save trip** to keep a file you can open later with **Open trip**. The file remembers your stops and places you blocked for that trip. Saved danger zones depend on which drive you’re using.
+- Drag the three-line handle on the right of a location. The blue line shows where it will go. Drag **From** below **To** to swap a two-stop route, or move any intermediate stop. Fieldbook recalculates a planned route automatically.
+- Click the bookmark beside any location, just left of its drag handle. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible Mac with this drive.
+- Choose **Save trip**, give it a name, then choose **Open trip** on any compatible Mac to load its stops and blocked areas. **Import JSON** opens older trip files. **Export JSON** makes a separate copy. Saved danger zones depend on which drive you’re using.
 - Choose **Print** or press **Command–P**. You’ll get an overview, close-up street maps at both ends and step-by-step directions.
 - To start another trip, scroll to the top of the left panel and click **Clear**.
 
@@ -207,7 +208,7 @@ An unfinished download can resume when you reopen Fieldbook. **Stop** keeps it p
 Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafruit.com/product/4279). You’ll need room to plug in both the drive and the receiver. Use a cable that carries data as well as power.
 
 1. Plug in the receiver. In **Settings → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
-2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. This Mac remembers your choice until you click **Disconnect**.
+2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another Mac, select it again.
 3. Wait outside with a clear view of the sky. Look for a blue dot in **Routes**. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
 4. Before leaving, try **Settings → Navigation tests → Test voice** with Wi-Fi off. Check your Mac’s volume if you hear nothing.
 5. Return to **Routes** and click **Start guidance**. Keep Fieldbook open and the Mac awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
@@ -242,9 +243,17 @@ Choose **Horizon**. Under **Find an object**, select **Polaris** and click **Cen
 
 Check the location and time if the sky looks wrong. Hills, clouds and daylight can hide objects. The chart helps you find directions from a known place. It can’t tell you where you are from a star sighting.
 
+## Continue on another Mac
+
+Quit Fieldbook and eject the drive before moving it. Open Fieldbook on the next Mac to pick up your last tab, reading position, map view, unfinished route or Sky chart. Recheck conditions and start voice guidance again yourself. The last known GPS position is a reference only. Wait for a live fix before navigating.
+
+Open **Ask → History** to revisit questions, AI answers, searches and articles. **Settings → Clear history & session** removes this activity and the current session. Named trips, bookmarks, Personal drafts and preferences remain. Drafts stay inside Personal. Unlock it to continue editing if you use password protection.
+
+**Privacy:** Anyone with the drive can read activity, saved places, trips, and the last known GPS position outside Personal. Keep the drive and its backups private.
+
 ## Settings
 
-Under **Appearance**, choose **Auto** to follow your Mac’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
+Your appearance and unit preferences travel with the drive. Under **Appearance**, choose **Auto** to follow your Mac’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
 
 ![GPS receiver settings and the four data updates available on a prepared drive](docs/screenshots/settings.png)
 
@@ -288,11 +297,11 @@ Lock **Personal**, quit Fieldbook and copy these items to a separate drive. Copy
 
 | What to keep | What to copy |
 | --- | --- |
-| Fieldbook, books, maps, updates, aerial photos and danger zones | **Fieldbook.app** and the entire **Archives** folder. Keep them side by side. |
+| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | **Fieldbook.app** and the entire **Archives** folder. Keep them side by side. |
 | Notes and attachments | The entire **Personal Documents** folder. If you use password protection, copy **Fieldbook Personal.sparsebundle** while Personal is locked. |
-| Trips | Use **Save trip** and copy the saved files. **Saved places** stay on the Mac where you entered them. |
+| Trips, preferences and history | Included in **Archives**. Copy any separately exported files too. |
 
-Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note and plan a route. Before sharing a drive, remember that saved photos and danger zones can reveal locations.
+Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note and plan a route. Before sharing a drive, remember that saved places, photos and danger zones can reveal locations.
 
 ## GPS cases
 

@@ -1,7 +1,8 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
-import {existsSync,readFileSync} from 'node:fs'
+import {existsSync} from 'node:fs'
+import {area as region} from '../data-paths.js'
 import {guidance,tracker,speaker} from '../guidance.js'
 import {plan} from '../regional.js'
 
@@ -81,7 +82,6 @@ test('speech sent via standard input, never a shell, and cancelled on stop',()=>
  voice.say('Turn left');voice.stop()
  assert.equal(killed,2)
 })
-const region=existsSync('runtime/region.json')&&JSON.parse(readFileSync('runtime/region.json'))
 test('real Phoenix maneuvers across two legs',{skip:!region?.states.includes('AZ')||!existsSync('runtime/roads/router')},async()=>{
  const trip=await plan({points:[[33.4484,-112.074],[33.465,-112.06],[33.472,-112.07]],mode:'auto'})
  const track=tracker(trip,'auto')

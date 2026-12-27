@@ -11,7 +11,8 @@ import {geocoder} from './geocode.js'
 import {businessResults} from './business.js'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
-import {homedir} from 'node:os'
+import {activity} from './activity.js'
+import {trips} from './trips.js'
 import {mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const geo=geocoder()
 let finding=false
@@ -35,7 +36,7 @@ async function nearby(q,origin){
   })
  }finally{finding=false}
 }
-let saved
+import {favorites} from './favorites.js'
 import {spawn} from "node:child_process"
 import {profile,declination} from './terrain.js'
 import {valid} from './regional.js'
@@ -49,7 +50,7 @@ import {answer,modelName} from './library.js'
 import {receiver,parse,receiverPoll} from './gps.js'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const lib=collections(), gps=receiver(), pollGPS=receiverPoll(gps,process.env.FIELD_GPS_PREFS), region=maps()
-const settingsDir=join(homedir(),'Library','Application Support','Fieldbook')
+const settingsDir=join(process.env.FIELD_ARCHIVES||'runtime/archives','Settings')
 const unitsFile=join(settingsDir,'units.txt')
 let units='imperial'
 try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
@@ -157,7 +158,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
   let data=''
-  for await(const part of req){data+=part;if(data.length>(['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
+  for await(const part of req){data+=part;if(data.length>(req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
   if(req.url==="/naip")return send(imagery(body))
@@ -203,17 +204,9 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/near'&&valid(body.point))return send(geo?.near(body.point)||null)
   if(req.url==='/zones')return send(zones(body))
-  if(req.url==='/favorites'){
-   if(!saved){
-    const dir=join(homedir(),'Library','Application Support','Fieldbook')
-    mkdirSync(dir,{recursive:true,mode:0o700})
-    saved=new DatabaseSync(join(dir,'locations.sqlite'))
-    saved.exec('create table if not exists favorites(name text primary key,lat real,lon real)')
-   }
-   if(body.remove)saved.prepare('delete from favorites where name=?').run(body.remove)
-   if(valid(body.point)&&typeof body.name==='string'&&body.name.trim())saved.prepare('insert into favorites values(?,?,?)').run(body.name.trim().slice(0,60),...body.point)
-   return send(saved.prepare('select * from favorites order by name').all())
-  }
+  if(req.url==='/activity')return send(activity(body))
+  if(req.url==='/trips')return send(trips(body))
+  if(req.url==='/favorites')return send(favorites(body))
   if(req.url==='/roads')return send(region?.draw(body)||{labels:[],roads:[]})
   if(req.url==='/voice')return send(voice.command(body.action,body.id,gps.position()))
   if(req.url==='/trip'){

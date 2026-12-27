@@ -24,10 +24,17 @@ export function similar(a,b){
  if(a.length>b.length)return a.slice(i+1)===b.slice(i)
  return a.slice(i+1)===b.slice(i+1)||(a[i]===b[i+1]&&a[i+1]===b[i]&&a.slice(i+2)===b.slice(i+2))
 }
+export function numberedStreet(name){
+ if(!/^\d{1,4}$/.test(name))return
+ const n=Number(name)
+ const suffix=n%100>=11&&n%100<=13?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th')
+ return name+suffix
+}
 export function match(a,b){
  if(a.dir&&b.dir&&a.dir!==b.dir||a.type&&b.type&&a.type!==b.type)return Infinity
- if(!similar(a.name,b.name))return Infinity
- return (a.name===b.name?0:10)+(a.dir===b.dir?0:2)+(a.type===b.type?0:1)
+ const ordinal=numberedStreet(a.name)===b.name
+ if(!ordinal&&!similar(a.name,b.name))return Infinity
+ return (a.name===b.name?0:ordinal?1:10)+(a.dir===b.dir?0:2)+(a.type===b.type?0:1)
 }
 export function interpolate(shape,a,b,num){
  const view=new DataView(shape.buffer,shape.byteOffset,shape.byteLength)

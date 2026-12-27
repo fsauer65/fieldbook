@@ -11,6 +11,7 @@ contextBridge.exposeInMainWorld('personal',{
   try{return await ipcRenderer.invoke('personal','summary',name)}
   finally{ipcRenderer.removeListener('personal-summary-progress',listener)}
  },
+ session:value=>ipcRenderer.invoke('personal','session',value),
  pages:()=>ipcRenderer.invoke('personal','pages'),
  save:page=>ipcRenderer.invoke('personal','save',page),
  download:url=>ipcRenderer.invoke('personal','download',url),

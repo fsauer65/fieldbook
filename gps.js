@@ -1,4 +1,5 @@
-import {readdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {readdirSync,readFileSync,writeFileSync,renameSync,mkdirSync} from 'node:fs'
+import {dirname} from 'node:path'
 import {spawn,execFileSync} from 'node:child_process'
 export function parse(line){
  const m=line.trim().match(/^\$([^*]+)\*([a-f0-9]{2})$/i)
@@ -40,7 +41,7 @@ export function receiver(){
  return {connect,position:()=>fix,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
 }
 
-// Only reopen a port explicitly selected on this Mac.
+// Only reopen a port explicitly selected for this drive.
 export function receiverPoll(gps,file){
  let saved,retryAt=0
  if(file)try{saved=JSON.parse(readFileSync(file,'utf8'))}catch{}
@@ -48,7 +49,12 @@ export function receiverPoll(gps,file){
   if(device!==undefined){
    gps.connect(device,baud)
    saved=device?{device,baud}:null
-   if(file)writeFileSync(file,JSON.stringify(saved),{mode:0o600})
+   if(file){
+    mkdirSync(dirname(file),{recursive:true})
+    const temp=file+'.'+process.pid
+    writeFileSync(temp,JSON.stringify(saved),{mode:0o600})
+    renameSync(temp,file)
+   }
    retryAt=Date.now()+10000
   }
   let current=gps.status()

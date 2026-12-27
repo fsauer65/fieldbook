@@ -1,7 +1,7 @@
 import {area,mapsRoot} from './data-paths.js'
 import {join} from 'node:path'
 import {leg} from './public/route.js'
-import {nationwide,streetParts,match} from './nationwide.js'
+import {nationwide,streetParts,match,numberedStreet} from './nationwide.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync} from 'node:fs'
 const abbrev={avenue:'ave',street:'st',str:'st',road:'rd',drive:'dr',boulevard:'blvd',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',north:'n',east:'e',south:'s',west:'w'}
@@ -67,13 +67,19 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
    const local=[]
    // Without a locality the national ZIP index cannot select a state.
    // Query indexed OSM prefixes only once we have a meaningful street fragment.
+   const address=parsed?.street.match(/^(\d+)\s+(.+)$/)
+   const parts=address&&streetParts(address[2])
+   const ordinal=parts&&numberedStreet(parts.name)
    const unqualified=parsed&&!parsed.state&&!parsed.city&&!parsed.zip&&
-    /^\d+ (?:[nsew]{1,2} )?[a-z0-9]{3}/.test(norm(parsed.street))
+    (ordinal||/^\d+ (?:[nsew]{1,2} )?[a-z0-9]{3}/.test(norm(parsed.street)))
    const targets=unqualified?area.states:[...states].slice(0,5)
    const distance=r=>origin?leg(origin,[r.lat,r.lon]).meters:0
    for(const st of targets){
-    const query=[parsed?.street||raw,parsed?.city,st].filter(Boolean).join(', ')
-    for(const r of shard(st)?.search(query,places)||[]){
+    // Search the numeric prefix, then require the entire street number.
+    const prefix=ordinal?[address[1],parts.dir.split('/')[0],parts.name].filter(Boolean).join(' '):parsed?.street||raw
+    const query=[prefix,parsed?.city,st].filter(Boolean).join(', ')
+    for(const r of shard(st)?.search(query,places,!!ordinal)||[]){
+     if(ordinal&&(r.kind!=='address'||!Number.isFinite(match(parts,streetParts(r.label.replace(/^\d+ /,''))))))continue
      if(parsed?.zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))continue
      if(/^\d+\s/.test(raw)&&r.kind==='address'&&r.label.split(' ')[0]!==raw.trim().split(' ')[0])continue
      local.push({...r,source:'OpenStreetMap'})

@@ -122,3 +122,8 @@
 #sky #skyChart input[type=checkbox]{width:auto;margin:0}
 
 #skyClock{display:block;margin-top:12px;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+#recent{margin:16px 0}
+#recent summary{cursor:pointer;font-weight:600;color:var(--blue)}
+#historyList{display:grid;gap:6px;margin-top:10px;max-height:45vh;overflow:auto}
+#historyList button{text-align:left;white-space:normal;overflow-wrap:anywhere}
+#historyList small{display:block;margin-bottom:4px;color:var(--muted)}
