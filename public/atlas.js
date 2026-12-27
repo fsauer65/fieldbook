@@ -479,9 +479,13 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   loadLayers()
   const [s,w]=unproject(0,H),[n,e]=unproject(W,0)
   try{
-   const latest=await api('roads',{box:[w,s,e,n]})
+   const latest=await api('roads',{box:[w,s,e,n],labels:true})
    if(seq!==stamp)return
    cached=latest;paint()
+   if(latest.lookup){
+    const aliases=await api('road-names',{box:[w,s,e,n]}).catch(()=>null)
+    if(seq===stamp&&aliases&&Object.keys(aliases).length){latest.aliases=aliases;paint()}
+   }
   }catch{if(seq===stamp)notice('Map data unavailable. Check the drive.')}
  }
  function drawRoads(cx,W,H,xy,span,cached,printing=false){
@@ -504,6 +508,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
    const width=cx.measureText(text).width
    if(x<1||x+width>=W||y<size||y>H||occupied.some(([u,v,w])=>Math.abs(v-y)<size+7&&x<u+w+8&&x+width+8>u))return
    occupied.push([x,y,width]);cx.lineWidth=5;cx.strokeStyle=dark?'#14202b':'#f7f6ef';cx.strokeText(text,x,y);cx.fillStyle=dark?'#edf6ff':'#17382d';cx.fillText(text,x,y)
+   return true
   }
   if(trip){
    stroke(trip.path,dark?'#08264c':'#fff',13);stroke(trip.path,'#007aff',8)
@@ -533,11 +538,18 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   }
   for(const p of areaLabels(mapLabels,span,W)){const [x,y]=xy([p.lat,p.lon]);label(p.name,x+8,y-10,22)}
   const named=new Set()
-  for(const [,name,path] of roads){
+  for(const [,raw,path,id] of roads){
+   const name=cached.aliases?.[id]||raw
    if(span>5||!name||named.has(name)||named.size>200)continue
-   const [lon,lat]=path[Math.floor(path.length/2)], [x,y]=xy([lat,lon])
-   if(x<0||y<0||x>W||y>H)continue
-   label(name,x,y,printing?22:17);named.add(name)
+   const size=printing?22:17
+   const mid=Math.floor(path.length/2)
+   for(let j=0;j<path.length;j++){
+    const [lon,lat]=path[mid+(j%2?-(j+1)/2:j/2)], [x,y]=xy([lat,lon])
+    if(x<0||y<0||x>W||y>H)continue
+    if(label(name,x,y,size)||label(name,x-cx.measureText(name).width,y,size)){
+     named.add(name);break
+    }
+   }
   }
   if(trip?.access){
    const [x,y]=xy(trip.access.point)
@@ -1363,7 +1375,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   async function map(parent,focus){
    const detail=!!focus,w=detail?740:1500,h=detail?510:720
    const view=printView(route.path,points,w,h,focus)
-   const data=await api('roads',{box:view.box})
+   const data=await api('roads',{box:view.box,print:true})
    if(route!==trip)throw Error('Route changed')
    const canvas=add(parent,'canvas')
    canvas.width=w;canvas.height=h

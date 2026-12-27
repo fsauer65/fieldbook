@@ -39,3 +39,8 @@ if [[ "${FIELD_GPU:-auto}" != 0 ]]; then
  cp .build/metal/mlx-*.dist-info/licenses/LICENSE runtime/metal/MLX-LICENSE
  cp .build/metal/mlx_metal-*.dist-info/licenses/LICENSE runtime/metal/MLX-METAL-LICENSE
 fi
+
+fetch_asset https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv pg_catalog.csv
+fetch_asset https://www.gutenberg.org/cache/epub/feeds/rdf-files.tar.bz2 rdf-files.tar.bz2
+"$py" scripts/gutenberg.py "$b/pg_catalog.csv" "$FIELD_ARCHIVES" "$b/rdf-files.tar.bz2"
+FIELD_ARCHIVES="$FIELD_ARCHIVES" runtime/reader/bin/python3 -IB book_vectors.py build "$FIELD_ARCHIVES"

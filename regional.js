@@ -182,9 +182,9 @@ function singleMap(path){
   if(span<=0||n<=s)throw Error('Empty area')
   const level=span>.022?4:5
   const wide=span>.065
-  const roads=wide?(overview?overview.prepare('select level,name,path from layer not indexed where z=? and maxx>=? and minx<=? and maxy>=? and miny<=?').all(span>4?0:span>.65?1:2,w,e,s,n):[]):db.prepare('select level,name,path from bounds cross join roads using(id) where maxX>=? and minX<=? and maxY>=? and minY<=? and level<=? order by level limit 6500').all(w,e,s,n,level)
+  const roads=wide?(overview?overview.prepare('select level,name,path from layer not indexed where z=? and maxx>=? and minx<=? and maxy>=? and miny<=?').all(span>4?0:span>.65?1:2,w,e,s,n):[]):db.prepare('select id,level,name,path from bounds cross join roads using(id) where maxX>=? and minX<=? and maxY>=? and minY<=? and level<=? order by level limit 6500').all(w,e,s,n,level)
   const labels=db.prepare('select name,lat,lon from places where lon between ? and ? and lat between ? and ? order by level limit 80').all(w,e,s,n)
-  return {labels,limited:wide?!overview:roads.length===6500,roads:roads.map(r=>[r.level,r.name,JSON.parse(r.path)])}
+  return {labels,limited:wide?!overview:roads.length===6500,roads:roads.map(r=>[r.level,r.name,JSON.parse(r.path),r.id])}
  }
  return {draw,places,close(){db.close();overview?.close()}}
 }

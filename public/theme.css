@@ -103,3 +103,46 @@
 
 #shelf .referenceTopics{display:flex;flex-wrap:wrap;gap:8px}
 #library #shelf .referenceTopics button{width:auto;margin:0;border-radius:24px;padding:9px 16px;color:var(--action,#005dbd)}
+
+main .bookRow,main .bookTabs,main .bookReader>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+main .bookRow>div{flex:1 1 220px;overflow-wrap:anywhere}
+main .bookRow small{display:block;margin-top:4px;color:var(--secondary,#526174)}
+main #shelf .bookTabs button,main #shelf .bookRow button{width:auto;margin:0}
+main #shelf .bookTabs button[aria-pressed=true]{background:#075ab9;color:white}
+main dialog.bookReader{width:min(94vw,820px);height:90vh;padding:0;border:0;border-radius:16px;background:var(--page,#fff);color:var(--text,#182230)}
+.bookReader::backdrop{background:#0008}
+.bookReader>div{position:sticky;top:0;background:inherit;padding:12px 20px;border-bottom:1px solid #8886}
+.bookReader strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bookReader pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:0 5%;font:19px/1.65 Georgia,serif}
+
+main .bookRow .bookActions{display:flex;flex:0 1 auto;align-items:center;gap:8px;flex-wrap:wrap}
+main .bookActions select{font-size:14px;max-width:100%}
+main .bookActions button svg{display:block}
+main .bookActions button[hidden]{display:none!important}
+main dialog.bookHtml[open]{display:flex;flex-direction:column}
+.bookHtml iframe{border:0;flex:1;width:100%;background:white}
+main .bookToggles{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+main .bookToggles button,main #shelf .bookToggles button{width:auto;margin:0;padding:6px 10px;font-size:13px;color:var(--action,#065ab9);background:var(--tint,#eef5ff);box-shadow:none}
+main .bookToggles button[aria-expanded=true],main #shelf .bookToggles button[aria-expanded=true]{background:#075ab9;color:white}
+main .bookDescription{padding-top:12px}
+main .bookDescription p{white-space:pre-line;line-height:1.55;margin:.4em 0;overflow-wrap:anywhere}
+main #shelf .bookTopicGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:8px;margin-top:14px}
+main #shelf .bookTopicGrid button{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0;text-align:left;min-width:0}
+main .bookTopicGrid small{font-variant-numeric:tabular-nums;color:var(--secondary,#57677c)}
+
+/* Mac-style close control with a larger click target around the visible circle. */
+main dialog.bookReader button.bookClose{
+ position:relative;flex:0 0 32px;width:32px;height:32px;padding:0;margin:0;
+ background:transparent;border:none;border-radius:50%;box-shadow:none;cursor:pointer
+}
+.bookClose::before,.bookClose::after{content:"";position:absolute;inset:6px;border-radius:50%}
+.bookClose::before{background:#ff6159;border:1px solid #af282860}
+.bookClose::after{
+ inset:10px;transform:rotate(45deg);
+ background:linear-gradient(#38100e 0 0) center/100% 2px no-repeat,
+            linear-gradient(#38100e 0 0) center/2px 100% no-repeat
+}
+.bookClose:hover::before{background:#ff8179}
+.bookClose:active::before{background:#ec5049}
+main dialog.bookReader button.bookClose:focus-visible{outline:2px solid var(--action,#075ab9);outline-offset:1px}
+\nmain .bookProgress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--action,#075ab9)}\n

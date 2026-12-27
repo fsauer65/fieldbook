@@ -1,3 +1,5 @@
+import {books,bookAsset} from './gutenberg.js'
+import {roadNames,numberedWays} from './road-labels.js'
 import {navigation} from './navigation.js'
 import {randomUUID} from 'node:crypto'
 import {aerial,displayNAIP,previewNAIP,locate,folder as aerialFolder} from "./naip.js"
@@ -65,6 +67,7 @@ if(process.env.FIELD_AUTO_NAIP==='1'){
  try{imagery({action:'resume'})}catch{console.error('Unable to resume saved imagery selection.')}
 }
 const pages=new Map()
+let lastRoadView
 const server=http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+server.address().port
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'")
@@ -88,6 +91,18 @@ const server=http.createServer(async(req,res)=>{
    const png=readFileSync('docs/screenshots/'+req.url.slice(7))
    res.setHeader('Content-Type','image/png')
    return res.end(png)
+  }
+  const book=req.method==='GET'&&req.url.match(/^\/book\/(\d+)\/([^?]+)/)
+  if(book){
+   const path=decodeURIComponent(book[2])
+   const type=new Map(Object.entries({html:'text/html',htm:'text/html',css:'text/css',jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',gif:'image/gif',svg:'image/svg+xml',webp:'image/webp',woff:'font/woff',woff2:'font/woff2'})).get(path.split('.').pop().toLowerCase())
+   const data=type&&bookAsset(book[1],path)
+   if(!data){res.statusCode=404;return res.end()}
+   const base='http://'+host+'/book/'+book[1]+'/'
+   res.setHeader('Content-Security-Policy',"sandbox allow-same-origin; default-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'none'; style-src 'unsafe-inline' "+base+"; img-src data: "+base+"; font-src "+base)
+   res.setHeader('X-Content-Type-Options','nosniff')
+   res.setHeader('Content-Type',type)
+   return res.end(data)
   }
   if(req.method==='GET'&&req.url.startsWith('/zim/')){
    const url=new URL(req.url,'http://'+host)
@@ -180,6 +195,7 @@ const server=http.createServer(async(req,res)=>{
   for await(const part of req){data+=part;if(data.length>(req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
+  if(req.url==='/books')return send(await books(body))
   if(req.url==='/navigation')return send(await navigation(q,inferNavigation))
   if(req.url==="/naip")return send(imagery(body))
   if(req.url==='/units'){
@@ -227,7 +243,21 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/activity')return send(activity(body))
   if(req.url==='/trips')return send(trips(body))
   if(req.url==='/favorites')return send(favorites(body))
-  if(req.url==='/roads')return send(region?.draw(body)||{labels:[],roads:[]})
+  if(req.url==='/roads'||req.url==='/road-names'){
+   const key=JSON.stringify(body.box)
+   if(req.url==='/road-names'){
+    const ways=lastRoadView?.key===key?lastRoadView.ways:numberedWays(region?.draw(body)?.roads||[])
+    return send(await roadNames(ways,body.box))
+   }
+   const view=region?.draw(body)||{labels:[],roads:[]}
+   if(body.print)view.aliases=await roadNames(numberedWays(view.roads),body.box)
+   else if(body.labels){
+    const ways=numberedWays(view.roads)
+    lastRoadView={key,ways}
+    view.lookup=ways.length>0
+   }
+   return send(view)
+  }
   if(req.url==='/voice')return send(voice.command(body.action,body.id,gps.position()))
   if(req.url==='/trip'){
    const active=zones().filter(z=>z.enabled)

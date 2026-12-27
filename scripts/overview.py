@@ -4,6 +4,12 @@ from pathlib import Path
 from map_workers import transform
 from map_stage import building
 
+def overview_label(name,z):
+    if z==2 or len(name)<12:return name
+    _,sep,ref=name.rpartition(' (')
+    if sep and ref.endswith(')') and any(c.isdigit() for c in ref):return ref[:-1]
+    return ''
+
 def simplify(rows):
     result=[]
     for level,name,raw in rows:
@@ -16,7 +22,7 @@ def simplify(rows):
                 if not line or p!=line[-1]:line.append(p)
             if len(line)<2:continue
             xs,ys=zip(*line)
-            result.append((z,min(xs),max(xs),min(ys),max(ys),level,name if len(name)<12 or z==2 else '',json.dumps(line,separators=(',',':'))))
+            result.append((z,min(xs),max(xs),min(ys),max(ys),level,overview_label(name,z),json.dumps(line,separators=(',',':'))))
     return result
 
 def roads():

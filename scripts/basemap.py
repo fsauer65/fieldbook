@@ -7,13 +7,21 @@ from map_workers import transform
 levels={'motorway':0,'trunk':0,'primary':1,'secondary':2,'tertiary':3,'unclassified':4,'residential':4,'living_street':4,'service':5,'footway':5,'cycleway':5,'path':5,'track':5,'steps':5,'bridleway':5,'pedestrian':5,'road':5,'corridor':5}
 places=['city','town','village','hamlet','suburb','neighbourhood','locality']
 
+def road_label(tags):
+    name=(tags.get('name') or '').strip()
+    refs=list(dict.fromkeys(r.strip() for r in (tags.get('ref') or '').split(';') if r.strip()))
+    key=lambda s:''.join(c for c in s.casefold() if c.isalnum())
+    refs=[r for r in refs if key(r)!=key(name)]
+    ref=' / '.join(refs)
+    return f'{name} ({ref})' if name and ref else name or ref
+
 def roads(file):
     import osmium
     fp=osmium.FileProcessor(file,osmium.osm.NODE|osmium.osm.WAY).with_locations(os.environ.get('FIELD_LOCATION_INDEX','sparse_mem_array'))
     for way in fp.with_filter(osmium.filter.EntityFilter(osmium.osm.WAY)).with_filter(osmium.filter.KeyFilter('highway')):
         level=levels.get(way.tags['highway'].removesuffix('_link'))
         if level is None or way.tags.get('area')=='yes':continue
-        yield way.id,level,way.tags.get('ref') or way.tags.get('name',''),[(n.lon,n.lat) for n in way.nodes if n.location.valid()]
+        yield way.id,level,road_label(way.tags),[(n.lon,n.lat) for n in way.nodes if n.location.valid()]
 
 def encode(rows):
     result=[]

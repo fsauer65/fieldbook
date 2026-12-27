@@ -91,6 +91,16 @@ To find a Wikipedia article, open **General reference** and type its title. Try 
 - Use the back and forward arrows to revisit articles. Click **Library** or **Return to Ask** to get back to your results.
 - Check the source and date above the article. Some pictures, links and videos may be missing from the offline copy.
 
+### Project Gutenberg
+
+Choose **Library → Project Gutenberg** to browse the offline catalog or search by title or author. You can also ask “Do you have Pride and Prejudice?” or “Show me books by Jane Austen.”
+
+Choose **Browse by topic** to see categories and book counts. Pick a category to browse it or narrow it by title or author.
+
+Try “Find books about sailing across the Pacific” in Ask, or type a topic in Project Gutenberg and choose **Search by topic**. Choose **Show summary** or **Show contents** to check a match before downloading. Many descriptions are automatically generated and can be inaccurate.
+
+While online, choose **HTML with images** or **Plain text**, then select the download arrow. Fieldbook sends its book number to Project Gutenberg or its fallback mirror and saves the selected format on your drive. Only formats listed for that edition or already saved appear. Some downloads may be temporarily unavailable. Select **Saved → Read offline** to open a downloaded book. HTML preserves formatting and bundled illustrations where available. Use the trash icon to remove just the selected copy.
+
 ### Medications
 
 Open **Library → Medications & pharmacology**. Search for a medicine by name or active ingredient, such as **ibuprofen**.

@@ -136,11 +136,192 @@ const topics=[
  ['Shelter & repairs','Home projects, tools and vehicles',/diy\.|mechanics\.|ifixit/],
  ['Outdoor skills','Navigation, knots and fieldcraft',/outdoors\.|knots|How GPS works/],
  ['Emergency planning','Disasters, communications and field guides',/post-disaster|ham\.|Before a flood|Field station/],
+ ['Project Gutenberg','Browse books by title or author and save them offline',/^gutenberg_/],
  ['General reference','Wikipedia and other reference works',/wikipedia/]
 ]
 const group=name=>topics.find(t=>t[2].test(name))||topics.at(-1)
 let current=null,seq=0,timer
+let savedBooks=false,bookTopic=null
+function openBooks(q='',discover=false){
+ tab('library')
+ wiki.stop()
+ current=topics.find(t=>t[0]==='Project Gutenberg')
+ bookTopic=null
+ savedBooks=false
+ $('filter').value=q
+ renderShelf(discover)
+}
+$('openBooks').onclick=()=>openBooks()
+
+function bookRow(parent,b){
+ const row=add(parent,'article','','bookRow')
+ const info=add(row,'div','')
+ add(info,'strong',b.title)
+ add(info,'small',[b.author,b.language,'#'+b.id].filter(Boolean).join(' · '))
+ if(b.related)add(info,'small','Related by summary or contents')
+ if(b.summary||b.contents){
+  const toggles=add(info,'div','','bookToggles')
+  for(const [label,value] of [['summary',b.summary],['contents',b.contents]]){
+   if(!value?.trim())continue
+   const toggle=add(toggles,'button','Show '+label)
+   toggle.type='button'
+   const panel=add(info,'div','','bookDescription')
+   panel.id='book-'+crypto.randomUUID()
+   panel.hidden=true
+   toggle.setAttribute('aria-controls',panel.id)
+   toggle.setAttribute('aria-expanded','false')
+   if(label==='summary')add(panel,'small','Project Gutenberg catalog summary · May be AI-generated')
+   else add(panel,'strong','Table of contents')
+   add(panel,'p',label==='contents'?value.replace(/ +-- +/g,'\n'):value)
+   toggle.onclick=()=>{
+    panel.hidden=!panel.hidden
+    toggle.textContent=(panel.hidden?'Show ':'Hide ')+label
+    toggle.setAttribute('aria-expanded',String(!panel.hidden))
+   }
+  }
+ }
+ const status=add(info,'small','')
+ status.setAttribute('role','status')
+ const actions=add(row,'div','','bookActions')
+ const select=add(actions,'select','')
+ select.setAttribute('aria-label','Format for '+b.title)
+ const formats=new Set(b.formats)
+ const labels={html:'HTML with images',text:'Plain text'}
+ const options=new Set([...b.available,...b.formats])
+ if(!options.size){
+  select.remove()
+  status.textContent='No supported download listed for this edition.'
+  return
+ }
+ for(const f of options)add(select,'option',labels[f]).value=f
+ select.value=b.formats[0]||b.available[0]
+ const button=add(actions,'button','')
+ const remove=add(actions,'button','')
+ function icon(el,label,path){
+  el.title=label
+  el.setAttribute('aria-label',label+' · '+b.title)
+  el.innerHTML='<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="'+path+'"/></svg>'
+ }
+ icon(remove,'Remove saved copy','M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7')
+ function refresh(){
+  for(const opt of select.options)opt.textContent=labels[opt.value]+(formats.has(opt.value)?' · Saved':'')
+  remove.hidden=!formats.has(select.value)
+  if(remove.hidden)icon(button,'Download','M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5')
+  else{
+   button.textContent='Read offline'
+   button.removeAttribute('aria-label')
+   button.title='Read offline'
+  }
+ }
+ select.onchange=()=>{status.textContent='';refresh()}
+ row.dataset.edition=b.id
+ row.onformat=(format,saved)=>{
+  if(saved)formats.add(format)
+  else formats.delete(format)
+  if(!saved&&!b.available.includes(format)){
+   select.querySelector('option[value="'+format+'"]')?.remove()
+   if(!select.options.length){
+    actions.remove()
+    status.textContent='No supported download listed for this edition.'
+    return
+   }
+  }
+  if(!saved&&formats.size&&select.value===format)select.value=[...formats][0]
+  refresh()
+ }
+ refresh()
+ button.onclick=()=>perform(formats.has(select.value)?'read':'download')
+ remove.onclick=()=>{
+  if(confirm('Remove the '+labels[select.value]+' copy of “'+b.title+'” from this drive?'))perform('remove')
+ }
+ async function perform(action){
+  const format=select.value
+  button.disabled=remove.disabled=select.disabled=true
+  status.textContent={read:'Opening…',download:'Downloading to this drive…',remove:'Removing…'}[action]
+  try{
+   let progress,timer
+   const bytes=n=>n<1048576?Math.ceil(n/1024)+' KB':(n/1048576).toFixed(1)+' MB'
+   async function update(){
+    try{
+     const state=await api('books',{action:'progress',id:b.id,format})
+     if(!progress.isConnected)return
+     if(state.stage){
+      const source=state.mirror?'Fallback mirror':'Project Gutenberg'
+      progress.removeAttribute('value')
+      if(state.stage==='preparing')status.textContent='Preparing for offline reading…'
+      else if(state.stage==='connecting')status.textContent='Connecting to '+source+'…'
+      else if(state.total){
+       progress.max=state.total
+       progress.value=state.received
+       status.textContent=source+' · '+Math.floor(progress.position*100)+'% · '+bytes(state.received)+' of '+bytes(state.total)
+      }else status.textContent=source+' · '+bytes(state.received)+' downloaded'
+     }
+    }catch{/* The download request reports the final outcome. */}
+    if(progress.isConnected)timer=setTimeout(update,300)
+   }
+   if(action==='download'){
+    progress=add(info,'progress','','bookProgress')
+    progress.setAttribute('aria-label','Downloading '+b.title)
+    timer=setTimeout(update,100)
+   }
+   const result=await api('books',{action,id:b.id,format}).finally(()=>{
+    clearTimeout(timer)
+    progress?.remove()
+   })
+   if(result.error||result.missing===true)throw Error(result.error||'Catalog unavailable')
+   if(action!=='read'){
+    for(const copy of document.querySelectorAll('[data-edition="'+b.id+'"]'))copy.onformat(format,result.saved)
+    status.textContent=result.saved?'Saved on this drive':'Copy removed'
+    if(!result.saved&&savedBooks&&$('shelf').contains(row))renderShelf()
+    return
+   }
+   if(!row.isConnected)return
+   status.textContent=''
+   const dialog=add(document.querySelector('main'),'dialog','','bookReader')
+   dialog.setAttribute('aria-label',b.title)
+   const bar=add(dialog,'div','')
+   const close=add(bar,'button','','bookClose')
+   close.type='button'
+   close.title='Close book'
+   close.setAttribute('aria-label','Close book')
+   close.onclick=()=>dialog.close()
+   add(bar,'strong',b.title)
+   if(result.url){
+    dialog.classList.add('bookHtml')
+    if(result.missing)add(bar,'small','Some illustrations are missing from this edition.')
+    const frame=add(dialog,'iframe','')
+    frame.setAttribute('sandbox','allow-same-origin')
+    frame.title=b.title
+    frame.onload=()=>{
+     const doc=frame.contentDocument
+     if(!doc)return
+     const style=doc.createElement('style')
+     style.textContent='img{max-width:100%;height:auto}body{overflow-wrap:anywhere}'
+     doc.head.append(style)
+     for(const link of doc.querySelectorAll('a[href]')){
+      if(!link.href.startsWith(location.origin+'/book/'+b.id+'/'))link.removeAttribute('href')
+     }
+    }
+    frame.src=result.url
+   }else add(dialog,'pre',result.text)
+   dialog.onclose=()=>dialog.remove()
+   dialog.showModal()
+  }catch(e){status.textContent=e.message||'Could not open this book.'}
+  finally{button.disabled=remove.disabled=select.disabled=false}
+ }
+}
+function bookMatches(parent,data,q){
+ if(!data.items.length)return
+ const block=add(parent,'div','')
+ add(block,'h2','Project Gutenberg')
+ for(const b of data.items.slice(0,3))bookRow(block,b)
+ add(block,'button','Browse matching books').onclick=()=>{
+  openBooks(q,data.items.some(b=>b.related))
+ }
+}
 function selectTopic(topic){
+ bookTopic=null
+ savedBooks=false
  wiki.stop()
  current=topic
  $('filter').value=''
@@ -182,7 +363,7 @@ function medicineResults(shelf,items){
 function titleButton(el,d){
  add(el,'button',d.title+'  ↗').onclick=()=>read(d.id)
 }
-async function renderShelf(){
+async function renderShelf(byTopic=false){
  opened=null
  const request=++seq,q=$('filter').value.trim(),home=!current&&!q
  if(q)record({kind:'Library',title:q,topic:current?.[0]})
@@ -203,6 +384,71 @@ async function renderShelf(){
   return
  }
  try{
+  if(current?.[0]==='Project Gutenberg'){
+   $('filter').placeholder='Search by title or author'
+   $('inventory').textContent='Search offline. Download sends the book number to Project Gutenberg or its fallback mirror and saves your chosen format. Illustrations depend on the edition.'
+   const bar=add(shelf,'div','','bookTabs')
+   const browse='Browse by topic'
+   const active=savedBooks?'Saved':bookTopic!==null?browse:'All titles'
+   function changeBooks(topic,saved=false){
+    clearTimeout(timer)
+    if(bookTopic!==null||topic!==null)$('filter').value=''
+    bookTopic=topic
+    savedBooks=saved
+    renderShelf()
+   }
+   for(const label of ['All titles',browse,'Saved']){
+    const button=add(bar,'button',label)
+    button.setAttribute('aria-pressed',String(active===label))
+    button.onclick=()=>changeBooks(label===browse?'':null,label==='Saved')
+   }
+   if(!savedBooks&&!bookTopic){
+    const discover=add(bar,'button','Search by topic')
+    discover.onclick=()=>{
+     clearTimeout(timer)
+     if(!$('filter').value.trim()){
+      changeBooks('')
+      $('filter').focus()
+      return
+     }
+     bookTopic=null
+     renderShelf(true)
+    }
+   }
+   if(bookTopic===''){
+    $('filter').placeholder='Filter topics or enter a subject to search'
+    const {topics=[]}=await api('books',{action:'topics'})
+    if(request!==seq)return
+    const grid=add(shelf,'div','','bookTopicGrid')
+    for(const {name,total} of topics){
+     if(!name.toLowerCase().includes(q.toLowerCase()))continue
+     const b=add(grid,'button','')
+     add(b,'span',name)
+     add(b,'small',total.toLocaleString())
+     b.onclick=()=>changeBooks(name)
+    }
+    if(!grid.children.length)add(shelf,'p','No matching categories. Choose Search by topic to search book summaries and contents.')
+    return
+   }
+   if(bookTopic){
+    $('filter').placeholder='Search by title or author in '+bookTopic
+    add(bar,'button','‹ All topics').onclick=()=>changeBooks('')
+    add(shelf,'h2',bookTopic)
+   }
+   async function page(offset,discover=false){
+    const next=add(shelf,'button','Loading…')
+    next.disabled=true
+    try{
+     const data=await api('books',{q,offset,saved:savedBooks,discover,topic:bookTopic})
+     if(request!==seq)return
+     next.remove()
+     if(!data.items.length)add(shelf,'p',data.missing?'Book catalog missing on this drive.':savedBooks&&!q?'No books saved yet. Choose All titles to download a book.':'No matching books.')
+     for(const b of data.items)bookRow(shelf,b)
+     if(data.more)add(shelf,'button','Show more books').onclick=e=>{e.currentTarget.remove();page(offset+20)}
+    }catch{next.replaceWith('Could not load the book catalog.')}
+   }
+   return page(0,byTopic===true)
+  }
   const reference=current?.[0]==='General reference'
   if(reference){
    $('filter').placeholder='Search Wikipedia and reference guides'
@@ -266,6 +512,9 @@ async function renderShelf(){
    for(const n of names)add(source,'span',n.startsWith('wikipedia')?n.includes('medicine')?'WikiMed Medical Encyclopedia':'English Wikipedia':n.startsWith('ifixit')?'iFixit':n.split('.')[0].toUpperCase()+' · Stack Exchange')
   }
   if(!current&&q){
+   const catalog=await api('books',{q}).catch(()=>({items:[]}))
+   if(request!==seq)return
+   bookMatches(shelf,catalog,q)
    const labels=await api('medicines',{q})
    if(request!==seq)return
    medicineResults(shelf,labels.filter(h=>h.ingredient))
@@ -289,8 +538,8 @@ async function renderShelf(){
     }
    }
    showMore()
-   if(!docs.length&&!rows.length)$('inventory').textContent='No matches. Try fewer words.'
-  }else if(q&&!docs.length)$('inventory').textContent='No matching titles.'
+   if(!shelf.children.length&&!rows.length)$('inventory').textContent='No matches. Try fewer words.'
+  }else if(q&&!shelf.children.length)$('inventory').textContent='No matching titles.'
  }catch{if(request===seq)results.textContent='Could not search the library. Check the archive drive.'}
 }
 $('categories').onclick=()=>selectTopic(null)
@@ -390,6 +639,23 @@ let turn=0
 async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ const subject=q.match(/^(?:.*?\b)?(?:books?|novels?|titles?|stories|works)\s+(?:about|on|related to)\s+(.+?)[?.!]*$/i)?.[1]
+ const title=subject||q.replace(/^(?:(?:can|could) (?:i|you) |please )?(?:do you have|who wrote|show me|find|read|open|list|download|where can i (?:find|read))\s+/i,'').replace(/^(?:the )?(?:project gutenberg |gutenberg )?(?:books?|works|novels|titles)(?: (?:written )?by| called| titled)?\s+/i,'').replace(/\s+by\s+/i,' ').replace(/[?.!]+$/,'').trim()
+ const bookRequest=!!subject||/^(?:(?:can|could) (?:i|you) |please )?(?:do you have|who wrote|read|open|download|where can i (?:find|read)|(?:show me |list |find )?(?:project gutenberg|books? by|novels by|works by|the book ))\b/i.test(q)
+ let catalog
+ if(!mapOnly&&title){
+  const token=++turn
+  r.textContent='Searching…'
+  catalog=await api('books',{q:title,discover:!!subject}).catch(()=>({items:[]}))
+  if(token!==turn||$('q').value.trim()!==q)return
+  if(catalog.items.length&&(bookRequest||catalog.items.some(b=>b.title.toLowerCase()===title.toLowerCase()))){
+   lastAsk={kind:generate?'Question':'Search',title:q}
+   record(lastAsk)
+   r.replaceChildren()
+   bookMatches(r,catalog,title)
+   return
+  }
+ }
  if(generate||mapOnly){
   const token=++turn
   lastAsk=null
@@ -421,6 +687,8 @@ async function ask(generate,mapOnly=false){
   const {hits,mode}=await api('search',{q})
   if(id!==turn)return
   r.replaceChildren()
+  if(catalog?.items.length)bookMatches(r,catalog,title)
+  if(!hits.length&&catalog?.items.length)return
   if(!hits.length){add(r,'p','No close matches found. Try fewer terms or split your question.');return}
   const box=add(r,'div','')
   add(r,'div','MATCHING PASSAGES · '+mode.toUpperCase(),'eyebrow')
