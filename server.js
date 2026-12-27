@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {outdoors,outdoorDirectory} from './outdoors.js'
 import {pdfNotes} from './pdf-notes.js'
 import {factbook} from './factbook.js'
@@ -28,7 +29,7 @@ async function nearby(q,origin){
  finding=true
  try{
   return await new Promise((resolve,reject)=>{
-   const child=spawn('runtime/reader/bin/python3',['-IB','nearby.py'],{stdio:['pipe','pipe','ignore'],timeout:30000})
+   const child=spawn(readerPath,['-IB','nearby.py'],{stdio:['pipe','pipe','ignore'],timeout:30000})
    const failed=()=>reject(Error('Nearby search unavailable. Check that the drive is connected.'))
    let output=''
    child.stdout.on('data',chunk=>output+=chunk)

@@ -3,10 +3,10 @@ import fcntl, os, subprocess, sys, time, tempfile, stat
 from pathlib import Path
 
 def lock(directory=None):
-    folder=Path(directory or tempfile.gettempdir())/('fieldbook-index-'+str(os.getuid()))
+    folder=Path(directory or tempfile.gettempdir())/('fieldbook-index-'+str(os.getuid() if os.name!='nt' else 'local'))
     folder.mkdir(mode=0o700,exist_ok=True)
     s=folder.lstat()
-    if not stat.S_ISDIR(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o077:
+    if not stat.S_ISDIR(s.st_mode) or (os.name!='nt' and (s.st_uid!=os.getuid() or s.st_mode&0o077)):
         raise RuntimeError('Unsafe worker directory')
     file=(folder/'lock').open('a')
     try:fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -86,12 +86,19 @@ def supervise(cmd,fd,seconds=None,probe=check):
                 child.wait()
 
 def enter(kind):
+    if os.name=='nt':
+        # Keep the exclusive lock for the lifetime of this interpreter.
+        global windows_lock
+        windows_lock=lock()
+        for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS'):
+            os.environ[key]='1'
+        return
     # Only the re-executed child inherits this open lock.
     directory=Path('/private/tmp') if sys.platform=='darwin' else Path(tempfile.gettempdir())
     marker=os.environ.pop('FIELD_WORKER_FD',None)
     if marker:
         fd=int(marker)
-        path=directory/('fieldbook-index-'+str(os.getuid()))/'lock'
+        path=directory/('fieldbook-index-'+str(os.getuid() if os.name!='nt' else 'local'))/'lock'
         if not os.path.samestat(path.stat(),os.fstat(fd)):raise SystemExit('Invalid worker lock')
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         os.nice(10)

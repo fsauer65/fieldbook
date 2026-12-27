@@ -7,7 +7,7 @@ import {mkdir,readFile,rename,unlink,writeFile} from 'node:fs/promises'
 const exec=promisify(execFile)
 const run=async(file,args)=>(await exec(file,args,{timeout:15000})).stdout.trim()
 const label='org.fieldbook.usb-launch'
-const domain='gui/'+process.getuid()
+const domain='gui/'+process.getuid?.()
 const agents=join(homedir(),'Library','LaunchAgents')
 const folder=join(homedir(),'Library','Application Support','Fieldbook','Startup')
 const plist=join(agents,label+'.plist')
@@ -32,6 +32,7 @@ if [[ -z "$root" || ! -d "$root" ]]; then
 fi
 [[ $(field VolumeUUID) == "$uuid" && $(field Internal) == false && $(field BusProtocol) == USB ]] || exit 0
 app="$root/Fieldbook.app"
+if [[ $(/usr/bin/uname -m) == x86_64 && -d "$root/Fieldbook Intel.app" ]]; then app="$root/Fieldbook Intel.app"; fi
 [[ -d "$app" ]] || exit 0
 key="$uuid:$hash:$(/usr/bin/stat -f %d "$root")"
 if [[ -f "$marker" && $(<"$marker") == "$key" ]]; then exit 0; fi
@@ -56,7 +57,7 @@ export function eligible(disk,root){
 }
 async function identity(){
  const root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives','..')
- const app=join(root,'Fieldbook.app')
+ const app=join(root,process.arch==='x64'?'Fieldbook Intel.app':'Fieldbook.app')
  if(process.platform!=='darwin'||process.execPath!==join(app,'Contents/Resources/app/core/node'))return null
  const data=await run('/usr/sbin/diskutil',['info','-plist',root])
  const disk=JSON.parse(await new Promise((ok,fail)=>{
@@ -86,6 +87,7 @@ export async function startup(action='status'){
  if(busy)throw Error('Startup settings are busy.')
  busy=true
  try{
+  if(process.platform==='win32')return await (await import('./startup-windows.js')).windowsStartup(action)
   if(action==='disable'){await remove();return {available:true,enabled:false}}
   const config=await identity()
   const installed=existsSync(plist)

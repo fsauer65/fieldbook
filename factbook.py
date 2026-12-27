@@ -153,7 +153,7 @@ def build(root, folder):
         target = folder/filename
         if not target.exists():
             print('Factbook download · '+filename.split('.')[0],flush=True)
-            subprocess.run(['/usr/bin/curl','--proto','=https','--retry','2','--max-time','120','--max-filesize','32000000','-fsSL',url,'-o',str(target)],check=True)
+            subprocess.run([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'--proto','=https','--retry','2','--max-time','120','--max-filesize','32000000','-fsSL',url,'-o',str(target)],check=True)
     data,revision = profiles(folder/'facts.zip')
     if len(data)<250:
         raise ValueError('Incomplete profiles')

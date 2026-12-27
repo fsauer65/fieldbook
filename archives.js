@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {data} from './data-paths.js'
 import {analyze,evidence,select,subqueries} from './relevance.js'
 import {score as neuralScore,order} from './rerank.js'
@@ -26,7 +27,7 @@ export function coverage(){
 }
 function reader(input,script='zim.py',binary=false){
  return new Promise((resolve,reject)=>{
-  const child=execFile('runtime/reader/bin/python3',['-IB',script,root],{timeout:30000,maxBuffer:24000000,encoding:binary?'buffer':'utf8'},(err,data)=>{
+  const child=execFile(readerPath,['-IB',script,root],{timeout:30000,maxBuffer:24000000,encoding:binary?'buffer':'utf8'},(err,data)=>{
    if(err)return reject(Error('Archive unavailable. Check the drive.'))
    if(binary)return resolve(data)
    try{resolve(JSON.parse(data))}catch{reject(Error('Invalid archive result'))}
@@ -153,7 +154,7 @@ async function asset(key,res){
  if(res.destroyed)return
  clearTimeout(idle)
  if(!worker){
-  const child=spawn('runtime/reader/bin/python3',['-IB','zim.py',root,'--assets'],{stdio:['pipe','pipe','ignore']})
+  const child=spawn(readerPath,['-IB','zim.py',root,'--assets'],{stdio:['pipe','pipe','ignore']})
   child.on('error',()=>{})
   child.stdin.on('error',()=>{})
   worker={child,lines:createInterface({input:child.stdout})[Symbol.asyncIterator]()}

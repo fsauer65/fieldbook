@@ -1,4 +1,4 @@
-"""Validate complete indexes and atomically install one collection at a time on APFS."""
+"""Validate complete indexes and install one collection at a time."""
 import argparse, ctypes, fcntl, json, os, sqlite3, sys
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -35,13 +35,21 @@ def validate(folder, source):
 def install(folder,live,source):
     with (live.parent/('.'+live.name+'.lock')).open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        backup=live.with_name('.'+live.name+'.previous')
+        if backup.exists() and not live.exists():backup.rename(live)
         state=validate(folder,source)
         if live.exists():
             old=json.loads((live/'state.json').read_text())
             if old['uid']!=state['uid'] or old['count']>state['count']:
                 raise ValueError('Refusing incompatible replacement')
-            if ctypes.CDLL(None,use_errno=True).renamex_np(os.fsencode(folder),os.fsencode(live),2):
-                raise OSError(ctypes.get_errno(),'Cannot swap indexes')
+            backup=live.with_name('.'+live.name+'.previous')
+            if backup.exists():raise FileExistsError(backup)
+            live.rename(backup)
+            try:folder.rename(live)
+            except BaseException:
+                backup.rename(live)
+                raise
+            backup.rename(folder)
         else:folder.rename(live)
         print('Installed',live,flush=True)
 

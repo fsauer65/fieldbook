@@ -1,0 +1,37 @@
+# Portable preview
+
+The preview uses one exFAT partition. All three runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
+
+| Host | Open | Validation |
+| --- | --- | --- |
+| Apple silicon, macOS 15+ | Fieldbook.app | Local app and fixture tested |
+| Intel, macOS 13.5+ | Fieldbook Intel.app | Tested under Rosetta on a newer Mac |
+| Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview, VM tests pending |
+| Windows 11 on Arm | Start Fieldbook.cmd | x64 emulation, VM tests pending |
+
+## Copy an existing offline collection
+
+Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
+
+1. Format the destination separately. Use a new, empty exFAT partition. Never select the backup or source partition as the destination.
+2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac or **Prepare.cmd** on Windows. Enter the destination path, check the space estimate and type COPY. The utility does not format or fetch data.
+3. For a separate legacy library and preview kit, pass the library root and destination as the two arguments to the same command. Add `--dry-run` to inspect first. Only Archives and Phone Library come from the library. Existing Personal content stays on the source. Ordinary history, settings, public PDF annotations and saved trips in Archives will travel.
+4. Keep the source unchanged during the copy. On interruption, rerun with the same paths. Each completed file is compared with the source. A different destination file stops the copy. Temporary files use space on the destination. The space estimate excludes filesystem allocation overhead.
+5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment.
+
+## Developer packaging
+
+Use an Apple silicon Mac with command line tools, CMake, Ninja and Python 3.9+. Prepare a trusted Apple silicon template with the existing data moved outside its application, then make it link-free with `scripts/prepare-exfat-mac.py`. Follow the [Intel routing probe](intel-valhalla-probe.md) to put the relocated binaries in `.build/intel-valhalla-probe/standalone`. Use a new output directory.
+
+```sh
+bash scripts/build-portable.sh .build/exfat-test/Fieldbook.app .build/kit
+python3 tests/prepare_drive.py
+```
+
+The build fetches pinned dependencies, cross-compiles the Windows startup helper and Intel completion tool, and assembles the apps. No collection is bundled. Do not use the legacy full-build instructions to populate a test drive. The current preparation path requires a prebuilt library. Generating every dataset from scratch on Windows or Intel is unfinished.
+
+## Verification
+
+Use the small synthetic route created by `tests/exfat_mac_fixture.py` with a trusted config and the packaged tile builder. Run `tests/portable-routing.py CORE ROADS` to build a scratch graph and check the 1.181 km route. On a clean Windows guest, attach a disposable exFAT volume directly, with no system Python, Node or C++ redistributable preinstalled. Run `tests/windows-smoke.ps1 -Kit E:\` with the actual test drive letter. Use an independent guest for x64 and Windows 11 Arm.
+
+Then test launch offline, saved trips, a small book and search index, encrypted attachments and export across hosts. Check interrupted update confirmation and refusal to auto-launch a changed runtime. Test opt-in, quit while attached, unplug, reconnect, login and removal of startup registration. Verify the drive ejects cleanly. Use only small representative inputs for builds and updates.

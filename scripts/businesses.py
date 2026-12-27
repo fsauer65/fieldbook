@@ -75,7 +75,7 @@ def acquire(cache,code):
     if path.exists():return path
     url='https://download.geofabrik.de/north-america/us/'+name+'-latest.osm.pbf'
     partial=path.with_suffix('.part')
-    curl=['/usr/bin/curl','-q','--proto','=https','-fsSL','--retry','4','--connect-timeout','25']
+    curl=[('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-q','--proto','=https','-fsSL','--retry','4','--connect-timeout','25']
     for attempt in range(3):
         digest=subprocess.check_output(curl+['--max-time','25',url+'.md5'],text=True).split()[0]
         result=subprocess.run(curl+['--speed-time','120','--speed-limit','2048','-C','-',url,'-o',partial])

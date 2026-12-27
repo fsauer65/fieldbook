@@ -1,3 +1,4 @@
+import {routerPath} from './runtime-paths.js'
 import {area,mapsRoot} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
@@ -214,7 +215,7 @@ async function traceArrival(folder,path){
  const request={shape:tail.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',
   filters:{action:'include',attributes:['edge.names','edge.use','edge.begin_shape_index','edge.end_shape_index','shape']}}
  try{
-  const {stdout}=await run(resolve('runtime/roads/router'),['config.json','trace_attributes',JSON.stringify(request)],
+  const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
    {cwd:folder,timeout:3000,maxBuffer:1024*1024})
   const trace=JSON.parse(stdout)
   if(!trace.shape||!trace.edges)return
@@ -276,11 +277,11 @@ export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],b
  const cautious=mode==='auto'&&avoid4wd===true
  if(cautious)req.costing_options={auto:{use_tracks:0,exclude_unpaved:true}}
  if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
- if(!existsSync(folder+'/config.json')||!existsSync('runtime/roads/router'))throw Error('Routing data is not installed.')
+ if(!existsSync(folder+'/config.json')||!existsSync(routerPath))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  routing=true
  try{
-  const calculate=input=>landRoute(input,landPin,request=>run(resolve('runtime/roads/router'),
+  const calculate=input=>landRoute(input,landPin,request=>run(resolve(routerPath),
    ['config.json','route',JSON.stringify(request)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024}))
   const {stdout}=await (cautious?driveRoute(req,calculate):calculate(req))
   const {trip,error,error_code}=JSON.parse(stdout)

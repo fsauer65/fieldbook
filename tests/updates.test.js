@@ -49,7 +49,15 @@ test('business refresh validates scope and resumes the saved area on startup',t=
  assert.match(u.status().message,/AZ · 3 of 51.*40 min/)
  worker.emit('close',1)
  writeFileSync(join(root,'Updates','business-job.json'),JSON.stringify({scope:'AZ',remaining:['AZ']}))
- const resumed=updates(()=>{},root,launch)
+ for(const device of [undefined,'other']){
+  const paused=updates(()=>{},root,launch,device)
+  assert.equal(paused.status().active,'')
+  assert.equal(paused.status().data.business.confirmResume,true)
+ }
+ writeFileSync(join(root,'Updates','business-job.json'),JSON.stringify({scope:'AZ',remaining:['AZ'],device:'here'}))
+ assert.equal(updates(()=>{},root,launch,'other').status().active,'')
+ assert.equal(calls.length,1)
+ const resumed=updates(()=>{},root,launch,'here')
  assert.equal(calls[1].at(-1),'AZ')
  assert.equal(resumed.status().active,'business')
  worker.emit('close',0)
@@ -64,8 +72,8 @@ test('optional iFixit detects a complete drive and resumes an incomplete index',
  let launches=0
  const app=updates(()=>{},root,(exe,args)=>{
   launches++
-  assert.equal(exe,'/bin/bash')
-  assert.deepEqual(args,['scripts/install-ifixit.sh',root])
+  assert.match(exe,/python(3|\.exe)$/)
+  assert.deepEqual(args,['-IB','scripts/install-ifixit.py',root])
   return worker
  })
  assert.deepEqual(app.status().data.ifixit,{present:false,ready:false})

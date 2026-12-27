@@ -3,7 +3,7 @@ import os,sqlite3,sys,subprocess,json,re,unicodedata
 from urllib.parse import urlencode
 from pathlib import Path
 from regions import CODES
-os.nice(16)
+if hasattr(os,'nice'):os.nice(16)
 cache,out=map(Path,sys.argv[1:3])
 cache=cache/'stores'
 cache.mkdir(exist_ok=True,parents=True)
@@ -18,7 +18,7 @@ while True:
     page=cache/(str(last)+'.json')
     if not page.exists():
         q=urlencode(dict(where=f'ObjectId>{last}',f='json',orderByFields='ObjectId ASC',returnGeometry='false',resultRecordCount=1000,outFields='ObjectId,Store_Name,Store_Street_Address,City,State,Zip_Code,Latitude,Longitude'))
-        data=json.loads(subprocess.check_output(['/usr/bin/curl','-q','-fsSL','--proto','=https','--retry','2','--connect-timeout','10','--max-filesize','5000000','--max-time','60',url+q]))
+        data=json.loads(subprocess.check_output([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-q','-fsSL','--proto','=https','--retry','2','--connect-timeout','10','--max-filesize','5000000','--max-time','60',url+q]))
         if 'features' not in data:raise ValueError(data.get('error'))
         temp=page.with_suffix('.tmp')
         temp.write_text(json.dumps(data))

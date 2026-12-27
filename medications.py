@@ -289,7 +289,7 @@ def update_wiki(root):
     import subprocess,hashlib,shutil,fcntl,tempfile
     url='https://download.kiwix.org/zim/wikipedia/'
     def fetch(name):
-        return subprocess.check_output(['/usr/bin/curl','--proto','=https','-fsSL','--max-time','90',url+name]).decode()
+        return subprocess.check_output([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'--proto','=https','-fsSL','--max-time','90',url+name]).decode()
     updates=root/'Updates'
     updates.mkdir(exist_ok=True)
     with (updates/'.medicine-lock').open('a') as lock:
@@ -305,7 +305,7 @@ def update_wiki(root):
         with tempfile.TemporaryDirectory(dir=updates) as folder:
             stage=Path(folder)
             path=stage/latest
-            subprocess.run(['/usr/bin/curl','--proto','=https','--retry','3','-fsSL',url+latest,'-o',str(path)],check=True)
+            subprocess.run([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'--proto','=https','--retry','3','-fsSL',url+latest,'-o',str(path)],check=True)
             with path.open('rb') as f:
                 h=hashlib.sha256()
                 for buf in iter(lambda:f.read(1024**2),b''):h.update(buf)

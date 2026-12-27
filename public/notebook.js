@@ -49,7 +49,11 @@ export function mountNotebook(tab,api){
    status.textContent='Could not complete that action. Check the drive, file or connection. '+(draft?'Your edits are still here.':'')
   }finally{busy=false;$('personal').removeAttribute('aria-busy')}
  }
- const preview=file=>run(()=>api.preview(file))
+ const preview=file=>run(async()=>{
+  picker(file)
+  await inline(file,options)
+  if(!options.childElementCount)add(options,'pre',await api.preview(file)||'No preview available. Export a copy to open it in another app.')
+ })
  async function refresh(){
   pages=await api.pages()
   files=(await api.search('')).results
@@ -97,7 +101,7 @@ export function mountNotebook(tab,api){
   if(!draft&&key==='Files'){
    current=null;fileView=null;reset()
    add(main,'h1','Files')
-   add(main,'p','Choose a file to preview it or see where it’s attached. Import copies files from your Mac. Originals stay in place.')
+   add(main,'p','Choose a file to preview it or see where it’s attached. Import copies files from this computer. Originals stay in place.')
    add(main,'small','Search includes supported document text. Scans and unsupported formats match by name. Files stay on this drive.')
   }else if(!draft)open(pages.find(p=>p.archived===(key==='Archived')),false)
  }
@@ -110,7 +114,8 @@ export function mountNotebook(tab,api){
   if(!leave())return
   current=null;reset();fileView=name
   add(main,'h1',name)
-  button(main,'Preview in Quick Look',()=>preview(name),'primary')
+  button(main,'Preview',()=>preview(name),'primary')
+  button(main,'Export unencrypted copy…',()=>run(()=>api.exportFile(name)))
   button(main,'New page with file',()=>edit(null,'',[name]))
   backlinks(pages.filter(p=>p.files.includes(name)),'Attached to')
   run(()=>inline(name,main))
@@ -171,7 +176,7 @@ export function mountNotebook(tab,api){
       existing.remove();e.target.textContent='Show media';return
      }
      await inline(name,row)
-     if(!row.querySelector('img,audio,video'))await api.preview(name)
+     if(!row.querySelector('img,audio,video'))status.textContent='Preview unavailable.'
      else e.target.textContent='Hide media'
     }))
    }
@@ -238,7 +243,7 @@ export function mountNotebook(tab,api){
   })
   button(tools,'Attach file',()=>{
    picker('Attach a file')
-   button(options,'Import from Mac…',()=>{dialog.close();$('personalAdd').click()})
+   button(options,'Import from computer…',()=>{dialog.close();$('personalAdd').click()})
    for(const f of files)button(options,f.name,()=>{dialog.close();attach(f.name)})
   })
   button(tools,'From URL',web)
@@ -281,7 +286,6 @@ export function mountNotebook(tab,api){
   await imported(names)
   status.textContent=names.length+' copied · '+skipped+' skipped · '+failed+' failed'
  })
- $('personalFolder').onclick=()=>run(()=>api.folder())
  $('personalSearch').onsubmit=e=>{
   e.preventDefault()
   run(async()=>{
@@ -393,11 +397,13 @@ export function mountNotebook(tab,api){
    status.textContent=''
    const box=add(main,'div','','nbWelcome')
    add(box,'div','PERSONAL WIKI','nbKicker')
-   add(box,'h1','Personal is locked')
-   add(box,'p','Unlock your pages and files on this Mac.')
-   passwordForm(box,false)
+   if(dialog.open)dialog.close()
+   lastSession='';fileView=null;$('nbHeading').textContent=''
+   add(box,'h1',state.setup?'Set up Personal':'Personal is locked')
+   add(box,'p',state.setup?'Choose a password for this drive. There is no password recovery.':'Unlock your pages and files on this computer.')
+   passwordForm(box,state.setup)
   }
-  if(state.duplicate)status.textContent='An unencrypted copy may remain. Check Personal Documents and hidden .original- folders in Finder.'
+
  }
  async function start(){
   setSecurity(await api.status())
@@ -436,7 +442,7 @@ export function mountNotebook(tab,api){
    if(!pass.value){note.textContent='Enter your password.';return}
    const operation=setup?api.enable(pass.value):api.unlock(pass.value)
    pass.value='';if(repeat)repeat.value=''
-   note.textContent=setup?'Encrypting and checking every file. Keep the drive connected…':'Unlocking…'
+   note.textContent=setup?'Creating encrypted storage. Keep the drive connected…':'Unlocking…'
    try{
     await operation
     if(dialog.open)dialog.close()
@@ -445,7 +451,7 @@ export function mountNotebook(tab,api){
     if(setup){
      if(dialog.open)dialog.close()
      setSecurity(await api.status())
-     status.textContent=security.duplicate?'An unencrypted folder remains. Check both copies in Finder.':'Setup failed. Check available space, permissions and files before trying again.'
+     status.textContent='Setup failed. Check available space, permissions and files before trying again.'
     }else note.textContent='Could not unlock. Check your password and the drive.'
    }
   }),'primary')
@@ -458,12 +464,9 @@ export function mountNotebook(tab,api){
   if(draft){status.textContent='Save or cancel your edits first.';return}
   if(security.protected)return run(async()=>{
    try{busy=false;await persist();busy=true;setSecurity(await api.lock())}
-   catch{status.textContent='Still unlocked. Close open files and Finder windows, then try again.'}
+   catch{status.textContent='Still unlocked. Try again.'}
   })
-  picker('Protect Personal')
-  add(options,'p','Encrypt all pages, documents and attachments on this drive. Fieldbook verifies the encrypted copy, then removes the original folder. Make a backup and close open files first.')
-  add(options,'p','Personal stays unlocked across tabs until you lock it or quit. There is no password recovery. Lock Personal before ejecting the drive. Other apps can read files while unlocked. Existing backups and Mac preview caches are outside this protection.')
-  passwordForm(options,true)
+
  }
  dialog.addEventListener('close',()=>options.replaceChildren())
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()})

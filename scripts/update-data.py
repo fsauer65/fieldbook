@@ -7,7 +7,7 @@ sys.path.insert(0, str(scripts))
 from regions import CODES
 
 def download(url, path):
-    subprocess.run(['/usr/bin/curl','-q','-fsSL','--proto','=https','--max-filesize','180000000',
+    subprocess.run([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-q','-fsSL','--proto','=https','--max-filesize','180000000',
                     '--connect-timeout','10','--max-time','300','--retry','2',url,'-o',str(path)],check=True)
 
 def validate(path, name):
@@ -50,7 +50,7 @@ def refresh(root,name):
             print('checking',flush=True)
             path=stage/(name+'.sqlite')
             validate(path,name)
-            with path.open('rb') as f:os.fsync(f.fileno())
+            with path.open('r+b') as f:os.fsync(f.fileno())
             print('embedding',flush=True)
             subprocess.run([sys.executable,'-IB',str(scripts/'place-vectors.py'),str(stage),name],check=True)
             (stage/'PlaceSearch'/path.name).replace(out/('search-'+path.name))

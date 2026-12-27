@@ -1,3 +1,4 @@
+import {completionPath} from './runtime-paths.js'
 import {data,guides} from './data-paths.js'
 import {analyze,excerpt} from './relevance.js'
 import { DatabaseSync } from 'node:sqlite'
@@ -6,7 +7,7 @@ import { execFile,execFileSync } from 'node:child_process'
 import {promisify} from 'node:util'
 import os from 'node:os'
 const run=promisify(execFile)
-const engine='runtime/bin/llama-completion'
+const engine=completionPath
 const catalog=[['Qwen3 · 4B',data+'/models/qwen3-4b.gguf',8],['Qwen 2.5 · 1.5B',data+'/models/qwen-1.5b.gguf',8],['Qwen 2.5 · 0.5B',data+'/models/qwen-0.5b.gguf',4]]
 export function memoryTier(gib,pressure){
  if(pressure>=4)return .5
