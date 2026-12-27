@@ -51,6 +51,9 @@ def search(root,query,lat,lon):
     care=human and (emergency or bool(re.search(r'\b(hospital|medical|urgent care|clinic|healthcare)\b',query)))
     shopping=bool(re.search(r'\b(camping|hiking|outdoor|backpacking)\s+(gear|equipment|supplies|store|shop)|\b(tents?|sleeping bags?)\b',query))
     water=bool(re.search(r'\b(drinking water|potable water|water fountain)\b',query))
+    # A specific name containing a category should outrank closer category-only hits.
+    named=len(query.split())>1 and not (emergency or shopping or water or re.fullmatch(
+        r'(?:(?:medical|health|urgent|community|general|public|regional|family|walk in|local) )+(?:clinic|hospital|care|center|facility)',query))
     partial=False
     hits=[]
     vector=None
@@ -84,6 +87,7 @@ def search(root,query,lat,lon):
             # Category checks remove false positives. Favor clear semantic
             # matches within the same distance band for descriptive queries.
             rank=meters if exact or care or shopping or water else meters+40000+90000*(1-float(score))
+            if named and exact and text.startswith(query):rank-=40001
             hits.append((rank,dict(name=', '.join(filter(None,[name,address,city,state])),business=name if source!='GeoNames' or kind!='Town' else '',address=address,city=city,state=state,osm=osm,lat=x,lon=y,meters=meters,source=source)))
     output=[]
     for _,row in sorted(hits,key=lambda pair:pair[0]):

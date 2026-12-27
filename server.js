@@ -1,3 +1,4 @@
+import {navigation} from './navigation.js'
 import {randomUUID} from 'node:crypto'
 import {aerial,displayNAIP,previewNAIP,locate,folder as aerialFolder} from "./naip.js"
 import {area,mapsRoot} from './data-paths.js'
@@ -46,7 +47,7 @@ import {fileURLToPath} from 'node:url'
 import {collections} from './collections.js'
 import {maps,plan} from './regional.js'
 import {createReadStream} from 'node:fs'
-import {answer,modelName} from './library.js'
+import {answer,modelName,inferNavigation} from './library.js'
 import {receiver,parse,receiverPoll} from './gps.js'
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const lib=collections(), gps=receiver(), pollGPS=receiverPoll(gps,process.env.FIELD_GPS_PREFS), region=maps()
@@ -161,6 +162,7 @@ const server=http.createServer(async(req,res)=>{
   for await(const part of req){data+=part;if(data.length>(req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
+  if(req.url==='/navigation')return send(await navigation(q,inferNavigation))
   if(req.url==="/naip")return send(imagery(body))
   if(req.url==='/units'){
    if(!['metric','imperial'].includes(body.units))throw Error('Invalid measurement system')

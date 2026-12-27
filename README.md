@@ -10,7 +10,7 @@ For live navigation, plug in the [Adafruit USB GPS receiver](#live-gps-and-voice
 
 - **A library for the field and the workshop.** Browse English Wikipedia, follow illustrated iFixit repair guides, or look up practical advice on gardening, outdoor skills, home repairs, vehicle maintenance and amateur radio. Find health articles in WikiMed and medication labels in DailyMed.
 - **An AI assistant that works offline.** Ask a question in your own words. Fieldbook searches for both keywords and related ideas, then gives you a short answer with the original passages so you can check it yourself. Everything runs on your Mac.
-- **Nationwide route planning.** Find addresses and plan driving, walking and cycling trips across all 50 states and DC. Add stops, draw areas to avoid and print maps with turn-by-turn directions. Connect a USB GPS receiver to see your position and hear each turn.
+- **Nationwide route planning.** [Ask for directions in your own words](#ask-for-directions) or enter a start and destination in **Routes**. Find addresses and plan driving, walking and cycling trips across all 50 states and DC. Add stops, draw areas to avoid and print maps with turn-by-turn directions. Connect a USB GPS receiver to see your position and hear each turn.
 - **[Find nearby](#find-a-place-nearby).** Search offline for what you need, even if you don’t know the business name. Look for camping supplies near your starting point or a grocery store in the next town, then choose a result for directions.
 - **A closer look at the terrain.** Explore elevation and nationwide satellite imagery with 10-meter detail where available. Before a trip, draw a box around a town or trail to download high-resolution aerial photos for offline use. Coverage varies across the lower 48 states. Switch to near infrared for another view of vegetation.
 - **Compass navigation.** Plot a course beyond the road with distances and compass bearings between waypoints.
@@ -37,12 +37,13 @@ You can plan trips without GPS. To see your position on the map or hear spoken d
 
 ## Ask
 
-Enter a question or a few words, then choose how you want to read the results.
+Type a question, a place or a few words, then choose what you want to do.
 
 | Choose | What you’ll see |
 | --- | --- |
-| **Ask AI** | A short answer based on up to three passages from your library. You can read the passages while you wait. |
+| **Ask AI** | An answer based on up to three library passages, or help planning a route if you ask for directions. |
 | **Search Library** | The matching passages so you can compare sources yourself. |
+| **Find on map** | Nearby places that match your search, or a route if you enter directions. |
 
 ![Ask AI answering a question about a bowline, with matching passages underneath](docs/screenshots/answer.png)
 
@@ -56,6 +57,23 @@ Fieldbook looks for both the words you typed and passages about the same idea. A
 - **Compare sources.** Expand **More search results**. The AI uses only a few short passages and can miss details or make mistakes.
 - **Narrow the search.** Try “iPhone 13 battery replacement” instead of “replace phone battery.” If the answer covers only part of your question, ask each part separately.
 - **If you see “Insufficient evidence,”** the passages didn’t give the AI enough to answer. Try **Search Library** or look in a specific category in **Library**.
+
+### Ask for directions
+
+On **Ask**, type where you want to go and click **Ask AI**. Try any of these examples with your own places.
+
+- “How do I get from Scottsdale to Flagstaff?”
+- “Drive from Phoenix to Denver via Albuquerque.”
+- “Bike from Home to Work.”
+- “Walking directions from Work to the nearest pharmacy.”
+- “Find a gas station near me.”
+- “Take me home.”
+
+**Home** and **Work** are examples of [saved places](#add-stops-save-and-print). Use the names you chose when you bookmarked them. If you leave out the starting point, Fieldbook can use a live GPS fix. For directions without GPS, choose a saved starting point or type an address when prompted.
+
+If several places match, pick the one you mean. Nearby distances are measured in a straight line. Once you select a destination, **Routes** calculates the distance along the route.
+
+For a more complex trip, try “I’m heading to Denver from Home and want to stop at Work first.” If the offline AI suggests stops, check their order and click **Plan route**. You can always [enter the trip yourself](#plan-a-trip-by-street-address) in **Routes**.
 
 ## Library
 

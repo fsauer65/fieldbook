@@ -1493,6 +1493,27 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   }catch(err){if(id===nearRev)nearStatus.textContent=err.message}
   finally{nearForm.querySelector('button').disabled=false}
  }
+ showVoice.livePoint=()=>position?.slice()
+ showVoice.distance=m=>measure(m)
+ showVoice.planRequest=async(mode,rows,open)=>{
+  await zonesLoaded
+  if(blocking||zoneBusy||!zonesReady)throw Error('Finish any map edits and wait for danger zones to load before planning.')
+  if((stops.length||[0,1,2].some(i=>$('place'+i).value.trim()))&&!confirm('Replace the current route and stops? Road exclusions and danger zones will stay active.'))return
+  const points=rows.map(r=>[r.lat,r.lon])
+  if(rows[0].live){
+   if(!position)throw Error('GPS fix lost. Try again or enter a starting point.')
+   points[0]=position.slice()
+   gpsStarts.add(points[0])
+  }
+  open()
+  if(layout.classList.contains('collapsed'))controls.click()
+  $('nearPanel').open=false
+  restoreTrip({version:3,mode,stops:points,avoid,boxes,places:rows.map(r=>({
+   label:r.name,business:r.business,streetLine:r.streetLine||r.address||(r.kind==='address'?r.name:'')
+  }))})
+  $('routePanel').scrollTop=0
+  await go()
+ }
  showVoice.findNearby=q=>{
   if(layout.classList.contains('collapsed'))controls.click()
   $('nearPanel').open=true

@@ -294,10 +294,118 @@ document.querySelector('[data-tab="library"]').onclick=()=>{
 renderShelf()
 
 for(const b of $('prompts').children)b.onclick=()=>{$('q').value=b.textContent;$('query').requestSubmit()}
+async function routeQuestion(intent,token,q){
+ const r=$('results'),card=add(r,'article','')
+ const active=()=>turn===token&&$('q').value.trim()===q&&!$('ask').hidden
+ const mode=intent.mode||'auto',via=intent.via||[]
+ const names=[intent.from,...via,intent.to]
+ const heading={auto:'Drive',pedestrian:'Walk',bicycle:'Bike'}[mode]
+ add(card,'strong',heading+' · '+names.map(s=>s||'My location').join(' → '))
+ const panel=add(card,'div','','routeChoices')
+ const saved=await api('favorites')
+ const rows=[]
+ const key=s=>s.trim().toLowerCase()
+ const option=(text,fn)=>{
+  const b=add(panel,'button',text)
+  b.onclick=()=>{if(active())fn().catch(e=>{panel.textContent=e.message})}
+ }
+ async function resolveNext(){
+  if(!active())return
+  panel.replaceChildren()
+  const i=rows.length
+  if(i===names.length){
+   const plan=async()=>{
+    panel.textContent='Opening Routes…'
+    await showVoice.planRequest(mode,rows,()=>tab('atlas'))
+    panel.textContent=''
+    option('Plan route',plan)
+   }
+   if(intent.review){
+    add(panel,'p','Check the stops interpreted by offline AI before planning.')
+    for(const row of rows)add(panel,'p',row.name)
+    option('Plan route',plan)
+    return
+   }
+   return plan()
+  }
+  const term=names[i]||'',role=i===0?'starting point':i===names.length-1?'destination':'stop'
+  const pick=async row=>{rows.push(row);await resolveNext()}
+  const bookmark=p=>({...p,business:p.name,streetLine:p.address})
+  const matches=saved.filter(p=>key(p.name)===key(term))
+  if(matches.length===1)return pick(bookmark(matches[0]))
+  if(!term){
+   const fix=showVoice.livePoint()
+   if(fix)return pick({name:'My Location',live:true,lat:fix[0],lon:fix[1]})
+   add(panel,'p','No live GPS fix. Choose a saved starting point or enter one below.')
+   for(const p of saved)option([p.name,p.address].filter(Boolean).join(' · '),()=>pick(bookmark(p)))
+  }else{
+   panel.textContent='Looking up '+term+' offline…'
+   const previous=rows.at(-1)
+   const origin=previous?[previous.lat,previous.lon]:showVoice.livePoint()
+   const nearest=/^(?:the )?(?:nearest|closest) /i.test(term)
+   let list=matches.map(bookmark)
+   if(!list.length&&!nearest){
+    list=await api('places',{q:term,origin})
+    const exact=list.filter(p=>[p.name,p.label,p.business,p.kind==='Town'?p.name.split(' · ')[0]:null].some(s=>s&&key(s)===key(term)))
+    if(exact.length)list=exact
+    else if(origin&&!/^\d/.test(term)&&!term.includes(',')&&!list.some(p=>p.kind==='Town'))list=[]
+   }
+   let nearby=false
+   if(origin&&(!list.length||nearest)&&!/^\d/.test(term)){
+    const data=await api('nearby',{q:term,origin})
+    list=data.results
+    nearby=true
+    const named=list.filter(p=>key(p.business||p.name).startsWith(key(term)))
+    if(named.length)list=named
+    if(nearest)list.sort((a,b)=>a.meters-b.meters)
+   }
+   if(!active())return
+   panel.replaceChildren()
+   if(list.length===1&&!nearby)return pick(list[0])
+   add(panel,'p',list.length?'Choose the '+role+' for “'+term+'”.':'No offline match for “'+term+'”. Try another name or address.')
+   if(nearby)add(panel,'small','Possible matches by straight-line distance. Services are unverified.')
+   for(const p of list){
+    const detail=p.meters!=null?showVoice.distance(p.meters):[p.lat,p.lon].map(v=>v.toFixed(5)).join(', ')
+    option([p.name,p.region,detail].filter(Boolean).join(' · '),()=>pick(p))
+   }
+  }
+  const input=add(panel,'input','')
+  input.placeholder='Enter another '+role
+  input.setAttribute('aria-label',input.placeholder)
+  const retry=async()=>{if(input.value.trim()){names[i]=input.value.trim();card.firstChild.textContent=heading+' · '+names.join(' → ');await resolveNext()}}
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(active())retry().catch(err=>{panel.textContent=err.message})}}
+  option('Find '+role,retry)
+ }
+ await resolveNext()
+}
 let turn=0
-async function ask(generate){
+async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ if(generate||mapOnly){
+  const token=++turn
+  lastAsk=null
+  r.textContent='Checking your request offline…'
+  try{
+   const intent=await api('navigation',{q})
+   if(token!==turn||$('q').value.trim()!==q||$('ask').hidden)return
+   if(intent||mapOnly){
+    r.replaceChildren()
+    lastAsk={kind:'Directions',title:q}
+    record(lastAsk)
+    if(intent?.kind==='route'||intent?.from){
+     await routeQuestion(intent,token,q)
+    }else{
+     tab('atlas')
+     showVoice.findNearby(intent?.to||q)
+    }
+    return
+   }
+  }catch(e){
+   if(token===turn)r.textContent=e.message
+   return
+  }
+ }
  lastAsk={kind:generate?'Question':'Search',title:q}
  record(lastAsk)
  const id=++turn;r.textContent='Searching…'
@@ -376,8 +484,8 @@ $('verify').onclick=async()=>{
 }
 const showVoice=atlas(api,initial.regional,initial.area,initial.units,record)
 $('mapSearch').onclick=()=>{
- tab('atlas')
- showVoice.findNearby($('q').value.trim())
+ if($('q').value.trim())return ask(false,true)
+ tab('atlas');showVoice.findNearby('')
 }
 poll();setInterval(()=>poll(),2000)
 
@@ -451,6 +559,7 @@ function showAnswer(entry){
 function revisit(entry){
  $('recent').open=false
  turn++
+ if(entry.kind==='Directions'){$('q').value=entry.title;return ask(true)}
  if(entry.kind==='Reading')return read(entry.doc,entry.para)
  if(entry.kind==='Library'){
   tab('library');wiki.stop()
