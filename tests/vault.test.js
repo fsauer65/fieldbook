@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
+import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {randomUUID} from 'node:crypto'
 import {vault} from '../vault.cjs'
 import {personal} from '../personal.cjs'
 import {notebook} from '../notebook.cjs'
-test('encrypted Personal migration, bad password, reopen and relock',{skip:process.platform!=='darwin'||!process.env.TEST_IMAGE},async()=>{
- const root=await fs.mkdtemp('/private/tmp/vault-test-'),key=randomUUID()
+test('encrypted Personal migration, bad password, reopen and relock',{skip:process.platform!=='darwin'},async()=>{
+ const root=await fs.mkdtemp(join(tmpdir(),'vault-test-')),key=randomUUID()
  const v=vault(root),plain=personal(root)
  try{
   const folder=await plain.folder()

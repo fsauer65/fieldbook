@@ -1,14 +1,17 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
+import {existsSync} from 'node:fs'
+import {join} from 'node:path'
+import {area,data,mapsRoot} from '../data-paths.js'
 import {maps,plan,valid,bikeOptions} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
 import {parsePoint} from '../public/atlas.js'
 const phoenix=[33.4484,-112.074], flagstaff=[35.1983,-111.6513]
-const states=existsSync('runtime/region.json')?JSON.parse(readFileSync('runtime/region.json')).states:[]
-const regional={skip:!states.includes('AZ')||!existsSync('runtime/roads/router')}
+const states=area?.states??[]
+const hasAZ=states.includes('AZ')
+const regional={skip:!hasAZ||!existsSync('runtime/roads/router')}
 test('coordinate range and order',()=>{
  assert.deepEqual(parsePoint('33.4484, -112.074'),phoenix)
  assert.ok(!valid([-112,33])&&!parsePoint('30,')&&!parsePoint('90.01,10'))
@@ -21,13 +24,13 @@ test('model limits fall with memory pressure',()=>{
 test('declination outside supported dates is unavailable',()=>{
  assert.equal(declination([phoenix],new Date('2031-01-01')),null)
 })
-test('southwest terrain and declination',{skip:regional.skip||!existsSync('runtime/elevation')},()=>{
+test('southwest terrain and declination',{skip:!hasAZ||!existsSync(join(mapsRoot,'elevation'))},()=>{
  const [first,last]=profile([phoenix,flagstaff],1)
  assert.ok(first>270&&first<460&&last>1900&&last<2300)
  const [dec]=declination([phoenix],new Date('2026-12-23'))
  assert.ok(dec>8&&dec<12)
 })
-test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync('runtime/library')},()=>{
+test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync(join(data,'library'))},()=>{
  const db=collections()
  const hit=db.search('bowline knot').find(r=>r.page)
  assert.ok(hit)
@@ -37,7 +40,7 @@ test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync('runt
  assert.ok(section.includes(fragment))
  assert.ok(!db.pdf('../a'))
 })
-test('regional tile and town lookup',{skip:regional.skip||!existsSync('runtime/map.sqlite')},()=>{
+test('regional tile and town lookup',{skip:!hasAZ||!existsSync(join(mapsRoot,area?.nationwide?'AZ/map.sqlite':'map.sqlite'))},()=>{
  const db=maps()
  assert.equal(db.places('phoenix')[0].name,'Phoenix')
  assert.ok(db.draw({box:[-112.08,33.445,-112.069,33.454]}).roads.length)

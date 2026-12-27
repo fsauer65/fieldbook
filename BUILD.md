@@ -129,12 +129,14 @@ Launch Fieldbook.app directly. Start.command in the source checkout also opens t
 
 ### Validation commands
 
+The JavaScript suite uses a temporary folder on the Mac and removes it on exit. Its encryption test creates a disposable disk image there. To check a complete nationwide release and fail on any skipped test, run `bash scripts/test-suite.sh "$node" --require-all` with the packaged runtime and `FIELD_ARCHIVES` set as below. Smaller builds can skip tests for data they do not include.
+
 For these optional developer checks, set `FIELD_KEEP_BUILD_CACHE=1` before building so the tools remain available. Run these checks from the build directory containing `build.sh`. For USB builds that is the hidden `.FieldbookBuild/full` or `.FieldbookBuild/smoke` directory on the drive.
 
 ```sh
 export FIELD_ARCHIVES="$PWD/dist/Archives"
 node=.build/node-v24.24.0-darwin-arm64/bin/node
-"$node" --test tests/*.test.js
+bash scripts/test-suite.sh "$node"
 runtime/reader/bin/python3 -IB tests/vector_test.py
 "$node" scripts/evaluate.js
 dist/Fieldbook.app/Contents/MacOS/Electron --fieldbook-check

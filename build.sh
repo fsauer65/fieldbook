@@ -40,7 +40,7 @@ runtime/reader/bin/python3 -IB tests/vector_test.py
 runtime/reader/bin/python3 -IB tests/nearby_test.py
 runtime/reader/bin/python3 -IB tests/business_test.py
 FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
-"$node" --test tests/*.test.js
+bash scripts/test-suite.sh "$node"
 if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(date +%s).app"; fi
 bash scripts/package.sh
 if test "$mode" = full; then

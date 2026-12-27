@@ -1,3 +1,5 @@
+import {data} from '../data-paths.js'
+import {join} from 'node:path'
 import {test} from 'node:test'
 import {existsSync} from 'node:fs'
 import assert from 'node:assert/strict'
@@ -18,7 +20,7 @@ test('sorting preserves citations, does not mutate hybrid order, and breaks ties
  assert.equal(pool[0],a)
 })
 test('local cross encoder loads once, ranks a match higher, and restarts cleanly',
- {skip:!existsSync('runtime/rerank/model_quantized.onnx')},async()=>{
+ {skip:!existsSync(join(data,'rerank','model_quantized.onnx'))},async()=>{
  const a={title:'Maintenance',body:'Changing an oil filter in an engine.'}
  const b={title:'Ropework',body:'The bowline creates a fixed loop in a rope.'}
  const q='Which knot forms a fixed loop?'
@@ -34,7 +36,7 @@ test('local cross encoder loads once, ranks a match higher, and restarts cleanly
  }finally{closeReranker()}
 })
 test('search applies the model, respects the fallback and preserves source references',
- {skip:!existsSync('runtime/rerank/model_quantized.onnx')},async()=>{
+ {skip:!existsSync(join(data,'rerank','model_quantized.onnx'))},async()=>{
  const old=process.env.FIELD_RERANK
  const {collections}=await import('../collections.js')
  const lib=collections()
