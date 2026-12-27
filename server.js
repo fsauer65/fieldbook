@@ -211,6 +211,11 @@ const server=http.createServer(async(req,res)=>{
    return send(result)
   }
   if(req.url==='/books')return send(await books(body))
+  if(req.url==='/navigation'&&body.outdoor===true){
+   if(typeof q!=='string'||q.length>350)return send(null)
+   const hint=await inferNavigation(q,true)
+   return send(['wildlife','hunting'].includes(hint?.kind)?{kind:hint.kind}:null)
+  }
   if(req.url==='/navigation')return send(await navigation(q,inferNavigation))
   if(req.url==="/naip")return send(imagery(body))
   if(req.url==='/units'){

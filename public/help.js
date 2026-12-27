@@ -32,7 +32,7 @@ export async function loadHelp(){
  let block,group='',sequence
  guide.replaceChildren()
  for(const line of text.split(/\r?\n/)){
-  const heading=line.match(/^(#{1,3}) (.+)$/)
+  const heading=line.match(/^(#{1,6}) (.+)$/)
   if(heading){
    const level=heading[1].length,title=heading[2]
    if(level===2)group=title
@@ -85,7 +85,7 @@ export async function loadHelp(){
    t.block.hidden=!words.every(w=>content.includes(w))
    if(t.block.hidden)continue
    const button=node(list,'button',t.title)
-   button.className=t.level===3?'subtopic':''
+   button.className=t.level>=3?'subtopic':''
    button.onclick=()=>jump(t.block.id)
   }
   document.getElementById('guideEmpty').hidden=!!list.children.length

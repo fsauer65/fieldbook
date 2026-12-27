@@ -341,7 +341,33 @@ export function outdoorMap(api,bar,paint,zoom,location,routeTo){
   }
   c.restore()
  }
- return {panel,draw,updateStation,load(next){updateStation();if(String(next)!==String(box)){box=next;show()}}}
+ async function searchLand(q,origin,current){
+  const index=await get()
+  const sp=landSpecies(q,index.species)
+  const radius=80000
+  const [lat,lon]=origin,dy=radius/110000,dx=dy/Math.cos((Math.abs(lat)+dy)*Math.PI/180)
+  if(dx>2.5)throw Error('Choose a search center farther south for this map.')
+  const [parcels,range]=await Promise.all([
+   api('outdoors',{box:[lon-dx,lat-dy,lon+dx,lat+dy]}),
+   sp?(sp.polygons||api('outdoors',{range:sp.range})):null
+  ])
+  if(!current())return
+  land.checked=true
+  if(sp){
+   sp.polygons=range
+   wildlife.checked=true
+   panel.hidden=false
+   panel.open=true
+   mode.value='Wildlife'
+   options()
+   choice.value=sp.name
+   source.selectedIndex=0
+  }else if(wildlife.checked)wildlife.click()
+  legendBox.open=true
+  show()
+  return {species:sp?.name,radius,results:closestLand(origin,parcels,range,radius)}
+ }
+ return {panel,draw,searchLand,updateStation,load(next){updateStation();if(String(next)!==String(box)){box=next;show()}}}
 }
 
 
@@ -394,4 +420,108 @@ export async function* landCrossings(rings,start,read){
   }
   found.sort((a,b)=>a.distance-b.distance)
  }
+}
+
+function normalized(text){
+ return ' '+text.toLowerCase().replace(/[^a-z]+/g,' ')
+  .replace(/\bwhite\s*tail(?:ed|s)?(?: deer)?\b/g,'white tailed deer')
+  .replace(/\bmuleys?\b/g,'mule deer').replace(/\bjavelinas?\b/g,'collared peccary')
+  .replace(/\b(?:cougars?|pumas?)\b/g,'mountain lion')
+  .replace(/\b(?:wild|feral) (?:hogs?|pigs?)\b/g,'wild boar')
+  .replace(/\b(turkey|mallard|bear|lion|pheasant|squirrel|cottontail|boar)s\b/g,'$1')
+  .replace(/\bgambel s\b/g,'gambels').trim()+' '
+}
+function outdoorSignals(q){
+ const text=normalized(q)
+ const land=/\bpublic lands?\b/.test(text)
+ const hunt=/\bhunt(?:s|ing)?\b/.test(text)
+ const local=/\b(?:near(?:by|est)?|closest|local|around|close to|in my area|here|where|places?|spots?|locations?|grounds?|map|anywhere|somewhere)\b/.test(text)
+ const activity=/\b(?:see|spot|watch|observe|photograph|track|look for|view|hunt|hunting|scout)\b/.test(text)
+ const other=/\b(?:supplies|gear|equipment|shop|stores?|outfitters?|shoes|clothes|buy|license|permit|season|laws?|regulations?|rules|books?|recipes?|roads?|rd|street|avenue|drive|valley|directions|route|hotel|restaurant|school)\b/.test(text)
+ return {text,land,hunt,local,activity,other}
+}
+export function landQuestion(q){
+ const {text,land,hunt,local,other}=outdoorSignals(q)
+ if(other)return false
+ return land&&(local||/\b(find|show|locate|search)\b/.test(text)||text.startsWith(' public land'))||
+  hunt&&(local||/\b(find|show|locate|search|looking for)\b/.test(text))
+}
+// Keep the map target separate from the topic used for library retrieval.
+export async function outdoorIntent(q,api,infer=true){
+ const {text,land,hunt,local,activity,other}=outdoorSignals(q)
+ if(other||(!local&&!activity&&!land&&!hunt&&!/\b(wildlife|animals?|game|deer|find|show)\b/.test(text)))return null
+ const direct=landQuestion(q)
+ if(!direct&&!local&&!land&&!hunt&&!activity)return null
+ const data=await api('outdoors').catch(()=>null)
+ const choices=(data?.species||[]).filter(s=>s.kind==='Wildlife'&&s.range)
+ const species=choices.find(s=>text.includes(normalized(s.name)))
+ const wildlife=species||/\b(deer|wildlife|animals?|birds?|game|elk|turkey|bears?)\b/.test(text)
+ let hunting=hunt
+ if(!direct&&!(wildlife&&activity&&local)){
+  if(!wildlife&&!hunt&&!land)return null
+  const hint=infer?await api('navigation',{q,outdoor:true}).catch(()=>null):null
+  const fallback=species&&/\b(nearby|nearest|closest|spots?|places?|around here|near me)\b/.test(text)
+  if(!['hunting','wildlife'].includes(hint?.kind)&&!fallback)return null
+  hunting=hunt||hint?.kind==='hunting'&&/\b(game|scout|harvest|bowhunting|archery)\b/.test(text)
+ }
+ const name=species?.name||(/\bdeer\b/.test(text)?'deer':'')
+ const target=name?'Public land · '+name:land?q:'Public land for wildlife'
+ return {target,topic:hunting&&name?'Hunting '+name.toLowerCase():q,hunting}
+}
+export function landSpecies(q,list){
+ const text=normalized(q)
+ const species=list.filter(s=>s.kind==='Wildlife'&&s.range)
+ const match=species.find(s=>text.includes(normalized(s.name)))
+ if(match)return match
+ if(/\bdeer\b/.test(text))throw Error('Choose white-tailed deer or mule deer for a public land search.')
+ if(/\b(?:wildlife|hunt\w*|animals?|game|birds?|fish\w*)\b/.test(text)||/\bpublic lands?\s+(?:with|for|to find)\s+\w/.test(text))
+  throw Error('No matching wildlife range. Check Wildlife options for available species.')
+ return null
+}
+
+// Project the local boundaries into meters. The nearest overlap lies at
+// the origin, a projection onto either boundary, or a boundary intersection.
+export function closestLand(origin,parcels,range,radius){
+ const [lat,lon]=origin,sy=111195,sx=sy*Math.cos(lat*Math.PI/180)
+ function edges(rings){
+  const out=[]
+  for(const ring of rings)for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+   const x=(ring[j][0]-lon)*sx,y=(ring[j][1]-lat)*sy
+   const u=(ring[i][0]-lon)*sx-x,v=(ring[i][1]-lat)*sy-y
+   if(!u&&!v)continue
+   const t=Math.min(1,Math.max(0,-(x*u+y*v)/(u*u+v*v)))
+   const p=[lat+(y+t*v)/sy,lon+(x+t*u)/sx]
+   if(leg(origin,p).meters<=radius)out.push({x,y,u,v,p})
+  }
+  return out
+ }
+ const within=p=>!range||range.some(r=>containsPoint(r,p))
+ const wild=range?range.flatMap(edges):[]
+ const inside=within(origin),matches=new Map()
+ for(const row of parcels){
+  if(row.access!=='OA')continue
+  const key=row.owner+'|'+row.name
+  let best=matches.get(key)
+  function consider(point){
+   const meters=leg(origin,point).meters
+   if(meters<=radius&&(!best||meters<best.meters))best={point,meters,name:row.name,rings:row.rings}
+  }
+  if(inside&&containsPoint(row.rings,origin))consider(origin)
+  else{
+   const boundary=edges(row.rings)
+   for(const a of boundary)if(within(a.p))consider(a.p)
+   for(const b of wild){
+    if(containsPoint(row.rings,b.p))consider(b.p)
+    for(const a of boundary){
+     const det=a.u*b.v-a.v*b.u
+     if(!det)continue
+     const dx=b.x-a.x,dy=b.y-a.y
+     const t=(dx*b.v-dy*b.u)/det,h=(dx*a.v-dy*a.u)/det
+     if(t>=0&&t<=1&&h>=0&&h<=1)consider([lat+(a.y+t*a.v)/sy,lon+(a.x+t*a.u)/sx])
+    }
+   }
+  }
+  if(best)matches.set(key,best)
+ }
+ return [...matches.values()].sort((a,b)=>a.meters-b.meters).slice(0,8)
 }

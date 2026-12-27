@@ -1,3 +1,4 @@
+import {outdoorIntent} from './outdoor-map.js'
 import {encyclopedia} from './wiki.js'
 import {atlas} from './atlas.js'
 const $=id=>document.getElementById(id)
@@ -208,6 +209,93 @@ const topics=[
 // An archive can cover several topics. Individual manuals have one home.
 const inTopic=(name,topic)=>!topic||topic[2].test(name)&&(topic[0]!=='General reference'||!name.includes('medicine'))
 const group=name=>topics.find(t=>t[2].test(name))||topics.at(-1)
+function categorySources(topic,inventory,status={},personal=false){
+ const names=new Set()
+ const add=name=>names.add(name)
+ const category=topic[0]
+ const archives=[
+  [/^wikipedia_en_medicine/,'WikiMed Medical Encyclopedia'],
+  [/^wikipedia_en_/,'Wikipedia · English'],
+  [/^appropedia_/,'Appropedia'],[/^energypedia_/,'Energypedia'],[/^ifixit_/,'iFixit repair guides'],
+  [/^diy\./,'Home Improvement · Stack Exchange'],[/^mechanics\./,'Motor Vehicle Maintenance & Repair · Stack Exchange'],
+  [/^gardening\./,'Gardening & Landscaping · Stack Exchange'],[/^outdoors\./,'The Great Outdoors · Stack Exchange'],
+  [/^ham\./,'Amateur Radio · Stack Exchange']
+ ]
+ for(const {name} of inventory.archives){
+  if(!name.endsWith('.zim')||!inTopic(name,topic)||name.startsWith('zimgit-'))continue
+  add(archives.find(([re])=>re.test(name))?.[1]||name.split('_')[0])
+ }
+ for(const {name,docs} of inventory.collections){
+  if(!docs)continue
+  if(name==='ref-outdoors.regional'&&category==='Emergency planning')add('NOAA Weather Radio')
+  if(group(name)!==topic)continue
+  if(name.startsWith('ref-')){
+   if(name.includes('.history-'))add('Project Gutenberg · historical books')
+   else if(name.startsWith('ref-medicine.')||name.endsWith('.recipes'))add('MedlinePlus')
+   else if(name==='ref-outdoors.regional')add('U.S. Fish & Wildlife Service · refuge guides')
+   else if(name==='ref-knots.quick')add('National Park Service · Ten Essentials')
+   else if(name==='ref-water.quick')add('CDC · water safety')
+   else add('Fieldbook guides and worksheets')
+  }else if(name.endsWith('.pdf')){
+   const label=[
+    [/CDC NIOSH/,'NIOSH · working in heat'],[/CDC/,'CDC · emergency guidance'],
+    [/USDA Forest/,'USDA Forest Service · trail construction'],[/USDA/,'USDA · home canning guides'],
+    [/FDA/,'FDA · food and water safety'],[/EPA/,'EPA · drinking water'],[/FEMA/,'FEMA · Are You Ready?'],
+    [/US Army/,'U.S. Army · Survival Manual']
+   ].find(([re])=>re.test(name))
+   add(label?.[1]||name.replace(/^field-\S+ - /,'').replace(/\.pdf$/i,''))
+  }
+ }
+ if(category==='Medications & pharmacology'){
+  if(status.wikimed?.updated||inventory.archives.some(a=>/^wikipedia_en_medicine.*\.zim$/.test(a.name)))add('WikiMed Medical Encyclopedia')
+  if(status.dailymed?.updated)add('DailyMed · drug labels')
+  if(personal)add('MSF field guides · online only')
+ }
+ if(category==='World Factbook'&&status.factbook?.updated){
+  add('CIA World Factbook · country profiles')
+  add('World Bank · development indicators')
+  add('Natural Earth · map boundaries')
+ }
+ if(category==='Project Gutenberg')add('Project Gutenberg · catalog and saved books')
+ return [...names].sort((a,b)=>a.localeCompare(b))
+}
+function sourceHover(button,topic,index,status){
+ const tip=add(button,'span','','categorySources')
+ tip.id='categorySources'+index
+ tip.setAttribute('role','tooltip')
+ tip.setAttribute('popover','auto')
+ button.setAttribute('aria-label',topic[0]+' · '+topic[1])
+ button.setAttribute('aria-describedby',tip.id)
+ let timer
+ function hide(){
+  clearTimeout(timer);timer=null
+  if(tip.matches(':popover-open'))tip.hidePopover()
+ }
+ function show(){
+  hide()
+  const pending=timer=setTimeout(async()=>{
+   const state=await status
+   if(timer!==pending||!button.isConnected||!button.matches(':hover,:focus-visible')||!button.getClientRects().length)return
+   const names=categorySources(topic,initial,state,!!window.personal)
+   tip.replaceChildren()
+   add(tip,'b','Sources')
+   for(const name of names.length?names:['No sources found'])add(tip,'span',name)
+   tip.showPopover()
+   const rect=button.getBoundingClientRect()
+   const right=rect.right+8,left=rect.left-tip.offsetWidth-8
+   const x=right+tip.offsetWidth<innerWidth-8?right:left>=8?left:Math.min(rect.left+20,innerWidth-tip.offsetWidth-8)
+   const y=left<8&&right+tip.offsetWidth>=innerWidth-8?
+    (rect.bottom+tip.offsetHeight+8<innerHeight?rect.bottom+6:rect.top-tip.offsetHeight-6):rect.top
+   tip.style.left=Math.max(8,x)+'px'
+   tip.style.top=Math.max(8,Math.min(y,innerHeight-tip.offsetHeight-8))+'px'
+  },220)
+ }
+ button.onpointerenter=e=>{if(e.pointerType!=='touch')show()}
+ button.onfocus=()=>{if(button.matches(':focus-visible'))show()}
+ button.onpointerleave=button.onblur=button.onpointerdown=hide
+ button.onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter'||e.key===' ')hide()}
+}
+
 let current=null,seq=0,timer
 let worldIds=[]
 function openWorld(ids=[]){
@@ -455,9 +543,11 @@ async function renderShelf(byTopic=false){
  shelf.classList.toggle('topics',home)
  $('inventory').textContent=home?'Browse by category':'Searching…'
  if(home){
-  for(const t of topics){
+  const status=api('updates').then(s=>s.data).catch(()=>({}))
+  for(const [index,t] of topics.entries()){
    const b=add(shelf,'button','')
    add(b,'strong',t[0]);add(b,'span',t[1]);b.onclick=()=>selectTopic(t)
+   sourceHover(b,t,index,status)
   }
   return
  }
@@ -743,7 +833,22 @@ let turn=0
 async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
- if(!mapOnly&&!/\b(books?|novels?|stories)\b/i.test(q)){
+ let outdoors
+ {
+  const token=++turn
+  r.textContent='Checking your request offline…'
+  outdoors=await outdoorIntent(q,api,generate||mapOnly)
+  if(token!==turn||$('q').value.trim()!==q)return
+  if(outdoors&&mapOnly){
+   lastAsk={kind:'Nearby',title:q}
+   record(lastAsk)
+   r.replaceChildren()
+   tab('atlas')
+   showVoice.findNearby(outdoors.target)
+   return
+  }
+ }
+ if(!outdoors&&!mapOnly&&!/\b(books?|novels?|stories)\b/i.test(q)){
   const token=++turn
   lastAsk=null
   r.textContent='Searching offline…'
@@ -772,7 +877,7 @@ async function ask(generate,mapOnly=false){
  const title=subject||q.replace(/^(?:(?:can|could) (?:i|you) |please )?(?:do you have|who wrote|show me|find|read|open|list|download|where can i (?:find|read))\s+/i,'').replace(/^(?:the )?(?:project gutenberg |gutenberg )?(?:books?|works|novels|titles)(?: (?:written )?by| called| titled)?\s+/i,'').replace(/\s+by\s+/i,' ').replace(/[?.!]+$/,'').trim()
  const bookRequest=!!subject||/^(?:(?:can|could) (?:i|you) |please )?(?:do you have|who wrote|read|open|download|where can i (?:find|read)|(?:show me |list |find )?(?:project gutenberg|books? by|novels by|works by|the book ))\b/i.test(q)
  let catalog
- if(!mapOnly&&title){
+ if(!outdoors&&!mapOnly&&title){
   const token=++turn
   r.textContent='Searching…'
   catalog=await api('books',{q:title,discover:!!subject}).catch(()=>({items:[]}))
@@ -785,7 +890,7 @@ async function ask(generate,mapOnly=false){
    return
   }
  }
- if(generate||mapOnly){
+ if(!outdoors&&(generate||mapOnly)){
   const token=++turn
   lastAsk=null
   r.textContent='Checking your request offline…'
@@ -811,11 +916,14 @@ async function ask(generate,mapOnly=false){
  }
  lastAsk={kind:generate?'Question':'Search',title:q}
  record(lastAsk)
- const id=++turn;r.textContent='Searching…'
+ const id=++turn;r.replaceChildren()
+ const topic=outdoors?.topic||q
+ if(outdoors)add(r,'p','Use Find on map for nearby public land and historical wildlife ranges. Check local access and hunting rules separately.')
+ const pending=add(r,'p','Searching…')
  try{
-  const {hits,mode}=await api('search',{q})
+  const {hits,mode}=await api('search',{q:topic})
   if(id!==turn)return
-  r.replaceChildren()
+  pending.remove()
   if(catalog?.items.length)bookMatches(r,catalog,title)
   if(!hits.length&&catalog?.items.length)return
   if(!hits.length){add(r,'p','No close matches found. Try fewer terms or split your question.');return}
@@ -835,7 +943,7 @@ async function ask(generate,mapOnly=false){
   }
   if(!generate)return
   box.textContent='Generating locally… You can read the passages now.'
-  const result=await api('ask',{q})
+  const result=await api('ask',{q:topic})
   const item={kind:'AI answer',title:q,text:result.text||result.note,model:result.model,
    sources:hits.slice(0,3).map(h=>({title:h.title,doc:h.doc,para:h.para}))}
   record(item)

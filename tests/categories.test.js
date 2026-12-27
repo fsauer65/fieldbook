@@ -48,3 +48,16 @@ test('the pinned Army manual is in Outdoor skills',()=>{
  const category=runInNewContext(js.slice(js.indexOf('const topics='),js.indexOf('let current=null'))+'group(name)[0]',{name:manuals[0].file})
  assert.equal(category,'Outdoor skills')
 })
+
+test('category tooltips group manuals, filter unfinished archives and respect optional sources',()=>{
+ const js=readFileSync(new URL('../public/app.js',import.meta.url),'utf8')
+ const list=runInNewContext(js.slice(js.indexOf('const topics='),js.indexOf('function sourceHover'))+
+  '(name,data,state)=>categorySources(topics.find(t=>t[0]===name),data,state)')
+ const data={archives:['wikipedia_en_medicine.zim','wikipedia_en_all.zim','ifixit_en.zim.part','energypedia_en.zim'].map(name=>({name})),
+  collections:['field-food-preparation - USDA Guide 1.pdf','field-food-preparation - USDA Guide 2.pdf'].map(name=>({name,docs:1}))}
+ assert.deepEqual([...list('General reference',data)],['Wikipedia · English'])
+ assert.deepEqual([...list('Shelter & repairs',data)],['Energypedia'])
+ assert.equal(list('Food & water',data).length,1)
+ assert.equal(list('Medications & pharmacology',data).length,1)
+ assert.equal(list('Medications & pharmacology',data,{dailymed:{updated:true}}).length,2)
+})

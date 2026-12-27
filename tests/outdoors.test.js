@@ -102,3 +102,54 @@ test('entry search follows the route start and ignores highway crossings',async(
   assert.ok(Math.abs(hits[0].point[1]-expected)<1e-8)
  }
 })
+
+import {landQuestion,landSpecies,closestLand} from '../public/outdoor-map.js'
+test('white tail deer public land questions use the range layer',()=>{
+ const list=[{kind:'Wildlife',name:'White-tailed deer',range:'mWTDEx'}]
+ for(const q of ['find the nearest public land to find white tail deer','closest public lands for whitetail deer','Public land · White-tailed deer']){
+  assert.ok(landQuestion(q))
+  assert.equal(landSpecies(q,list),list[0])
+ }
+ assert.equal(landQuestion('Find Deer Valley Rd'),false)
+ assert.equal(landQuestion('What does public land mean?'),false)
+ assert.throws(()=>landSpecies('public land for deer',list),/mule deer/)
+})
+test('nearest public land uses open overlaps including crossing edges and holes',()=>{
+ const ring=(x,y,w,h)=>[[x,y],[x+w,y],[x+w,y+h],[x,y+h],[x,y]]
+ const parcel=(name,rings,access='OA')=>({name,rings,access,owner:'FED'})
+ const a=parcel('A',[ring(.1,-.5,.1,1)])
+ const rows=[a,a,parcel('closed',[ring(-1,-1,2,2)],'XA'),parcel('outside',[ring(0,-.4,.02,.1)]),parcel('B',[ring(-1,-1,2,2),ring(-.3,-.3,.6,.6)])]
+ const hits=closestLand([0,0],rows,[[ring(-.5,.1,1,.1)]],80000)
+ assert.deepEqual(hits.map(h=>h.name),['A','B'])
+ assert.ok(Math.abs(hits[0].point[0]-.1)<1e-8&&Math.abs(hits[0].point[1]-.1)<1e-8)
+ assert.equal(closestLand([0,0],rows,null,5000).length,0)
+})
+
+import {outdoorIntent} from '../public/outdoor-map.js'
+test('outdoor queries keep a library topic and a distinct map target',async()=>{
+ const species=['White-tailed deer','Elk','Mule deer','Mountain lion'].map(name=>({name,kind:'Wildlife',range:name}))
+ const api=async name=>{assert.equal(name,'outdoors');return {species}}
+ for(const q of ['nearby place to hunt white tail deer','where can I hunt whitetails?','white-tailed deer hunting spots','show me places for hunting white tailed deer']){
+  const intent=await outdoorIntent(q,api)
+  assert.equal(intent.topic,'Hunting white-tailed deer')
+  assert.equal(intent.target,'Public land · White-tailed deer')
+ }
+ assert.equal((await outdoorIntent('Where can we photograph elk?',api)).target,'Public land · Elk')
+ assert.equal((await outdoorIntent('nearest spot to see cougars',api)).target,'Public land · Mountain lion')
+ for(const q of ['deer hunting gear near me','nearest Deer Valley Rd','where can I buy hunting supplies?','deer season regulations','what do elk eat?']){
+  assert.equal(await outdoorIntent(q,api),null)
+ }
+})
+test('AI can classify indirect phrasing but cannot invent a species or place',async()=>{
+ const q='Any good spots around here for whitetails?'
+ let inferred=false
+ const result=await outdoorIntent(q,async(name,request)=>{
+  if(name==='outdoors')return {species:[{name:'White-tailed deer',kind:'Wildlife',range:'mWTDEx'}]}
+  inferred=true
+  assert.deepEqual(request,{q,outdoor:true})
+  return {kind:'wildlife',species:'Elk',to:'Made up location'}
+ })
+ assert.ok(inferred)
+ assert.equal(result.target,'Public land · White-tailed deer')
+ assert.equal(result.topic,q)
+})

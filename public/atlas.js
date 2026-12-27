@@ -1,4 +1,4 @@
-import {outdoorMap,landCrossings} from './outdoor-map.js'
+import {outdoorMap,landCrossings,outdoorIntent} from './outdoor-map.js'
 import {layers} from './layers.js'
 import {drawProfile} from './profile.js'
 import {lengthText,leg,outline,checkAreas,simplifyStroke} from './route.js'
@@ -468,6 +468,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
  photos()
  const background=layers(cx,xy,paint)
  const outdoor=outdoorMap(api,document.querySelector('.layerbar'),paint,(pos,width=.7)=>{center=[...pos];span=width;refresh()},()=>({center,gps:position,measure}),routeToLand)
+ const pendingEntries=new WeakMap()
  async function routeToLand(pin,name,access,rings){
   if(layout.classList.contains('collapsed'))controls.click()
   if(blocking)return notice('Finish or cancel the map edit before routing.')
@@ -869,6 +870,9 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   if(blocking==='blockArea')return notice('Finish or cancel the blocked area before routing.')
   toggle(false)
   if(selected.some((s,i)=>$('place'+i).value!==s))return notice('Select a search result for each edited field before routing.')
+  const entry=pendingEntries.get(endpoint(1))
+  if(entry)return routeToLand(null,entry.name,'Reported open',entry.rings)
+  if(labels.get(endpoint(1))?.endsWith(' · Closest entry requested'))return notice('Select the public land result again to check its closest entry.')
   if((toOnly&&!$('place0').value.trim())||gpsStarts.has(stops[0])){
    if(!position)return notice('Enter a start or wait for GPS.')
    const origin=[...position]
@@ -1211,7 +1215,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
    updateActions()
    const street=$('street'+i)
    street.hidden=!street.textContent||input.value!==selected[i]
-   if(trip)change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false,version),260)}
+   if(trip||pendingEntries.has(endpoint(1)))change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false,version),260)}
   input.onkeydown=e=>{if(e.key==='Enter'){dismissChoices();search(true,lookupVersion)}}
 
  }
@@ -1545,6 +1549,13 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
  }
  nearQuery.oninput=resetNearby
  $('nearOrigin').onchange=resetNearby
+ function selectNearby(point,label,item){
+  nearPins=[]
+  toggle(false)
+  choose(1,point,label,item)
+  $('nearPanel').open=false
+  $('routePanel').scrollTop=0
+ }
  nearForm.onsubmit=async e=>{
   e.preventDefault()
   dismissChoices()
@@ -1562,6 +1573,29 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   nearStatus.textContent='Searching near '+where+'…'
   nearForm.querySelector('button').disabled=true
   try{
+   const outdoors=await outdoorIntent(q,api)
+   if(id!==nearRev)return
+   if(outdoors){
+    const found=await outdoor.searchLand(outdoors.target,origin,()=>id===nearRev)
+    if(!found||id!==nearRev)return
+    const {species,radius,results}=found
+    nearQuery.value=species?'Public land · '+species:'Public land'
+    const area=species?' in the 2001 '+species.toLowerCase()+' range':''
+    nearStatus.textContent=(results.length?'Land reported open':'No land reported open')+area+' within '+measure(radius)+' of '+where+'. Distances are straight-line estimates. '+(species?'The map cannot confirm sightings or hunting permission. ':'Check access before visiting. ')+(results.length?'Select a result to route to the closest estimated entry.':'')
+    nearPins=results.map(r=>r.point)
+    for(const [i,r] of results.entries()){
+     button(nearResults,String.fromCharCode(65+i)+' · '+r.name+' · '+measure(r.meters),()=>{
+      const pin=[...r.point]
+      pendingEntries.set(pin,r)
+      selectNearby(pin,r.name+' · Closest entry requested')
+      routeToLand(null,r.name,'Reported open',r.rings)
+     })
+    }
+    if(results.length){
+     center=[...results[0].point];span=.18;refresh()
+    }
+    return
+   }
    const {results,partial}=await api('nearby',{q,origin})
    if(id!==nearRev)return
    nearStatus.textContent=(partial?'Partial coverage. ':'')+(results.length?'Possible matches':'No close matches')+' within '+measure(40000)+' of '+where+'. Straight-line distances. Services and stock unverified.'
@@ -1578,11 +1612,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
     line.textContent=[r.streetLine,measure(r.meters)+' · '+r.source].filter(Boolean).join('\n')
     result.append(title,line)
     nearResults.append(result)
-    result.onclick=()=>{
-     nearPins=[];toggle(false)
-     choose(1,[r.lat,r.lon],r.name,r)
-     $('nearPanel').open=false
-    }
+    result.onclick=()=>selectNearby([r.lat,r.lon],r.name,r)
    }
   }catch(err){if(id===nearRev)nearStatus.textContent=err.message}
   finally{nearForm.querySelector('button').disabled=false}

@@ -186,6 +186,10 @@ To see where a species’ range ends, select **USGS range**, choose **US overvie
 
 ![Wildlife options and the pink mule deer range boundary across the western United States over satellite imagery](docs/screenshots/wildlife.png)
 
+#### Find public land in a wildlife range
+
+Try “Nearby place to hunt white tail deer” on the Ask page. Choose **Ask AI** to read a summary and reference passages, or **Find on map** to explore nearby areas. You can also enter the question in **Routes → Find nearby**. Fieldbook checks for land reported open that overlaps the historical white-tailed deer range. It searches within about 50 miles (80 km) of your GPS position, route start or map center. Select a result to find the closest reachable road crossing from your starting point. Fieldbook sets **To** to that estimated crossing and plans the route. Distances are measured in a straight line to the mapped overlap. Check current access and hunting rules separately.
+
 #### Get directions to public land
 
 Turn on **Public land** and zoom in until the boundaries appear. Open **Map legend** to see who manages the land. Green marks federal land, blue marks state land and purple marks local or territorial land.

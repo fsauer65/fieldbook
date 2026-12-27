@@ -67,11 +67,11 @@ export async function answer(q,hits){
  }finally{busy=false}
 }
 
-export async function inferNavigation(q){
+export async function inferNavigation(q,outdoor=false){
  if(busy)return null
  busy=true
  try{
-  const prompt='<|im_start|>system\nClassify a request for offline maps. Return only JSON. Copy location names verbatim. Use empty from when starting here. Do not invent places. For informational questions output {"kind":"library"}. For a local place lookup output {"kind":"nearby","to":"search term"}. For directions output {"kind":"route","from":"","to":"destination","via":[]}. Example: I am heading to Denver from home and want to stop at Flagstaff first => {"kind":"route","from":"home","to":"Denver","via":["Flagstaff"]}. /no_think<|im_end|>\n<|im_start|>user\n'+q.replaceAll('<','')+'<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
+  const prompt=outdoor?'<|im_start|>system\nClassify the intent of this question. Return only one JSON object. Looking for somewhere to hunt or scout game: {"kind":"hunting"}. Seeking a place to observe animals or explore public land: {"kind":"wildlife"}. Facts, rules, techniques, products, street names, or any other request: {"kind":"other"}. Never give locations or advice. /no_think<|im_end|>\n<|im_start|>user\n'+q.replaceAll('<','')+'<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n':'<|im_start|>system\nClassify a request for offline maps. Return only JSON. Copy location names verbatim. Use empty from when starting here. Do not invent places. For informational questions output {"kind":"library"}. For a local place lookup output {"kind":"nearby","to":"search term"}. For directions output {"kind":"route","from":"","to":"destination","via":[]}. Example: I am heading to Denver from home and want to stop at Flagstaff first => {"kind":"route","from":"home","to":"Denver","via":["Flagstaff"]}. /no_think<|im_end|>\n<|im_start|>user\n'+q.replaceAll('<','')+'<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n'
   for(const [,file] of models()){
    try{
     const {stdout}=await run(engine,['-no-cnv','-m',file,'-n','110','-c','1024','-t','4','--no-display-prompt','--temp','0','-p',prompt],{timeout:25000,killSignal:'SIGKILL'})
