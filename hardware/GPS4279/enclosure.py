@@ -228,7 +228,7 @@ profile=None
 if project.exists():
     with zipfile.ZipFile(project) as old:
         saved=json.loads(old.read('Metadata/project_settings.config'))
-        if saved.get('printer_model')=='Bambu Lab X1 Carbon' and len(saved.get('filament_type',[]))>=5:
+        if saved.get('printer_model')=='Bambu Lab X1 Carbon' and saved.get('filament_type'):
             profile=saved
 # Preserve the saved material and process settings during regeneration.
 config=['<config>']
@@ -246,8 +246,6 @@ for i,px,py in [(1,40,90),(2,133,90)]:
         overrides+=('<metadata key="outer_wall_speed" value="30,30"/>'
                     '<metadata key="inner_wall_speed" value="75,75"/>'
                     '<metadata key="top_surface_speed" value="50,50"/>')
-    if name=='Slider':
-        overrides+='<metadata key="brim_object_gap" value="0.32"/>'
     config[-1]=config[-1].replace('<part id=',overrides+'<part id=')
     if i==1:
         config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
@@ -268,10 +266,11 @@ with zipfile.ZipFile('Fieldbook-GPS.3mf','w',zipfile.ZIP_DEFLATED) as f:
     import json
     settings=dict(printer_settings_id='Bambu Lab A1 mini 0.4 nozzle',print_settings_id='0.20mm Standard @BBL A1M',printer_model='Bambu Lab A1 mini',
                   printable_area=['0x0','180x0','180x180','0x180'],printable_height='180',inherits_group=['','',''],nozzle_diameter=['0.4'],
-                  filament_type=['PCTG'],filament_settings_id=['Generic PCTG'],
+                  filament_type=['PETG'],filament_settings_id=['Bambu PETG HF @BBL A1M'],
                   filament_colour=['#18534E'],filament_is_support=['0'],
-                  filament_diameter=['1.75'],filament_density=['1.27'],
+                  filament_diameter=['1.75'],filament_density=['1.28'],
                   layer_height='0.2',initial_layer_print_height='0.2',
+                  brim_type='no_brim',brim_width='0',
                   wall_loops='4',sparse_infill_density='10%',sparse_infill_pattern='gyroid',
                   top_shell_layers='5',bottom_shell_layers='5')
     f.writestr('Metadata/project_settings.config',json.dumps(profile or settings))

@@ -24,7 +24,7 @@ Select a render for the full-size view. The cable has a 14 × 9 mm housing. The 
 
 **To open**, press the three short grooves at the center seam straight down about 1.5 mm. Hold the button down while pulling the slider toward you for the first 6 mm. Release the button and pull the slider off. If the button binds, ease the slider toward the GPS lid to unload the shoulders. Avoid prying the spring.
 
-The GPS lid has two ledges that capture the square shoulders. A stop on the base limits downward travel. The 11.2 mm wide spring is 2.2 mm thick along the beam and tapers to 1.8 mm at the pad before the grip grooves. The slider spans 86.40 mm across the tracks with 0.10 mm nominal clearance per side and 0.11 mm horizontal clearance at each 45° rail face. CAD checks cover engagement and release with the drive installed. Retention, release force and spring life still need physical testing.
+The GPS lid has two ledges that capture the square shoulders. A stop on the base limits downward travel. The 11.2 mm wide spring is 2.2 mm thick along the beam and tapers to 1.8 mm at the pad before the grip grooves. The slider spans 86.40 mm across the tracks with 0.10 mm nominal clearance per side and 0.11 mm horizontal clearance at each 45° rail face. CAD checks cover engagement and release with the drive installed. The push-release design has been printed successfully in PCTG. Check the latch fit again with PETG HF. Release force and long-term spring life have not been measured.
 
 ## Check the fit
 
@@ -41,16 +41,16 @@ The lid has 4.8 mm diameter recesses 2.0 mm deep and 2.4 mm through holes. Each 
 
 ## Print
 
-Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 1, 3D-Fuel Pro PCTG. The saved High Temp Plate setting uses a 70°C bed and 260°C nozzle. Check the physical plate and spool before printing. If you change either preset, slice again and verify the temperatures in Preview.
+Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 1, **Bambu PETG HF**. With the saved High Temp Plate selection, the bed stays at 70°C. The nozzle runs at 230°C on the first layer and 245°C after that. Check the physical plate and spool before printing. If you change either preset, slice again and verify the temperatures in Preview.
 
-The project uses outer walls first and a 5 mm outer brim. Remove the brim before test fitting. Default print acceleration is 5,000 mm/s², outer wall acceleration is 2,500 mm/s² and first-layer acceleration is 250 mm/s². The base uses 30 mm/s outer walls, 75 mm/s inner walls and 50 mm/s top surfaces.
+The project prints outer walls first. Brims are disabled for every part. Default print acceleration is 5,000 mm/s², outer wall acceleration is 2,500 mm/s² and first-layer acceleration is 250 mm/s². The base uses 30 mm/s outer walls, 75 mm/s inner walls and 50 mm/s top surfaces.
 
 
 Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 10% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
 
 Under **Objects → Duo - Slider → Central spring and root**, verify 100% rectilinear infill. Check that both slots are open and the center spring is solid in Preview. The STL files alone omit the reinforcement settings.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and spring slots in slice preview. Clear any strings and first-layer flare from sliding surfaces. Both covers use a 0.48 mm brim gap. Clear any brim remnants around the ledges and the two shoulders.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and spring slots in slice preview. Clear any strings and first-layer flare from sliding surfaces.
 
 ### Stencil lid
 
@@ -62,7 +62,7 @@ The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-la
 
 ## Assemble and use
 
-1. Remove the brims. Orient the case with the USB-C port on the left, carry eye on the right and storage bay toward you. Check the rails for debris.
+1. Orient the case with the USB-C port on the left, carry eye on the right and storage bay toward you. Check the rails for debris.
 2. Install the optional CR1220, then mount the receiver antenna up and USB-C facing left. Use four M2 × 6 mm Phillips pan-head screws for plastic in the 1.70 mm pilot holes. Verify the pilot size with your screws and tighten by hand. Check USB-C access.
 3. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
 4. Test the latch with the bay empty. Start the slider in the tracks with the grooved center button pointing toward the GPS lid and follow the [closing and opening instructions](#center-release). Once both shoulders engage and release reliably, lay the drive flat across the shelves and test again. Lift the drive through the central finger recess after removing the slider.
