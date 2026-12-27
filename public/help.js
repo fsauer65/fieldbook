@@ -1,4 +1,4 @@
-// Render the user guide from the packaged README. Links stay within Help.
+// Render the user guide from the packaged USER_GUIDE.md. Links stay within Help.
 const slug=s=>s.toLowerCase().replace(/[^a-z0-9 -]/g,'').replaceAll(' ','-')
 function node(parent,tag,text=''){
  const el=document.createElement(tag)

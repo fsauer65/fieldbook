@@ -1,6 +1,6 @@
 # Fieldbook build guide
 
-[User guide](README.md) · [Data and software credits](NOTICE.md)
+[Fieldbook overview](README.md) · [User guide](USER_GUIDE.md) · [Data and software credits](NOTICE.md)
 
 Use this guide to turn a source checkout into a portable copy of Fieldbook. The repository contains the application and build tools. The build downloads the models, reference collections and map inputs, then builds local indexes.
 
@@ -121,7 +121,7 @@ Wait for the final completion message. A full build still has work to do after t
 | USB smoke | `/Volumes/Fieldbook/.FieldbookBuild/smoke/dist` |
 | Checkout | `dist` |
 
-Use **⌘⇧G** in Finder to open hidden directories. Copy **Fieldbook.app** and **Archives** from the same output directory to the root of the target APFS drive. Test a new copy before replacing a working one. Eject, reconnect and [test it offline](README.md#get-started) on each target Mac. The app is ad hoc signed and has not been notarized. Leave macOS security checks enabled.
+Use **⌘⇧G** in Finder to open hidden directories. Copy **Fieldbook.app** and **Archives** from the same output directory to the root of the target APFS drive. Test a new copy before replacing a working one. Eject, reconnect and [test it offline](USER_GUIDE.md#get-started) on each target Mac. The app is ad hoc signed and has not been notarized. Leave macOS security checks enabled.
 
 Keep `Fieldbook.app` and `Archives` together. The build signs the app bundle, which includes the runtime, interface and licenses. `Archives/Data` holds the model weights, tokenizer files, magnetic coefficients, guides, indexed manuals and any regional map pack. `Archives/Maps` holds nationwide map data. Other archives, indexes, updates and zones are siblings under `Archives`. Back up the entire folder. The app signature does not verify external data. Use trusted data sources and preserve the checksums. New data can be installed without signing the app again.
 
@@ -150,7 +150,7 @@ To verify the real hardware, test each drive independently without network acces
 
 ### Resume a build
 
-Rerun the original command with the same checkout, configuration and drive mounted. Use the same staging paths. For a stalled map stage, check [routing recovery](#routing-recovery). For an imagery interruption, see [nationwide satellite imagery](#nationwide-satellite-imagery).
+Rerun the original command with the same checkout, configuration and drive mounted. Use the same staging paths. For a stalled map stage, check [routing recovery](#routing-workers-and-recovery). For an imagery interruption, see [nationwide satellite imagery](#nationwide-satellite-imagery).
 
 ### Refresh a prepared drive
 
@@ -163,9 +163,9 @@ bash scripts/resume-search.sh /Volumes/Fieldbook/Archives /Volumes/Fieldbook/.Fi
 
 ### Local settings and recovery
 
-The optional startup helper uses `~/Library/LaunchAgents/org.fieldbook.usb-launch.plist` and `~/Library/Application Support/Fieldbook/Startup/mount.zsh`. After replacing or re-signing the app, [enroll it again](README.md#open-automatically-on-this-mac). Saved places are in `Archives/SavedPlaces.sqlite` on the drive.
+The optional startup helper uses `~/Library/LaunchAgents/org.fieldbook.usb-launch.plist` and `~/Library/Application Support/Fieldbook/Startup/mount.zsh`. After replacing or re-signing the app, [enroll it again](USER_GUIDE.md#open-automatically-on-this-mac). Saved places are in `Archives/SavedPlaces.sqlite` on the drive.
 
-Retailer and place updates live in `Archives/Updates`. The original US archive and its checksums stay intact. Preserve the updates folder when copying an installation. For backup details, see [Backups and privacy](README.md#backups-and-privacy).
+Retailer and place updates live in `Archives/Updates`. The original US archive and its checksums stay intact. Preserve the updates folder when copying an installation. For backup details, see [Backups and privacy](USER_GUIDE.md#backups-and-privacy).
 
 ### Cache cleanup
 
@@ -249,7 +249,7 @@ Each state combines its listings and vectors in `Archives/Updates/business-XX.sq
 
 ### Address sources
 
-The full build includes a nationwide offline geocoder regardless of detailed map selection. The smoke test uses only its regional OpenStreetMap index. Address matching supports spelled-out directions, common suffixes, ordinal street numbers and one-character spelling errors. See [address search and routing](README.md#routes) for a worked example.
+The full build includes a nationwide offline geocoder regardless of detailed map selection. The smoke test uses only its regional OpenStreetMap index. Address matching supports spelled-out directions, common suffixes, ordinal street numbers and one-character spelling errors. See [address search and routing](USER_GUIDE.md#routes) for a worked example.
 
 The full build writes state databases under `Archives/US` and a `coverage.json` inventory. It streams the US DOT National Address Database text file from its compressed ZIP. Only numbered street addresses with usable coordinates and postal information are indexed. Address points can be on parcels or buildings rather than a public entrance. Census street ranges interpolate by distance along the street using side-specific number ranges and parity. An estimate does not establish that a house exists. Every state and DC use the same national sources.
 
@@ -285,7 +285,7 @@ Keep the drive mounted. The builder waits during critical memory pressure. It ex
 
 ### NAIP storage and recovery
 
-[Select an area in Routes](README.md#save-aerial-imagery). The downloader stores photos under `Archives/NAIP`.
+[Select an area in Routes](USER_GUIDE.md#save-aerial-imagery). The downloader stores photos under `Archives/NAIP`.
 
 The app checks estimated storage against available space with a 10 GiB reserve. Larger selections are processed in blocks of up to 128 × 128 cells. For 16 or more missing cells, Fieldbook finds recent NAIP scenes, downloads up to two GeoTIFFs concurrently while converting one at a time, and converts them on the Mac. A failed transfer reduces concurrency to one until three transfers succeed.
 
@@ -313,7 +313,7 @@ For a read-only sample of a running app, pass its localhost port to `runtime/rea
 
 ## Medication data
 
-The full build includes WikiMed and downloads the US National Library of Medicine DailyMed human prescription and OTC bulk label release. These are product labels submitted to FDA. Inclusion does not imply FDA approval. The importer verifies each release file against the published checksum, preserves the original SPL XML compressed in SQLite and discards the ZIP after a successful import. The reader displays text and tables and retains the original XML. See [medication lookup](README.md#medications) for the user workflow.
+The full build includes WikiMed and downloads the US National Library of Medicine DailyMed human prescription and OTC bulk label release. These are product labels submitted to FDA. Inclusion does not imply FDA approval. The importer verifies each release file against the published checksum, preserves the original SPL XML compressed in SQLite and discards the ZIP after a successful import. The reader displays text and tables and retains the original XML. See [medication lookup](USER_GUIDE.md#medications) for the user workflow.
 
 Search uses name and ingredient lookup with sparse TF-IDF cosine vectors for label profiles (names, forms and indication excerpts) and WikiMed article leads. These CPU-built files are separate from the general BGE embeddings. The results group labels by ingredient. Ask AI favors a matching WikiMed overview for general questions and can retrieve a product section for a specific label question.
 

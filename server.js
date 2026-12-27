@@ -76,7 +76,7 @@ const server=http.createServer(async(req,res)=>{
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
   if(req.method==='GET'&&req.url==='/guide'){
-   const text=readFileSync('README.md','utf8').split('\n## GPS cases')[0]
+   const text=readFileSync('USER_GUIDE.md','utf8')
     .replace(' Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).','')
     .replace(' See [map and photo credits](NOTICE.md).','')
    const sizes={}
