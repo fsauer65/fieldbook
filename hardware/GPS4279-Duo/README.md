@@ -43,7 +43,7 @@ The lid has 4.8 mm diameter recesses 2.0 mm deep and 2.4 mm through holes. Each 
 
 Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 1, **Bambu PETG HF**. With the saved High Temp Plate selection, the bed stays at 70°C. The nozzle runs at 230°C on the first layer and 245°C after that. Check the physical plate and spool before printing. If you change either preset, slice again and verify the temperatures in Preview.
 
-The project prints outer walls first. Brims are disabled for every part. Default print acceleration is 5,000 mm/s², outer wall acceleration is 2,500 mm/s² and first-layer acceleration is 250 mm/s². The base uses 30 mm/s outer walls, 75 mm/s inner walls and 50 mm/s top surfaces.
+The balanced PETG HF profile prints outer walls first with no brim. First-layer acceleration is 250 mm/s². After the first layer, default acceleration is 10,000 mm/s² and outer wall acceleration is 2,500 mm/s². The base uses 60 mm/s outer walls, 150 mm/s inner walls and 100 mm/s top surfaces. The slicer limits extrusion to 21 mm³/s with the standard 0.4 mm nozzle.
 
 
 Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wall loops and 100% rectilinear infill. The ordinary parts use four walls and 10% gyroid infill. Inspect a middle layer of the loop in Preview. The hole should remain open. If you see a solid rectangular block around the loop, your import treated the modifier as printable geometry. Reopen as a Bambu Studio project.
@@ -58,7 +58,7 @@ Print the GPS lid **face down without supports**. Four intentional breaks in the
 
 ![USB slider viewed from the build plate](DuoPushSliderFace.png)
 
-The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 12.5 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Both the walls and the diagonal fill should show 15 mm/s.
+The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Inner walls, outer walls, gap infill and bottom surfaces should all show 15 mm/s.
 
 ## Assemble and use
 

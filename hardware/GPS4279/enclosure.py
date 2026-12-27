@@ -243,9 +243,9 @@ for i,px,py in [(1,40,90),(2,133,90)]:
                   f'<part id="{i}" subtype="normal_part"><metadata key="name" value="{name}"/></part>')
     overrides='<metadata key="extruder" value="1"/>'
     if name=='Base':
-        overrides+=('<metadata key="outer_wall_speed" value="30,30"/>'
-                    '<metadata key="inner_wall_speed" value="75,75"/>'
-                    '<metadata key="top_surface_speed" value="50,50"/>')
+        overrides+=('<metadata key="outer_wall_speed" value="60,60"/>'
+                    '<metadata key="inner_wall_speed" value="150,150"/>'
+                    '<metadata key="top_surface_speed" value="100,100"/>')
     config[-1]=config[-1].replace('<part id=',overrides+'<part id=')
     if i==1:
         config.append(f'<part id="{modifier_id}" subtype="modifier_part">'
