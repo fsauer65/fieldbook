@@ -19,6 +19,8 @@ try {
     Invoke-CheckedProgram $python @('-IB',"$PSScriptRoot\portable-routing.py",$core,$fixture)
     Invoke-CheckedProgram $node @("$PSScriptRoot\portable-vault.cjs",$app,$scratch.FullName,'create')
     Invoke-CheckedProgram $node @("$PSScriptRoot\portable-vault.cjs",$app,$scratch.FullName,'read')
+    Invoke-CheckedProgram $node @("$PSScriptRoot\portable-library.mjs",$core,$scratch.FullName,'create')
+    Invoke-CheckedProgram $node @("$PSScriptRoot\portable-library.mjs",$core,$scratch.FullName,'read')
     Invoke-CheckedProgram "$core\runtime\bin\llama-completion.exe" @('--version')
     Write-Output "Windows command-line checks passed. Test vault at $scratch"
 } finally {
