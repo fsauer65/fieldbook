@@ -331,4 +331,12 @@ If you have a 3D printer, open the [Fieldbook case designs](hardware/Fieldbook-C
 |:---:|:---:|
 | [![Duo with the center latch engaged and USB-C connected](hardware/GPS4279-Duo/DuoPushCable.png)](hardware/GPS4279-Duo/README.md) | [![Round case with the receiver connected](hardware/GPS4279/RoundCable.png)](hardware/GPS4279/README.md) |
 
+### Optional AirTag in the Duo
+
+An AirTag clips into the base beside the GPS receiver. If your Duo already has the center release button, you can reuse both covers and [install the AirTag](hardware/GPS4279-Duo/README.md#optional-airtag) after reprinting just the base.
+
+| AirTag installed | Empty cradle and retaining clips |
+|:---:|:---:|
+| [![AirTag beside the GPS receiver with the GPS lid removed](hardware/GPS4279-Duo/DuoPushReceiver.png)](hardware/GPS4279-Duo/DuoPushReceiver.png) | [![Overhead view of the empty cradle and USB compartment](hardware/GPS4279-Duo/DuoPushBase.png)](hardware/GPS4279-Duo/DuoPushBase.png) |
+
 [Data sources and licenses](NOTICE.md) · [Project license](LICENSE)

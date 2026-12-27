@@ -129,6 +129,53 @@ for x,y in mounts:
     lid=lid.fuse(hole(x,-y,2.1,3.2,2.3))
     lid=lid.cut(hole(x,-y,-1,1.2,6)).cut(hole(x,-y,-1,2.4,1+seat))
     lid=lid.cut(Part.makeCone(2.65,2.4,.25,V(x,-y,0)))
+# Optional AirTag, white face up. Coordinates from Apple's AirTag drawing.
+# A narrow annulus seats the plastic shoulder clear of the battery cover.
+tx,ty=20.0,15
+seat_z=10.4
+cradle=lathe([(13.2,2.3),(14.65,2.3),(14.65,10),(14.25,seat_z),(13.2,seat_z)])
+cradle.translate(V(tx,ty,0))
+# Low fixed hook toward the eye, long compliant arm toward the PCB.
+# Both lips grow inward at 45 degrees and bear only on the rounded edge.
+def retainer(side):
+    if side==1:
+        section=[(16.25,2.3),(20,2.3),(20,12.8),(18,15.2),(15.05,15.2),
+                 (15.05,14.3),(16.25,13.1)]
+    else:
+        section=[(16.25,2.3),(18.5,2.3),(17.5,3.4),(17.5,13.4),
+                 (19.6,15.5),(19.6,16.5),(16.65,16.5),(15.05,14.9),
+                 (15.05,14.3),(16.25,13.1)]
+    return prism([(tx+side*r,z) for r,z in section],'Y',ty-3.2,6.4)
+fixed=retainer(1)
+arm=retainer(-1)
+base=base.fuse(cradle).fuse(fixed)
+# Reference only. Revolve the edge profile, never export the tracker for printing.
+tag=lathe([(0,0),(11.55,.88),(12.78,.94),(12.78,1.84),(11.55,1.84),
+           (11.55,2.29),(14.47,2.29),(15.18,2.75),(15.71,3.38),(15.95,4.17),
+           (15.82,4.98),(15.37,5.67),(14.72,6.18),(13.98,6.55),(13.20,6.82),
+           (12.4,7.03),(11.59,7.20),(10.77,7.33),(9.95,7.44),(9.12,7.54),
+           (8.3,7.62),(7.47,7.69),(6.65,7.75),(5.82,7.81),(4.99,7.85),
+           (4.17,7.89),(3.34,7.92),(2.51,7.95),(1.68,7.96),(.85,7.97),(0,7.98)])
+tag.translate(V(tx,ty,seat_z-2.29))
+assert math.hypot(38-tx,26-ty)-2.1>37.31/2
+assert base.common(tag).Volume<.0001 and arm.common(tag).Volume<.0001
+# Rock the left edge up with the release arm held toward the PCB.
+def tilted(deg,dx,dz):
+    trial=tag.copy()
+    trial.rotate(V(tx+15.95,ty,12.28),V(0,1,0),deg)
+    trial.translate(V(dx,0,dz))
+    return trial
+# Geometric approximation of an arm pulled back 1.6 mm at the lip.
+pulled=arm.transformGeometry(App.Matrix(1,0,-1.6/11.9,2.4*1.6/11.9,0,1,0,0,0,0,1,0,0,0,0,1))
+path=[tilted(d,-.05*d,.005*d) for d in range(17)]
+path.extend(tilted(16,-.8-i*.1,.08) for i in range(1,9))
+path.extend(tilted(16,-1.6,.08+i*.5) for i in range(1,18))
+for i,trial in enumerate(path):
+    for part in (base,pulled):
+        hit=trial.common(part)
+        assert hit.Volume<.0001,(i,hit.BoundBox)
+base=base.fuse(arm)
+
 # Recessed lettering and emblem start at the bed plane. All coordinates are in print orientation.
 from os import environ
 font=Path(environ.get('FIELDBOOK_FONT','/System/Library/Fonts/Supplemental/Arial Bold.ttf'))
@@ -232,6 +279,7 @@ def clear(a,b):
     overlap=a.common(b).Volume
     assert overlap<.0001,(overlap,a.common(b).BoundBox)
 clear(base,closed)
+for item in (closed,door,base):clear(item,tag)
 clear(base,door)
 clear(closed,door)
 drive=box(-41.5,-29.5,7,83,21,9)
