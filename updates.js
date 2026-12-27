@@ -4,7 +4,7 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
 const states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
-const names=['business','stores','places','dailymed','wikimed']
+const names=['factbook','business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn){
  let worker,active='',message=''
  const job=join(root,'Updates','business-job.json')
@@ -15,6 +15,11 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
  function status(){
   const data={}
   for(const name of names){
+   if(name==='factbook'){
+    const stat=statSync(join(root,'Factbook.sqlite'),{throwIfNoEntry:false})
+    data.factbook={updated:!!stat,date:stat?.mtimeMs||0}
+    continue
+   }
    if(name==='business'){
     if(existsSync(join(root,'Businesses'))){
      const dates={}
@@ -45,7 +50,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(!['US',...states].includes(scope))throw Error('Choose a state or nationwide')
    if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
   }
-  const args=name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
+  const args=name==='factbook'?['-IB','factbook.py',root]:name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
   const child=launch('runtime/reader/bin/python3',args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
@@ -76,6 +81,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
      message=prefix+count.toLocaleString()+' listings indexed'+(eta||(minutes>0?' · about '+minutes+' min left in state':''))
     }
    }
+   if(name==='factbook'&&line.startsWith('Factbook '))message=line
    if(line==='Current release already installed')current=true
    if(name==='dailymed'&&/^(Downloading|Importing|Imported|Checked labels|dm_spl_|Medication vectors|Vectors ready)/.test(line))message=line.replace('dm_spl_release_human_','DailyMed ').replace('.zip','').replaceAll('_',' ')
    if(line==='busy')busy=true
@@ -100,6 +106,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    }
    if(current){message=name==='wikimed'?'The current WikiMed edition is already installed.':'The current DailyMed full release is already installed.';return}
    if(name==='business'){message='Business and landmark update complete. Find nearby is ready.';return}
+   if(name==='factbook'){message='World Factbook updated. Reopen the collection to see the latest snapshot.';return}
    try{reload(name);message='Update complete. Search is using the new data.'}
    catch{message='Update saved. Reopen Fieldbook to reload search.'}
   })

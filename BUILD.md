@@ -424,3 +424,9 @@ place the verified Fieldbook.app beside the matching Archives directory.
 Before publishing, test first launch from the USB on a second supported Mac
 with networking disabled, including AI, routing and opening library files.
 Re-run signing and notarization whenever the app bundle changes.
+
+## World Factbook
+
+The library build and the Settings updater both run `runtime/reader/bin/python3 -IB factbook.py "$FIELD_ARCHIVES"` from the core directory with FIELD_ARCHIVES exported. The reader and BGE model must already be installed. This step needs network access. It downloads the factbook.json master snapshot, Natural Earth 1:50m country geometry and seven World Development Indicators for the last 21 completed calendar years. The map joins Factbook FIPS codes to Natural Earth identifiers, then uses ISO codes for World Bank observations. Unmatched areas remain unlinked.
+
+The updater checks coverage, series identifiers and database integrity, then atomically replaces Archives/Factbook.sqlite. A lock serializes Factbook builds. Existing vectors are reused for unchanged text and model versions. Eight narrative fields are eligible for semantic search. Numeric lookups use stored observations. Rankings use the latest year with at least 65% coverage among reporting profiles when possible. Comparisons prefer a common reporting year per indicator. Source dates are independent of the local installation date. A refresh cannot guarantee more recent country narratives.

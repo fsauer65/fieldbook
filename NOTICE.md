@@ -59,3 +59,11 @@ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND 
 ## Project Gutenberg
 
 [Catalog metadata](https://www.gutenberg.org/ebooks/offline_catalogs.html) and individually selected HTML or plain-text books from [Project Gutenberg](https://www.gutenberg.org/). The reader preserves the notice and license supplied with each book. See [Project Gutenberg terms](https://www.gutenberg.org/policy/license.html).
+
+## World Factbook
+
+Inspired by [OpenFactBook](https://openfactbook.org/about/). Fieldbook builds its own offline edition from these sources.
+
+- [factbook.json](https://github.com/factbook/factbook.json), derived from CIA World Factbook country profiles, [CC0](https://github.com/factbook/factbook.json/blob/master/LICENSE.md). Text is reformatted and selected country labels are modernized.
+- [Natural Earth](https://www.naturalearthdata.com/about/terms-of-use/), public domain, 1:50m administrative country boundaries, reprojected for display. Boundaries and names are illustrative and do not imply endorsement.
+- World Bank, World Development Indicators, [data terms and attribution](https://datacatalog.worldbank.org/public-licenses), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Fieldbook selects, rounds, charts and ranks observations from [population](https://data.worldbank.org/indicator/SP.POP.TOTL), [GDP](https://data.worldbank.org/indicator/NY.GDP.MKTP.CD), [life expectancy](https://data.worldbank.org/indicator/SP.DYN.LE00.IN), [electricity access](https://data.worldbank.org/indicator/EG.ELC.ACCS.ZS), [renewable internal freshwater](https://data.worldbank.org/indicator/ER.H2O.INTR.K3), [food imports](https://data.worldbank.org/indicator/TM.VAL.FOOD.ZS.UN) and [net energy imports](https://data.worldbank.org/indicator/EG.IMP.CONS.ZS). The World Bank does not endorse Fieldbook.

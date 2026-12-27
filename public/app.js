@@ -136,11 +136,19 @@ const topics=[
  ['Shelter & repairs','Home projects, tools and vehicles',/diy\.|mechanics\.|ifixit/],
  ['Outdoor skills','Navigation, knots and fieldcraft',/outdoors\.|knots|How GPS works/],
  ['Emergency planning','Disasters, communications and field guides',/post-disaster|ham\.|Before a flood|Field station/],
+ ['World Factbook','Explore a world map, compare countries and browse rankings',/^World Factbook$/],
  ['Project Gutenberg','Browse books by title or author and save them offline',/^gutenberg_/],
  ['General reference','Wikipedia and other reference works',/wikipedia/]
 ]
 const group=name=>topics.find(t=>t[2].test(name))||topics.at(-1)
 let current=null,seq=0,timer
+let worldIds=[]
+function openWorld(ids=[]){
+ clearTimeout(timer)
+ tab('library')
+ worldIds=ids
+ selectTopic(topics.find(t=>t[0]==='World Factbook'))
+}
 let savedBooks=false,bookTopic=null
 function openBooks(q='',discover=false){
  tab('library')
@@ -384,6 +392,18 @@ async function renderShelf(byTopic=false){
   return
  }
  try{
+  if(current?.[0]==='World Factbook'){
+   $('inventory').textContent='Opening the offline atlas…'
+   $('filter').placeholder='Find a country, capital or region'
+   const {atlasView}=await import('./world.js')
+   if(request!==seq)return
+   const node=add(shelf,'div','','world')
+   const ids=worldIds
+   worldIds=[]
+   await atlasView(node,api,add,q,ids)
+   if(request===seq)$('inventory').textContent=''
+   return
+  }
   if(current?.[0]==='Project Gutenberg'){
    $('filter').placeholder='Search by title or author'
    $('inventory').textContent='Search offline. Download sends the book number to Project Gutenberg or its fallback mirror and saves your chosen format. Illustrations depend on the edition.'
@@ -512,6 +532,9 @@ async function renderShelf(byTopic=false){
    for(const n of names)add(source,'span',n.startsWith('wikipedia')?n.includes('medicine')?'WikiMed Medical Encyclopedia':'English Wikipedia':n.startsWith('ifixit')?'iFixit':n.split('.')[0].toUpperCase()+' · Stack Exchange')
   }
   if(!current&&q){
+   const world=await api('factbook',{action:'lookup',q}).catch(()=>({}))
+   if(request!==seq)return
+   for(const place of world.matches||[])add(shelf,'button',place.name+' · World Factbook').onclick=()=>openWorld([place.id])
    const catalog=await api('books',{q}).catch(()=>({items:[]}))
    if(request!==seq)return
    bookMatches(shelf,catalog,q)
@@ -639,6 +662,31 @@ let turn=0
 async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ if(!mapOnly&&!/\b(books?|novels?|stories)\b/i.test(q)){
+  const token=++turn
+  lastAsk=null
+  r.textContent='Searching offline…'
+  const facts=await api('factbook',{action:'question',q,generate}).catch(()=>({}))
+  if(token!==turn||$('q').value.trim()!==q)return
+  if(facts.results?.length){
+   lastAsk={kind:generate?'Question':'Search',title:q}
+   record(lastAsk)
+   r.replaceChildren()
+   const card=add(r,'article','','worldAnswer')
+   add(card,'h2',facts.heading)
+   add(card,'small',facts.source)
+   if(facts.draft){
+    add(card,'p',facts.draft)
+    add(card,'small','AI draft · Check the profile excerpts below.')
+   }
+   if(facts.results.length===2)add(card,'button','Compare side by side').onclick=()=>openWorld(facts.results.map(d=>d.id))
+   for(const d of facts.results){
+    add(card,'button',d.title+' ↗').onclick=()=>openWorld([d.id])
+    add(card,'p',d.body)
+   }
+   return
+  }
+ }
  const subject=q.match(/^(?:.*?\b)?(?:books?|novels?|titles?|stories|works)\s+(?:about|on|related to)\s+(.+?)[?.!]*$/i)?.[1]
  const title=subject||q.replace(/^(?:(?:can|could) (?:i|you) |please )?(?:do you have|who wrote|show me|find|read|open|list|download|where can i (?:find|read))\s+/i,'').replace(/^(?:the )?(?:project gutenberg |gutenberg )?(?:books?|works|novels|titles)(?: (?:written )?by| called| titled)?\s+/i,'').replace(/\s+by\s+/i,' ').replace(/[?.!]+$/,'').trim()
  const bookRequest=!!subject||/^(?:(?:can|could) (?:i|you) |please )?(?:do you have|who wrote|read|open|download|where can i (?:find|read)|(?:show me |list |find )?(?:project gutenberg|books? by|novels by|works by|the book ))\b/i.test(q)
@@ -789,7 +837,7 @@ async function showUpdates(dataset){
     $('businessDate').textContent=scope.value==='US'?Object.keys(info.dates).length+' of 51 areas updated since setup':date?'Last updated '+new Date(date).toLocaleString():scope.value?'Original copy':''
     continue
    }
-   $(name+'Date').textContent=['dailymed','wikimed'].includes(name)&&!info?.date?'Not installed':info?(info.updated?'Last updated ':'Original copy saved ')+new Date(info.date).toLocaleString():'Requires the full US archive'
+   $(name+'Date').textContent=['dailymed','wikimed','factbook'].includes(name)&&!info?.date?'Not installed':info?(info.updated?'Last updated ':'Original copy saved ')+new Date(info.date).toLocaleString():'Requires the full US archive'
   }
   $('updateStatus').textContent=message
   if(active)updateTimer=setTimeout(()=>showUpdates(),1500)

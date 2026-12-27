@@ -9,6 +9,7 @@ For live navigation, plug in the [Adafruit USB GPS receiver](#live-gps-and-voice
 ## What’s inside Fieldbook
 
 - **A library for the field and the workshop.** Browse English Wikipedia, follow illustrated iFixit repair guides, or look up practical advice on gardening, outdoor skills, home repairs, vehicle maintenance and amateur radio. Find health articles in WikiMed and medication labels in DailyMed.
+- **[World Factbook](#world-factbook).** Explore an offline world map, compare countries and follow trends in population, health and access to electricity.
 - **An AI assistant that works offline.** Ask a question in your own words. Fieldbook searches for both keywords and related ideas, then gives you a short answer with the original passages so you can check it yourself. Everything runs on your Mac.
 - **Nationwide route planning.** [Ask for directions in your own words](#ask-for-directions) or enter a start and destination in **Routes**. Find addresses and plan driving, walking and cycling trips across all 50 states and DC. Add stops, draw areas to avoid and print maps with turn-by-turn directions. Connect a USB GPS receiver to see your position and hear each turn.
 - **[Find nearby](#find-a-place-nearby).** Search offline for what you need, even if you don’t know the business name. Look for camping supplies near your starting point or a grocery store in the next town, then choose a result for directions.
@@ -90,6 +91,24 @@ To find a Wikipedia article, open **General reference** and type its title. Try 
 - Choose **Contents** to jump to a section. Click an underlined word to follow a link.
 - Use the back and forward arrows to revisit articles. Click **Library** or **Return to Ask** to get back to your results.
 - Check the source and date above the article. Some pictures, links and videos may be missing from the offline copy.
+
+### World Factbook
+
+Open **Library → World Factbook** to explore countries and territories offline. Search by name, region or capital, or click a country on the map. Choosing **Italy** from the list zooms the map to Italy and opens its profile below. The list also works for small islands that are hard to spot on the map.
+
+Pinch to zoom in or out. When zoomed in, swipe with two fingers or drag to move around. Choose **Fit** to see the whole world again.
+
+![World Factbook zoomed in on Italy, highlighted in blue, with zoom and Fit controls](docs/screenshots/world-map.png)
+
+Choose **Compare** and select two countries. For example, pick **United States** and **Canada**, then choose **Life expectancy at birth** above the chart to see how it changed over time. Open **Compare profile sections** to read about the same topic side by side.
+
+![United States and Canada compared side by side, with a chart of life expectancy from 2005 to 2024](docs/screenshots/world-compare.png)
+
+Choose **Rankings** to see how countries and territories compare on one measure. Check the year beside each figure. A dash means the data is missing.
+
+Try asking “What natural hazards affect Costa Rica?”, “Compare Canada and the United States” or “Which countries have the largest freshwater resources?” Add “World Factbook” to search the country profiles by topic.
+
+Use **Settings → Data updates → Update Factbook** when online. The saved profiles are background information. They don't provide live weather or emergency alerts.
 
 ### Project Gutenberg
 

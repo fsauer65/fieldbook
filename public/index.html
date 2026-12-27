@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
@@ -107,6 +107,7 @@
 <div class="setting"><div><strong>WikiMed</strong><p>Check Kiwix for a newer medical encyclopedia and rebuild its search index. Allow 5 GiB of free space.</p><small id="wikimedDate"></small></div><button data-update="wikimed" disabled>Check WikiMed</button></div>
 <div class="setting"><div><strong>DailyMed medications</strong><p>US human prescription and OTC labels and search vectors. Checks the NLM full release. A changed release downloads about 50 GB, one part at a time. Keep the drive connected.</p><small id="dailymedDate"></small></div><button data-update="dailymed" disabled>Check DailyMed</button></div>
 <div class="setting"><div><strong>Project Gutenberg</strong><p>Choose books to save and read offline.</p></div><button id="openBooks">Browse books</button></div>
+<div class="setting"><div><strong>World Factbook</strong><p>Refresh profiles, maps, World Bank statistics and offline search.</p><small id="factbookDate"></small></div><button data-update="factbook" disabled>Update Factbook</button></div>
 <div id="updateStatus" role="status"></div>
 </article>
 <p><small>Street address search, road names, routing, maps and other library archives come from the original build. Listings cannot confirm opening hours or availability.</small></p>
