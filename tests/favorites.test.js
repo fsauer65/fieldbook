@@ -13,10 +13,27 @@ test('bookmarks follow the drive, including the saved address',t=>{
  assert.deepEqual(favorites({},a),[])
  assert.deepEqual(readdirSync(a),[])
  favorites(entry,a)
- assert.throws(()=>favorites(entry,a))
+ assert.equal(favorites(entry,a).status,'already')
+ assert.equal(favorites({...entry,point:[34.000001,-112]},a).status,'already')
+ assert.equal(favorites({},a).length,1)
  assert.deepEqual(favorites({},b),[])
  const moved=join(root,'remounted')
  renameSync(a,moved)
  assert.equal(favorites({},moved)[0].address,entry.address)
  assert.deepEqual(favorites({remove:'Museum'},moved),[])
+})
+
+test('replacement requires confirmation of the current saved location',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-replace-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const a={name:'Home',point:[34,-112],address:'First'}
+ const b={...a,point:[35,-111],address:'Second'}
+ assert.equal(favorites(a,root).status,'saved')
+ const {status,place}=favorites(b,root)
+ assert.equal(status,'conflict')
+ assert.deepEqual(favorites({},root),[place])
+ assert.equal(favorites({...b,replace:place},root).status,'replaced')
+ assert.equal(favorites({...a,replace:place},root).status,'conflict')
+ assert.equal(favorites({},root)[0].address,'Second')
+ assert.throws(()=>favorites(a,join(root,'missing')),/Cannot open saved places/)
 })

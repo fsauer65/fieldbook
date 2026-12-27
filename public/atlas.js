@@ -162,6 +162,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
      <label for="nickname">Place name</label>
      <input id="nickname" maxlength="60" required autocomplete="off" placeholder="Home, work, trailhead…" autofocus>
      <small>Anyone with this drive can see saved places.</small>
+     <div id="saveInfo" role="status"></div>
      <div id="saveError" role="alert"></div>
      <div class="line"><button type="button" id="cancelSave">Cancel</button><button class="primary" id="confirmSave">Save place</button></div>
     </form>
@@ -830,7 +831,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   else if(blocking==='viaMap')toggle(false)
  }
  $('go').onclick=go;$('travel').onchange=change;$('decl').oninput=directions
- $('clearTrip').onclick=()=>{stops=[];avoid=[];boxes=[];toOnly=false;toggle(false);change();sync();fit()}
+ $('clearTrip').onclick=()=>{stops=[];avoid=[];boxes=[];toOnly=false;change();toggle(false);sync();fit()}
  for(const id of ['avoid','blockArea','viaMap'])$(id).onclick=()=>{
   if(id==='viaMap'&&stops.length<2)return notice('Choose From and To first.')
   toggle(blocking===id?false:id)
@@ -839,7 +840,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
  $('sampleTrip').onclick=()=>{
   if((stops.length||avoid.length||boxes.length||[0,1,2].some(i=>$('place'+i).value.trim()))&&!confirm('Replace the current route and stops with the example trip?'))return
   document.querySelector('[data-tab="atlas"]').click()
-  stops=area.example.map(p=>[...p]);avoid=[];boxes=[];$('travel').value='auto';toOnly=false;toggle(false);change();sync();fit();go()
+  stops=area.example.map(p=>[...p]);avoid=[];boxes=[];$('travel').value='auto';toOnly=false;change();toggle(false);sync();fit();go()
  }
  const gpsStarts=new WeakSet(),labels=new WeakMap(),businesses=new WeakMap(),addresses=new WeakMap(),selected=['','','']
  let toOnly=false
@@ -988,10 +989,17 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   $('saveHeading').textContent=role==='From'?'Save starting point':role==='To'?'Save destination':'Save stop '+role.slice(4)
   $('saveTarget').textContent=target&&target!==coords(point)?target:'Map pin'
   $('saveCoords').textContent=coords(point)
-  $('saveError').textContent=''
+  let replace
   input.value=''
-  confirm.disabled=true
-  input.oninput=()=>{confirm.disabled=!input.value.trim();$('saveError').textContent=''}
+  input.oninput=()=>{
+   replace=undefined
+   confirm.textContent='Save place'
+   $('cancelSave').textContent='Cancel'
+   confirm.disabled=!input.value.trim()
+   $('saveInfo').textContent=''
+   $('saveError').textContent=''
+  }
+  input.oninput()
   dialog.oncancel=e=>{if(input.disabled)e.preventDefault()}
   $('cancelSave').onclick=()=>{if(!input.disabled)dialog.close()}
   $('savePlaceForm').onsubmit=async e=>{
@@ -1000,13 +1008,30 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
    if(!name||confirm.disabled)return
    confirm.disabled=true;input.disabled=true
    try{
-    await favorites({name,point,address:addresses.get(point)||''})
+    $('saveError').textContent=''
+    const {status,place}=await api('favorites',{name,point,address:addresses.get(point)||'',replace})
+    if(status==='already'){
+     $('saveInfo').textContent='Already saved as “'+name+'”.'
+     confirm.textContent='Already saved'
+     $('cancelSave').textContent='Done'
+     return
+    }
+    if(status==='conflict'){
+     replace=place
+     const previous=[place.address,coords([place.lat,place.lon])].filter(Boolean).join(' · ')
+     $('saveInfo').textContent='“'+name+'” is saved at '+previous+'. Replace it with the location above or enter another name.'
+     confirm.textContent='Replace saved place'
+     confirm.disabled=false
+     return
+    }
     dialog.close()
+    const open=$('saved').open
     $('saved').open=true
-    $('savedNote').textContent='Saved “'+name+'”.'
+    if(open)await favorites()
+    $('savedNote').textContent=(status==='replaced'?'Updated':'Saved')+' “'+name+'”.'
     $('saved').scrollIntoView({block:'nearest'})
-   }catch{
-    $('saveError').textContent='Could not save this place. Try a different name or check that the drive is writable.'
+   }catch(err){
+    $('saveError').textContent='Could not save this place. '+err.message
     confirm.disabled=false
    }finally{input.disabled=false}
   }
@@ -1028,7 +1053,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
     button(row,'Remove',()=>favorites({remove:item.name}))
     el.append(row)
    }
-  }catch(e){if(data.point)throw e;notice('Unable to access saved places on this drive.')}
+  }catch(e){notice('Unable to access saved places. '+e.message)}
  }
  updateActions()
  $('saved').ontoggle=()=>{if($('saved').open)favorites()}
@@ -1317,7 +1342,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
     if(typeof item?.streetLine==='string')addresses.set(p,item.streetLine)
    })
    bikePreference=d.bikePreference??(d.mode==='bicycle'?'quiet':'direct')
-   stops=d.stops;avoid=d.avoid;boxes=areas;$('travel').value=d.mode;toOnly=false;toggle(false);change();sync();fit()
+   stops=d.stops;avoid=d.avoid;boxes=areas;$('travel').value=d.mode;toOnly=false;change();toggle(false);sync();fit()
    resetNearby()
  }
  window.addEventListener('pagehide',()=>{
