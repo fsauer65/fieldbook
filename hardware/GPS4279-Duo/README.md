@@ -8,9 +8,9 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 
 Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the storage bay with both covers removed.
 
-| AirTag installed | Empty cradle and USB bay | Assembled with USB-C |
+| AirTag installed | Empty cradle and acoustic grille | Assembled with USB-C |
 |:---:|:---:|:---:|
-| [![Duo with the GPS board and AirTag installed](DuoPushReceiver.png)](DuoPushReceiver.png) | [![Duo with the empty AirTag cradle and both covers removed](DuoPushBase.png)](DuoPushBase.png) | [![Straight USB-C plug in the Duo case](DuoPushCable.png)](DuoPushCable.png) |
+| [![Duo with the GPS board and AirTag installed](DuoPushReceiver.png)](DuoPushReceiver.png) | [![Overhead view of the Duo with the 19-hole acoustic grille inside the empty AirTag cradle](DuoPushBase.png)](DuoPushBase.png) | [![Straight USB-C plug in the Duo case](DuoPushCable.png)](DuoPushCable.png) |
 
 Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
 
@@ -23,6 +23,14 @@ The updated base includes a cradle for a 31.9 × 8 mm AirTag. If you already hav
 3. To remove it, ease the clip toward the board, lift the left edge and slide the AirTag out from under the fixed lip. Avoid levering against the PCB.
 
 The cradle supports the outer shoulder and leaves the center open underneath. The design uses [Apple’s AirTag drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/airtag.pdf). CAD checks cover the seated fit and a sampled insertion path with an approximate clip deflection. Physical retention, sound, Find My range and GPS reception still need testing.
+
+### Acoustic grille
+
+[![Underside of the Duo showing the acoustic grille below the AirTag](DuoGrille.png)](DuoGrille.png)
+
+The 19 holes under the AirTag give sound a path through the base. Each hole is 2.6 mm across with a small chamfer on the build plate side. Print the base flat as before. Check that all holes are open after printing.
+
+Test **Play Sound** with the lid fitted and the grille clear. A flat surface can muffle the tone. The holes also let dust and moisture into the cradle.
 
 ## Center release
 

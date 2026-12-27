@@ -176,6 +176,22 @@ for i,trial in enumerate(path):
         assert hit.Volume<.0001,(i,hit.BoundBox)
 base=base.fuse(arm)
 
+# Through vents inside the cradle. The bed-side flare shrinks at 45 degrees
+# to protect the bore from first-layer spread without bridging the grille.
+vents=[]
+for radius,count in ((0,1),(5,6),(10,12)):
+    for i in range(count):
+        angle=2*math.pi*i/count
+        vent=lathe([(0,-.1),(1.7,-.1),(1.3,.3),(1.3,2.5),(0,2.5)])
+        vent.translate(V(tx+radius*math.cos(angle),ty+radius*math.sin(angle),0))
+        vents.append(vent)
+grille=Part.makeCompound(vents)
+assert grille.distToShape(cradle)[0]>1.8
+floor_volume=base.Volume
+base=base.cut(grille)
+removed=math.pi*(2.1*1.3**2+.1*(1.6**2+1.6*1.3+1.3**2))
+assert abs(floor_volume-base.Volume-19*removed)<.001
+
 # Recessed lettering and emblem start at the bed plane. All coordinates are in print orientation.
 from os import environ
 font=Path(environ.get('FIELDBOOK_FONT','/System/Library/Fonts/Supplemental/Arial Bold.ttf'))
