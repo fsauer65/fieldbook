@@ -148,7 +148,21 @@ def retainer(side):
     return prism([(tx+side*r,z) for r,z in section],'Y',ty-3.2,6.4)
 fixed=retainer(1)
 arm=retainer(-1)
+# Take up play along the long axis while retaining the original beam thickness.
+arm.translate(V(.15,0,0))
 base=base.fuse(cradle).fuse(fixed)
+# Short-axis locating pads. Taper into the walls above and below the
+# widest part of the tag, leaving 0.05 mm nominal clearance per side.
+pad_gap=.05
+pad_radius=15.95+pad_gap
+# Concentric arcs keep the same radial clearance across the 4 mm chord.
+# Revolve the lead-ins too, so the top and bottom remain 45 degrees.
+for side in (-1,1):
+    pad=lathe([(16.8,10.4),(pad_radius,11.2),(pad_radius,14),(16.8,14.8)],
+              arc=20,angle=side*90)
+    pad.translate(V(tx,ty,0))
+    pad=pad.common(box(tx-2,ty+side*16-2,10,4,4,5))
+    base=base.fuse(pad)
 # Reference only. Revolve the edge profile, never export the tracker for printing.
 tag=lathe([(0,0),(11.55,.88),(12.78,.94),(12.78,1.84),(11.55,1.84),
            (11.55,2.29),(14.47,2.29),(15.18,2.75),(15.71,3.38),(15.95,4.17),
@@ -159,6 +173,13 @@ tag=lathe([(0,0),(11.55,.88),(12.78,.94),(12.78,1.84),(11.55,1.84),
 tag.translate(V(tx,ty,seat_z-2.29))
 assert math.hypot(38-tx,26-ty)-2.1>37.31/2
 assert base.common(tag).Volume<.0001 and arm.common(tag).Volume<.0001
+# Check both lateral limits against the actual wall features.
+for side in (-1,1):
+    probe=tag.copy()
+    probe.translate(V(0,side*(pad_gap-.01),0))
+    assert base.common(probe).Volume<.0001
+    probe.translate(V(0,side*.03,0))
+    assert base.common(probe).Volume>.0001
 # Rock the left edge up with the release arm held toward the PCB.
 def tilted(deg,dx,dz):
     trial=tag.copy()

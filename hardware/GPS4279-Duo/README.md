@@ -18,6 +18,8 @@ Select a render for the full-size view. The cable has a 14 × 9 mm housing. The 
 
 The updated base includes a cradle for a 31.9 × 8 mm AirTag. If you already have the center-release Duo, reprint only the base. Keep the same PCB mounts, lid, slider and screws. The tracker is optional and is excluded from the printable files.
 
+Two curved pads on opposite walls limit side-to-side movement. Each follows a 16.0 mm radius across a 4 mm width, leaving 0.05 mm nominal clearance per side for the 31.9 mm AirTag. The upper and lower edges taper at 45°. The flexible clip sits 0.15 mm closer to the fixed lip to reduce movement along the length of the case. Check the fit before replacing the lid. If the tag binds, inspect the pads for stray filament and avoid forcing the tag.
+
 1. Remove the GPS lid and slide the USB cover open. Hold the AirTag white side up, with the metal battery cover facing the floor.
 2. Tilt the right edge under the fixed lip nearest the carry loop. Ease the left clip toward the GPS board and lower the AirTag onto the ring. Release the clip and check that both lips capture the rim.
 3. To remove it, ease the clip toward the board, lift the left edge and slide the AirTag out from under the fixed lip. Avoid levering against the PCB.
