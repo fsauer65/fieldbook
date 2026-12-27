@@ -24,6 +24,7 @@ export async function loadHelp(){
  const guide=document.getElementById('guideText')
  const search=document.getElementById('guideSearch')
  const list=document.getElementById('guideTopics')
+ const menu=document.getElementById('guideMenu')
  const response=await fetch('/guide')
  if(!response.ok)throw Error('Missing guide')
  const {text,sizes}=await response.json()
@@ -69,6 +70,7 @@ export async function loadHelp(){
  function jump(id){
   const target=topics.find(t=>t.block.id===id)
   if(!target)return
+  menu.open=false
   search.value=''
   filter()
   target.block.scrollIntoView({block:'start'})
@@ -92,7 +94,11 @@ export async function loadHelp(){
   const link=e.target.closest('a')
   if(link){e.preventDefault();jump(link.hash.slice(1))}
  }
- search.oninput=()=>{filter();root.scrollIntoView()}
+ document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false})
+ menu.onkeydown=e=>{
+  if(e.key==='Escape'){menu.open=false;menu.querySelector('summary').focus()}
+ }
+ search.oninput=()=>{menu.open=false;filter();root.scrollIntoView()}
  search.onkeydown=e=>{if(e.key==='Enter')list.firstChild?.click()}
  filter()
 }

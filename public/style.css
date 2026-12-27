@@ -129,10 +129,11 @@
 #historyList small{display:block;margin-bottom:4px;color:var(--muted)}
 .routeChoices{display:grid;gap:8px;margin-top:12px}.routeChoices button{text-align:left;white-space:normal}.routeChoices p{margin:4px 0}
 main:has(#help:not([hidden])){max-width:1200px;width:94%}
-.guideLayout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;align-items:start}
-.guideLayout aside{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:10px}
-.guideLayout aside h2,.guideLayout article{margin:0}
-#guideTopics{overflow:auto}
+.guideBar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;padding:10px 0;background:var(--page,#f2f4f7)}
+.guideBar input{min-width:0;flex:1}
+#guideMenu summary{cursor:pointer;padding:10px 14px;border-radius:12px;color:var(--action,#0067da);background:var(--panel,#fff);box-shadow:var(--surface);font-weight:600}
+#guideTopics{position:absolute;top:100%;left:0;width:min(340px,100%);max-height:65vh;overflow:auto;padding:8px;border-radius:14px;box-shadow:0 6px 26px #0003;background:var(--panel,#fff);color:var(--text,#20252c)}
+#guideTopics:empty:after{content:"No matching topics";display:block;padding:10px}
 #guideTopics button{display:block;width:100%;text-align:left;padding:7px 10px;background:transparent;color:inherit}
 #guideTopics button:hover{background:var(--tint,#e2ecfc)}
 #guideTopics .subtopic{padding-left:23px;font-size:13px;font-weight:400}
@@ -140,8 +141,7 @@ main:has(#help:not([hidden])){max-width:1200px;width:94%}
 #guideText table{border-collapse:collapse;width:100%}
 #guideText td,#guideText th{padding:9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line,#dde2ea)}
 #guideText li{margin:.5em 0}
-#guideText>div{scroll-margin-top:16px;overflow-wrap:anywhere}
+#guideText>div{scroll-margin-top:86px;overflow-wrap:anywhere}
 #guideText>div:focus{outline:none}
 #guideText h2{margin-top:1.4em}
 #guideText a{color:var(--action,#0064cf)}
-@media(max-width:850px){.guideLayout{grid-template-columns:1fr}.guideLayout aside{position:static;max-height:260px}}
