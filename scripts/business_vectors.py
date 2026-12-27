@@ -76,22 +76,7 @@ def enrich(root,source,key,encode,describe):
                             db.execute('insert into poi values(?,?,?,?,?,?,?,?,?,null,?)',
                                        (-cursor,math.floor(x*10)*10000+math.floor(y*10),name,address,city,key,x,y,kind,osm))
                     db.execute('update enrichment set cursor=?',(cursor,))
-            db.execute('create index if not exists pending on poi(id) where vector is null')
-            print(key,'pending vectors',db.execute('select count(*) from poi where vector is null').fetchone()[0],flush=True)
-            while rows:=db.execute('select id,name,kind from poi where vector is null limit 2048').fetchall():
-                texts=[describe(name,kind) for _,name,kind in rows]
-                unique=list(dict.fromkeys(texts))
-                vectors={}
-                for i in range(0,len(unique),64):
-                    batch=unique[i:i+64]
-                    values=encode(batch)
-                    if values.shape!=(len(batch),384) or not np.isfinite(values).all():raise ValueError('Invalid embeddings')
-                    vectors.update(zip(batch,[v.tobytes() for v in np.rint(values*127).astype('i1')]))
-                changed+=len(rows)
-                with db:
-                    db.executemany('update poi set vector=? where id=?',((vectors[t],r[0]) for t,r in zip(texts,rows)))
-                    db.execute('update enrichment set changed=?',(changed,))
-                print(key,changed,'vectors refreshed',flush=True)
+            changed=fill_vectors(db,key,encode,describe,changed)
             with db:
                 count,matched,valid=db.execute('select count(*),count(osm),sum(length(vector)=384) from poi').fetchone()
                 if matched!=total or count!=valid:raise ValueError('Invalid enriched index '+key)
@@ -102,3 +87,23 @@ def enrich(root,source,key,encode,describe):
             if db.execute('pragma quick_check').fetchone()!=('ok',):raise ValueError('Corrupt state index')
     stage.replace(target)
     print(key,'published',total,'businesses,',changed,'new vectors,',count-changed,'reused',flush=True)
+
+
+def fill_vectors(db,key,encode,describe,changed=0):
+    db.execute('create index if not exists pending on poi(id) where vector is null')
+    print(key,'pending vectors',db.execute('select count(*) from poi where vector is null').fetchone()[0],flush=True)
+    while rows:=db.execute('select id,name,kind from poi where vector is null limit 2048').fetchall():
+        texts=[describe(name,kind) for _,name,kind in rows]
+        unique=list(dict.fromkeys(texts))
+        vectors={}
+        for i in range(0,len(unique),64):
+            batch=unique[i:i+64]
+            values=encode(batch)
+            if values.shape!=(len(batch),384) or not np.isfinite(values).all():raise ValueError('Invalid embeddings')
+            vectors.update(zip(batch,[v.tobytes() for v in np.rint(values*127).astype('i1')]))
+        changed+=len(rows)
+        with db:
+            db.executemany('update poi set vector=? where id=?',((vectors[t],r[0]) for t,r in zip(texts,rows)))
+            db.execute('update enrichment set changed=?',(changed,))
+        print(key,changed,'vectors refreshed',flush=True)
+    return changed

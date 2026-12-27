@@ -11,7 +11,8 @@ export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runti
   return rows.map(row=>{
    const title=row.business||row.label
    if(!title||row.source!=='OpenStreetMap'||!/^[A-Z]{2}$/.test(row.state))return businessLabel(row,geo)
-   const path=join(root,'Businesses',row.state+'.sqlite')
+   const updated=join(root,'Updates','business-'+row.state+'.sqlite')
+   const path=existsSync(updated)?updated:join(root,'Businesses',row.state+'.sqlite')
    if(!existsSync(path))return businessLabel(row,geo)
    if(!opened.has(path))opened.set(path,new DatabaseSync(path,{readOnly:true}))
    const db=opened.get(path)

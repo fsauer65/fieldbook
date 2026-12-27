@@ -28,3 +28,30 @@ test('updates require an explicit known dataset, serialize, and reload only on s
  worker.emit('close',0)
  assert.equal(calls,1)
 })
+
+test('business refresh validates scope and resumes the saved area on startup',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-business-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ for(const dir of ['Businesses','Updates'])mkdirSync(join(root,dir))
+ const calls=[]
+ let worker
+ const launch=(_,args)=>{
+  calls.push(args)
+  return worker=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
+ }
+ const u=updates(()=>{},root,launch)
+ assert.equal(u.status().data.business.states.length,51)
+ assert.throws(()=>u.start('business','../AZ'))
+ assert.throws(()=>u.start('business'))
+ u.start('business','US')
+ assert.equal(calls[0].at(-1),'US')
+ worker.stdout.write('progress AZ 3 51 40 Comparing listings\n')
+ assert.match(u.status().message,/AZ · 3 of 51.*40 min/)
+ worker.emit('close',1)
+ writeFileSync(join(root,'Updates','business-job.json'),JSON.stringify({scope:'AZ',remaining:['AZ']}))
+ const resumed=updates(()=>{},root,launch)
+ assert.equal(calls[1].at(-1),'AZ')
+ assert.equal(resumed.status().active,'business')
+ worker.emit('close',0)
+ assert.match(resumed.status().message,/complete/)
+})

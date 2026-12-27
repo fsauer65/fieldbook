@@ -18,6 +18,8 @@ def candidates(root,lat,lon):
         national=key in ('stores','places')
         src=root/'US'/(key+'.sqlite') if national else root/'Maps'/key/'addresses.sqlite'
         index=root/'PlaceSearch'/(key+'.sqlite')
+        refreshed=root/'Updates'/('business-'+key+'.sqlite')
+        if not national and refreshed.is_file():index=refreshed
         if national and (root/'Updates'/src.name).exists():
             src=root/'Updates'/src.name
             index=root/'Updates'/('search-'+src.name)

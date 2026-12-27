@@ -353,6 +353,8 @@ $('mapSearch').onclick=()=>{
 poll();setInterval(()=>poll(),2000)
 
 const updateButtons=[...document.querySelectorAll('[data-update]')]
+const scope=$('businessScope')
+scope.onchange=()=>showUpdates()
 let updateTimer,updating=false
 async function showUpdates(dataset){
  if(updating)return
@@ -360,10 +362,20 @@ async function showUpdates(dataset){
  clearTimeout(updateTimer)
  for(const button of updateButtons)button.disabled=true
  try{
-  const {active,message,data}=await api(dataset?'update':'updates',{dataset})
+  const {active,message,data}=await api(dataset?'update':'updates',{dataset,scope:scope.value})
   for(const button of updateButtons){
    const name=button.dataset.update,info=data[name]
    button.disabled=!!active||!info
+   if(name==='business'&&info){
+    if(scope.options.length===2)for(const code of info.states)scope.add(new Option(code,code))
+    if(info.pending)scope.value=info.pending
+    scope.disabled=!!active||!!info.pending
+    button.disabled=!!active||!scope.value
+    button.textContent=active==='business'?'Updating…':info.pending?'Resume update':'Update businesses'
+    const date=info.dates[scope.value]
+    $('businessDate').textContent=scope.value==='US'?Object.keys(info.dates).length+' of 51 areas updated since setup':date?'Last updated '+new Date(date).toLocaleString():scope.value?'Original copy':''
+    continue
+   }
    $(name+'Date').textContent=['dailymed','wikimed'].includes(name)&&!info?.date?'Not installed':info?(info.updated?'Last updated ':'Original copy saved ')+new Date(info.date).toLocaleString():'Requires the full US archive'
   }
   $('updateStatus').textContent=message

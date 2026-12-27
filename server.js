@@ -175,7 +175,7 @@ const server=http.createServer(async(req,res)=>{
    return send(await startup(body.action))
   }
   if(req.url==='/updates')return send(refresh.status())
-  if(req.url==='/update')return send(refresh.start(body.dataset))
+  if(req.url==='/update')return send(refresh.start(body.dataset,body.scope))
   if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
   if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units})

@@ -254,12 +254,17 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 
 | Button | What it updates |
 | --- | --- |
+| **Update businesses** | Businesses and landmarks in **Find nearby**, including available addresses, services and hours. Choose one state, DC or the whole country. |
 | **Update retailers** | Names and addresses of stores that accept SNAP. Check hours and availability separately. |
 | **Update places** | Towns, landmarks and ZIP codes. Street addresses and roads stay the same. |
 | **Check WikiMed** | The medical encyclopedia. Allow about 6 GB of free space. |
 | **Check DailyMed** | US medicine labels. An update can download about 50 GB. Allow about 18 GB of free space. |
 
-These buttons don’t update general Wikipedia articles, road maps or street addresses.
+**Example — refresh Arizona before a trip.** Under **Businesses & landmarks**, select **AZ**, then click **Update businesses**. Fieldbook downloads the state’s OpenStreetMap data and updates its search automatically. Keep at least 10 GiB free. Nationwide updates download every state and DC, one at a time, so allow more time and space.
+
+You can keep searching while the update runs. Each area switches to its new listings after they pass checks. Search again to see changes. If you quit, Fieldbook resumes the unfinished update when you reopen it. After a connection failure, reconnect and choose **Resume update**. Progress and a time estimate appear as work completes.
+
+Updating a business address doesn’t change the street address directory, roads or routing. These buttons also leave general Wikipedia articles unchanged.
 
 ### Open automatically on this Mac
 

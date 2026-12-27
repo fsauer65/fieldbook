@@ -239,6 +239,12 @@ FIELD_METAL=1 FIELD_GPU_BATCH=16 runtime/reader/bin/python3 -B scripts/queue-bus
 
 The queue waits for all national and state place indexes and all catalogs before taking the encoder lock. The refresh copies unaffected vectors, updates category and service text and adds newly found businesses. Intermediate state databases end in `.enriching`. Each publishes by rename after row counts, vector widths and SQLite integrity checks pass. Rerun the commands after an interruption. Completed matching catalogs and refreshed states are skipped. This is a backfill, not live tracking of changes in OpenStreetMap. The original state maps and routing graph stay intact.
 
+### Settings updates for businesses and landmarks
+
+Packaging includes the pinned pyosmium module and license from the build environment. The signed reader runs `scripts/update_business.py` with no external Python setup. Settings downloads a complete Geofabrik extract per selected state and checks its checksum. The incremental part is vector generation. Matching OSM node and way IDs reuse embeddings if the model input is unchanged. Older map landmarks without IDs can match by exact name and location. A first refresh may encode more records as landmark categories are added. Removed features disappear from the refreshed OpenStreetMap results in Find nearby. GeoNames, SNAP, route address lookup and road tiles are independent.
+
+Each state combines its listings and vectors in `Archives/Updates/business-XX.sqlite`. The original snapshot remains on the drive. Reserve at least 10 GiB free before each state, plus room for accumulated updates. The process checks coverage, vector widths and SQLite integrity before replacing the live file by rename. The job file `Updates/business-job.json` lists unfinished states. Restarting resumes partial downloads and committed vector batches in `Updates/.business-work`. A state interrupted while parsing must be parsed again. Nationwide estimates use completed states and vary with extract size.
+
 ### Address sources
 
 The full build includes a nationwide offline geocoder regardless of detailed map selection. The smoke test uses only its regional OpenStreetMap index. Address matching supports spelled-out directions, common suffixes, ordinal street numbers and one-character spelling errors. See [address search and routing](README.md#routes) for a worked example.

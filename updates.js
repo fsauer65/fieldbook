@@ -1,14 +1,32 @@
-import {existsSync,statSync} from 'node:fs'
+import {existsSync,statSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
-const names=['stores','places','dailymed','wikimed']
+const states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
+const names=['business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn){
  let worker,active='',message=''
+ const job=join(root,'Updates','business-job.json')
+ function pending(){
+  if(!existsSync(job))return ''
+  try{return JSON.parse(readFileSync(job,'utf8')).scope}catch{return ''}
+ }
  function status(){
   const data={}
   for(const name of names){
+   if(name==='business'){
+    if(existsSync(join(root,'Businesses'))){
+     const dates={}
+     for(const key of states){
+      const file=join(root,'Updates','business-'+key+'.sqlite')
+      const date=statSync(file,{throwIfNoEntry:false})?.mtimeMs
+      if(date)dates[key]=date
+     }
+     data.business={states,dates,pending:pending()}
+    }
+    continue
+   }
    if(name==='dailymed'||name==='wikimed'){
     const file=join(root,name==='dailymed'?'DailyMed.sqlite':'WikiMed.sqlite')
     data[name]={updated:existsSync(file),date:statSync(file,{throwIfNoEntry:false})?.mtimeMs||0}
@@ -20,17 +38,44 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   }
   return {active,message,data}
  }
- function start(name){
+ function start(name,scope){
   if(!names.includes(name)||!status().data[name])throw Error('Unavailable dataset')
   if(worker)throw Error('An update is already running.')
-  const args=name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
+  if(name==='business'){
+   if(!['US',...states].includes(scope))throw Error('Choose a state or nationwide')
+   if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
+  }
+  const args=name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
   const child=launch('runtime/reader/bin/python3',args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
   message='Downloading… Keep the drive connected.'
-  let space=false,busy=false,current=false
+  let rejected=false,space=false,busy=false,current=false
+  let prefix='',eta='',remaining=0,started=0,base=0
   createInterface({input:child.stdout}).on('line',line=>{
    if(worker!==child)return
+   if(name==='business'){
+    const step=line.match(/^progress ([A-Z]{2}) (\d+) (\d+) (\d+) (.+)$/)
+    if(step){
+     prefix=step[1]+' · '+step[2]+' of '+step[3]+' · '
+     eta=+step[4]?' · about '+step[4]+' min left':''
+     message=prefix+step[5]+eta
+    }
+    if(line==='rejected')rejected=true
+    if(line.startsWith('checkpoint '))base=Number(line.split(' ')[1])
+    const pendingCount=line.match(/pending vectors (\d+)/)
+    if(pendingCount){
+     remaining=Number(pendingCount[1])
+     started=Date.now()
+     message=prefix+remaining.toLocaleString()+' listings to index'+eta
+    }
+    const batch=line.match(/(\d+) vectors refreshed/)
+    if(batch){
+     const count=Number(batch[1])-base
+     const minutes=Math.ceil((Date.now()-started)*(remaining-count)/count/60000)
+     message=prefix+count.toLocaleString()+' listings indexed'+(eta||(minutes>0?' · about '+minutes+' min left in state':''))
+    }
+   }
    if(line==='Current release already installed')current=true
    if(name==='dailymed'&&/^(Downloading|Importing|Imported|Checked labels|dm_spl_|Medication vectors|Vectors ready)/.test(line))message=line.replace('dm_spl_release_human_','DailyMed ').replace('.zip','').replaceAll('_',' ')
    if(line==='busy')busy=true
@@ -46,14 +91,22 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    worker=null
    active=''
    if(code!==0){
+    if(name==='business'&&!busy&&!space){
+     message=rejected?'State validation failed. Current listings are still available. Retry to download a fresh copy.':'Business update paused. Completed states are saved. Check your connection and resume in Settings.'
+     return
+    }
     message=busy?'Another Fieldbook window is updating this drive. Try again later.':space?'Insufficient space on the drive. Free space and retry.':'Update failed. Your existing data is unchanged. Check internet access and drive permissions, then retry.'
     return
    }
    if(current){message=name==='wikimed'?'The current WikiMed edition is already installed.':'The current DailyMed full release is already installed.';return}
+   if(name==='business'){message='Business and landmark update complete. Find nearby is ready.';return}
    try{reload(name);message='Update complete. Search is using the new data.'}
    catch{message='Update saved. Reopen Fieldbook to reload search.'}
   })
   return status()
+ }
+ if(pending()&&status().data.business){
+  try{start('business',pending())}catch{message='Could not resume the business update.'}
  }
  return {start,status,stop(){worker?.kill()}}
 }

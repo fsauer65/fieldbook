@@ -93,13 +93,17 @@
 <h2>Data updates</h2>
 <p>Choose a download when you have internet access. Fieldbook saves it on this drive. Searches, routes and GPS positions stay on your Mac.</p>
 <article>
+<div class="setting"><div><strong>Businesses &amp; landmarks</strong>
+<p>Refresh Find nearby from OpenStreetMap via Geofabrik. Each state downloads a full extract. Allow 10 GiB free and keep the drive connected. Interrupted updates resume when Fieldbook opens.</p>
+<select id="businessScope" aria-label="Business update area"><option value="">Choose an area</option><option value="US">Nationwide (50 states and DC)</option></select>
+<small id="businessDate"></small></div><button data-update="business" disabled>Update businesses</button></div>
 <div class="setting"><div><strong>Food retailers</strong><p>USDA SNAP store names and addresses</p><small id="storesDate"></small></div><button data-update="stores" disabled>Update retailers</button></div>
 <div class="setting"><div><strong>Places &amp; ZIP codes</strong><p>US towns, landmarks and postal locations from GeoNames</p><small id="placesDate"></small></div><button data-update="places" disabled>Update places</button></div>
 <div class="setting"><div><strong>WikiMed</strong><p>Check Kiwix for a newer medical encyclopedia and rebuild its search index. Allow 5 GiB of free space.</p><small id="wikimedDate"></small></div><button data-update="wikimed" disabled>Check WikiMed</button></div>
 <div class="setting"><div><strong>DailyMed medications</strong><p>US human prescription and OTC labels and search vectors. Checks the NLM full release. A changed release downloads about 50 GB, one part at a time. Keep the drive connected.</p><small id="dailymedDate"></small></div><button data-update="dailymed" disabled>Check DailyMed</button></div>
 <div id="updateStatus" role="status"></div>
 </article>
-<p><small>Other businesses on the map, street addresses, routing, maps and other library archives come from the original build. Listings cannot confirm opening hours or availability.</small></p>
+<p><small>Street address search, road names, routing, maps and other library archives come from the original build. Listings cannot confirm opening hours or availability.</small></p>
 <h2>Navigation tests</h2>
 <article>
 <div class="setting"><div><strong>Example trip</strong><p>Open a sample driving route in Routes.</p></div><button id="sampleTrip" disabled>Load example</button></div>

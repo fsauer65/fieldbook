@@ -10,13 +10,43 @@ from business_vectors import enrich,np
 
 class BusinessTest(unittest.TestCase):
     def test_features(self):
-        self.assertIsNone(feature({'name':'Mountain','natural':'peak'}))
+        self.assertEqual(feature({'name':'Mountain','natural':'peak'})[4],'natural=peak')
         item=feature({'shop':'outdoor','name':'Trail','addr:housenumber':'10',
                       'addr:street':'Pine St','wheelchair':'yes','contact:phone':'123',
                       'opening_hours':'Mo-Fr','contact:website':'https://example.org'})
         self.assertEqual(item[1],'10 Pine St')
         self.assertIn('shop=outdoor',item[4])
         for key in ['wheelchair','phone','hours','website']:self.assertIn(key,item[5])
+
+    def test_nationwide_resume(self):
+        from unittest.mock import patch
+        from contextlib import ExitStack
+        import update_business as updater
+        import json
+        with tempfile.TemporaryDirectory() as folder, ExitStack() as stack:
+            root=Path(folder).resolve()
+            out=root/'Updates'
+            calls=[]
+            def acquire(cache,key):
+                path=cache/(key+'.pbf')
+                path.touch()
+                return path
+            def publish(path,stage):stage.touch()
+            def refresh(root,key,stage,encode):
+                calls.append(key)
+                if len(calls)==2:raise InterruptedError()
+                stage.unlink()
+            stack.enter_context(patch.object(updater,'CODES',['AZ','DC','WY']))
+            stack.enter_context(patch.object(updater,'acquire',side_effect=acquire))
+            stack.enter_context(patch.object(updater,'publish',side_effect=publish))
+            stack.enter_context(patch.object(updater,'refresh',side_effect=refresh))
+            stack.enter_context(patch.object(updater.shutil,'disk_usage',return_value=type('Disk',(),{'free':20*1024**3})))
+            with self.assertRaises(InterruptedError):updater.run(root,'US')
+            job=out/'business-job.json'
+            self.assertEqual(json.loads(job.read_text())['remaining'],['DC','WY'])
+            self.assertEqual(updater.run(root,'resume'),0)
+            self.assertEqual(calls,['AZ','DC','DC','WY'])
+            self.assertFalse(job.exists())
 
     def test_refresh(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -58,6 +88,38 @@ class BusinessTest(unittest.TestCase):
             with closing(sqlite3.connect(target)) as db:
                 self.assertEqual(db.execute('select count(*) from poi').fetchone(),(3,))
                 self.assertEqual(db.execute("select address from poi where osm='n12'").fetchone(),('10 Pine St',))
+            from update_business import refresh as update
+            (root/'Maps/AZ').mkdir(parents=True)
+            (root/'Maps/AZ/addresses.sqlite').symlink_to(source)
+            (root/'Updates').mkdir()
+            stage=root/'incoming.sqlite'
+            published=root/'Updates/business-AZ.sqlite'
+            def incoming(values):
+                with closing(sqlite3.connect(stage)) as db:
+                    db.executescript("create table catalog(version,total);create table business(osm,lat,lon,name,address,city,category,details);")
+                    db.executemany("insert into business values(?,?,?,?,?,?,?,?)",values)
+                    db.execute("insert into catalog values('v2',?)",(len(values),))
+                    db.commit()
+            values=[('n12',34,-111,'Trail','10 Pine St','Mesa','shop=outdoor','{"accessibility":{"wheelchair":"yes"}}'),
+                    ('w13',35,-111,'Tools','','','shop=hardware','{}'),
+                    ('n55',33,-111,'Mountain','','','natural=peak','{}')]
+            incoming(values)
+            texts.clear()
+            update(root,'AZ',stage,track)
+            self.assertEqual(len(texts),1)
+            before=published.read_bytes()
+            incoming([('n12',32,-110,'Trail','20 Pine St','Mesa','shop=outdoor','{"hours":"24/7","accessibility":{"wheelchair":"yes"}}'),
+                      ('w13',35,-111,'New Tools','','','shop=hardware','{}'),
+                      ('n66',39,-111,'Gas','','','amenity=fuel','{}')])
+            with self.assertRaises(InterruptedError):update(root,'AZ',stage,stop)
+            self.assertEqual(before,published.read_bytes())
+            texts.clear()
+            update(root,'AZ',stage,track)
+            self.assertEqual(len(texts),2)
+            self.assertFalse(any('Trail' in t for t in texts))
+            with closing(sqlite3.connect(published)) as db:
+                self.assertEqual(db.execute("select lat,address from poi where osm='n12'").fetchone(),(32,'20 Pine St'))
+                self.assertIsNone(db.execute("select osm from poi where osm='n55'").fetchone())
             target.unlink()
             refresh(encode)
             with closing(sqlite3.connect(target)) as db:

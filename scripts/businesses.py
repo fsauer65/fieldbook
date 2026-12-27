@@ -5,7 +5,7 @@ from pathlib import Path
 from regions import states, CODES
 from build_pressure import wait_for_clear
 
-TYPES='shop amenity tourism craft office healthcare emergency leisure'.split()
+TYPES='shop amenity tourism craft office healthcare emergency leisure natural aeroway historic man_made'.split()
 SERVICES='cuisine sport service repair dispensing delivery takeaway drive_through fuel:diesel fuel:octane_87 internet_access toilets drinking_water emergency healthcare:speciality operator brand'.split()
 ACCESS='wheelchair wheelchair:description toilets:wheelchair access entrance'.split()
 
@@ -75,11 +75,11 @@ def acquire(cache,code):
     if path.exists():return path
     url='https://download.geofabrik.de/north-america/us/'+name+'-latest.osm.pbf'
     partial=path.with_suffix('.part')
-    curl=['curl','-fsSL','--retry','4','--connect-timeout','25','--speed-time','120','--speed-limit','2048']
+    curl=['/usr/bin/curl','-q','--proto','=https','-fsSL','--retry','4','--connect-timeout','25']
     for attempt in range(3):
-        digest=subprocess.check_output(curl+[url+'.md5'],text=True).split()[0]
-        result=subprocess.run(curl+['-C','-',url,'-o',partial])
-        if result.returncode==33:
+        digest=subprocess.check_output(curl+['--max-time','25',url+'.md5'],text=True).split()[0]
+        result=subprocess.run(curl+['--speed-time','120','--speed-limit','2048','-C','-',url,'-o',partial])
+        if result.returncode in (33,22) and partial.exists():
             partial.unlink(missing_ok=True)
             continue
         result.check_returncode()
