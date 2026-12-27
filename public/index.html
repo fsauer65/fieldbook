@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
@@ -115,6 +115,12 @@
 <div class="setting"><div><strong>Voice guidance</strong><p id="testAudio" role="status">Play a sample turn instruction.</p></div><button id="voiceTest" disabled>Test voice</button></div>
 <div class="setting"><div><strong>GPS simulation</strong><p id="sim" role="status">Check the GPS parser without changing your live fix.</p></div><button id="verify">Simulate GPS</button></div>
 </article>
+</section>
+<section id="help" hidden>
+<div class="guideLayout">
+<aside><h2>Fieldbook Help</h2><input type="search" id="guideSearch" placeholder="Search Help" aria-label="Search Help"><div id="guideTopics"></div></aside>
+<article><p id="guideEmpty" role="status" hidden>No topics found. Try fewer words.</p><div id="guideText">Opening offline help…</div></article>
+</div>
 </section>
 <footer>Fieldbook &nbsp; / &nbsp; Development build <span>Offline by default</span></footer>
 </main><script type="module" src="app.js"></script></html>

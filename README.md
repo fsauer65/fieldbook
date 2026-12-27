@@ -35,6 +35,8 @@ You can plan trips without GPS. To see your position on the map or hear spoken d
 
 **Before unplugging the drive**, save your notes, [lock Personal](#backups-and-privacy) if you use a password, and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
 
+Open **Help** in Fieldbook to read this walkthrough offline. Search for a topic such as “voice guidance” or “aerial imagery”, or choose one from the list.
+
 ## Ask
 
 Type a question, a place or a few words, then choose what you want to do.

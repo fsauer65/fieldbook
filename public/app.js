@@ -34,6 +34,14 @@ function tab(id){
  window.scrollTo(0,0)
 }
 document.querySelectorAll('[data-tab]').forEach(e=>e.onclick=()=>tab(e.dataset.tab))
+let guideReady
+document.querySelector('[data-tab="help"]').onclick=()=>{
+ tab('help')
+ guideReady??=import('./help.js').then(m=>m.loadHelp()).catch(()=>{
+  guideReady=null
+  $('guideText').textContent='Could not open the guide. Check the drive and try Help again.'
+ })
+}
 const initial=await api('library'),{model}=initial
 $('model').textContent=model
 let restoring=true,opened,lastAsk,skyView,lastFix,previous='',saving=Promise.resolve(),clearing=false
@@ -635,6 +643,7 @@ async function resume(){
   if(state.wiki)await wiki.restore(state.wiki)
   else if(state.doc)await read(state.doc.doc,state.doc.para)
  }
+ if(guideReady)await guideReady
  if(sky)await sky
  window.scrollTo(0,state.y||0)
 }

@@ -14,7 +14,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {activity} from './activity.js'
 import {trips} from './trips.js'
-import {mkdirSync,writeFileSync,renameSync} from 'node:fs'
+import {readdirSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const geo=geocoder()
 let finding=false
 async function nearby(q,origin){
@@ -58,7 +58,7 @@ try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
-const files={'/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
+const files={'/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
 if(process.env.FIELD_AUTO_NAIP==='1'){
@@ -71,6 +71,24 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
+  if(req.method==='GET'&&req.url==='/guide'){
+   const text=readFileSync('README.md','utf8').split('\n## GPS cases')[0]
+    .replace(' Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).','')
+    .replace(' See [map and photo credits](NOTICE.md).','')
+   const sizes={}
+   for(const file of readdirSync('docs/screenshots')){
+    if(!/^[\w-]+\.png$/.test(file))continue
+    const png=readFileSync('docs/screenshots/'+file)
+    sizes[file]=[png.readUInt32BE(16),png.readUInt32BE(20)]
+   }
+   res.setHeader('Content-Type','application/json')
+   return res.end(JSON.stringify({text,sizes}))
+  }
+  if(req.method==='GET'&&/^\/guide\/[\w-]+\.png$/.test(req.url)){
+   const png=readFileSync('docs/screenshots/'+req.url.slice(7))
+   res.setHeader('Content-Type','image/png')
+   return res.end(png)
+  }
   if(req.method==='GET'&&req.url.startsWith('/zim/')){
    const url=new URL(req.url,'http://'+host)
    const [, ,archive,...parts]=url.pathname.split('/').map(decodeURIComponent)

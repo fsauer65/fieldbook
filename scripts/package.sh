@@ -21,6 +21,9 @@ cp scripts/{regions,guard,build_pressure,businesses,business_vectors,update_busi
 bash scripts/package-business.sh "$core" "$build/modules"
 cp desktop.cjs notebook.cjs vault.cjs personal.cjs personal-preload.cjs "$app/"
 echo '{"name":"fieldbook","productName":"Fieldbook","version":"0.2.0","main":"desktop.cjs"}' > "$app/package.json"
+mkdir -p "$core/docs"
+cp -R docs/screenshots "$core/docs/"
+cp README.md "$core/"
 cp -cR *.js nearby.py summarize.py medications.py rerank.py zim.py texts.py embedding.py semantic.py clustered.py acceleration.py package.json public library LICENSE "$core/"
 cp -cR runtime/{rerank,embed,embedders,reader,bulk,models,bin,.dylibs,library,magnet} "$core/runtime/"
 # Older development builds indexed the smoke-test encyclopedia as plain text.

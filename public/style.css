@@ -128,3 +128,20 @@
 #historyList button{text-align:left;white-space:normal;overflow-wrap:anywhere}
 #historyList small{display:block;margin-bottom:4px;color:var(--muted)}
 .routeChoices{display:grid;gap:8px;margin-top:12px}.routeChoices button{text-align:left;white-space:normal}.routeChoices p{margin:4px 0}
+main:has(#help:not([hidden])){max-width:1200px;width:94%}
+.guideLayout{display:grid;grid-template-columns:245px minmax(0,1fr);gap:22px;align-items:start}
+.guideLayout aside{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:10px}
+.guideLayout aside h2,.guideLayout article{margin:0}
+#guideTopics{overflow:auto}
+#guideTopics button{display:block;width:100%;text-align:left;padding:7px 10px;background:transparent;color:inherit}
+#guideTopics button:hover{background:var(--tint,#e2ecfc)}
+#guideTopics .subtopic{padding-left:23px;font-size:13px;font-weight:400}
+#guideText img{max-width:100%;height:auto;border-radius:12px}
+#guideText table{border-collapse:collapse;width:100%}
+#guideText td,#guideText th{padding:9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line,#dde2ea)}
+#guideText li{margin:.5em 0}
+#guideText>div{scroll-margin-top:16px;overflow-wrap:anywhere}
+#guideText>div:focus{outline:none}
+#guideText h2{margin-top:1.4em}
+#guideText a{color:var(--action,#0064cf)}
+@media(max-width:850px){.guideLayout{grid-template-columns:1fr}.guideLayout aside{position:static;max-height:260px}}
