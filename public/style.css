@@ -145,3 +145,23 @@ main:has(#help:not([hidden])){max-width:1200px;width:94%}
 #guideText>div:focus{outline:none}
 #guideText h2{margin-top:1.4em}
 #guideText a{color:var(--action,#0064cf)}
+
+.printGuide { display: none }
+@media print {
+ body:has(> .printGuide) > :not(.printGuide) { display: none !important }
+ body:has(> .printGuide) { display:block !important; height:auto !important; overflow:visible !important; background:white !important }
+ body > .printGuide { display:block !important; color:black; font:12pt/1.45 system-ui; overflow-wrap:anywhere }
+ .printGuide h1 { font-size:19pt }
+}
+
+#reader .originalPdf{display:block;width:fit-content;margin:8px 0 18px}
+#reader .pdfContents{border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:16px;overflow:hidden;margin:16px 0}
+#reader .pdfContents summary,#reader .pdfFront summary{cursor:pointer;font-weight:650;padding:12px 16px}
+#reader .pdfContents summary{background:color-mix(in srgb,currentColor 5%,transparent)}
+#reader .pdfContents summary span{float:right;font-size:13px;font-weight:500}
+#reader .pdfRows{max-height:52vh;overflow:auto;padding:0 4px}
+#reader .pdfRow{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:9px 14px;color:inherit;text-decoration:none;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent);font-size:15px}
+#reader .pdfRow span:last-child{font-variant-numeric:tabular-nums;color:var(--blue)}
+#reader .pdfRow:hover,#reader .pdfRow:focus-visible{background:color-mix(in srgb,var(--blue) 12%,transparent);outline-offset:-3px}
+#reader .pdfFront{margin-bottom:16px;font-size:14px}
+#reader .pdfFront p{white-space:pre-line}

@@ -1,15 +1,23 @@
 import {data} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
-import {existsSync,readdirSync} from 'node:fs'
+import {existsSync,readdirSync,readFileSync} from 'node:fs'
 import {join} from 'node:path'
 import {library} from './library.js'
 
 import {expressions,evidence,orphanWarning,withContext} from './relevance.js'
+function shelfOrder(name){
+ if(/\.(fieldnotes|regional)\.sqlite$/.test(name))return 2
+ return name.startsWith('field-wilderness')?1:0
+}
 export function collections(root=join(data,'library')){
  const base=library()
  const folders=[root]
- if(process.env.FIELD_ARCHIVES)folders.push(join(process.env.FIELD_ARCHIVES,'Indexed'))
- const indexes=folders.flatMap(dir=>(existsSync(dir)?readdirSync(dir):[]).filter(name=>name.endsWith('.sqlite')).sort().map(name=>({dir,name}))).map(({dir,name},i)=>{
+ if(process.env.FIELD_ARCHIVES)folders.push(join(process.env.FIELD_ARCHIVES,'Indexed'),join(process.env.FIELD_ARCHIVES,'Reference'))
+ if(process.env.FIELD_OUTDOORS)folders.push(join(process.env.FIELD_OUTDOORS,'Reference'))
+ const indexes=folders.flatMap(dir=>(existsSync(dir)?readdirSync(dir):[]).filter(name=>name.endsWith('.sqlite')).sort().map(name=>({dir,name})))
+  // Append new wilderness manuals after older shelves to keep existing reading history valid.
+  .sort((a,b)=>shelfOrder(a.name)-shelfOrder(b.name))
+  .map(({dir,name},i)=>{
   const db=new DatabaseSync(join(dir,name),{readOnly:true})
   const count=t=>db.prepare('select count(*) n from '+t).get().n
   const stats={name:name.slice(0,-7),docs:count('docs'),gaps:count('gaps'),passages:count('passages')}
@@ -29,7 +37,23 @@ export function collections(root=join(data,'library')){
   const d=lookup(key)
   if(!d)throw Error('Source missing')
   if(!d.db)return d
+  const name=indexes[Number(key.split(':')[0])].stats.name
+  const book=name.match(/\.history-(\d+)$/)
+  if(book)d.edition=Number(book[1])
+  if(name.startsWith('ref-'))d.reference=true
+  if(name.includes(' - CDC'))d.source+=' · CDC materials are free on the agency website. No endorsement by CDC, ATSDR, HHS or the U.S. Government is implied.'
   const {db,number,...meta}=d
+  if(/^[0-9a-f]{64}\.pdf$/.test(d.original)){
+   const file=join(process.env.FIELD_ARCHIVES||'runtime/archives','Contents',d.original.slice(0,-4)+'.json')
+   try{
+    const toc=JSON.parse(readFileSync(file,'utf8'))
+    if(Number.isInteger(toc.count)&&Array.isArray(toc.pages)&&Array.isArray(toc.entries)&&toc.entries.length&&
+       toc.entries.every(e=>typeof e.title==='string'&&Number.isInteger(e.page)&&e.page>0&&e.page<=toc.count))meta.toc=toc
+   }catch(error){
+    if(error.code!=='ENOENT')console.warn('Cannot load PDF contents',file)
+   }
+   meta.source=d.source.replace(/^(.+?\.pdf) • \1(?= · |$)/,meta.toc?meta.toc.count+'-page PDF':'PDF')
+  }
   const section=indexes[Number(key.split(':')[0])].section
   if(section){
    const rows=section.prepare('select * from sections where doc=? order by para').all(number)
@@ -46,7 +70,11 @@ export function collections(root=join(data,'library')){
  function catalog(filter='',browse=true){
   const items=!browse?[]:base.docs.filter(d=>d.title.toLowerCase().includes(filter.toLowerCase())).map(({id,title,source})=>({id,title,source}))
   if(browse)for(const {db,id,stats} of indexes){
-   const rows=db.prepare('select id,title,source,original from docs where instr(lower(title),lower(?))>0 order by title').all(filter)
+   // Thousands of topic articles belong in search, not the initial shelf.
+   if(!filter&&/^ref-.*\.(topics|tests|genetics|recipes|regional)$/.test(stats.name))continue
+   const aliases={'ref-medicine.topics':'health topics','ref-medicine.tests':'medical tests','ref-medicine.genetics':'genetics','ref-food-preparation.recipes':'recipes'}
+   const query=aliases[stats.name]===filter.toLowerCase()?'':filter
+   const rows=db.prepare('select id,title,source,original from docs where instr(lower(title),lower(?))>0 order by title').all(query)
    for(const r of rows)items.push({...r,collection:stats.name,id:id+':'+r.id})
   }
   return {docs:items,collections:indexes.map(x=>x.stats),count:indexes.reduce((s,x)=>s+x.stats.docs,base.docs.length)}

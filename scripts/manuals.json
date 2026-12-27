@@ -1,0 +1,107 @@
+[
+  {
+    "file": "field-post-disaster - Are You Ready - FEMA.pdf",
+    "url": "https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf",
+    "sha256": "3873f8ae7528389adacab72259c37b9ae3c507bd3ae23783122e06586560040c"
+  },
+  {
+    "file": "field-water - Emergency Disinfection of Drinking Water - EPA.pdf",
+    "url": "https://www.epa.gov/sites/default/files/2017-09/documents/emergency_disinfection_of_drinking_water_sept2017.pdf",
+    "sha256": "f404083d00decedc267bf4265eda776bb250ccfe18c1f7b19152aa006ff727c5"
+  },
+  {
+    "file": "field-food-preparation - Principles of Home Canning - USDA.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE01_HomeCan_rev0715.pdf",
+    "sha256": "60d1e1a74a9fe61c19e6f5312a76d291905a8ca51b28d0def04c677294416d86"
+  },
+  {
+    "file": "field-medicine - Emergency Wound Care After a Disaster - CDC.pdf",
+    "url": "https://www.cdc.gov/disasters/hurricanes/pdf/woundcare.pdf",
+    "sha256": "ee9b0b61906c5a731d6d0a8ed6c3c5ebaddf9a11f6588219e2b2c9dee2f87a6f"
+  },
+  {
+    "file": "field-knots - Shop Work (1942) - Lesson 8 - Rope, Splices, Knots and Blocks.pdf",
+    "url": "https://www.govinfo.gov/content/pkg/GOVPUB-W-c7e159acf398602aa98d8a1ab3ff35d5/pdf/GOVPUB-W-c7e159acf398602aa98d8a1ab3ff35d5.pdf",
+    "sha256": "f76aef0b1f345495041b7aa6c08b57cdf6b09e2db88c4d72483c0ce430032be7"
+  },
+  {
+    "file": "field-food-preparation - USDA Home Canning Guide 2 - Fruit.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE02_HomeCan_rev0715.pdf",
+    "sha256": "5f6918678e1410b72f9f87d652ebab2f5f5d39f3806db676399e5c785be0b58e"
+  },
+  {
+    "file": "field-food-preparation - USDA Home Canning Guide 3 - Tomatoes.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE03_HomeCan_rev0715.pdf",
+    "sha256": "6f8d166be89c7260964bfa4746fae72e79164f19a712672b0c1aa3bb902d18ff"
+  },
+  {
+    "file": "field-food-preparation - USDA Home Canning Guide 4 - Vegetables.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE04_HomeCan_rev0715.pdf",
+    "sha256": "bb1d6ccce65146b5caad8bdaf766424c702119a90aa834b25269816da165641f"
+  },
+  {
+    "file": "field-food-preparation - USDA Home Canning Guide 5 - Meat and Seafood.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE05_HomeCan_rev0715.pdf",
+    "sha256": "bffe17ee5a99d5b3393894b811508cbe797d30685b1b91d13496d7a768b589b7"
+  },
+  {
+    "file": "field-food-preparation - USDA Home Canning Guide 6 - Pickles.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE06_HomeCan_rev0715.pdf",
+    "sha256": "fa4be9f7ac718801178f4f04efa169d74b8c64757d35aa29aa8226fbdaeee4bf"
+  },
+  {
+    "file": "field-food-preparation - USDA Home Canning Guide 7 - Jams and Jellies.pdf",
+    "url": "https://nchfp.uga.edu/papers/guide/GUIDE07_HomeCan_rev0715.pdf",
+    "sha256": "6023faf9ea45f8e20078c54c5d273a7717ce17c66eba57a18f363ba54021e411"
+  },
+  {
+    "file": "field-medicine - Health and Safety During Disasters - CDC.pdf",
+    "url": "https://stacks.cdc.gov/view/cdc/130265/cdc_130265_DS1.pdf",
+    "sha256": "271b30c85d59df2d27ccb0cd1c0f923e379e961a4d654107f35361e2775644b9"
+  },
+  {
+    "file": "field-medicine - Working in Heat - CDC NIOSH.pdf",
+    "url": "https://stacks.cdc.gov/view/cdc/130320/cdc_130320_DS1.pdf",
+    "sha256": "910cbe656d194536f399cfa368131cb1fc32892f50c417c547aaeedde50be5dd"
+  },
+  {
+    "file": "field-food-preparation - Eat Safe Food After a Power Outage - CDC.pdf",
+    "url": "https://stacks.cdc.gov/view/cdc/88473/cdc_88473_DS1.pdf",
+    "sha256": "0982174617e2b3405e966b0b1dc2838e3ce92dfad3185da3d450b525a62a7ebf"
+  },
+  {
+    "file": "field-food-preparation - Keep Food and Water Safe After a Natural Disaster - CDC (2008).pdf",
+    "url": "https://stacks.cdc.gov/view/cdc/25410/cdc_25410_DS1.pdf",
+    "sha256": "badb88ba9a36bf2ef1da7e973fb1d477eb218b16e528e2846b30d0497077b34d"
+  },
+  {
+    "file": "field-water - Make Water Safe During an Emergency - CDC.pdf",
+    "url": "https://stacks.cdc.gov/view/cdc/128149/cdc_128149_DS1.pdf",
+    "sha256": "c39b55b4d8f3dd40ecd2b13175f7661b52dfc6e73e4a24ef189de64fb9d513b1"
+  },
+  {
+    "file": "field-water - Household Water Treatment and Safe Storage - CDC.pdf",
+    "url": "https://stacks.cdc.gov/view/cdc/79547/cdc_79547_DS1.pdf",
+    "sha256": "eb9c8b773814f9130dfba0224ed12a034525063fc53f184b97cab59c4bf10218"
+  },
+  {
+    "file": "field-knots - Trail Construction and Maintenance Notebook - USDA Forest Service (2007).pdf",
+    "url": "https://www.govinfo.gov/content/pkg/GOVPUB-A13-PURL-gpo238268/pdf/GOVPUB-A13-PURL-gpo238268.pdf",
+    "sha256": "18cc3fe61c1fc40b14cb1535da598d607d4721f9014af87cc454a56d62b5924d"
+  },
+  {
+    "file": "field-food-preparation - Food and Water Safety During Power Outages and Floods - FDA.pdf",
+    "url": "https://www.fda.gov/media/72124/download",
+    "sha256": "17c43b5520d829966a51f5ae36ede8e24817876f94e0ec27809d1eb27834583d"
+  },
+  {
+    "file": "field-water - What to Do With Your Private Well After a Flood - EPA.pdf",
+    "url": "https://www.epa.gov/sites/default/files/2015-05/documents/epa816f05021.pdf",
+    "sha256": "ebf9465e7a23d1a546217bcfc33eaf034895b4836bb36965338ac1c05dff3fcc"
+  },
+  {
+    "file": "field-wilderness - US Army Survival Manual - ATP 3-50.21 (2018).pdf",
+    "url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/ARN12086_ATP%203-50x21%20FINAL%20WEB%202.pdf",
+    "sha256": "440035273e6e2ddab5f6ba8b79a4b0d5c901f3804538998381b343092512a813"
+  }
+]

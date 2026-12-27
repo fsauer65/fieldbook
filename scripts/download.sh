@@ -19,7 +19,7 @@ fetch(){
  mv "$file.part" "$file"
 }
 case "${2:-core}" in
- core) items=(other/zimgit-{medicine_en_2024-08,food-preparation_en_2025-04,post-disaster_en_2024-05}.zim stack_exchange/{ham,outdoors,mechanics,gardening,diy}.stackexchange.com_en_all_2026-10.zim wikipedia/wikipedia_en_medicine_maxi_2026-10.zim);;
+ core) items=(other/appropedia_en_all_maxi_2026-02.zim other/energypedia_en_all_maxi_2026-06.zim stack_exchange/{ham,outdoors,mechanics,gardening,diy}.stackexchange.com_en_all_2026-10.zim wikipedia/wikipedia_en_medicine_maxi_2026-10.zim);;
  wiki) items=(wikipedia/wikipedia_en_all_maxi_2026-08.zim);;
  repair) items=(ifixit/ifixit_en_all_2026-12.zim);;
  books) items=(gutenberg/gutenberg_en_all_2025-11.zim);;

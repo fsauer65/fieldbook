@@ -1,0 +1,41 @@
+[
+  {
+    "title": "Food storage - Build a rotating pantry",
+    "source": "Fieldbook worksheet · Inspired by Latter-day Saint home storage guidance · https://www.churchofjesuschrist.org/life/tips-for-food-storage-and-production?lang=eng · https://extension.usu.edu/preserve-the-harvest/research/food-storage-in-home",
+    "body": [
+      "Write down a week of meals your household already eats. Mark the ones you can make without refrigeration, a stove or running water. Check dietary restrictions and include a manual can opener. Plan drinking and cooking water separately using the emergency water guide.",
+      "Make a shopping list from your meals. For each ingredient, multiply the amount used per week by the number of weeks you want to cover, then subtract usable stock. Example: two cans of beans a week for four weeks, with three already in the pantry, leaves five to buy. Spread purchases across shopping trips within your budget.",
+      "Label each purchase with its date. Put newer stock behind older stock. Use the oldest suitable item first and add what you used to your next grocery list. Keep food in a cool, dry place away from pests and household chemicals. Follow product storage instructions.",
+      "Try cooking your planned menu for a day using only your stored ingredients and available equipment. Record missing ingredients, fuel and water. Before buying longer-term staples, check that you have the tools and skills to prepare them.",
+      "Item __________   Units per week ____   Weeks ____   On hand ____   Buy ____",
+      "Location __________   Date checked ____   Use first __________   Restock ____"
+    ]
+  },
+  {
+    "title": "Seasonal garden and shared harvest planner",
+    "source": "Fieldbook worksheet · Inspired by Amish writer Lovina Eicher’s accounts of raised beds, perennial plants and shared garden work · https://lovinasamishkitchen.com/spring-cleaning-and-tending-to-the-garden/ · https://lovinasamishkitchen.com/lovina-and-family-celebrate-the-announcement-of-next-family-wedding/",
+    "body": [
+      "Sketch your growing space. Mark returning perennial plants before allocating beds to annual crops. Record the hours of sunlight and where water will come from. Choose planting dates appropriate to your local climate.",
+      "For each crop, record the expected harvest window. Stagger planting where the growing season allows. Leave time for picking and preparation. Agree in advance who can lend tools or help on a busy harvest day.",
+      "Divide the harvest into food to eat now, share and preserve. Record what your household actually used. Use that record to plan the next season. For canning, consult the appropriate USDA guide for the specific food and elevation.",
+      "Crop __________   Bed ____   Planting date ____   Harvest window ____",
+      "Harvest quantity ____   Used fresh ____   Shared ____   Preserved ____   Next year ____"
+    ]
+  },
+  {
+    "title": "Food storage - Three-month pantry and longer-term staples",
+    "source": "Fieldbook planning worksheet · Based on the Church of Jesus Christ of Latter-day Saints family home storage guide (LDS) and Utah State University Extension · https://www.churchofjesuschrist.org/study/manual/family-home-storage/family-home-storage?lang=eng · https://extension.usu.edu/preserve-the-harvest/research/food-storage-in-home · https://extension.usu.edu/answers/articles/how-long-do-dried-beans-last",
+    "body": [
+      "Start with a week you can repeat. Write down seven breakfasts, lunches and dinners that people in your household actually like. Record how much of each ingredient everyone uses together. Include snacks, dietary restrictions, baby food and pet food where relevant. Count complete meals, including the less obvious ingredients such as cooking oil.",
+      "Build toward a month, then three months, at a pace you can afford. Use 13 weeks as a planning estimate for three months. Multiply each weekly amount by 13 and subtract what you already have in usable condition. Buy a few items at a time. Replace items as you use them.",
+      "Example for one household: Four cans of beans a week × 13 weeks = 52 cans. If you already have 12, you need 40 more. Adding four extra cans per shopping trip takes ten trips. Normal weekly purchases still need to cover what you eat. This example illustrates inventory math, not a complete diet.",
+      "Check the plan against a power outage. Mark each meal as ready to eat, needing only water, or needing heat. Set aside ready-to-eat choices for the days when cooking is impractical. Measure how much water and cooking time a test batch takes. Include cleanup. Consult Creating and Storing an Emergency Water Supply for drinking water planning.",
+      "Think about longer-term staples separately. Test a small package before buying a bulk supply. Do you have a grain mill if you need flour from whole grain? Will your family eat what you can make? Dried beans can require longer cooking as they age. Compare the water, fuel, cost and space needed for each option.",
+      "Check the pantry monthly. Move older usable packages forward. Keep food in a cool, dry place in suitable food containers. Follow the label and current government food safety guidance. Record waste and adjust purchases next time.",
+      "Meal __________   Weekly uses ____   Portions per batch ____   Heat needed ____",
+      "Ingredient __________   Weekly quantity ____   13-week target ____   On hand ____   To buy ____",
+      "Trial batch __________   Water used ____   Cooking time ____   Fuel ____   Changes ____",
+      "Reviewed on __________   Next review __________   Shopping budget __________"
+    ]
+  }
+]

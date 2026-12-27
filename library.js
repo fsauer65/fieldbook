@@ -39,7 +39,12 @@ export function library(dir=guides){
  return {docs,search}
 }
 let busy=false
+export function currentEvidence(hits){
+ // Preserve historical results for reading but never pass them into the generator.
+ return hits.filter(h=>!/^Historical · |^Shop Work \(1942\)|^Keep Food and Water Safe After a Natural Disaster - CDC \(2008\)/i.test(h.title||''))
+}
 export async function answer(q,hits){
+ hits=currentEvidence(hits)
  if(!hits.length)return {note:'No matching passage. Try a different term.'}
  if(busy)return {note:'Model busy. Matching passages are available below.'}
  busy=true

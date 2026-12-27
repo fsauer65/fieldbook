@@ -230,16 +230,59 @@ export function bikeOptions(preference='direct'){
  if(preference==='shortest')return {shortest:true}
  throw Error('Invalid bicycle routing preference.')
 }
-export async function plan({points,mode,bikePreference,avoid=[],boxes=[]},folder=join(mapsRoot,'roads')){
+export async function landRoute(request,landPin,calculate){
+ try{return await calculate(request)}
+ catch(error){
+  let code
+  try{code=JSON.parse(error.stdout).error_code}catch{}
+  if(landPin!==true||code!==171)throw error
+  // Off-road pins may have no suitable edge within the normal 500 m.
+  // Keep the origin, via points and exclusions at their original precision.
+  const locations=request.locations.slice()
+  locations[locations.length-1]={...locations.at(-1),search_cutoff:3000}
+  return calculate({...request,locations})
+ }
+}
+const fourWheel=/\b(?:4\s*wd|4\s*[x×]\s*4|four[- ]wheel[- ]drive)\b/i
+const noDrive='Could not find a driving route avoiding 4WD roads. Try a different access point or trailhead.'
+export async function driveRoute(req,calculate){
+ const excluded=[...req.exclude_locations]
+ for(let pass=0;pass<3;pass++){
+  const before=excluded.length
+  const result=await calculate({...req,exclude_locations:[...excluded]})
+  const {trip}=JSON.parse(result.stdout)
+  let blocked=false
+  for(const leg of trip?.legs??[]){
+   const path=decode(leg.shape)
+   for(const m of leg.maneuvers){
+    if(!fourWheel.test([...(m.street_names||[]),...(m.begin_street_names||[]),m.instruction].join(' ')))continue
+    blocked=true
+    if(excluded.length>=50||m.end_shape_index<=m.begin_shape_index)continue
+    const i=Math.floor((m.begin_shape_index+m.end_shape_index)/2)
+    const a=path[i],b=path[i+1]
+    const lat=(a[0]+b[0])/2,lon=(a[1]+b[1])/2
+    if(!excluded.some(p=>p.lat===lat&&p.lon===lon))excluded.push({lat,lon,search_cutoff:20})
+   }
+  }
+  if(!blocked)return result
+  if(excluded.length===before)break
+ }
+ throw Error(noDrive)
+}
+export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],boxes=[],landPin=false},folder=join(mapsRoot,'roads')){
  if(!['auto','pedestrian','bicycle'].includes(mode)||!Array.isArray(points)||points.length<2||points.length>10||!points.every(valid)||!Array.isArray(avoid)||avoid.length>12||!avoid.every(valid))throw Error('Check coordinates and mode.')
  const loc=([lat,lon])=>({lat,lon,search_cutoff:500})
  const req={exclude_polygons:exclusions(boxes,points),locations:points.map(loc),costing:mode,units:'kilometers',exclude_locations:avoid.map(loc),shape_format:'polyline6'}
+ const cautious=mode==='auto'&&avoid4wd===true
+ if(cautious)req.costing_options={auto:{use_tracks:0,exclude_unpaved:true}}
  if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
  if(!existsSync(folder+'/config.json')||!existsSync('runtime/roads/router'))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  routing=true
  try{
-  const {stdout}=await run(resolve('runtime/roads/router'),['config.json','route',JSON.stringify(req)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024})
+  const calculate=input=>landRoute(input,landPin,request=>run(resolve('runtime/roads/router'),
+   ['config.json','route',JSON.stringify(request)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024}))
+  const {stdout}=await (cautious?driveRoute(req,calculate):calculate(req))
   const {trip,error,error_code}=JSON.parse(stdout)
   if(!trip?.legs?.length)throw Error(error ? `Valhalla ${error_code??''} ${error}` : 'No route legs returned')
   const paths=trip.legs.map(l=>decode(l.shape))
@@ -260,10 +303,21 @@ export async function plan({points,mode,bikePreference,avoid=[],boxes=[]},folder
    offset+=paths[i].length
    return rows
   })
-  const access=mode==='auto'?await traceArrival(folder,paths.at(-1)):undefined
+  const remote=landPin===true&&snaps.at(-1)>=46
+  if(remote&&steps.length)steps.at(-1).instruction='End of mapped route. The selected land pin is farther away.'
+  const access=!remote&&mode==='auto'?await traceArrival(folder,paths.at(-1)):undefined
   return {access,path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
  }catch(err){
   const timedOut=err.killed && err.signal==='SIGTERM'
+  if(err.message===noDrive)throw err
+  let edgeMissing=false
+  try{edgeMissing=JSON.parse(err.stdout).error_code===171}catch{}
+  if(cautious&&!timedOut&&err.stdout){
+   let code
+   try{code=JSON.parse(err.stdout).error_code}catch{}
+   if([171,440,442].includes(code))throw Error(noDrive,{cause:err})
+  }
+  if(landPin===true&&edgeMissing)throw Error('No suitable road or path near one of the stops. Try a public trailhead or a pin closer to a mapped road.')
   const message=timedOut?'Route calculation timed out. Try a shorter leg.':'No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.'
   const reason=timedOut?'Valhalla exceeded 90 seconds':err.signal||err.code||err.message
   const detail=[reason,err.stderr?.trim().slice(-1500),err.stdout?.trim().slice(0,500)].filter(Boolean).join('\n')

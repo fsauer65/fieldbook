@@ -54,7 +54,9 @@ def build(path):
     def add_pdf(name,content,title):
         dest=hashlib.sha256(content).hexdigest()+'.pdf'
         if not (root/dest).exists():(root/dest).write_bytes(content)
-        doc=document(title,path.name+' • '+name,dest)
+        army=dest=='440035273e6e2ddab5f6ba8b79a4b0d5c901f3804538998381b343092512a813.pdf'
+        source='Department of the Army · 18 September 2018 · ATP 3-50.21' if army else path.name+' • '+name
+        doc=document(title,source,dest)
         n=0
         with pdf.PdfDocument(content) as book:
             for i in range(len(book)):
@@ -62,6 +64,15 @@ def build(path):
                 try:
                     page=book[i]
                     text=page.get_textpage().get_text_bounded()
+                    if army:
+                        # The date font has no usable Unicode mapping. Keep the
+                        # signature and publication ID sheets only in the original.
+                        if i>=226:
+                            page.close()
+                            continue
+                        text=text.replace('\x14\x1b\x036HSWHPEHU\x03\x15\x13\x14\x1b','18 September 2018')
+                        text=text.replace('6(37(0%(5 2018','SEPTEMBER 2018').replace('\x83','•')
+                        if i<12:text=re.sub(r'\.{4,}', ' … ', text)
                     kind='text'
                     if len(text.strip())<30:
                         try:
@@ -77,7 +88,7 @@ def build(path):
                 except Exception as err:gap(item,err)
         print(title,n,flush=True)
     if path.suffix.lower()=='.pdf':
-        add_pdf(path.name,path.read_bytes(),path.stem)
+        add_pdf(path.name,path.read_bytes(),path.stem.split(' - ',1)[-1] if path.name.startswith('field-') else path.stem)
     else:
         archive=libzim.Archive(str(path))
         if not archive.check():raise RuntimeError('ZIM checksum failed')

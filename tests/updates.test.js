@@ -55,3 +55,30 @@ test('business refresh validates scope and resumes the saved area on startup',t=
  worker.emit('close',0)
  assert.match(resumed.status().message,/complete/)
 })
+
+test('optional iFixit detects a complete drive and resumes an incomplete index',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-repairs-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const file='ifixit_en_all_2026-12.zim',dir=join(root,'Vectors',file)
+ const worker=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
+ let launches=0
+ const app=updates(()=>{},root,(exe,args)=>{
+  launches++
+  assert.equal(exe,'/bin/bash')
+  assert.deepEqual(args,['scripts/install-ifixit.sh',root])
+  return worker
+ })
+ assert.deepEqual(app.status().data.ifixit,{present:false,ready:false})
+ writeFileSync(join(root,file),'zim')
+ mkdirSync(dir,{recursive:true})
+ for(const f of ['ids','vectors','signs'])writeFileSync(join(dir,f),'data')
+ const save=cursor=>writeFileSync(join(dir,'state.json'),JSON.stringify({source:file,cursor,count:100001,total:10}))
+ save(5)
+ assert.equal(app.start('ifixit').active,'ifixit')
+ save(10)
+ assert.equal(app.status().data.ifixit.ready,false)
+ writeFileSync(join(dir,'clusters'),'index')
+ worker.emit('close',0)
+ assert.equal(app.start('ifixit').data.ifixit.ready,true)
+ assert.equal(launches,1)
+})

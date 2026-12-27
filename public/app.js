@@ -55,6 +55,30 @@ function record(value){
  if(restoring||clearing)return
  return api('activity',{action:'record',value}).catch(unavailable)
 }
+function pdfLink(parent,id,page,label,cls){
+ const link=add(parent,'a',label,cls)
+ link.href='/original/pdfjs/web/viewer.html?doc='+id+'#page='+page
+ link.target='_blank';link.rel='noopener'
+ return link
+}
+function pdfContents(el,id,toc){
+ const panel=add(el,'details','','pdfContents')
+ panel.open=true
+ const heading=add(panel,'summary','Contents')
+ add(heading,'span','PDF page ↗')
+ const list=add(panel,'div','','pdfRows')
+ for(const entry of toc.entries){
+  const row=pdfLink(list,id,entry.page,'','pdfRow')
+  row.style.paddingInlineStart=(12+16*Math.min(3,entry.level||0))+'px'
+  const title=add(row,entry.level?'span':'strong',entry.title)
+  add(row,'span',String(entry.page))
+  row.setAttribute('aria-label',title.textContent+', open PDF page '+entry.page)
+ }
+ if(!toc.pages.length)return
+ const front=add(el,'details','','pdfFront')
+ add(front,'summary','Front matter and original contents text')
+ return front
+}
 async function read(id,n){
  if(Array.isArray(id)&&id[0].endsWith('.zim')){
   clearTimeout(timer);seq++
@@ -77,6 +101,26 @@ async function read(id,n){
  record(opened)
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
+ if(d.edition){
+  add(el,'p','Historical reference. Use current guidance for safety, food preservation and health.','warning')
+  const launch=add(el,'button','Open original HTML edition')
+  launch.onclick=async()=>{
+   try{
+    const result=await api('books',{action:'read',id:d.edition,format:'html'})
+    if(!result.url)throw Error()
+    showBook({id:d.edition,title:d.title},result)
+   }catch{openBooks(d.title.replace('Historical · ',''))}
+  }
+ }
+ if(d.reference&&!d.edition){
+  add(el,'button','Print guide').onclick=()=>{
+   const sheet=add(document.body,'article','','printGuide')
+   add(sheet,'h1',d.title)
+   add(sheet,'small',d.source)
+   for(const text of d.body)add(sheet,'p',text)
+   try{window.print()}finally{sheet.remove()}
+  }
+ }
  let jump
  if(d.labelKey){
   $('sourceNote').hidden=true
@@ -100,15 +144,36 @@ async function read(id,n){
   link.download=d.labelKey+'.xml'
   el.classList.add('drugLabel')
  }else el.classList.remove('drugLabel')
+ let front
  if(d.original){
-  const link=add(el,'a','Open original PDF ↗')
-  link.href='/original/'+id+'.pdf#page='+(Number(d.labels[n]?.match(/\d+/)?.[0])||1)
-  link.target='_blank';link.rel='noopener'
+  pdfLink(el,id,Number(d.labels?.[n]?.match(/^Page (\d+)/)?.[1])||1,'Open PDF & annotate ↗','originalPdf')
+  const clean=add(el,'a','View unmarked original ↗','originalPdf')
+  clean.href='/original/'+id+'.pdf#page='+(Number(d.labels?.[n]?.match(/^Page (\d+)/)?.[1])||1)
+  clean.target='_blank';clean.rel='noopener'
+  if(d.toc)front=pdfContents(el,id,d.toc)
  }
  if(n===-1&&d.summary)add(el,'p',d.summary,'active')
  const paragraphs=d.body.map((p,i)=>{
+  const label=d.labels?.[i]
+  const range=front&&label?.match(/^Page (\d+)(?:–(\d+))?/)
+  if(range&&Number(range[1])<=Math.max(...d.toc.pages)){
+   // Sections can straddle the contents and the first page of real text.
+   const mixed=Number(range[2])>Math.max(...d.toc.pages)
+   const leaders=/(?:\.{4,}|_{4,}| … )\s*(?:\d+-)?\d+/g
+   const last=mixed&&Array.from(p.matchAll(leaders)).at(-1)
+   if(!mixed||last){
+    const end=last?last.index+last[0].length:p.length
+    const raw=p.slice(0,end).replace(/\.{4,}|_{4,}/g,' … ').replace(/(…\s*(?:\d+-)?\d+)\s+/g,'$1\n')
+    const original=add(front,'div','',i===n?'active':'')
+    add(original,'small',label)
+    add(original,'p',raw)
+    if(i===n)front.open=true
+    p=p.slice(end).trim()
+    if(!p)return original
+   }
+  }
   const e=add(el,'div','',i===n?'active':'')
-  if(d.labels?.[i])add(e,'small',d.labels[i])
+  if(label) add(e,'small',range?label.split(' · ')[0]:label)
   if(jump){
    add(jump,'option',d.labels[i])
    if(d.blocks?.[i])e.append(splNode(d.blocks[i]))
@@ -130,16 +195,18 @@ function splNode(node){
  return el
 }
 const topics=[
- ['Health & first aid','Medical guides and emergency care',/medicine/],
+ ['Health & first aid','First aid, conditions, medical tests and genetics',/medicine/,['Burns','Heat illness','First aid','Health topics','Medical tests','Genetics']],
  ['Medications & pharmacology','DailyMed drug labels and WikiMed',/^DailyMed$/],
- ['Food & water','Growing, preserving and treating water',/food-preparation|gardening|water/],
- ['Shelter & repairs','Home projects, tools and vehicles',/diy\.|mechanics\.|ifixit/],
- ['Outdoor skills','Navigation, knots and fieldcraft',/outdoors\.|knots|How GPS works/],
- ['Emergency planning','Disasters, communications and field guides',/post-disaster|ham\.|Before a flood|Field station/],
+ ['Food & water','Growing food, canning and clean water',/food-preparation|gardening|water|^appropedia_/,['Food storage','Ceramic water filters','Home canning','Recipes','Solar cooker','Seasonal garden']],
+ ['Shelter & repairs','Building, repairs and off-grid power',/diy\.|mechanics\.|ifixit|^(appropedia|energypedia)_/,['Biogas stoves','Solar panels','Batteries','Composting toilet']],
+ ['Outdoor skills','Wildlife, hunting, fishing, foraging and fieldcraft',/outdoors\.|^field-wilderness|^ref-outdoors|knots|How GPS works|^appropedia_/,['Survival','Hunting','Fishing','Foraging','Knots','Rocket stove','Solar cooker']],
+ ['Emergency planning','Disasters, communications and backup power',/post-disaster|ham\.|Before a flood|Field station|^(appropedia|energypedia)_/,['Emergency preparedness','Weather radio','Livestock','Storm watch','Backup power','Mini grids']],
  ['World Factbook','Explore a world map, compare countries and browse rankings',/^World Factbook$/],
  ['Project Gutenberg','Browse books by title or author and save them offline',/^gutenberg_/],
  ['General reference','Wikipedia and other reference works',/wikipedia/]
 ]
+// An archive can cover several topics. Individual manuals have one home.
+const inTopic=(name,topic)=>!topic||topic[2].test(name)&&(topic[0]!=='General reference'||!name.includes('medicine'))
 const group=name=>topics.find(t=>t[2].test(name))||topics.at(-1)
 let current=null,seq=0,timer
 let worldIds=[]
@@ -161,6 +228,37 @@ function openBooks(q='',discover=false){
 }
 $('openBooks').onclick=()=>openBooks()
 
+function showBook(b,result){
+   const dialog=add(document.querySelector('main'),'dialog','','bookReader')
+   dialog.setAttribute('aria-label',b.title)
+   const bar=add(dialog,'div','')
+   const close=add(bar,'button','','bookClose')
+   close.type='button'
+   close.title='Close book'
+   close.setAttribute('aria-label','Close book')
+   close.onclick=()=>dialog.close()
+   add(bar,'strong',b.title)
+   if(result.url){
+    dialog.classList.add('bookHtml')
+    if(result.missing)add(bar,'small','Some illustrations are missing from this edition.')
+    const frame=add(dialog,'iframe','')
+    frame.setAttribute('sandbox','allow-same-origin')
+    frame.title=b.title
+    frame.onload=()=>{
+     const doc=frame.contentDocument
+     if(!doc)return
+     const style=doc.createElement('style')
+     style.textContent='img{max-width:100%;height:auto}body{overflow-wrap:anywhere}'
+     doc.head.append(style)
+     for(const link of doc.querySelectorAll('a[href]')){
+      if(!link.href.startsWith(location.origin+'/book/'+b.id+'/'))link.removeAttribute('href')
+     }
+    }
+    frame.src=result.url
+   }else add(dialog,'pre',result.text)
+   dialog.onclose=()=>dialog.remove()
+   dialog.showModal()
+}
 function bookRow(parent,b){
  const row=add(parent,'article','','bookRow')
  const info=add(row,'div','')
@@ -285,35 +383,7 @@ function bookRow(parent,b){
    }
    if(!row.isConnected)return
    status.textContent=''
-   const dialog=add(document.querySelector('main'),'dialog','','bookReader')
-   dialog.setAttribute('aria-label',b.title)
-   const bar=add(dialog,'div','')
-   const close=add(bar,'button','','bookClose')
-   close.type='button'
-   close.title='Close book'
-   close.setAttribute('aria-label','Close book')
-   close.onclick=()=>dialog.close()
-   add(bar,'strong',b.title)
-   if(result.url){
-    dialog.classList.add('bookHtml')
-    if(result.missing)add(bar,'small','Some illustrations are missing from this edition.')
-    const frame=add(dialog,'iframe','')
-    frame.setAttribute('sandbox','allow-same-origin')
-    frame.title=b.title
-    frame.onload=()=>{
-     const doc=frame.contentDocument
-     if(!doc)return
-     const style=doc.createElement('style')
-     style.textContent='img{max-width:100%;height:auto}body{overflow-wrap:anywhere}'
-     doc.head.append(style)
-     for(const link of doc.querySelectorAll('a[href]')){
-      if(!link.href.startsWith(location.origin+'/book/'+b.id+'/'))link.removeAttribute('href')
-     }
-    }
-    frame.src=result.url
-   }else add(dialog,'pre',result.text)
-   dialog.onclose=()=>dialog.remove()
-   dialog.showModal()
+   showBook(b,result)
   }catch(e){status.textContent=e.message||'Could not open this book.'}
   finally{button.disabled=remove.disabled=select.disabled=false}
  }
@@ -514,10 +584,10 @@ async function renderShelf(byTopic=false){
   }
   const data=await api('library',{q,browse:true})
   if(request!==seq)return
-  // The medicine and outdoor archives distribute the same knots PDF.
+  // Keep a shared manual in one home category.
   const seen=new Set()
   const docs=data.docs.filter(d=>{
-   const topic=group(/^encyclopedia of knots$/i.test(d.title.trim())?'knots':d.collection||d.title)
+   const topic=group(d.title.startsWith('Weather radio ·')?'post-disaster':/^encyclopedia of knots$/i.test(d.title.trim())?'knots':d.collection||d.title)
    if(current&&topic!==current)return false
    if(d.collection?.startsWith('wikipedia_en_100')&&data.archives.some(a=>a.name.startsWith('wikipedia_en_all')&&a.name.endsWith('.zim')))return false
    if(!d.original)return true
@@ -525,11 +595,16 @@ async function renderShelf(byTopic=false){
    seen.add(d.original)
    return true
   })
-  const names=data.archives.map(a=>a.name).filter(n=>n.endsWith('.zim')&&!n.startsWith('zimgit-')&&(!current||group(n)===current))
-  $('inventory').textContent=q?'Matching titles':names.length?'Type above to search the full archives in this category.':'Browse titles'
-  if(!q&&names.length){
-   const source=add(shelf,'div','','sources')
-   for(const n of names)add(source,'span',n.startsWith('wikipedia')?n.includes('medicine')?'WikiMed Medical Encyclopedia':'English Wikipedia':n.startsWith('ifixit')?'iFixit':n.split('.')[0].toUpperCase()+' · Stack Exchange')
+  const names=data.archives.map(a=>a.name).filter(n=>n.endsWith('.zim')&&!n.startsWith('zimgit-')&&inTopic(n,current))
+  $('inventory').textContent=q?'Matching titles':names.length?'Search this category or browse below.':'Browse titles'
+  if(!q&&current?.[3]){
+   const shortcuts=add(shelf,'div','','referenceTopics')
+   for(const subject of current[3]){
+    add(shortcuts,'button',subject).onclick=()=>{
+     $('filter').value=subject
+     renderShelf()
+    }
+   }
   }
   if(!current&&q){
    const world=await api('factbook',{action:'lookup',q}).catch(()=>({}))
@@ -542,15 +617,21 @@ async function renderShelf(byTopic=false){
    if(request!==seq)return
    medicineResults(shelf,labels.filter(h=>h.ingredient))
   }
-  for(const d of docs)titleButton(shelf,d)
+  function moreTitles(offset){
+   for(const d of docs.slice(offset,offset+24))titleButton(shelf,d)
+   if(docs.length>offset+24){
+    const more=add(shelf,'button','Show more titles')
+    more.onclick=()=>{more.remove();moreTitles(offset+24)}
+   }
+  }
+  moreTitles(0)
   if(q&&names.length){
    results.textContent='Searching offline archives…'
    const rows=await api('browse',{q,names})
    if(request!==seq)return
    results.replaceChildren()
    if(!docs.length)$('inventory').textContent=''
-   if(reference&&!docs.length)$('inventory').textContent=rows.length?'Wikipedia matches':''
-   else if(rows.length)add(results,'h2','Archive matches')
+   if(rows.length)$('inventory').textContent='Search results'
    let visible=0
    function showMore(){
     for(const d of rows.slice(visible,visible+8))titleButton(results,d)
@@ -749,7 +830,7 @@ async function ask(generate,mapOnly=false){
    const a=add(more||r,'article','')
    add(a,'button',h.title+' · '+(h.section||h.heading||(h.page?'p. '+h.page+' · '+h.kind:h.para===-1?'Summary':'§'+(h.para+1)))+' ↗').onclick=()=>read(h.doc,h.para)
    if(generate&&idx>=3)add(a,'small',' · Additional search result')
-   if(h.page){const pdf=add(a,'a',' Original PDF');pdf.href='/original/'+h.doc+'.pdf#page='+h.page;pdf.target='_blank';pdf.rel='noopener'}
+   if(h.page){const pdf=add(a,'a',' Open PDF');pdf.href='/original/pdfjs/web/viewer.html?doc='+h.doc+'#page='+h.page;pdf.target='_blank';pdf.rel='noopener'}
    add(a,'small',h.match);add(a,'p',h.body)
   }
   if(!generate)return
@@ -827,6 +908,12 @@ async function showUpdates(dataset){
   for(const button of updateButtons){
    const name=button.dataset.update,info=data[name]
    button.disabled=!!active||!info
+   if(name==='ifixit'&&info){
+    button.disabled=!!active||info.ready
+    button.textContent=active===name?'Installing…':info.ready?'Downloaded':info.present?'Finish indexing':'Download iFixit'
+    $('ifixitDate').textContent=info.ready?'Available offline':info.present?'Downloaded · search setup incomplete':'Not downloaded'
+    continue
+   }
    if(name==='business'&&info){
     if(scope.options.length===2)for(const code of info.states)scope.add(new Option(code,code))
     if(info.pending)scope.value=info.pending
@@ -837,7 +924,7 @@ async function showUpdates(dataset){
     $('businessDate').textContent=scope.value==='US'?Object.keys(info.dates).length+' of 51 areas updated since setup':date?'Last updated '+new Date(date).toLocaleString():scope.value?'Original copy':''
     continue
    }
-   $(name+'Date').textContent=['dailymed','wikimed','factbook'].includes(name)&&!info?.date?'Not installed':info?(info.updated?'Last updated ':'Original copy saved ')+new Date(info.date).toLocaleString():'Requires the full US archive'
+   $(name+'Date').textContent=['dailymed','wikimed','factbook','outdoors'].includes(name)&&!info?.date?'Not installed':info?(info.updated?'Last updated ':'Original copy saved ')+new Date(info.date).toLocaleString():'Requires the full US archive'
   }
   $('updateStatus').textContent=message
   if(active)updateTimer=setTimeout(()=>showUpdates(),1500)

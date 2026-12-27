@@ -40,7 +40,7 @@ Fieldbook looks for both the words you typed and passages about the same idea. A
 
 **A close match can still be the wrong answer.** In the example above, **Water bowline** appears first. If you want the standard knot, open **Bowline knot** and compare the instructions. The order tells you how well a passage seems to match your question. It doesn’t tell you how current or reliable the advice is.
 
-- **Check an answer.** Click a title to read the surrounding text. For a scanned manual, choose **Original PDF** to check numbers, diagrams and the wording on the printed page.
+- **Check an answer.** Click a title to read the surrounding text. For a scanned manual, choose **Open PDF** to check numbers, diagrams and the wording on the printed page.
 - **Compare sources.** Expand **More search results**. The AI uses only a few short passages and can miss details or make mistakes.
 - **Narrow the search.** Try “iPhone 13 battery replacement” instead of “replace phone battery.” If the answer covers only part of your question, ask each part separately.
 - **If you see “Insufficient evidence,”** the passages didn’t give the AI enough to answer. Try **Search Library** or look in a specific category in **Library**.
@@ -63,6 +63,20 @@ If several places match, pick the one you mean. Nearby distances are measured in
 For a more complex trip, try “I’m heading to Denver from Home and want to stop at Work first.” If the offline AI suggests stops, check their order and click **Plan route**. You can always [enter the trip yourself](#plan-a-trip-by-street-address) in **Routes**.
 
 ## Library
+
+**Mark up a manual.** Choose **Open PDF & annotate** or click a contents entry. Add a note, highlight text or draw. Click outside a text box to finish editing. Wait for **Saved on drive** before closing the window or ejecting the drive. Reopen the same manual on another Mac to see your notes. **View unmarked original** opens the untouched source. Changes in that separate viewer are not saved automatically.
+
+Anyone with the USB can read annotated copies in **Archives → PDF Annotations**. Each copy uses space for the whole PDF. If an update replaces a manual with a different edition, your old annotated PDF stays in that folder. Marks do not move to different pages automatically.
+
+For the **US Army Survival Manual**, open **Outdoor skills** and select **Survival**, or search for **ATP 3-50.21**. Choose **Open PDF & annotate** for the full 2018 edition with diagrams. The same PDF is in **Phone Library → Outdoor skills**. Check current medical and safety guidance before relying on older advice.
+
+Under **Health & first aid**, choose **Health topics**, **Medical tests** or **Genetics**, or search for a condition. The summaries come from MedlinePlus. For emergency supplies, search **Food & water** for “rotating pantry”, “three-month pantry” or “emergency water supply”. Choose **Recipes** to browse meal ideas. The **Phone Library** folder on the drive includes printable quick guides and original PDFs.
+
+Six historical books come saved for offline reading. Look in **Outdoor skills** for knots and camping, **Shelter & repairs** for workshop skills and shelters, or **Food & water** for gardening. Choose **Open original HTML edition** for the book with its available illustrations. These historical books can appear in search results. Fieldbook excludes their passages when drafting AI answers. Use current guidance for health and safety.
+
+Search **Food & water** for ceramic water filters, **Shelter & repairs** for solar panels or **Emergency planning** for backup power. Choose a suggested topic to start a search. The library also includes federal guides to home canning, emergency preparedness, drinking water, disaster health and rope work. The 1942 shop manual is a historical reference.
+
+For illustrated repair instructions, open **Settings → Data updates** and choose **Download iFixit** while online. Keep Fieldbook open and the drive connected while it prepares search. If interrupted, return here to resume. **Downloaded** means the guides are already on this drive. Reopen Fieldbook after installation, then search **Shelter & repairs**.
 
 Choose a category to browse or search within it. Click **All categories** to go back. Use **Search the library** to look across collections.
 
@@ -154,6 +168,38 @@ Summaries work best with English text. If you can’t select words in a scanned 
 [Protect your notes and attachments with a password](#backups-and-privacy).
 
 ## Routes
+
+### Outdoor maps
+
+The nearest NOAA transmitter appears beside **Opacity**. Fieldbook uses a live GPS fix when available and otherwise measures from the map center. The closest transmitter may not have the clearest signal.
+
+In **Routes**, turn **Public land** or **Wildlife** on in the Layers bar. Open or close **Map legend** to check the colors. Hover over a shaded area or marker for details. Turn on **Wildlife** to see **Wildlife options**, where you can choose a species or activity. Turn it off to hide the panel. Public land works independently.
+
+When driving, select **Avoid 4WD roads** to skip roads marked 4WD in the directions. This also discourages unpaved roads and tracks. Some rough roads have no warning in the offline data. If Fieldbook cannot find another route, try a different access point.
+
+- **Wildlife** — Choose a species such as mule deer. **US overview** zooms out. Pink shows the historical USGS range in the lower 48 from the 2001 edition, with seasons combined. Switch to **Observations** for more recent records.
+- **Hunting** and **Fishing** — Search for **Kofa** or a state abbreviation such as **AZ**. Choose a result to center the map. Purple dots represent whole refuges, so the entrance or boat ramp may be miles away. For a state list, search **Arizona** in **Library → Outdoor skills**.
+- **Fishing** and **Foraging** — Choose a fish or plant to see amber squares. Each square spans half a degree and contains at least one sampled observation. Blank areas can also contain the species. Use the scientific name to look it up in Wikipedia. Never use a map or AI response to decide whether something is safe to eat.
+- **Weather radio** — Search by county or transmitter. Tune a separate NOAA weather radio to the listed frequency. Reception and outages are unknown offline. The state lists are also under **Library → Emergency planning**.
+
+To see where a species’ range ends, select **USGS range**, choose **US overview** and turn on **Satellite**. The pink boundary below shows the historical range of mule deer. It can help you choose a region to explore. It cannot tell you whether animals are there today.
+
+![Wildlife options and the pink mule deer range boundary across the western United States over satellite imagery](docs/screenshots/wildlife.png)
+
+#### Get directions to public land
+
+Turn on **Public land** and zoom in until the boundaries appear. Open **Map legend** to see who manages the land. Green marks federal land, blue marks state land and purple marks local or territorial land.
+
+Hold the pointer over a parcel. The cyan shading and dashed outline show which area you selected. The pop-up lists its name, owner and reported access. In this example, Kofa National Wildlife Refuge is marked **Restricted**.
+
+![Kofa National Wildlife Refuge highlighted in cyan with a dashed boundary, a restricted access notice and two directions options](docs/screenshots/public-land.png)
+
+- **Closest entry** uses your starting point or GPS location. Fieldbook checks nearby road crossings in order of straight-line distance from your start and tries to route to one. Moving the pointer within the same parcel won’t change the search.
+- **At hover point** uses the spot under your pointer. If it’s off-road, the route may end up to 1.9 miles (3 km) away. Choose **Show gap** to see the distance left to the pin.
+
+A mapped crossing may have a locked gate or no legal entrance. Boundaries are approximate, cover records of at least 1,000 acres and may omit private parcels. Check access, permits, closures and local rules with the managing agency before you go.
+
+Use **Settings → Data updates → Update outdoors** online to refresh maps, station and refuge directories, and their search index. Keep the drive connected. After success, quit and reopen Fieldbook. A refresh gets the configured sources again. Historical maps retain their original dates, and the short Fieldbook checklists change with app releases.
 
 ### Find a place nearby
 

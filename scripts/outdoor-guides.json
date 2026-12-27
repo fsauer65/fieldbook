@@ -1,0 +1,69 @@
+{
+  "outdoors": [
+    [
+      "Foraging · What a plant map can tell you",
+      "Fieldbook · GBIF observations and National Park Service collecting policies",
+      [
+        "A shaded cell contains a past observation somewhere in an area roughly 35 miles tall. Use the scientific name in the layer to search the offline encyclopedia. Compare habitat, season, leaves, flowers and fruit with local expert guidance. A common name can refer to several unrelated species.",
+        "Never eat a plant on the strength of a map, a picture or an AI answer. Check with the land manager before collecting. A trail open to hikers may be closed to gathering, and rules can differ between nearby sites.",
+        "Source · https://www.nps.gov/shen/learn/management/collecting-plants.htm"
+      ]
+    ],
+    [
+      "Foraging · Wild mushrooms and poisoning prevention",
+      "Fieldbook · CDC, MMWR 70 (2021), 337–341",
+      [
+        "Do not eat wild mushrooms without identification by a qualified expert. Familiar-looking mushrooms from another region can be dangerous lookalikes. Do not use a map or a photo match as clearance to eat them.",
+        "Source · https://www.cdc.gov/mmwr/volumes/70/wr/mm7010a1.htm"
+      ]
+    ],
+    [
+      "Hunting and fishing · Plan a refuge visit",
+      "Fieldbook · U.S. Fish and Wildlife Service",
+      [
+        "Choose the state guide in Outdoor skills. Find the refuge name in Routes → Outdoor maps and check which categories the station reported. A refuge marker represents the site as a whole. The entrance, boat launch and open areas may be miles away.",
+        "Before going offline, get the current refuge brochure, authorized entry routes, seasonal closures, state licenses, permits, legal species and limits. Keep copies under Personal. For fishing, check local consumption advisories. Confirm your entire approach avoids closed areas and private crossings.",
+        "Sources · https://www.fws.gov/library/collections/hunting and https://www.fws.gov/law/general-fishing-laws"
+      ]
+    ]
+  ],
+  "post-disaster": [
+    [
+      "Weather radio · Receiving local forecasts offline",
+      "Fieldbook · NOAA National Weather Service",
+      [
+        "A USB GPS receiver cannot receive weather broadcasts. Use a separate NOAA Weather Radio receiver. Search the state directory for your county. Try nearby transmitters and record which signals work at your location. Save a spare power source with your receiver.",
+        "The seven US channels in MHz are 162.400, 162.425, 162.450, 162.475, 162.500, 162.525 and 162.550. If a channel falls silent, check the others. Transmitters may be out of service.",
+        "Source · https://www.weather.gov/nwr/coverage/stations"
+      ]
+    ],
+    [
+      "Storm watch · Lightning away from home",
+      "Fieldbook · NOAA National Weather Service",
+      [
+        "Identify a substantial enclosed building or an enclosed hard-topped vehicle before starting outdoor activities. If you hear thunder, move inside immediately. Stay sheltered for at least 30 minutes after the last thunder. A tent, an open picnic shelter and a lone tree do not provide reliable protection.",
+        "Source · https://www.weather.gov/safety/lightning-tips"
+      ]
+    ],
+    [
+      "Livestock · Emergency planning checklist",
+      "Fieldbook · USDA APHIS",
+      [
+        "Record animal identification, medical needs and veterinarian contacts. Keep copies of records with transport supplies. Choose a receiving site in advance and confirm who has enough trailers and which alternate roads can accommodate them. Practice loading animals before an emergency.",
+        "If sheltering in place, plan access to drinking water during a power outage and protect feed from contamination. Check feed and medicine dates regularly. Set out who will look after the animals if you cannot reach them.",
+        "Source · https://www.aphis.usda.gov/sites/default/files/usda-livestock-preparedness-fact-sheet.pdf"
+      ]
+    ]
+  ],
+  "food-preparation": [
+    [
+      "Seasonal garden · Make a planting calendar",
+      "Fieldbook · USDA Agricultural Research Service and NRCS",
+      [
+        "The hardiness zone describes winter cold. For annual vegetables, also record local spring and fall frost dates, summer heat and water availability. Ask your county extension office for a local calendar before disconnecting.",
+        "Work back from the recommended transplant window using the number of weeks on the seed packet. For a six-week lead time and a May 15 transplant date, the indoor start is April 3. Record actual dates and outcomes by variety each year in Personal.",
+        "Sources · https://planthardiness.ars.usda.gov/ and https://www.nrcs.usda.gov/plantmaterials/mipmcar9781.pdf"
+      ]
+    ]
+  ]
+}

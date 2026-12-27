@@ -4,7 +4,8 @@ import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
 const states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
-const names=['factbook','business','stores','places','dailymed','wikimed']
+import {outdoorDirectory} from './outdoors.js'
+const names=['outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn){
  let worker,active='',message=''
  const job=join(root,'Updates','business-job.json')
@@ -15,6 +16,23 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
  function status(){
   const data={}
   for(const name of names){
+   if(name==='ifixit'){
+    const file='ifixit_en_all_2026-12.zim'
+    const present=!!statSync(join(root,file),{throwIfNoEntry:false})?.size
+    let ready=false
+    if(present)try{
+     const dir=join(root,'Vectors',file)
+     const s=JSON.parse(readFileSync(join(dir,'state.json'),'utf8'))
+     ready=s.source===file&&s.count>0&&s.cursor===s.total&&['ids','vectors','signs'].every(f=>existsSync(join(dir,f)))&&(s.count<100000||existsSync(join(dir,'clusters')))
+    }catch{}
+    data.ifixit={present,ready}
+    continue
+   }
+   if(name==='outdoors'){
+    const stat=statSync(join(outdoorDirectory(root),'index.json'),{throwIfNoEntry:false})
+    data.outdoors={updated:!!stat,date:stat?.mtimeMs||0}
+    continue
+   }
    if(name==='factbook'){
     const stat=statSync(join(root,'Factbook.sqlite'),{throwIfNoEntry:false})
     data.factbook={updated:!!stat,date:stat?.mtimeMs||0}
@@ -50,8 +68,9 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(!['US',...states].includes(scope))throw Error('Choose a state or nationwide')
    if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
   }
-  const args=name==='factbook'?['-IB','factbook.py',root]:name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
-  const child=launch('runtime/reader/bin/python3',args,{stdio:['ignore','pipe','ignore']})
+  if(name==='ifixit'&&status().data.ifixit.ready)return status()
+  const args=name==='outdoors'?['-IB','scripts/outdoor_release.py',root]:name==='ifixit'?['scripts/install-ifixit.sh',root]:name==='factbook'?['-IB','factbook.py',root]:name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
+  const child=launch(name==='ifixit'?'/bin/bash':'runtime/reader/bin/python3',args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
   message='Downloading… Keep the drive connected.'
@@ -81,6 +100,8 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
      message=prefix+count.toLocaleString()+' listings indexed'+(eta||(minutes>0?' · about '+minutes+' min left in state':''))
     }
    }
+   if(name==='ifixit'&&/^(iFixit |ifixit_)/.test(line))message=line.replace(/^ifixit_\S+/, 'Indexing iFixit')
+   if(name==='outdoors'&&line.startsWith('Outdoor maps'))message=line
    if(name==='factbook'&&line.startsWith('Factbook '))message=line
    if(line==='Current release already installed')current=true
    if(name==='dailymed'&&/^(Downloading|Importing|Imported|Checked labels|dm_spl_|Medication vectors|Vectors ready)/.test(line))message=line.replace('dm_spl_release_human_','DailyMed ').replace('.zip','').replaceAll('_',' ')
@@ -96,6 +117,10 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   child.once('close',code=>{
    worker=null
    active=''
+   if(name==='ifixit'){
+    message=code===0&&status().data.ifixit.ready?'iFixit is ready. Reopen Fieldbook to refresh the library.':'iFixit setup incomplete. Check your connection and drive space, then retry to resume.'
+    return
+   }
    if(code!==0){
     if(name==='business'&&!busy&&!space){
      message=rejected?'State validation failed. Current listings are still available. Retry to download a fresh copy.':'Business update paused. Completed states are saved. Check your connection and resume in Settings.'
@@ -106,6 +131,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    }
    if(current){message=name==='wikimed'?'The current WikiMed edition is already installed.':'The current DailyMed full release is already installed.';return}
    if(name==='business'){message='Business and landmark update complete. Find nearby is ready.';return}
+   if(name==='outdoors'){message='Outdoor maps and guides updated. Quit and reopen Fieldbook to use the new edition.';return}
    if(name==='factbook'){message='World Factbook updated. Reopen the collection to see the latest snapshot.';return}
    try{reload(name);message='Update complete. Search is using the new data.'}
    catch{message='Update saved. Reopen Fieldbook to reload search.'}

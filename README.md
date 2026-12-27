@@ -11,7 +11,8 @@ Fieldbook is designed for days in the backcountry, extended power outages and ev
 
 ## What’s inside
 
-- **[Reference library](USER_GUIDE.md#library)** — Browse English Wikipedia, WikiMed, DailyMed, illustrated iFixit guides and practical advice on outdoor skills, gardening, home repairs, vehicles and amateur radio.
+- **[Outdoor maps](USER_GUIDE.md#outdoor-maps)** — Explore wildlife ranges, look up fishing and hunting opportunities by refuge, check public land ownership and find weather radio frequencies offline.
+- **[Reference library](USER_GUIDE.md#library)** — Browse English Wikipedia, WikiMed, DailyMed, Appropedia, energypedia, optional illustrated iFixit guides and practical advice on outdoor skills, gardening, home repairs, vehicles and amateur radio.
 - **[World Factbook](USER_GUIDE.md#world-factbook)** — Explore an interactive map, compare countries side by side and see how population, health and other measures have changed over time.
 - **[Project Gutenberg](USER_GUIDE.md#project-gutenberg)** — Search the offline catalog by title, author or topic. Choose which books to download for offline reading.
 - **[Offline AI](USER_GUIDE.md#ask)** — Ask questions in your own words and check the answers against the original passages. The AI runs on your Mac.

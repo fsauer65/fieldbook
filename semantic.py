@@ -44,7 +44,9 @@ def search(root,query,parts=()):
     embeddings=encoder(2)(['Represent this sentence for searching relevant passages: '+q for q in queries])
     matches=[[] for _ in queries]
     archives={}
-    for path in (root/'Vectors').glob('*/state.json'):
+    import os
+    outdoor=Path(os.environ.get('FIELD_OUTDOORS',root/'Outdoors'))
+    for path in [*(root/'Vectors').glob('*/state.json'),*(outdoor/'Vectors').glob('*/state.json')]:
         s=json.loads(path.read_text())
         name=path.parent.name
         if name.startswith('wikipedia_en_medicine') and any(p.name>name for p in root.glob('wikipedia_en_medicine*.zim')):continue
@@ -56,6 +58,7 @@ def search(root,query,parts=()):
             if (root/'Vectors'/(name+'.sections')/'state.json').is_file():continue
             p=Path(str(DATA/'library'))/name
             if not p.exists():p=root/'Indexed'/name
+            if name.startswith('ref-'):p=path.parents[2]/'Reference'/name
             if not p.is_file() or sqlite_id(p)!=s['uid']:continue
         elif name.endswith('.zim') and (root/name).is_file():
             z=libzim.reader.Archive(str(root/name))

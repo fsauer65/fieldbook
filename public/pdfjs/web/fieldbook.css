@@ -1,0 +1,4 @@
+#secondaryOpenFile{display:none!important}
+#fbSave{font:500 12px system-ui;color:inherit;border:0;background:transparent;cursor:pointer;padding:0 8px;white-space:nowrap}
+#fbSave.failed{background:#982626;color:white;border-radius:6px}
+@media(max-width:850px){#fbSave{position:fixed;right:12px;bottom:14px;background:#182331;color:white;border-radius:12px;padding:6px 10px;z-index:99}}

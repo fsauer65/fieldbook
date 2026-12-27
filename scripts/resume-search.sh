@@ -19,11 +19,12 @@ os.set_inheritable(f.fileno(),True)
 os.environ["FIELD_SEARCH_LOCKED"]="1"
 os.execvp("bash",["bash","scripts/resume-search.sh",sys.argv[2],sys.argv[1]])' "$stage" "$FIELD_ARCHIVES"
 fi
-for link in Indexed Sections "$FIELD_ARCHIVES"/*.zim; do
+for link in Indexed Sections Reference "$FIELD_ARCHIVES"/*.zim; do
  name=$(basename "$link")
  if ! test -e "$stage/$name"; then ln -s "$FIELD_ARCHIVES/$name" "$stage/$name"; fi
 done
-for source in "$FIELD_ARCHIVES"/wikipedia_en_all*.zim "$FIELD_ARCHIVES"/Sections/*.sections "$FIELD_ARCHIVES"/wikipedia_en_medicine*.zim "$FIELD_ARCHIVES"/*.zim; do
+for source in "$FIELD_ARCHIVES"/wikipedia_en_all*.zim "$FIELD_ARCHIVES"/Sections/*.sections "$FIELD_ARCHIVES"/Reference/ref-*.sqlite "$FIELD_ARCHIVES"/wikipedia_en_medicine*.zim "$FIELD_ARCHIVES"/*.zim; do
+ test -f "$source" || continue
  name=$(basename "$source")
  case "$name" in zimgit-*.zim) continue;; esac
  if "$py" -IB scripts/release-search.py "$FIELD_ARCHIVES" --only "$name" >/dev/null 2>&1; then continue; fi

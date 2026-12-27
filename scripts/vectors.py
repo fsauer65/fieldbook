@@ -4,7 +4,7 @@ if __name__=='__main__':
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     from guard import enter
     enter('vectors')
-"""Resumable vector builder. Kept outside the application bundle."""
+"""Resumable vector builder. Full builds and user-requested repair downloads."""
 import sys,os,re,fcntl,shutil,sqlite3,json
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
@@ -20,7 +20,7 @@ def practical_page(name,path):
     return True
 
 def sources(root):
-    for folder in [Path('runtime/library'),root/'Indexed']:
+    for folder in [Path('runtime/library'),root/'Indexed',root/'Reference']:
         for p in sorted(folder.glob('*.sqlite')):
             if p.name.startswith('wikipedia_'):continue
             sections=root/'Sections'/(p.name+'.sections')

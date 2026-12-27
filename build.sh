@@ -43,6 +43,7 @@ FIELD_GPU=0 runtime/reader/bin/python3 -IB tests/cluster_test.py
 bash scripts/test-suite.sh "$node"
 if test -e dist/Fieldbook.app; then mv dist/Fieldbook.app ".build/Fieldbook-$(date +%s).app"; fi
 bash scripts/package.sh
+if test "$mode" = full; then "$py" -B scripts/portable-library.py "$PWD/dist"; fi
 if test "$mode" = full; then
  "$py" -u -B scripts/sentinel.py "$b/sentinel" "$FIELD_ARCHIVES"
  if test "$("$py" -B scripts/regions.py | wc -w)" -eq 51; then
@@ -57,4 +58,4 @@ if test "$mode" = full; then
   "$py" -B scripts/cleanup.py --finish-build
  fi
 fi
-echo 'Ready. Copy dist/Fieldbook.app and dist/Archives together.'
+echo 'Ready. Copy dist/Fieldbook.app and dist/Archives together. Include dist/Phone Library when present.'

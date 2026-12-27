@@ -7,7 +7,7 @@ from cleanup import cleanup, CODES
 def complete(archives):
     if not (archives/'Maps/ready').is_file() or (archives/'Maps.building').exists():return False
     if not (archives/'Sentinel/coverage.json').is_file():return False
-    sources=[*archives.glob('*.zim'),*(archives/'Sections').glob('*.sections')]
+    sources=[*archives.glob('*.zim'),*(archives/'Sections').glob('*.sections'),*(archives/'Reference').glob('ref-*.sqlite')]
     for source in sources:
         if source.suffix=='.zim' and source.name.startswith('zimgit-'):continue
         path=archives/'Vectors'/source.name
