@@ -208,24 +208,32 @@ export function layers(cx,xy,paint){
    if((x1-x0+1)*(y1-y0+1)>48)notes.push('Zoom in for elevation')
    else{
     const grid=new Map()
-    for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++){
-     if(id!==generation)return
-     const data=await tile(x+'-'+y+'.bin')
-     if(data)grid.set(x*512+y,data)
+    const dx=(e-w)*131072/360/600
+    const smooth=dx<1
+    // At close zoom include the neighbours needed for interpolation and slope.
+    const pad=smooth?2/256:0
+    const left=(180+w)*512/360,right=(180+e)*512/360
+    for(let x=Math.max(0,Math.floor(left-pad));x<=Math.min(511,Math.floor(right+pad));x++){
+     for(let y=Math.max(0,Math.floor(mercator(n)-pad));y<=Math.min(511,Math.floor(mercator(s)+pad));y++){
+      if(id!==generation)return
+      const data=await tile(x+'-'+y+'.bin')
+      if(data)grid.set(x*512+y,data)
+     }
     }
     const tint=document.createElement('canvas')
     tint.width=600;tint.height=525
     const ctx=tint.getContext('2d'),pixels=ctx.createImageData(600,525)
     let low=Infinity,high=-Infinity,center,covered=0
+    const sample=terrainSampler(grid)
     for(let j=0;j<525;j++){
-     const y=Math.floor(256*mercator(n-(j+.5)*(n-s)/525))
+     const y=256*mercator(n-(j+.5)*(n-s)/525)
      for(let i=0;i<600;i++){
-      const x=Math.floor((180+w+(i+.5)*(e-w)/600)*131072/360)
-      const data=grid.get((x>>8)*512+(y>>8))
-      if(!data)continue
-      const k=(y&255)*256+(x&255),h=data[k]
-      const slope=(x&255)&&(y&255)?(data[k-1]+data[k-256]-2*h):0
-      const shade=Math.max(-65,Math.min(55,slope*.8)),t=Math.max(0,Math.min(1,h/3000))
+      const x=left*256+(i+.5)*dx
+      const h=sample.height(Math.floor(x),Math.floor(y))
+      if(h==null)continue
+      const blend=smooth?sample.interpolate(x,y):null
+      const slope=blend?.slope??sample.gradient(Math.floor(x),Math.floor(y),h)
+      const shade=Math.max(-65,Math.min(55,slope*.8)),t=Math.max(0,Math.min(1,(blend?.h??h)/3000))
       const p=(j*600+i)*4
       pixels.data[p]=92+130*t+shade
       pixels.data[p+1]=161-30*t+shade
@@ -265,4 +273,41 @@ export function layers(cx,xy,paint){
   if(overview)for(const key of overview.done.keys())if(key.endsWith('.png'))overview.done.delete(key)
  }
  return {load,draw,updateOverview,invalidateEdges,wide:()=>!!overview&&!overlay?.aerial}
+}
+
+// Heights are stored at cell centers. Only interpolate display colors, never
+// the measurements in the legend. Keep the four corners across a scanline.
+export function terrainSampler(grid){
+ function height(x,y){
+  return grid.get((x>>8)*512+(y>>8))?.[(y&255)*256+(x&255)]
+ }
+ function gradient(x,y,h){
+  const west=height(x-1,y)??h,east=height(x+1,y)??h
+  const north=height(x,y-1)??h,south=height(x,y+1)??h
+  return (west-east+north-south)/2
+ }
+ function corner(x,y){
+  const h=height(x,y)
+  return h==null?null:{h,slope:gradient(x,y,h)}
+ }
+ let col,row,a,b,c,d
+ const mix=(u,v,t)=>u+(v-u)*t
+ function interpolate(x,y){
+  x-=.5;y-=.5
+  const i=Math.floor(x),j=Math.floor(y)
+  if(i!==col||j!==row){
+   col=i;row=j
+   a=corner(i,j);b=corner(i+1,j);c=corner(i,j+1);d=corner(i+1,j+1)
+  }
+  const u=x-i,v=y-j
+  // Clamp to available edges. Leave uncovered cells transparent.
+  const nearest=v<.5?(u<.5?a:b):(u<.5?c:d)
+  if(!nearest)return null
+  const nw=a??nearest,ne=b??nearest,sw=c??nearest,se=d??nearest
+  return {
+   h:mix(mix(nw.h,ne.h,u),mix(sw.h,se.h,u),v),
+   slope:mix(mix(nw.slope,ne.slope,u),mix(sw.slope,se.slope,u),v)
+  }
+ }
+ return {height,gradient,interpolate}
 }
