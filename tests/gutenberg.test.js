@@ -32,21 +32,21 @@ test('book search stays local and only complete selected books become available 
  assert.deepEqual((await books({saved:true},root)).items,[])
  assert.equal(fetch.mock.callCount(),3)
  assert.deepEqual(fetch.mock.calls.map(call=>new URL(call.arguments[0]).hostname),['www.gutenberg.org','gutenberg.pglaf.org','www.gutenberg.org'])
+ let progress
  fetch.mock.mockImplementation(async url=>{
   if(url.includes('www.gutenberg.org'))return new Response('',{status:503})
   const state=await books({...request,action:'progress'},root)
   assert.equal(state.mirror,true)
-  let stream
-  const body=new ReadableStream({start(c){stream=c}})
-  stream.enqueue(Buffer.from(text.slice(0,10)))
-  setTimeout(()=>{stream.enqueue(Buffer.from(text.slice(10)));stream.close()},100)
-  return new Response(body,{headers:{'content-length':String(text.length)}})
+  // Observe progress when the reader asks for chunk two, independent of VM speed.
+  async function* chunks(){
+   yield Buffer.from(text.slice(0,10))
+   progress=await books({...request,action:'progress'},root)
+   yield Buffer.from(text.slice(10))
+  }
+  return {status:200,body:chunks(),headers:new Headers({'content-length':String(text.length)})}
  })
- const saving=books(request,root)
- await new Promise(resolve=>setImmediate(resolve))
- const progress=await books({...request,action:'progress'},root)
+ assert.equal((await books(request,root)).saved,true)
  assert.equal(progress.received,10)
  assert.equal(progress.total,text.length)
- assert.equal((await saving).saved,true)
  assert.deepEqual(await books({...request,action:'progress'},root),{})
 })

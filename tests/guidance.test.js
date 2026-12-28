@@ -68,16 +68,26 @@ test('test, mute, repeat, stop, route invalidation and arrival',()=>{
  v.setRoute(null)
  assert.throws(()=>v.command('start',id,p))
 })
-test('speech sent via standard input, never a shell, and cancelled on stop',()=>{
+test('speech goes through standard input, stays out of commands and cancels on stop',()=>{
  let killed=0,line
- const voice=speaker((cmd,args)=>{
-  assert.equal(cmd,'/usr/bin/say');assert.deepEqual(args,[])
+ const voice=speaker((cmd,args,options)=>{
+  assert.ok(!options.shell)
+  if(process.platform==='win32'){
+   assert.equal(cmd,'powershell.exe')
+   assert.deepEqual(args.slice(0,3),['-NoProfile','-NonInteractive','-Command'])
+   assert.match(args[3],/SAPI\.SpVoice/)
+   assert.match(args[3],/\[Console\]::In\.ReadToEnd\(\)/)
+   assert.ok(!args.join(' ').includes('Turn'))
+  }else{
+   assert.equal(cmd,'/usr/bin/say');assert.deepEqual(args,[])
+  }
   const child=new EventEmitter()
   child.stdin=Object.assign(new EventEmitter(),{end:s=>line=s})
   child.kill=()=>killed++
   return child
  })
  voice.say('Turn right [[rate 900]]')
+ assert.match(line,/^Turn right/)
  assert.ok(!line.includes('[['))
  voice.say('Turn left');voice.stop()
  assert.equal(killed,2)

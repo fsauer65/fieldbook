@@ -4,6 +4,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -25,6 +26,31 @@ var kernel = syscall.NewLazyDLL("kernel32.dll")
 var getVolumes = kernel.NewProc("GetLogicalDrives")
 var getInfo = kernel.NewProc("GetVolumeInformationW")
 var driveType = kernel.NewProc("GetDriveTypeW")
+
+// Query only the storage descriptor, with no read or write access to raw sectors.
+func usb(root string) bool {
+	if len(root) != 3 || root[1:] != ":\\" || !strings.ContainsAny(root[:1], "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") {
+		return false
+	}
+	name, err := syscall.UTF16PtrFromString("\\\\.\\" + root[:2])
+	if err != nil {
+		return false
+	}
+	volume, err := syscall.CreateFile(name, 0, syscall.FILE_SHARE_READ|syscall.FILE_SHARE_WRITE, nil, syscall.OPEN_EXISTING, 0, 0)
+	if err != nil {
+		return false
+	}
+	defer syscall.CloseHandle(volume)
+	const ioctlStorageQueryProperty = 0x002d1400
+	const busTypeUSB = 7
+	// STORAGE_PROPERTY_QUERY: StorageDeviceProperty and PropertyStandardQuery.
+	var query [12]byte
+	var descriptor [4096]byte
+	var n uint32
+	err = syscall.DeviceIoControl(volume, ioctlStorageQueryProperty, &query[0], uint32(len(query)), &descriptor[0], uint32(len(descriptor)), &n, nil)
+	// STORAGE_DEVICE_DESCRIPTOR.BusType is a DWORD at byte offset 28.
+	return err == nil && n >= 32 && binary.LittleEndian.Uint32(descriptor[28:32]) == busTypeUSB
+}
 
 func serial(root string) uint32 {
 	path, err := syscall.UTF16PtrFromString(root)
@@ -77,6 +103,10 @@ func digest(root string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), err
 }
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "usb" {
+		fmt.Println(usb(os.Args[2]))
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "identify" {
 		root := os.Args[2]
 		sum, err := digest(filepath.Join(root, "Runtime", "win-x64"))
@@ -113,7 +143,7 @@ func main() {
 				continue
 			}
 			root := fmt.Sprintf("%c:\\", 'A'+i)
-			if serial(root) != config.Serial {
+			if serial(root) != config.Serial || !usb(root) {
 				continue
 			}
 			runtime := filepath.Join(root, "Runtime", "win-x64")

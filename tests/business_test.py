@@ -1,8 +1,10 @@
 """Offline business import, direct addresses, reuse and safe restart."""
 from pathlib import Path
-import sys,sqlite3,tempfile,unittest,runpy
+import os,sys,sqlite3,tempfile,unittest,runpy
 from contextlib import closing
-scripts=Path(__file__).resolve().parents[1]/'scripts'
+from unittest.mock import patch
+app=os.environ.get('FIELD_TEST_APP')
+scripts=(Path(app)/'core' if app else Path(__file__).resolve().parents[1])/'scripts'
 sys.path.insert(0,str(scripts))
 from businesses import feature
 place=runpy.run_path(str(scripts/'place-vectors.py'))
@@ -19,7 +21,6 @@ class BusinessTest(unittest.TestCase):
         for key in ['wheelchair','phone','hours','website']:self.assertIn(key,item[5])
 
     def test_nationwide_resume(self):
-        from unittest.mock import patch
         from contextlib import ExitStack
         import update_business as updater
         import json
@@ -49,9 +50,12 @@ class BusinessTest(unittest.TestCase):
             self.assertFalse(job.exists())
 
     def test_refresh(self):
-        with tempfile.TemporaryDirectory() as folder:
+        # The production indexer reserves 8 GiB. This synthetic index has three rows.
+        with tempfile.TemporaryDirectory() as folder, patch('shutil.disk_usage') as usage:
+            usage.return_value.free = 20 * 1024**3
             root=Path(folder).resolve()
-            source=root/'addresses.sqlite'
+            source=root/'Maps/AZ/addresses.sqlite'
+            source.parent.mkdir(parents=True)
             catalog=root/'Businesses/AZ.sqlite'
             catalog.parent.mkdir()
             target=root/'PlaceSearch/AZ.sqlite'
@@ -89,8 +93,6 @@ class BusinessTest(unittest.TestCase):
                 self.assertEqual(db.execute('select count(*) from poi').fetchone(),(3,))
                 self.assertEqual(db.execute("select address from poi where osm='n12'").fetchone(),('10 Pine St',))
             from update_business import refresh as update
-            (root/'Maps/AZ').mkdir(parents=True)
-            (root/'Maps/AZ/addresses.sqlite').symlink_to(source)
             (root/'Updates').mkdir()
             stage=root/'incoming.sqlite'
             published=root/'Updates/business-AZ.sqlite'

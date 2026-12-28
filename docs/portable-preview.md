@@ -7,7 +7,7 @@ The preview uses one exFAT partition. All three runtimes share the same Archives
 | Apple silicon, macOS 15+ | Fieldbook.app | Local app and fixture tested |
 | Intel, macOS 13.5+ | Fieldbook Intel.app | Tested under Rosetta on a newer Mac |
 | Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview, VM tests pending |
-| Windows 11 on Arm | Start Fieldbook.cmd | x64 emulation, VM tests pending |
+| Windows 11 on Arm | Start Fieldbook.cmd | x64 emulation tested in UTM with a small exFAT image |
 
 ## Copy an existing offline collection
 
@@ -35,3 +35,21 @@ The build fetches pinned dependencies, cross-compiles the Windows startup helper
 Use the small synthetic route created by `tests/exfat_mac_fixture.py` with a trusted config and the packaged tile builder. Run `tests/portable-routing.py CORE ROADS` to build a scratch graph and check the 1.181 km route. On a clean Windows guest, attach a disposable exFAT volume directly, with no system Python, Node or C++ redistributable preinstalled. Run `tests/windows-smoke.ps1 -Kit E:\` with the actual test drive letter. Use an independent guest for x64 and Windows 11 Arm.
 
 Then test launch offline, saved trips, a small book and search index, encrypted attachments and export across hosts. Check interrupted update confirmation and refusal to auto-launch a changed runtime. Test opt-in, quit while attached, unplug, reconnect, login and removal of startup registration. Verify the drive ejects cleanly. Use only small representative inputs for builds and updates.
+
+
+### Windows 11 Arm test procedure
+
+Use a disposable virtual USB disk with the Windows runtime at the root, a synthetic road grid, and an empty Personal area. Copy the repository’s `tests` folder and `scripts/prepare-drive.py` to matching locations at the root. In Command Prompt, change to the test drive root and run the following commands. The test suite loads JavaScript from the packaged application. The update tests simulate downloads and free space for small datasets.
+
+```bat
+set "FIELD_TEST_APP=%CD%Runtime\win-x64\resources\app"
+set "CORE=%FIELD_TEST_APP%\core"
+"%CORE%\node.exe" --test tests\portable-regression.mjs
+"%CORE%\runtime\reader\python.exe" -IB tests\prepare_drive.py
+"%CORE%\runtime\reader\python.exe" -IB tests\business_test.py
+"%CORE%\node.exe" tests\windows-startup.mjs
+start "" /wait "Runtime\win-x64\Fieldbook.exe" --fieldbook-check
+echo %errorlevel%
+```
+
+The Phoenix route test skips without the full Arizona data. The separate synthetic grid check in `windows-smoke.ps1` exercises tile generation and routing. The startup test creates a shortcut under temporary profile paths and removes it. Actual login and reconnect still need separate checks. Allow several minutes for a cold scan of the Windows runtime over virtual USB.

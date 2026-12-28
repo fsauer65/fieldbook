@@ -25,6 +25,9 @@ def windows_libraries(core):
         for name in ('msvcp140', 'msvcp140_1'):
             dll, = (reader / 'pyvalhalla.libs').glob(name + '-*.dll')
             shutil.copy2(dll, folder / (name + '.dll'))
+            # The wheel's MSVCP140_1 imports MSVCP140 by its hashed filename.
+            if name == 'msvcp140':
+                shutil.copy2(dll, folder / dll.name)
         if folder != reader:
             for dll in reader.glob('vcruntime*.dll'):
                 shutil.copy2(dll, folder)

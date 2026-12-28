@@ -30,10 +30,11 @@ export async function windowsStartup(action){
  if(root!==parse(root).root||process.execPath.toLowerCase()!==join(core,'node.exe').toLowerCase()||!existsSync(source))return unavailable
  const ps=join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe')
  const run=async script=>(await exec(ps,['-NoProfile','-NonInteractive','-Command',script],
-  {windowsHide:true,timeout:20000,env:{...process.env,FB_LETTER:root[0],FB_LINK:link,FB_HELPER:helper}})).stdout.trim()
- if(await run('(Get-Partition -DriveLetter $env:FB_LETTER | Get-Disk).BusType.ToString()')!=='USB')return unavailable
+  {windowsHide:true,timeout:60000,env:{...process.env,FB_LINK:link,FB_HELPER:helper}})).stdout.trim()
+ if((await exec(source,['usb',root],{windowsHide:true,timeout:20000})).stdout.trim()!=='true')return unavailable
  if(action==='status'&&!installed)return {available:true,enabled:false,installed}
- const identity=JSON.parse((await exec(source,['identify',root],{windowsHide:true,timeout:180000})).stdout)
+ // A cold scan over emulated USB can take several minutes. Always verify the entire runtime.
+ const identity=JSON.parse((await exec(source,['identify',root],{windowsHide:true,timeout:600000})).stdout)
  if(!identity.Serial||!/^[a-f0-9]{64}$/.test(identity.Digest))return unavailable
  const contents=JSON.stringify(identity)
  if(action==='enable'){

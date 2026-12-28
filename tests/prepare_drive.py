@@ -41,9 +41,10 @@ class TestDrive(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 prepare(src, src, dest)
             self.assertEqual(file.read_bytes(), b'edited')
-            (src / 'Archives/CON.txt').touch()
-            with self.assertRaises(ValueError):
-                prepare(src, src, dest)
+            # Windows treats CON.txt as a device, so simulate the directory entry.
+            with patch.object(Path, 'iterdir', return_value=[src / 'Archives/CON.txt']):
+                with self.assertRaisesRegex(ValueError, 'Incompatible name'):
+                    list(module['inventory'](src / 'Archives', dest / 'Archives'))
 
 
 if __name__ == '__main__':
