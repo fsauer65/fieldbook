@@ -7,6 +7,11 @@ if test -e "$dest"; then echo 'Specify a new .app path. Existing copy preserved.
 test -x runtime/roads/router
 test -f runtime/overview.sqlite || test -f "$(dirname "$dest")/Archives/Maps/ready"
 test -f runtime/models/qwen3-4b.gguf
+test -x runtime/bin/llama-mtmd-cli
+for size in 2 4; do
+ test -f "runtime/models/Qwen3VL-${size}B-Instruct-Q4_K_M.gguf"
+ test -f "runtime/models/mmproj-Qwen3VL-${size}B-Instruct-F16.gguf"
+done
 test -f "$build/Qwen-LICENSE"
 cp -cR "$build/electron/Electron.app" "$dest"
 contents="$dest/Contents"

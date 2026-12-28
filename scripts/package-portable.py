@@ -49,7 +49,7 @@ def refresh(app):
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
-            if out.exists() or src.name in ('runtime-paths.js', 'thumbnail.py', 'serial-port.py',
+            if out.exists() or src.name in ('runtime-paths.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
                                             'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
@@ -61,7 +61,8 @@ def verify_windows(dest):
         parent = dest / 'Runtime' / ('win-' + arch)
         core = parent / 'resources/app/core'
         for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
-                     core / 'runtime/bin/llama-completion.exe']:
+                     core / 'runtime/bin/llama-completion.exe', core / 'runtime/bin/llama-mtmd-cli.exe',
+                     core / 'runtime/bin/mtmd.dll']:
             with file.open('rb') as stream:
                 stream.seek(60)
                 stream.seek(int.from_bytes(stream.read(4), 'little'))

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('personal',{
  },
  session:value=>ipcRenderer.invoke('personal','session',value),
  pages:()=>ipcRenderer.invoke('personal','pages'),
+ savePhoto:value=>ipcRenderer.invoke('personal','savePhoto',value),
  save:page=>ipcRenderer.invoke('personal','save',page),
  download:url=>ipcRenderer.invoke('personal','download',url),
  media:name=>ipcRenderer.invoke('personal','media',name),

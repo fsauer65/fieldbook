@@ -1069,8 +1069,10 @@ async function showStartup(action='status'){
  }
 }
 
+import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
-const flushPersonal=window.personal?mountNotebook(tab,window.personal):null
+const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
+mountVision({api,read,save:flushPersonal?.savePhoto,begin:()=>{turn++}})
 
 function showAnswer(entry){
  const r=$('results')

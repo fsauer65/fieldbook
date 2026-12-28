@@ -8,6 +8,8 @@ Mapzen Terrain Tiles via AWS Open Data, Terrarium zoom 9. https://github.com/til
 NOAA WMM2025 implemented by geomagnetism 0.2.0 (Apache 2.0). Computed bearings are estimates.
 Wikipedia contributors, Kiwix archives `wikipedia_en_all_maxi_2026-08.zim` and `wikipedia_en_medicine_maxi_2026-10.zim` for full builds and `wikipedia_en_100_full_2026-11.zim` for smoke builds. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ . Each article includes its original Wikipedia address for attribution and revision history.
 PDF guides from USDA (Complete Guide to Home Canning, guides 1–7), EPA (Emergency Disinfection of Drinking Water), CDC (disaster health and wound care), FEMA (Are You Ready?) and the War Department (Shop Work, TM 11-453, 1942). See scripts/manuals.json for source URLs and checksums. Original credits and third-party notices remain in the PDFs. GPS.gov and National Weather Service excerpts include original source links.
+[Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF) and [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF) with their matching vision projectors are distributed under Apache 2.0. See the Qwen license in the application bundle.
+
 Runtime licenses accompany this local build. llama.cpp (MIT), Qwen2.5 and Qwen3 Instruct quantizations (Apache 2.0), Node.js, Electron / Chromium, Valhalla (MIT). See README and preparation scripts for sources.
 
 ## Offline library and search

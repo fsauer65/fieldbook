@@ -1,13 +1,15 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
 <h1>Ask the library</h1>
 <p>Ask a question, search the library or find nearby places on the map.</p>
-<form id="query"><input id="q" required maxlength="350" aria-label="Question" placeholder="What does a GPS receiver do?"><button class="primary">Ask AI</button><button id="search" type="button">Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
+<form id="query"><button type="button" id="addPhoto">＋ Photo</button><input id="q" required maxlength="350" aria-label="Question" placeholder="What does a GPS receiver do?"><button class="primary">Ask AI</button><button id="search" type="button">Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
+<input hidden id="photoFile" type="file" accept="image/jpeg,image/png,image/webp">
+<div id="photoDesk" hidden></div>
 <div id="prompts"><button>How does GPS work?</button><button>How do I plan a route?</button><button>What is a bowline knot?</button></div>
 <details id="recent"><summary>History</summary><div id="historyList"></div></details>
 <div id="results" aria-live="polite"></div>
@@ -62,6 +64,9 @@
 
 <section id="settings" hidden>
 <div class="eyebrow">FIELDBOOK</div><h1>Settings</h1>
+<div id="visionSettings"><h2>Vision</h2>
+<label>Photo analysis <select id="visionMode"><option>Automatic</option><option>Fast</option><option>Detailed</option></select></label>
+<p id="visionHint" role="status"></p></div>
 <div id="appearanceSettings" hidden>
 <h2>Appearance</h2>
 <article><div class="setting">

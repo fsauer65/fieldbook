@@ -44,7 +44,7 @@ function notebook(docs){
   }
   return items.sort((a,b)=>b.modified-a.modified)
  }
- async function save(input){
+ async function save(input,photo){
   const all=await pages(),old=all.find(p=>p.id===input.id)
   if(input.id&&(!old||input.revision!==old.revision))return {error:'This page changed on the drive. Copy your edits and reopen it.'}
   const title=input.title.trim().normalize('NFC')
@@ -55,6 +55,19 @@ function notebook(docs){
   for(const file of files)if(!old?.files.includes(file))await docs.resolve(file)
   const aliases=[...new Set(old?[...old.aliases,old.title]:[])].filter(t=>normalize(t)!==normalize(title))
   const page={id:old?.id||randomUUID(),revision:randomUUID(),title,body:input.body,aliases,files,modified:Date.now(),archived:!!input.archived}
+  if(input.references?.length){
+   if(!Array.isArray(input.references)||input.references.length>500||JSON.stringify(input.references).length>200000)throw Error('Too many references')
+   page.references=input.references.map(({title,doc,para})=>{
+    if(typeof title!=='string'||!(typeof doc==='string'||Number.isInteger(doc)||Array.isArray(doc)&&doc.length===2&&doc.every(x=>typeof x==='string')))throw Error('Invalid reference')
+    return {title,doc,para}
+   })
+  }
+  if(photo){
+   if(!docs.savePhotoPage||!(photo.bytes instanceof Uint8Array)||!photo.bytes.length||photo.bytes.length>32*1024**2||
+      !['jpg','png','webp'].includes(photo.ext))throw Error('Invalid photo')
+   docs.savePhotoPage(page,photo)
+   return {page}
+  }
   if(docs.savePage){docs.savePage(page);return {page}}
   const dir=await folder(),tmp=join(dir,'.'+randomUUID())
   try{

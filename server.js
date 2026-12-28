@@ -1,3 +1,4 @@
+import {analyzePhoto,visionStatus,cleanupVision,stopVision} from './vision.js'
 import {readerPath} from './runtime-paths.js'
 import {outdoors,outdoorDirectory} from './outdoors.js'
 import {pdfNotes} from './pdf-notes.js'
@@ -13,7 +14,7 @@ import {startup} from './startup.js'
 import {zones} from './zones.js'
 import {updates} from './updates.js'
 import {guidance} from './guidance.js'
-import {wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
+import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
 import {businessResults} from './business.js'
 import {DatabaseSync} from 'node:sqlite'
@@ -66,7 +67,7 @@ try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
-const files={'/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
+const files={'/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
 if(process.env.FIELD_AUTO_NAIP==='1'){
@@ -198,10 +199,18 @@ const server=http.createServer(async(req,res)=>{
    return res.end(readFileSync('public/'+f))
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
+  if(req.url==='/vision')req.setEncoding('utf8')
   let data=''
-  for await(const part of req){data+=part;if(data.length>(req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
+  for await(const part of req){data+=part;if(data.length>(req.url==='/vision'?7*1024*1024:req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
+  if(req.url==='/vision-settings')return send(visionStatus(body.preference))
+  if(req.url==='/vision'){
+   const controller=new AbortController()
+   res.once('close',()=>controller.abort())
+   if(res.destroyed)return
+   return send(await analyzePhoto(body,controller.signal))
+  }
   if(req.url==='/outdoors')return send(outdoors(body))
   if(req.url==='/factbook'){
    const result=await factbook(body)
@@ -238,6 +247,10 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
   if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units})
+  if(req.url==='/vision-reference'){
+   const {doc:[archive,path],src}=await wikiPhoto(body.id)
+   return send({src,url:'/zim/'+[archive,...path.split('/')].map(encodeURIComponent).join('/')})
+  }
   if(req.url==='/wiki'){
    const {html,...article}=await wikiArticle(body.id,body.para)
    // Hand off the original document once, preserving relative archive URLs.
@@ -308,7 +321,8 @@ const server=http.createServer(async(req,res)=>{
  }catch(e){res.writeHead(400);res.end(JSON.stringify({error:e.message}))}
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
-process.on('exit',()=>{refresh.stop();voice.stop();gps.connect('')})
+try{cleanupVision()}catch{}
+process.on('exit',()=>{stopVision();refresh.stop();voice.stop();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1'){

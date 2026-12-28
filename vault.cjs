@@ -165,6 +165,23 @@ function vault(base){
    return {total:all.length,limited,results:results.sort((a,b)=>b.modified-a.modified)}
   },
   pages:()=>records().filter(r=>r.kind==='page').map(r=>r.value).sort((a,b)=>b.modified-a.modified),
+  savePhotoPage(page,{bytes,ext}){
+   locked()
+   const id=randomUUID(),name='Photo-'+id+'.'+ext
+   db.exec('BEGIN IMMEDIATE')
+   try{
+    let n=0
+    const insert=db.prepare('INSERT INTO chunks VALUES (?,?,?)')
+    for(let i=0;i<bytes.length;i+=chunkSize){
+     insert.run(id,n,seal(bytes.subarray(i,i+chunkSize),id+':'+n))
+     n++
+    }
+    put(id,{kind:'file',name,size:bytes.length,n,modified:Date.now()})
+    page.files.push(name)
+    put('page:'+page.id,{kind:'page',value:page})
+    db.exec('COMMIT')
+   }catch(e){db.exec('ROLLBACK');throw e}
+  },
   savePage:value=>put('page:'+value.id,{kind:'page',value}),
   session:value=>value===undefined?(records().find(r=>r.kind==='session')?.value||{}):put('session',{kind:'session',value})
  }

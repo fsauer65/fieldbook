@@ -71,7 +71,7 @@ def assemble(dest, source):
             binaries = runtime / 'bin'
             binaries.mkdir()
             for f in (tmp / 'llama-b13669').iterdir():
-                if '.so' in f.name or f.name.startswith(('LICENSE', 'llama-completion')):
+                if '.so' in f.name or f.name.startswith(('LICENSE', 'llama-completion', 'llama-mtmd-cli')):
                     shutil.copy2(f, binaries)
         packages = reader / 'lib/python3.12/site-packages'
         for name in json.loads((repo / 'scripts/portable-inputs.json').read_text()):

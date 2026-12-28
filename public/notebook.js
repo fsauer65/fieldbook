@@ -1,3 +1,4 @@
+import {photoSession} from './vision.js'
 const $=id=>document.getElementById(id)
 const fold=s=>s.trim().normalize('NFC').toLowerCase()
 const links=/\[\[([^\[\]\n]{1,160})\]\]/g
@@ -15,7 +16,8 @@ function button(parent,text,fn,cls){
  b.onclick=fn
  return b
 }
-export function mountNotebook(tab,api){
+export function mountNotebook(tab,api,read){
+ let pendingPhoto,disposePhoto
  const nav=document.querySelector('[data-tab="personal"]')
  const main=$('nbMain'),list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
  const dialog=$('nbDialog'),options=$('nbOptions')
@@ -163,10 +165,12 @@ export function mountNotebook(tab,api){
    }
    block.append(str.slice(pos)||(!str?'\u00a0':''))
   }
+  for(const ref of p.references||[])button(main,ref.title+' ↗',()=>read(ref.doc,ref.para).catch(()=>{status.textContent='Reference unavailable.'}))
   if(p.files.length)add(main,'h3','Attachments')
   for(const name of p.files){
    const row=add(main,'div','','nbFile')
    button(row,name+' ↗',()=>preview(name))
+   if(/\.(png|jpe?g|webp)$/i.test(name))button(row,'Analyze image',()=>analyzeAttachment(name))
    if(/\.(pdf|docx|rtf|txt|md)$/i.test(name))button(row,'Summarize',()=>summary(name))
    if(/\.(png|jpe?g|gif|webp|avif|mp3|wav|ogg|m4a|mp4|webm|mov)$/i.test(name)){
     button(row,'Show media',e=>run(async()=>{
@@ -302,6 +306,81 @@ export function mountNotebook(tab,api){
  $('nbPages').onclick=()=>switchMode('Pages')
  $('nbFiles').onclick=()=>switchMode('Files')
  $('nbArchive').onclick=()=>switchMode('Archived')
+ function analyzeAttachment(name){
+  run(async()=>{
+   const media=await api.media(name)
+   if(!media){status.textContent='Choose an image up to 32 MB.';return}
+   picker(name)
+   disposePhoto=photoSession(options,new Blob([media.bytes],{type:media.type}),{
+    privatePage:true,close:()=>dialog.close(),
+    save:({answer,text})=>{
+     dialog.close()
+     edit(current)
+     const body=$('nbBody')
+     const note=['# Photo · '+name,answer,text].filter(Boolean).join('\n')
+     body.value=[body.value.trimEnd(),note.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
+     body.dispatchEvent(new Event('input'))
+    }
+   })
+   button(options,'Lock Personal',()=>{dialog.close();$('nbSecurity').click()})
+  })
+ }
+ function chooseDestination(){
+  if(!pendingPhoto||security.locked)return
+  const data=pendingPhoto
+  pendingPhoto=null
+  if(draft){status.textContent='Save or cancel your draft, then choose Save to Personal again in Ask.';return}
+  picker('Save to Personal')
+  const panel=add(options,'div','','visionSave')
+  const select=add(panel,'select')
+  select.setAttribute('aria-label','Destination page')
+  add(select,'option','New page').value=''
+  for(const p of pages.filter(p=>!p.archived))add(select,'option',p.title).value=p.id
+  const title=add(panel,'input')
+  title.placeholder='New page title';title.maxLength=160
+  title.setAttribute('aria-label',title.placeholder)
+  select.onchange=()=>{title.hidden=!!select.value}
+  function check(label){
+   const row=add(panel,'label'),box=add(row,'input')
+   box.type='checkbox';box.checked=true;row.append(label)
+   return box
+  }
+  const photo=check('Original photo, including its metadata')
+  const analysis=check('Analysis')
+  const ocr=data.text&&check('Recognized text')
+  const refs=data.sources.length>0&&check('Library links')
+  const message=add(panel,'p')
+  button(panel,'Save',()=>run(async()=>{
+   const old=pages.find(p=>p.id===select.value)
+   const page=old?{...old}:{title:title.value.trim(),files:[],body:''}
+   if(!page.title){message.textContent='Enter a page title.';return}
+   const note=[analysis.checked&&data.answer,ocr?.checked&&data.text].filter(Boolean).join('\n\n')
+   if(!note&&!photo.checked&&!refs?.checked){message.textContent='Select something to save.';return}
+   if(note)page.body=[page.body,note.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
+   if(refs?.checked)page.references=[...(page.references||[]),...data.sources]
+   const controls=dialog.querySelectorAll('button,input,select')
+   controls.forEach(el=>el.disabled=true)
+   message.textContent='Saving…'
+   try{
+    const attachment=photo.checked?{ext:data.ext,bytes:new Uint8Array(await data.file.arrayBuffer())}:null
+    const result=await api.savePhoto({page,photo:attachment})
+    if(result.error){message.textContent=result.error;return}
+    dialog.close()
+    pages=[result.page,...pages.filter(p=>p.id!==result.page.id)]
+    busy=false;open(result.page)
+    busy=true
+    try{await refresh()}catch{status.textContent='Saved. Reopen Personal to refresh the file list.'}
+   }catch{message.textContent='Could not save. Check free space. Your result remains in Ask.'}
+   finally{controls.forEach(el=>el.disabled=false)}
+  }),'primary')
+  button(panel,'Cancel',()=>{dialog.close();tab('ask')})
+ }
+ persist.savePhoto=data=>{
+  if(busy)return
+  tab('personal')
+  pendingPhoto=data
+  run(async()=>{await start();chooseDestination()})
+ }
  function summary(name){
   picker('Summarize attachment')
   add(options,'p',name)
@@ -389,6 +468,7 @@ export function mountNotebook(tab,api){
   $('nbSecurity').hidden=state.locked
   $('nbSecurity').textContent=state.protected?'Lock Personal':'Password protection'
   if(state.locked){
+   disposePhoto?.();disposePhoto=null
    reset()
    pages=[];files=[];results=[];history=[]
    current=draft=null;dirty=loaded=false
@@ -447,6 +527,7 @@ export function mountNotebook(tab,api){
     await operation
     if(dialog.open)dialog.close()
     await start()
+    chooseDestination()
    }catch{
     if(setup){
      if(dialog.open)dialog.close()
@@ -468,7 +549,11 @@ export function mountNotebook(tab,api){
   })
 
  }
- dialog.addEventListener('close',()=>options.replaceChildren())
+ dialog.addEventListener('close',()=>{
+  disposePhoto?.();disposePhoto=null
+  if(!dialog.open)options.replaceChildren()
+ })
+ document.querySelector('header').addEventListener('click',()=>{pendingPhoto=null})
  dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault()})
 
  nav.onclick=()=>{

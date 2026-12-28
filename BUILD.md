@@ -18,6 +18,10 @@ Use **B** to build a full offline library on an empty exFAT drive. You can prepa
 
 Back up any files you want to keep before formatting a drive. Setup does not format or erase a drive. Use a separate destination from the checkout.
 
+### Photo recognition
+
+The [vision models](docs/vision.md) add about 5.26 GB to a full build. Setup verifies the four files in `scripts/models.json` and places them in `Archives/Data/models`. Use a runtime built from this revision with the matching importer. A previously published runtime uses its own bundled code and manifest. Changing the checkout alone does not upgrade an existing drive.
+
 ## Run the build
 
 ### 1. Get Fieldbook
