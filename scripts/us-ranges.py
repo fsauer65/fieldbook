@@ -2,7 +2,7 @@
 from pathlib import Path
 import os,sys,struct,zipfile,sqlite3,re,functools,time,json
 from regions import FIPS,nationwide_order
-os.nice(15)
+if hasattr(os,'nice'):os.nice(15)
 root,out=map(Path,sys.argv[1:3])
 out.mkdir(parents=True,exist_ok=True)
 codes=set(re.findall(r'href="tl_2025_(\d{5})_addrfeat.zip"',(root/'list').read_text()))

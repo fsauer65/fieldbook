@@ -2,7 +2,8 @@
 import json, math, io, sys, time, concurrent.futures
 from pathlib import Path
 from array import array
-out=Path('runtime/elevation')
+root=Path(sys.argv[1]) if len(sys.argv)>1 else Path('runtime')
+out=root/'elevation'
 out.mkdir(exist_ok=True)
 def y(lat):
     return int(256*(1-math.asinh(math.tan(math.radians(lat)))/math.pi))
@@ -26,7 +27,7 @@ def fetch(pair):
             if i==2:raise
             time.sleep(i+1)
 pairs=set()
-for w,s,e,n in json.loads(Path('runtime/region.json').read_text())['boxes']:
+for w,s,e,n in json.loads((root/'region.json').read_text())['boxes']:
     for x in range(max(0,int((180+w)*512/360)),min(512,int((180+e)*512/360)+1)):
         for r in range(y(n),y(s)+1):pairs.add((x,r))
 with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:

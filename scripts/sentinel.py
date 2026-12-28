@@ -99,7 +99,7 @@ def setup():
     ap.add_argument('--worker',action='store_true',help='Internal supervised worker')
     args=ap.parse_args()
     if not (args.worker or args.prefetch or args.inventory) and sys.platform=='darwin':
-        return monitor_images(args.archives.resolve(),[sys.executable,'-u','-B',str(Path(__file__).resolve()),*sys.argv[1:],'--worker'])
+        return monitor_images(args.archives.resolve(),[sys.executable,'-u','-B',*(['-I',os.environ['FIELD_IMPORT_WORKER']] if os.getenv('FIELD_IMPORT_WORKER') else []),str(Path(__file__).resolve()),*sys.argv[1:],'--worker'])
     cache=args.cache.resolve()
     reserve=args.reserve
     out=args.archives.resolve()/'Sentinel'
@@ -119,9 +119,9 @@ def setup():
         log(time.ctime(),'Temporary imagery inputs',scratch)
     tools=cache/'tools'
     os.environ.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',GDAL_NUM_THREADS='1')
-    if not (tools/'rasterio').exists():
+    if not os.getenv('FIELD_IMPORT_WORKER') and not (tools/'rasterio').exists():
         subprocess.run([sys.executable,'-m','pip','install','--only-binary=:all:','--target',str(tools),'rasterio==1.4.3','numpy==2.2.6','Pillow==11.3.0','pyshp==2.3.1','shapely==2.1.2'],check=True)
-    sys.path.insert(0,str(tools))
+    if not os.getenv('FIELD_IMPORT_WORKER'):sys.path.insert(0,str(tools))
     file=cache/'manifest.json'
     manifest=json.loads(file.read_text()) if file.exists() else inventory()
     if not args.inventory:build(manifest)

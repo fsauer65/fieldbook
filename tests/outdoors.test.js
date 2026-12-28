@@ -33,7 +33,7 @@ test('Only a completed edition can be selected, failed refresh keeps the baselin
  const root=fixture(t)
  const proc=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
  const u=updates(()=>assert.fail(),root,(_,argv)=>{
-  assert.deepEqual(argv,['-IB','scripts/outdoor_release.py',root])
+  assert.deepEqual(argv,['-IB','scripts/importers.py','outdoors',root])
   return proc
  })
  assert.equal(u.start('outdoors').active,'outdoors')

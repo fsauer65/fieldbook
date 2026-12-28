@@ -50,7 +50,7 @@ def refresh(app):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
             if out.exists() or src.name in ('runtime-paths.js', 'thumbnail.py', 'serial-port.py',
-                                            'document-text.py', 'install-ifixit.py', 'startup-windows.js'):
+                                            'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
 
@@ -104,6 +104,7 @@ def assemble(template, dest):
     tools = dest / 'Prepare Fieldbook'
     tools.mkdir()
     shutil.copy2(repo / 'scripts/prepare-drive.py', tools)
+    runpy.run_path(str(repo / 'scripts/package-importers.py'))['bundle'](tools)
     for filename in ('Prepare.command', 'Prepare.cmd'):
         shutil.copy2(repo / 'scripts' / filename, tools)
     arm = dest / 'Fieldbook.app'
@@ -111,6 +112,10 @@ def assemble(template, dest):
     source = arm / 'Contents/Resources/app'
     refresh(source)
     arm_builder(source / "core")
+    # Keep the runtime interpreter intact. Import workers load third-party wheels.
+    reader = source / 'core/runtime/reader/bin'
+    shutil.copy2(reader/'python3', reader/'python-import')
+    subprocess.run(['codesign', '--force', '-s', '-', reader/'python-import'], check=True)
     for wheel in (build / 'macosx_15_0_arm64').glob('*.whl'):
         if wheel.name.startswith(('pypdfium2-', 'striprtf-')):
             unpack(wheel, source / 'core/runtime/documents')

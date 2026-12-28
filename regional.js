@@ -112,6 +112,19 @@ export function incrementalMaps(base,archives,regional,now=Date.now){
  }}
 }
 
+// The overview is already simplified. A row limit cuts off entire states
+// because the importer appends each state's highway segments together.
+export function nationalView(db,[w,s,e,n]){
+ const roads=[]
+ const segments=db.prepare('select level,name,path from roads where maxx>=? and minx<=? and maxy>=? and miny<=?')
+ for(const r of segments.iterate(w,e,s,n))roads.push([r.level,r.name,JSON.parse(r.path)])
+ const labels=db.prepare(`select name,lat,lon from (
+   select name,lat,lon,level,row_number() over (partition by region order by level,rowid) as position
+   from cities where lon between ? and ? and lat between ? and ?
+ ) order by level,position limit 200`).all(w,e,s,n)
+ return {roads,labels,limited:false}
+}
+
 export function maps(path=join(mapsRoot,'map.sqlite')){
  if(arguments.length===0&&!area?.nationwide){
   const base=singleMap(path)
@@ -156,9 +169,7 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
    if(!existsSync(file))return null
    const db=new DatabaseSync(file,{readOnly:true})
    national={places(q){return db.prepare('select * from cities where name like ? order by level,length(name) limit 12').all(q.trim().replace(/[%_]/g,'')+'%')},draw([w,s,e,n]){
-    const rows=db.prepare('select level,name,path from roads where maxx>=? and minx<=? and maxy>=? and miny<=? limit 45000').all(w,e,s,n)
-    const labels=db.prepare('select name,lat,lon from cities where lon between ? and ? and lat between ? and ? limit 200').all(w,e,s,n)
-    return {roads:rows.map(r=>[r.level,r.name,JSON.parse(r.path)]),labels,limited:rows.length===45000}
+    return nationalView(db,[w,s,e,n])
    }}
    return national
   }

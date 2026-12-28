@@ -1,5 +1,5 @@
 """Download the pinned federal guides and build the existing PDF indexes."""
-import hashlib, json, subprocess, sys
+import hashlib, json, subprocess, sys, os
 from pathlib import Path
 
 cache = Path(sys.argv[1])
@@ -13,7 +13,7 @@ for entry in json.loads(Path(__file__).with_suffix('.json').read_text()):
         if hashlib.sha256(tmp.read_bytes()).hexdigest() != entry['sha256']:
             raise SystemExit(f'Unexpected edition of {path.name}. Review the source before updating the checksum.')
         tmp.replace(path)
-    if not (Path('runtime/library') / (path.name+'.sqlite')).exists():
+    if not (Path(os.getenv('FIELD_INDEX','runtime/library')) / (path.name+'.sqlite')).exists():
         files.append(path)
 if files:
-    subprocess.run([sys.executable,'scripts/index.py',*files],check=True)
+    subprocess.run([sys.executable,'-IB',*([os.environ['FIELD_IMPORT_WORKER']] if os.getenv('FIELD_IMPORT_WORKER') else []),Path(__file__).with_name('index.py'),*files],check=True)

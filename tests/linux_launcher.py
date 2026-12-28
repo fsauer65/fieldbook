@@ -39,7 +39,7 @@ class LinuxLauncher(unittest.TestCase):
                     return subprocess.check_output(['sh', *args], env=env, text=True,
                                                    stderr=subprocess.PIPE).strip()
                 self.assertEqual(run(start, '--fieldbook-check'), arch + ' --fieldbook-check')
-                self.assertEqual(run(prepare, '--help'), arch + ' -IB prepare-drive.py --help')
+                self.assertEqual(run(prepare, '--help'), arch + ' -IB init.py --help')
                 self.assertEqual(run(start), str(drive / 'Archives') + ' server.js')
             env['CPU'] = 'unsupported'
             with self.assertRaises(subprocess.CalledProcessError):

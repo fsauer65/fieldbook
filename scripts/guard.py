@@ -1,4 +1,4 @@
-"""One local indexing worker per macOS account. Check before importing ML libraries."""
+"""One indexing worker per local account. Check before importing ML libraries."""
 import fcntl, os, subprocess, sys, time, tempfile, stat
 from pathlib import Path
 
@@ -86,10 +86,10 @@ def supervise(cmd,fd,seconds=None,probe=check):
                 child.wait()
 
 def enter(kind):
-    if os.name=='nt':
+    if sys.platform!='darwin':
         # Keep the exclusive lock for the lifetime of this interpreter.
-        global windows_lock
-        windows_lock=lock()
+        global worker_lock
+        worker_lock=lock()
         for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS'):
             os.environ[key]='1'
         return
@@ -108,12 +108,14 @@ def enter(kind):
         for key in ['OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','VECLIB_MAXIMUM_THREADS','MKL_NUM_THREADS']:
             os.environ[key]='1'
         cmd=[sys.executable,'-B']+(['-I'] if sys.flags.isolated else [])+sys.argv
+        if os.environ.get('FIELD_IMPORT_WORKER'):
+            cmd.insert(-len(sys.argv),os.environ['FIELD_IMPORT_WORKER'])
         run_guarded(kind,cmd,file.fileno())
 
 def run_guarded(kind,cmd,fd):
     # Keep the supervisor and lock alive while the worker releases its memory.
     indexing=kind in ('vectors','clusters')
-    probe=(lambda pid=None:check(pid,pressure_only=True)) if indexing else check
+    probe=(lambda pid=None:check(pid,pressure_only=True)) if indexing or os.getenv('FIELD_TINY_FIXTURE')=='1' else check
     while True:
         why=supervise(cmd,fd,{'bench':45,'batch-benchmark':180}.get(kind),probe=probe)
         if not why:raise SystemExit(0)

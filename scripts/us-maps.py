@@ -29,6 +29,8 @@ def check(folder):
     if shutil.disk_usage(folder).free<90*1024**3:raise OSError('Less than 90 GiB free for map staging')
     if sys.platform=='darwin':wait_for_clear()
 def run(args,work):
+    if args[0]==py and os.getenv('FIELD_IMPORT_WORKER'):
+        args=[py,'-IB',os.environ['FIELD_IMPORT_WORKER'],*args[2:]]
     check(work)
     print(Path(str(args[2] if args[1]=='-B' else args[1])).name,flush=True)
     if sys.platform!='darwin' or 'state-' not in work.name:
@@ -199,8 +201,7 @@ def metadata(root):
 def terrain(cache,root):
     temp=cache/'terrain'
     temp.mkdir(exist_ok=True)
-    if not (temp/'runtime').exists():(temp/'runtime').symlink_to(root,target_is_directory=True)
-    run([py,'-B',repo/'scripts/elevation.py'],temp)
+    run([py,'-B',repo/'scripts/elevation.py',root],temp)
 
 def pipeline(codes,cache,root,node,workers,graph=False,assist=False,full=False):
     tasks={}

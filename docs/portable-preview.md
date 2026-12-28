@@ -31,8 +31,8 @@ On Mac, open the single **Fieldbook.app**. macOS selects the native Electron bin
 Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
 
 1. Format the destination separately. Use a new, empty exFAT partition. Never select the backup or source partition as the destination.
-2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Enter the destination path, check the space estimate and type COPY. The utility does not format or fetch data.
-3. For a separate legacy library and preview kit, pass the library root and destination as the two arguments to the same command. Add `--dry-run` to inspect first. Only Archives and Phone Library come from the library. Existing Personal content stays on the source. Ordinary history, settings, public PDF annotations and saved trips in Archives will travel.
+2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Choose C and enter the destination path, check the space estimate and type COPY. Copy mode uses local files and does not format the drive.
+3. For a separate legacy library and preview kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only Archives and Phone Library come from the library. Existing Personal content stays on the source. Ordinary history, settings, public PDF annotations and saved trips in Archives will travel.
 4. Keep the source unchanged during the copy. On interruption, rerun with the same paths. Each completed file is compared with the source. A different destination file stops the copy. Temporary files use space on the destination. The space estimate excludes filesystem allocation overhead.
 5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment. After changing runtime versions or architecture, re-enable startup to register the new checksum.
 
@@ -45,9 +45,26 @@ bash scripts/build-portable.sh .build/exfat-test/Fieldbook.app .build/kit
 python3 tests/prepare_drive.py
 ```
 
-The build fetches pinned dependencies, cross-compiles the Windows startup helper and Intel completion tool, and assembles the apps. No collection is bundled. Do not use the legacy full-build instructions to populate a test drive. The current preparation path requires a prebuilt library. Generating every dataset from scratch on Windows, Intel Mac or Linux is unfinished.
+The build fetches pinned dependencies, cross-compiles the Windows startup helper and Intel completion tool, and assembles the apps. No collection is bundled. Do not use the legacy full-build instructions to populate a test drive. The preparation tools include the shared importer code and dependencies. The full online build remains experimental.
+
+## Building from sources
+
+Use a trusted packaged kit and a separate empty, formatted drive. In Prepare Fieldbook, choose B for a large online build. The same launcher accepts commands from a terminal. The repository entry point `python3 init.py` uses .build/kit by default and accepts `--kit PATH`. The packaged launchers use the bundled interpreter.
+
+| Command | Purpose |
+| --- | --- |
+| `plan` | List the stages without downloading data. |
+| `check` | Check the selected interpreter, modules, SQLite features, Node and tile builder. |
+| `smoke DEST --data-only` | Generate small offline samples in an existing empty directory. Omit the flag to copy the runtime kit too. |
+| `build DEST` | Copy the verified kit and start the full online collection. Allow space for downloads, temporary files and output. |
+| `build DEST --resume` | Explicitly continue an interrupted build with the same kit. Completed stages are retained. |
+
+The build writes to .fieldbook-init and publishes Phone Library and Archives after the stages succeed. The cache stays on the target. Keep this directory while a build is incomplete. Personal starts empty. Do not launch the destination during preparation. Source builds use the system curl program for online downloads. A full build can require hundreds of GB, and some feeds change by edition.
 
 ## Small importer checks
+
+The offline smoke test builds a 16-node road grid, routes 1.181 km, imports a book catalog and place data, builds imagery tiles, recognizes a scanned PDF and exports the phone library. The grid is a build fixture and is not a complete desktop collection. The test passed on Apple silicon, Rosetta x64, Windows 11 ARM with x64 and ARM64 Node, Ubuntu ARM64 and a UBI 10 x64 container under emulation. Windows tests used x64 Python and Valhalla in both cases. Run `tests/initialization_test.py` with the bundled Python 3.12 for host selection, dispatch and resume checks. Full-scale builds, live feed availability and all cross-host resumptions remain unverified.
+
 
 Set FIELD_TEST_APP to the absolute path of the target resources/app folder (or the x64 subfolder of the Universal Mac package). Run the matching bundled Python with `-IB tests/portable-importers.py` from the checkout. These 15 offline checks exercise postal and landmark indexing, rejection of an incomplete retailer update, business processing and restart, medication labels, and aerial imagery. They use tiny inputs and simulated transfers. They do not download full feeds, publish nationwide updates, or build an empty drive from sources.
 

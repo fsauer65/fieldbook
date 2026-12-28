@@ -12,7 +12,7 @@ def engine(runtime):
 def build(folder,files,external):
     # Older, unguarded stages mutated their inputs in place. Leave them intact.
     stage=folder.with_name(folder.name+('.guarded' if external else '.building'))
-    if external:restore(stage)
+    if external and sys.platform=='darwin':restore(stage)
     archives=os.environ.get('FIELD_ARCHIVES')
     internal=external and archives and stage.parent.stat().st_dev!=Path(archives).stat().st_dev
     stage.mkdir(parents=True,exist_ok=True)
@@ -48,8 +48,8 @@ def build(folder,files,external):
         cfg['mjolnir']['concurrency']=jobs
         config.write_text(json.dumps(cfg))
         print('Building road network',first,last,'threads',jobs,flush=True)
-        cmd=[binary/'valhalla_build_tiles','-c',config,'-j',str(jobs),'-s',first,'-e',last,*files]
-        if external and sys.platform=='darwin':
+        cmd=[os.getenv('FIELD_TILE_BUILDER') or binary/'valhalla_build_tiles','-c',config,'-j',str(jobs),'-s',first,'-e',last,*files]
+        if external and sys.platform=='darwin' and not os.getenv('FIELD_IMPORT_WORKER'):
             run_stage(cmd,stage,marker)
         else:
             subprocess.run(cmd,cwd=stage,check=True)
@@ -59,7 +59,7 @@ def build(folder,files,external):
     config.write_text(json.dumps(cfg))
     (stage/'sources.json').write_text(json.dumps([i.name for i in files]))
     stage.rename(folder)
-    if not external:engine(folder.parent)
+    if not external and not os.getenv('FIELD_TILE_BUILDER'):engine(folder.parent)
 
 binary=Path(valhalla.__file__).parent/'bin'
 if __name__=='__main__':

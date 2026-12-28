@@ -63,7 +63,7 @@ def write_manifest(kit):
     (kit / MANIFEST).write_text(json.dumps(kit_hashes(kit), sort_keys=True, indent=2) + '\n', encoding='utf8')
 
 
-def prepare(kit, library, target, dry=False):
+def prepare(kit, library, target, dry=False, *, kit_only=False):
     kit, library, target = (p.resolve(strict=True) for p in (kit, library, target))
     for root in (kit, library):
         if target == root or target in root.parents or root in target.parents:
@@ -72,7 +72,7 @@ def prepare(kit, library, target, dry=False):
     if json.loads((kit / MANIFEST).read_text(encoding='utf8')) != kit_hashes(kit):
         raise ValueError('Runtime checksum mismatch. Use a trusted, intact kit.')
     entries = [(kit / MANIFEST, target / MANIFEST)]
-    for root, names in ((library, DATA), (kit, KIT)):
+    for root, names in ((library, () if kit_only else DATA), (kit, KIT)):
         for name in names:
             if name == 'Phone Library' and not (root / name).exists():
                 continue
@@ -145,6 +145,8 @@ if __name__ == '__main__':
             raise SystemExit()
         args.target = Path(target)
         prepare(args.kit, args.library, args.target, True)
+        if args.dry_run:
+            raise SystemExit()
         if input('Type COPY to proceed: ') != 'COPY':
             raise SystemExit()
     if args.target is None:

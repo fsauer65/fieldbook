@@ -73,7 +73,8 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
   }
   if(name==='ifixit'&&status().data.ifixit.ready)return status()
-  const args=name==='outdoors'?['-IB','scripts/outdoor_release.py',root]:name==='ifixit'?['-IB','scripts/install-ifixit.py',root]:name==='factbook'?['-IB','factbook.py',root]:name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
+  const args=['-IB','scripts/importers.py',name,root]
+  if(name==='business')args.push(scope)
   const child=launch(readerPath,args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name

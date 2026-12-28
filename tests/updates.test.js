@@ -73,7 +73,7 @@ test('optional iFixit detects a complete drive and resumes an incomplete index',
  const app=updates(()=>{},root,(exe,args)=>{
   launches++
   assert.match(exe,/python(3|\.exe)$/)
-  assert.deepEqual(args,['-IB','scripts/install-ifixit.py',root])
+  assert.deepEqual(args,['-IB','scripts/importers.py','ifixit',root])
   return worker
  })
  assert.deepEqual(app.status().data.ifixit,{present:false,ready:false})

@@ -2,7 +2,7 @@
 import concurrent.futures,os,re,subprocess,sys,zipfile
 from pathlib import Path
 from regions import county_order
-os.nice(12)
+if hasattr(os,'nice'):os.nice(12)
 root=Path(sys.argv[1])
 root.mkdir(exist_ok=True,parents=True)
 base='https://www2.census.gov/geo/tiger/TIGER2025/ADDRFEAT/'

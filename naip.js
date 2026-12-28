@@ -111,7 +111,7 @@ function publish(path,bytes){
 // The app owns the worker. Cancel the whole process group, including curl.
 export function bulkDownload(root,cells,signal,report,selection){
  return new Promise((resolve,reject)=>{
-  const proc=spawn(readerPath,['-IB','scripts/naip-bulk.py',root],{detached:true})
+  const proc=spawn(readerPath,['-IB','scripts/importers.py','naip',root],{detached:true})
   function stop(){if(process.platform==='win32')return proc.kill();if(proc.pid)try{process.kill(-proc.pid,'SIGTERM')}catch{}}
   process.once('exit',stop)
   signal.addEventListener('abort',stop,{once:true})
