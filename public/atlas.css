@@ -259,3 +259,17 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
  #etaLeft{font-size:13px;color:#d4eee6}
 }
 @media print{#routeEta{display:none}}
+
+@media screen {
+ #atlas #speedSign:not([hidden]){
+  position:absolute;bottom:16px;right:16px;pointer-events:none;
+  display:grid;justify-items:center;align-content:center;gap:3px;
+  width:72px;height:92px;background:#fff;color:#101010;
+  border:3px solid #101010;border-radius:8px;outline:3px solid white;
+  box-shadow:0 3px 12px #0006;text-align:center;font:700 15px/1 Arial,sans-serif;
+  letter-spacing:.04em;font-variant-numeric:tabular-nums
+ }
+ #speedSign b{font:700 39px/.97 Arial,sans-serif;letter-spacing:-.04em}
+ #speedSign span:last-child{font-size:12px}
+}
+@media print{#speedSign{display:none}}

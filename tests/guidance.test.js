@@ -143,3 +143,26 @@ test('ETA falls back to total distance and clears on stop and route changes',()=
  nav.setRoute(null)
  assert.equal(nav.status().eta,undefined)
 })
+
+test('speed limits follow driving segments, including via points, without leaking across gaps',()=>{
+ const nav=guidance({say(){},stop(){}})
+ const path=[[0,0],[0,.001],[0,.001],[0,.002],[0,.003]]
+ const route={path,seconds:60,steps:[{shape:0,departure:true},{shape:4,arrival:true}],
+  speedLimit:i=>[40,undefined,56,undefined][i]}
+ const id=nav.setRoute(route,'auto'),t=Date.now()
+ assert.equal(nav.command('start',id,fix(t,0)).limitKph,40)
+ assert.equal(nav.command('mute',id).limitKph,40)
+ nav.update(fix(t+2000,.001),t+2000)
+ assert.equal(nav.status().limitKph,56)
+ nav.update(fix(t+4000,.0022),t+4000)
+ assert.equal(nav.status().limitKph,undefined)
+ nav.update(fix(t+6000,.0022,.01),t+6000)
+ assert.equal(nav.status().limitKph,undefined)
+ nav.update(null,t+12000)
+ assert.equal(nav.status().limitKph,undefined)
+ assert.equal(nav.command('stop',id).limitKph,undefined)
+ for(const mode of ['bicycle','pedestrian']){
+  const key=nav.setRoute(route,mode)
+  assert.equal(nav.command('start',key,fix(t,0)).limitKph,undefined)
+ }
+})

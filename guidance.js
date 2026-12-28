@@ -38,7 +38,7 @@ export function tracker({path,steps,seconds},mode,getUnits=()=>'metric'){
    (segment.elapsed+segment.duration*(pos-segment.start)/(segment.finish-segment.start))/elapsed:pos/end
   return {meters:end-pos,seconds:Math.max(0,seconds*(1-fraction)),time}
  }
- let progress,lastFixTime,previousTime,furthest=0,announced='',state='',bad=0
+ let segmentIndex,progress,lastFixTime,previousTime,furthest=0,announced='',state='',bad=0
  function locate([lat,lon],time){
   const scale=111195*Math.cos(lat*Math.PI/180)
   const reach=progress==null?Infinity:Math.min(500,50+cfg.speed*Math.max(0,time-previousTime)/1000)
@@ -52,7 +52,11 @@ export function tracker({path,steps,seconds},mode,getUnits=()=>'metric'){
    const offset=at[i-1]+t*(at[i]-at[i-1])
    const gap=Math.hypot(x+t*dx,y+t*dy)
    if(progress!=null&&(offset>progress+reach||offset<progress-100))continue
-   if(gap<best){best=gap;along=offset}
+   if(gap<best){
+    best=gap;along=offset;segmentIndex=i-1
+    // At a vertex use the outgoing segment, skipping duplicated via points.
+    while(segmentIndex+1<at.length-1&&at[segmentIndex+1]<=offset)segmentIndex++
+   }
   }
   return best<=cfg.side?along:null
  }
@@ -88,6 +92,7 @@ export function tracker({path,steps,seconds},mode,getUnits=()=>'metric'){
   const text=departure+(remaining<6?instruction:'In '+distance(remaining,getUnits())+', '+instruction)
   const result=cue('tracking',text,next?.index??steps.length-1,(next?.index??'end')+'-'+stage)
   result.eta=estimate(pos,fix.time)
+  if(mode==='auto')result.segmentIndex=segmentIndex
   return result
  }
 }
@@ -116,7 +121,8 @@ export function guidance(audio=speaker(),getUnits=()=>'metric'){
   audio.stop();track=null;current=null;muted=false
  }
  function status(){
-  return {active:!!track,muted,eta:current?.eta,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
+  const limitKph=current?.segmentIndex==null?undefined:route.result.speedLimit?.(current.segmentIndex)
+  return {active:!!track,muted,eta:current?.eta,limitKph,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
  }
  function update(fix,now){
   if(!track)return

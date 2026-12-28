@@ -220,20 +220,64 @@ export function arrivalAccess(edges,path){
     road.end_shape_index!==index||edges.at(-1).end_shape_index!==path.length-1)return
  return {point:path[index],road:road.names?.[0]||'',kind:entry.use==='driveway'?'Driveway':'Parking area'}
 }
-async function traceArrival(folder,path){
- // Bound the extra work even on cross-country trips. Never substitute a nearby route.
- const tail=path.slice(-256)
- const request={shape:tail.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',
-  filters:{action:'include',attributes:['edge.names','edge.use','edge.begin_shape_index','edge.end_shape_index','shape']}}
- try{
-  const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
-   {cwd:folder,timeout:3000,maxBuffer:1024*1024})
-  const trace=JSON.parse(stdout)
-  if(!trace.shape||!trace.edges)return
-  const matched=decode(trace.shape)
-  if(matched.length!==tail.length||matched.some((p,i)=>leg(p,tail[i]).meters>1))return
-  return arrivalAccess(trace.edges,tail)
- }catch{return undefined} // Optional guidance must never prevent routing.
+// Limits are per path segment, in km/h. Never substitute a routing speed for
+// a missing limit. Reject traces with changed geometry or inconsistent indices.
+export function mappedLimits(trace,path){
+ if(!trace.shape||!Array.isArray(trace.edges))return
+ const matched=decode(trace.shape)
+ if(matched.length!==path.length||matched.some((p,i)=>!valid(p)||leg(p,path[i]).meters>1))return
+ const limits=new Uint8Array(path.length-1)
+ let cursor=0
+ for(const edge of trace.edges){
+  const {begin_shape_index:start,end_shape_index:end,speed_limit:limit}=edge
+  if(start!==cursor||!Number.isInteger(end)||end<=start||end>=path.length)return
+  if(Number.isInteger(limit)&&limit>0&&limit<255)limits.fill(limit,start,end)
+  cursor=end
+ }
+ if(cursor===limits.length)return limits
+}
+
+async function roadAttributes(folder,paths,includeArrival){
+ // Use the existing arrival trace for the final approach. Load other windows
+ // only when driving there, keeping command size and planning latency bounded.
+ const limits=new Uint8Array(paths.reduce((n,p)=>n+p.length,0)),windows=[]
+ let offset=0
+ for(const path of paths){
+  for(let end=path.length-1;end>0;end-=255){
+   const start=Math.max(0,end-255)
+   windows.push({path,start,end,offset})
+  }
+  offset+=path.length
+ }
+ async function load(window){
+  const {path,start,end,offset}=window
+  const points=path.slice(start,end+1)
+  const request={shape:points.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',units:'kilometers',
+   filters:{action:'include',attributes:['edge.names','edge.use','edge.speed_limit','edge.begin_shape_index','edge.end_shape_index','shape']}}
+  try{
+   const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
+    {cwd:folder,timeout:3000,maxBuffer:1024*1024})
+   const trace=JSON.parse(stdout)
+   const values=mappedLimits(trace,points)
+   if(!values)return
+   limits.set(values,offset+start)
+   if(path===paths.at(-1)&&end===path.length-1)return arrivalAccess(trace.edges,points)
+  }catch{return undefined} // Optional guidance must never prevent routing.
+ }
+ const last=windows.find(w=>w.path===paths.at(-1))
+ const access=includeArrival?await load(last):undefined
+ if(includeArrival)last.requested=true
+ function speedLimit(index){
+  if(!limits[index]){
+   const window=windows.find(w=>index>=w.offset+w.start&&index<w.offset+w.end)
+   if(window&&!window.requested){
+    window.requested=true
+    void load(window)
+   }
+  }
+  return limits[index]||undefined
+ }
+ return {access,speedLimit}
 }
 let routing=false
 export function bikeOptions(preference='direct'){
@@ -317,8 +361,8 @@ export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],b
   })
   const remote=landPin===true&&snaps.at(-1)>=46
   if(remote&&steps.length)steps.at(-1).instruction='End of mapped route. The selected land pin is farther away.'
-  const access=!remote&&mode==='auto'?await traceArrival(folder,paths.at(-1)):undefined
-  return {access,path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
+  const attributes=mode==='auto'?await roadAttributes(folder,paths,!remote):{}
+  return {...attributes,path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
  }catch(err){
   const timedOut=err.killed && err.signal==='SIGTERM'
   if(err.message===noDrive)throw err
