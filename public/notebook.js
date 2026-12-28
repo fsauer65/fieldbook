@@ -63,8 +63,16 @@ export function mountNotebook(tab,api,read){
  }
  const preview=file=>run(async()=>{
   picker(file)
-  await inline(file,options)
-  if(!options.childElementCount)add(options,'pre',await api.preview(file)||'No preview available. Export a copy to open it in another app.')
+  dialog.classList.add('nbPreview')
+  const notice=add(options,'small','Loading preview…')
+  try{
+   await inline(file,options)
+   if(options.childElementCount>1){notice.remove();return}
+   const text=await api.preview(file)
+   notice.textContent=/\.pdf$/i.test(file)?'Extracted text · Export the PDF from Files for the original layout.':''
+   if(!notice.textContent)notice.remove()
+   add(options,'pre',text||'No preview available. Export a copy to open it in another app.').tabIndex=0
+  }catch{notice.textContent='Preview unavailable. Export a copy from Files to open it in another app.'}
  })
  async function refresh(){
   pages=await api.pages()
@@ -302,7 +310,7 @@ export function mountNotebook(tab,api,read){
   wrap.replaceChildren()
   for(const item of draft.pendingSources||[]){
    const row=add(wrap,'div','','nbRow')
-   add(row,'small',item.title+' · downloads on save')
+   add(row,'small',item.title+(item.pdf?' · PDF':' · Page text')+' · downloads on save')
    button(row,'Remove',()=>{draft.pendingSources=draft.pendingSources.filter(x=>x!==item);dirty=true;attachments()})
   }
   if(draftPhoto){
@@ -360,15 +368,44 @@ export function mountNotebook(tab,api,read){
   const input=add(options,'input')
   input.type='url';input.placeholder='https://…'
   add(options,'p','Enter an HTTPS page or file link. Download saves readable web page text with the source URL or the original file up to 2 GB. Only save files you trust and have permission to copy.')
-  button(options,'Download',()=>run(async()=>{
-   dialog.close()
-   status.textContent='Downloading to this drive…'
+  const bar=add(options,'progress')
+  bar.hidden=true
+  bar.setAttribute('aria-label','Download progress')
+  const mb=n=>(n/1000000).toFixed(2)+' MB'
+  function update({received,total}){
+   if(total){
+    bar.max=total;bar.value=received
+    feedback.textContent=received===total?'Saving '+mb(total)+'…':Math.floor(received*100/total)+'% · '+mb(received)+' of '+mb(total)
+   }else feedback.textContent='Downloaded '+mb(received)
+  }
+  const feedback=add(options,'p')
+  feedback.setAttribute('role','status')
+  const download=button(options,draft?'Download and attach':'Download',()=>run(async()=>{
+   const raw=input.value.trim()
+   if(!raw||!input.validity.valid||!/^https:\/\//i.test(raw)){
+    feedback.textContent='Enter a public link beginning with https://'
+    input.focus();return
+   }
+   input.readOnly=true;download.disabled=true
+   bar.removeAttribute('value');bar.hidden=false
+   feedback.textContent='Connecting…'
    try{
-    const name=await api.download(input.value.trim())
-    await imported([name])
-    status.textContent='Saved '+name
-   }catch{status.textContent='Download failed. Check the HTTPS link, readable page content, connection and available space.'}
+    await writing.catch(()=>{})
+    const name=await api.download(raw,update)
+    if(draft)attach(name)
+    files=[{name,modified:Date.now()},...files];results=files;query.value=''
+    if(!draft)mode='Files'
+    sidebar()
+    dialog.close()
+    status.textContent=draft?'Attached '+name+'. Save the page to keep the attachment.':'Saved '+name+' in Files.'
+    if(draft)$('nbAttached').lastElementChild?.scrollIntoView({block:'nearest'})
+   }catch{
+    bar.hidden=true
+    feedback.textContent='Download failed. Check the link, connection and free space. For a PDF, use a direct link that returns a PDF file.'
+    input.readOnly=false;download.disabled=false;input.focus()
+   }
   }),'primary')
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();download.click()}}
   input.focus()
  }
  $('webImport').onclick=web
@@ -443,7 +480,7 @@ export function mountNotebook(tab,api,read){
     if(source?.local)attach(source.local)
     if(source?.url){
      const {title,url}=source
-     draft.pendingSources=[...(draft.pendingSources||[]).filter(x=>x.url!==url),{title,url}]
+     draft.pendingSources=[...(draft.pendingSources||[]).filter(x=>x.url!==url),{title,url,pdf:!source.web}]
     }
     attachments()
     body.scrollTop=body.scrollHeight
@@ -780,7 +817,9 @@ export function mountNotebook(tab,api,read){
  }
  $('nbSecurity').onclick=()=>changeFolder({action:'lock'},status)
  dialog.addEventListener('close',()=>{
-  dialog.classList.remove('nbVision')
+  dialog.classList.remove('nbVision','nbPreview')
+  dialog.style.removeProperty('width')
+  dialog.style.removeProperty('height')
   disposePhoto?.();disposePhoto=null
   if(!dialog.open)options.replaceChildren()
  })

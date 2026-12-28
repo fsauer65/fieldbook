@@ -37,7 +37,7 @@ function sourceURL(raw){
 }
 async function findSources({topic,kind},request=fetch){
  if(typeof topic!=='string'||!topic.trim()||topic.length>100||/[\x00-\x1f]/.test(topic))return {results:[],invalid:true}
- const suffix=kind==='manual'?' user manual PDF':kind==='guide'?' guide':''
+ const suffix=kind==='manual'?' user manual filetype:pdf':kind==='guide'?' guide':''
  const query=topic.trim()+suffix
  try{
   const res=await request('https://api.firecrawl.dev/v2/search',{
@@ -95,7 +95,7 @@ async function downloadSources(items,get=readSource){
   if(!source)throw Error('Invalid source')
   const {bytes,mime,url}=await get(source)
   if(bytes.subarray(0,5).toString()!=='%PDF-'){
-   if(!['text/html','application/xhtml+xml'].includes(mime)||bytes.length>8*1024**2)throw Error('Unsupported source')
+   if(item.pdf||/\.pdf$/i.test(source.pathname)||!['text/html','application/xhtml+xml'].includes(mime)||bytes.length>8*1024**2)throw Error('Unsupported source')
    attachments.push(await webAttachment(bytes,url,stem))
    continue
   }
@@ -105,6 +105,21 @@ async function downloadSources(items,get=readSource){
  return attachments
 }
 const formats={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',avif:'image/avif',mp3:'audio/mpeg',wav:'audio/wav',ogg:'audio/ogg',m4a:'audio/mp4',mp4:'video/mp4',webm:'video/webm',mov:'video/quicktime',pdf:'application/pdf',txt:'text/plain',csv:'text/csv',zip:'application/zip'}
+// Validate before the document store commits the streamed attachment.
+async function* checkedDownload(stream,pdf,report){
+ let size=0,header=Buffer.alloc(0),tail=Buffer.alloc(0)
+ for await(const part of stream){
+  size+=part.length
+  if(pdf){
+   if(header.length<5)header=Buffer.concat([header,part.subarray(0,5-header.length)])
+   if(header.length===5&&header.toString()!=='%PDF-')throw Error('Expected a PDF')
+   tail=Buffer.concat([tail,part.subarray(-2048)]).subarray(-2048)
+  }
+  report(size)
+  yield part
+ }
+ if(!size||pdf&&(header.toString()!=='%PDF-'||!tail.includes('%%EOF')))throw Error('Incomplete download')
+}
 function notebook(docs){
  async function folder(){
   const dir=join(await docs.folder(),'.wiki')
@@ -159,17 +174,30 @@ function notebook(docs){
   }finally{await fs.rm(tmp,{force:true})}
   return {page}
  }
- async function download(raw){
+ async function download(raw,progress=()=>{}){
   const root=docs.base||await docs.folder()
   const {res,url}=await fetchFile(new URL(raw))
+  const length=Number(res.headers['content-length'])
+  const total=Number.isSafeInteger(length)&&length>0?length:null
+  let last=0
+  function report(received){
+   const now=Date.now()
+   if(received!==total&&now-last<100)return
+   last=now
+   progress({received,total})
+  }
+  report(0)
   const temp=join(root,'.'+randomUUID())
   try{
    const mime=(res.headers['content-type']||'').split(';')[0].trim().toLowerCase()
+   const pdf=/\.pdf$/i.test(new URL(raw).pathname)||/\.pdf$/i.test(url.pathname)||mime==='application/pdf'
+   if(pdf&&/html/.test(mime))throw Error('Expected a PDF')
    if(/html/.test(mime)&&docs.importStream){
     const chunks=[]
     let size=0
     for await(const chunk of res){
      if((size+=chunk.length)>8*1024**2)throw Error('Web page too large')
+     report(size)
      chunks.push(chunk)
     }
     const raw=Buffer.concat(chunks)
@@ -180,15 +208,16 @@ function notebook(docs){
    if(/html|javascript/.test(mime))throw Error('Use a direct file link')
    const original=decodeURIComponent(url.pathname.split('/').pop()||'Media')
    const suffix=extname(original).slice(1).toLowerCase()
-   const ext=(Object.hasOwn(formats,suffix)&&(!mime||mime==='application/octet-stream'||formats[suffix]===mime))?suffix:Object.keys(formats).find(k=>formats[k]===mime)||'bin'
-   const stem=original.slice(0,original.length-extname(original).length).replace(/[^\p{L}\p{N} _-]/gu,'_').trim().slice(0,55)||'Media'
+   const ext=pdf?'pdf':(Object.hasOwn(formats,suffix)&&(!mime||mime==='application/octet-stream'||formats[suffix]===mime))?suffix:Object.keys(formats).find(k=>formats[k]===mime)||'bin'
+   const stem=original.slice(0,original.length-extname(original).length).replace(/[^\p{L}\p{N} _-]/gu,'_').trim().slice(0,96)||'Media'
    const disk=await fs.statfs(root)
    const max=Math.min(2**31,disk.bavail*disk.bsize-1024**3)
    let bytes=0
    if(Number(res.headers['content-length'])>max)throw Error('Too large')
-   if(docs.importStream)return await docs.importStream(stem+'.'+ext,res,undefined,max)
+   if(docs.importStream)return await docs.importStream(stem+'.'+ext,checkedDownload(res,pdf,report),undefined,max)
    await pipeline(res,new Transform({transform(chunk,_,done){
     bytes+=chunk.length
+    report(bytes)
     done(bytes>max?Error('Too large'):null,chunk)
    }}),require('node:fs').createWriteStream(temp,{mode:0o600,flags:'wx'}))
    if(!bytes)throw Error('Empty download')

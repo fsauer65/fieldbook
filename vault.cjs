@@ -144,7 +144,10 @@ function documentStore(base,db,seal,open,locked,scope=''){
   const {execFile}=require('node:child_process')
   const root=fs.existsSync(join(__dirname,'core'))?join(__dirname,'core'):__dirname
   return new Promise((accept,reject)=>{
-   const worker=execFile(join(root,process.platform==='win32'?'runtime/reader/python.exe':'runtime/reader/bin/python3'),
+   // The macOS kit ships a separate interpreter for native document wheels.
+   const reader=join(root,'runtime/reader')
+   const binary=process.platform==='win32'?'python.exe':process.platform==='darwin'&&fs.existsSync(join(reader,'bin/python-import'))?'bin/python-import':'bin/python3'
+   const worker=execFile(join(reader,binary),
     ['-IB','scripts/document-text.py',extname(name).toLowerCase(),...(range||[]).map(String)],
     {cwd:root,timeout:30000,maxBuffer:4*1024**2,windowsHide:true},(err,out)=>err?reject(err):accept(out))
    pipeline(Readable.from(chunks(resolve(name))),worker.stdin).catch(reject)

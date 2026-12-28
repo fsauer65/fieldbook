@@ -128,7 +128,9 @@ ipcMain.handle('personal',async(event,action,arg)=>{
   if(action==='pages')return await notebook.pages()
   if(action==='savePhoto')return await notebook.save(arg.page,arg.photo)
   if(action==='save')return await notebook.save(arg)
-  if(action==='download')return await notebook.download(arg)
+  if(action==='download')return await notebook.download(arg,data=>{
+   if(!event.sender.isDestroyed())event.sender.send('personal-download-progress',data)
+  })
   if(action==='media')return await notebook.media(arg)
   if(action==='search')return await docs.search(arg)
   if(action==='preview')return await docs.text(arg)

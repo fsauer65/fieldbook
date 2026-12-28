@@ -104,3 +104,13 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal .visionSources .nbChoice{padding:8px;margin:4px 0;cursor:pointer;overflow-wrap:anywhere}
 #personal .visionSources .nbChoice:has(:checked){background:var(--nbField);border-radius:8px}
 #personal .visionSources input[type=radio]{width:auto;vertical-align:middle;margin-right:8px}
+#personal dialog.nbPreview{
+ box-sizing:border-box;width:min(1040px,90vw);height:82vh;max-width:96vw;max-height:94vh;
+ min-width:min(340px,90vw);min-height:min(240px,75vh);resize:both;overflow:hidden
+}
+#personal dialog.nbPreview form{display:flex;flex-flow:column nowrap;height:100%;align-items:stretch}
+#personal .nbPreview h2{font-size:18px;overflow-wrap:anywhere;max-height:4em;overflow:auto}
+#personal .nbPreview #nbOptions{flex:1;min-height:0;max-height:none;overflow:auto}
+#personal .nbPreview pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.65 system-ui;margin:8px 0;padding:0 12px 12px 0;user-select:text}
+#personal .nbPreview :is(img,video){margin:auto;max-height:100%}
+#personal #nbOptions progress{display:block;width:100%;height:14px;accent-color:var(--nbBlue)}

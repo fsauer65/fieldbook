@@ -105,7 +105,7 @@ test('general web lookup sends just the query and returns distinct public HTTPS 
  const topic='Canon EOS R50'
  const {results}=await findSources({topic,kind:'manual',image:'private',note:'private'},async(url,options)=>{
   assert.equal(url,'https://api.firecrawl.dev/v2/search')
-  assert.deepEqual(JSON.parse(options.body),{query:topic+' user manual PDF',limit:5})
+  assert.deepEqual(JSON.parse(options.body),{query:topic+' user manual filetype:pdf',limit:5})
   return Response.json({data:{web:[
    {title:topic+' manual',url:'https://support.canon.com/guide'},
    {title:topic+' copy',url:'https://support.canon.com/guide#section'},
@@ -115,7 +115,7 @@ test('general web lookup sends just the query and returns distinct public HTTPS 
   ]}})
  })
  assert.equal(results.length,2)
- assert.equal(rankSources(topic,'manual',results)[0].exact,true)
+ assert.equal(rankSources(topic,'manual',results)[0].exact,false)
  const download=async()=>({bytes:Buffer.from('%PDF-1.7 test %%EOF'),mime:'application/pdf'})
  assert.equal((await downloadSources([results[1]],download))[0].ext,'pdf')
  await assert.rejects(downloadSources([{title:'invalid',url:'https://192.168.1.1/test'}],download))
@@ -136,4 +136,13 @@ test('photo titles use the recognized subject and avoid existing names and alias
  assert.equal(suggest(' [Canon]\nEOS R50 '),'Canon EOS R50 (3)')
  assert.equal(suggest('Unknown'),'')
  assert.equal(suggest(''),'')
+})
+test('manual search prefers direct PDFs and never treats a publisher page as the manual',async()=>{
+ const page={title:'Example 3600 Plus User Manual',url:'https://www.example.com/product',web:true}
+ const pdf={title:'Example 3600 Plus User Manual',url:'https://cdn.example.com/doc.pdf?v=1',web:false}
+ const ranked=rankSources('Example 3600 Plus','manual',[page,pdf])
+ assert.equal(ranked[0].url,pdf.url)
+ assert.equal(ranked[0].exact,true)
+ assert.equal(ranked[1].exact,false)
+ await assert.rejects(downloadSources([pdf],async()=>({bytes:Buffer.from('<html>Unavailable</html>'),mime:'text/html'})),/Unsupported/)
 })

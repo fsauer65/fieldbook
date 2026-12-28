@@ -171,14 +171,16 @@ Open a page or start a new one. Choose **＋ Photo**, select an image and enter 
 
 To attach a source, try “Find and attach the user manual” or “Find a guide online.” Recognition runs locally. A web search sends the search terms to Firecrawl, which has usage limits. It can include words from the photo. Add “offline” to avoid online lookup. Check the topic, edit it if needed and choose **Search again**. You can also choose **Read text**, correct the transcription and select a few words. **Use recognized text** copies your selection into the search box. Review it before choosing **Search web**.
 
-Review the ranked matches. A single manual matching the brand, model and website name may be preselected. Choose a source or **Skip source**. Fieldbook attaches a matching file from the current folder or downloads the selected source when you save. If the download fails, retry or remove it to save the rest of your page.
+Review the ranked matches. Manual searches rank direct PDFs first. A single PDF matching the brand, model and website name may be preselected. Choose a source or **Skip source**. Fieldbook attaches a matching file from the current folder or downloads the selected source when you save. If the download fails, retry or remove it to save the rest of your page.
 
 Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
 
+Click an attachment to preview it. Drag the lower-right corner to resize the viewer. PDF previews show extracted text. To see the original layout, export a copy from **Files**.
+
 - Click **Import files** to copy files from your computer. If a name is already in use, **Keep Both** preserves both copies. **Replace** overwrites the copy on the drive.
-- To save a file from a website, click **From URL** and paste a public HTTPS link. Files can be up to about 2 GB. For HTML pages up to 8 MB, Fieldbook saves readable text and the source URL. Interactive content, images and formatting may be missing.
+- To save a file from a website, click **From URL** and paste a public HTTPS link. While editing a note, press Enter or choose **Download and attach**. The dialog shows progress until the download finishes. Choose **Save page** to keep the attachment on the page. Files can be up to about 2 GB. For HTML pages up to 8 MB, Fieldbook saves readable text and the source URL. Interactive content, images and formatting may be missing.
 - **Already on the drive?** Open the page, click **Edit → Attach file** and choose the file. Save the page to keep the link.
 
 Removing an attachment from a page leaves the file on the drive.

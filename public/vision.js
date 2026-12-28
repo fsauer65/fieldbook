@@ -66,10 +66,11 @@ export function rankSources(topic,kind,items){
   if(item.local&&matches.length<words.length/2)continue
   const type=kind==='manual'?/manual/i:kind==='guide'?/guide|tutorial|repair/i:/./
   const brand=words[0]
-  const exact=!!item.url&&kind==='manual'&&words.length>=2&&brand.length>=3&&words.some(w=>/\d/.test(w))&&
+  const pdf=item.url?!item.web:/\.pdf$/i.test(item.local)
+  const exact=!!item.url&&pdf&&kind==='manual'&&words.length>=2&&brand.length>=3&&words.some(w=>/\d/.test(w))&&
    new URL(item.url).hostname.split('.').at(-2)===brand&&
    words.every(w=>terms(item.title).includes(w))&&/manual/i.test(item.title)
-  const score=matches.length*10+(type.test(item.title)?5:0)+(exact?3:0)+(item.local?2:0)
+  const score=(pdf&&kind==='manual'?1000:0)+matches.length*10+(type.test(item.title)?5:0)+(exact?3:0)+(item.local?2:0)
   unique.set(item.url||item.local,{...item,exact,score})
  }
  return [...unique.values()].sort((a,b)=>b.score-a.score)
@@ -112,9 +113,9 @@ function sourcePicker(root,topic,kind,lookup,local,saveButton,text){
   const matches=rankSources(topic,kind,[...local,...response.results])
   const auto=matches.length===1&&matches[0].exact&&/\d/.test(topic)&&kind==='manual'
   const status=response.limited?'Web search limit reached. Try later. ':response.unavailable?'Web search unavailable. ':response.invalid?'Check the search terms. ':''
-  summary.textContent=status+(!matches.length&&status?'':auto?'One matching manual. Review before saving.':matches.length?'Ranked by match. Choose one or skip.':'No matching sources. Try a shorter name or use From URL in the editor.')
+  summary.textContent=status+(!matches.length&&status?'':auto?'One matching PDF. Review before saving.':matches.length?kind==='manual'?'PDF files are listed first. Web pages save as text only.':'Ranked by match. Choose one or skip.':'No matching sources. Try a shorter name or use From URL in the editor.')
   matches.slice(0,8).forEach((item,index)=>{
-   const source=item.local?'This folder':new URL(item.url).hostname+' · '+(item.web?'Page text':'PDF')
+   const source=item.local?'This folder':new URL(item.url).hostname+' · '+(item.web?'Web page · text only':'PDF file')
    option((index+1)+'. '+item.title+' · '+source,item,auto)
   })
   if(matches.length)option('Skip source',null,!auto)

@@ -15,7 +15,12 @@ contextBridge.exposeInMainWorld('personal',{
  pages:()=>ipcRenderer.invoke('personal','pages'),
  savePhoto:value=>ipcRenderer.invoke('personal','savePhoto',value),
  save:page=>ipcRenderer.invoke('personal','save',page),
- download:url=>ipcRenderer.invoke('personal','download',url),
+ download:async(url,update)=>{
+  const listener=(_,data)=>update?.(data)
+  ipcRenderer.on('personal-download-progress',listener)
+  try{return await ipcRenderer.invoke('personal','download',url)}
+  finally{ipcRenderer.removeListener('personal-download-progress',listener)}
+ },
  media:name=>ipcRenderer.invoke('personal','media',name),
  guide:key=>ipcRenderer.invoke('personal','guide',key),
  search:q=>ipcRenderer.invoke('personal','search',q),
