@@ -744,7 +744,18 @@ document.querySelector('[data-tab="library"]').onclick=()=>{
 }
 renderShelf()
 
-for(const b of $('prompts').children)b.onclick=()=>{$('q').value=b.textContent;$('query').requestSubmit()}
+function syncQueryButtons(){
+ const empty=!$('q').value.trim()
+ $('askAI').disabled=empty
+ $('search').disabled=empty
+}
+function setQuestion(value){
+ $('q').value=value
+ syncQueryButtons()
+}
+$('q').addEventListener('input',syncQueryButtons)
+syncQueryButtons()
+for(const b of $('prompts').children)b.onclick=()=>{setQuestion(b.textContent);$('query').requestSubmit()}
 async function routeQuestion(intent,token,q){
  const r=$('results'),card=add(r,'article','')
  const active=()=>turn===token&&$('q').value.trim()===q&&!$('ask').hidden
@@ -1086,7 +1097,7 @@ function showAnswer(entry){
 function revisit(entry){
  $('recent').open=false
  turn++
- if(entry.kind==='Directions'){$('q').value=entry.title;return ask(true)}
+ if(entry.kind==='Directions'){setQuestion(entry.title);return ask(true)}
  if(entry.kind==='Reading')return read(entry.doc,entry.para)
  if(entry.kind==='Library'){
   tab('library');wiki.stop()
@@ -1096,7 +1107,7 @@ function revisit(entry){
  }
  if(entry.kind==='Nearby'){tab('atlas');showVoice.findNearby(entry.title);return}
  if(entry.kind==='Location'){tab('atlas');showVoice.visit(entry);return}
- $('q').value=entry.title
+ setQuestion(entry.title)
  if(entry.text){turn++;lastAsk=entry;showAnswer(entry)}
  else if(entry.kind==='Search')ask(false)
  else{$('results').replaceChildren();lastAsk=null;$('q').focus()}
@@ -1146,7 +1157,7 @@ $('clearActivity').onclick=async()=>{
 }
 async function resume(){
  if(!state.tab)return
- $('q').value=state.q||''
+ setQuestion(state.q||'')
  lastAsk=state.lastAsk
  if(lastAsk?.text)showAnswer(lastAsk)
  else if(state.tab==='ask'&&lastAsk?.kind==='Search'&&state.q===lastAsk.title)ask(false)

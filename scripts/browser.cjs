@@ -15,7 +15,11 @@ server.stdout.once('data',async line=>{
  await p.route('**/*',r=>r.request().url().startsWith(url+'/')?r.continue():r.abort())
  await p.goto(url)
  await p.waitForSelector('#shelf button',{state:'attached'})
- await p.fill('#q','What does a GPS receiver do?')
+ for(const value of ['', '   ', 'GPS', '', 'What does a GPS receiver do?']){
+  await p.fill('#q',value)
+  for(const id of ['#askAI','#search'])assert.equal(await p.isDisabled(id),!value.trim())
+  assert.equal(await p.isEnabled('#mapSearch'),true)
+ }
  let t=Date.now()
  await p.click('#query .primary')
  await p.waitForSelector('#results .warning',{timeout:100000})
