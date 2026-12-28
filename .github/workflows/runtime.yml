@@ -29,13 +29,12 @@ jobs:
         include:
           - {os: ubuntu-24.04, target: linux-x64, arch: x64}
           - {os: ubuntu-24.04-arm, target: linux-arm64, arch: arm64}
-          - {os: macos-26, target: mac-arm64, arch: arm64}
           - {os: macos-15-intel, target: mac-x64, arch: x64}
           - {os: windows-2025, target: win-x64, arch: x64}
           - {os: windows-11-arm, target: win-arm64, arch: arm64}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
-    steps:
+    steps: &runtime_checks
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
@@ -71,6 +70,27 @@ jobs:
       - name: Test candidate with synthetic data
         if: needs.build.result == 'success' && (needs.build.outputs.changed == 'true' || inputs.rehearse)
         run: python tests/released_runtime.py --candidate .build/candidate --expect ${{ matrix.target }}
+
+      - name: Report Apple silicon test failure
+        if: failure() && matrix.target == 'mac-arm64'
+        run: |
+          echo "::warning::Native Apple silicon checks failed. Inspect the failing step before promoting this preview."
+          echo "### Apple silicon validation failed" >> "$GITHUB_STEP_SUMMARY"
+          echo "Preview publication is independent of this result. Inspect the failing step and rerun this job." >> "$GITHUB_STEP_SUMMARY"
+
+  # Separate from the required matrix so a queued runner never holds the publish job.
+  apple-silicon:
+    name: Apple silicon (advisory)
+    needs: build
+    if: "!cancelled()"
+    runs-on: macos-26
+    timeout-minutes: 30
+    continue-on-error: true
+    strategy:
+      matrix:
+        include:
+          - {target: mac-arm64, arch: arm64}
+    steps: *runtime_checks
 
   detect:
     if: github.repository == 'fsauer65/fieldbook' && (github.event_name == 'push' || inputs.rehearse)

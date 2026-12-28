@@ -18,6 +18,6 @@ python3 init.py
 
 If interrupted, keep the hidden `.fieldbook-init` folder and run `python3 init.py build "DRIVE_PATH" --resume` from the same checkout, replacing `DRIVE_PATH` with the destination.
 
-**Preview status** — The full nationwide build is experimental. Only small datasets have been tested across all six platforms. **S** creates a small offline test dataset. Skip it when building a full drive.
+**Preview status** — The full nationwide build is experimental. The automated tests use small datasets. Native Apple silicon results are reported separately and may still be pending when this preview is published. **S** creates a small offline test dataset. Skip it when building a full drive.
 
-Windows builds are unsigned. Windows on Arm uses x64 emulation for Python and routing. Linux desktop support depends on the distribution. See the [setup guide and compatibility notes](https://github.com/fsauer65/fieldbook/blob/RUNTIME_TAG/docs/portable-preview.md) before preparing a drive.
+The universal Mac app is ad hoc signed and has not been notarized by Apple. Windows builds are unsigned. Windows on Arm uses x64 emulation for Python and routing. Linux desktop support depends on the distribution. See the [setup guide and compatibility notes](https://github.com/fsauer65/fieldbook/blob/RUNTIME_TAG/docs/portable-preview.md) before preparing a drive.
