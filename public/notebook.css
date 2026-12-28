@@ -33,9 +33,8 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal #nbMain>.nbTools{border:0;margin:0 0 6px}
 #personal #nbMain>.nbRow{border-bottom:1px solid var(--nbLine);padding-bottom:12px}
 #personal #nbTitle,#personal #nbMain h1{font:700 29px/1.2 system-ui;letter-spacing:-1px;margin:22px 0 16px;padding:0;background:none;border-radius:0}
-#personal #nbBody{font:16px/1.65 system-ui;resize:vertical;min-height:180px;height:clamp(180px,38vh,620px);margin-bottom:7px}
 #personal #nbAttached{margin-top:16px}
-#personal .nbBody{white-space:pre-wrap;font:16px/1.65 system-ui}
+#personal .nbBody{font:16px/1.65 system-ui}
 #personal .nbBody button{display:inline;min-height:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px}
 #personal .nbBody button.missing{text-decoration-style:dashed}
 #personal .nbFile{border-top:1px solid var(--nbLine);padding:7px 0}
@@ -116,3 +115,37 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal .imageStage.zoomed:active{cursor:grabbing}
 #personal .nbPreview .imageStage img{position:absolute;left:50%;top:50%;max-height:none;max-width:none;margin:0;border-radius:0;pointer-events:none}
 #personal #nbMain img{cursor:zoom-in}
+
+/* Both editors share a Markdown document. Keep page styles out of the surrounding UI. */
+#personal .nbEditBar,#personal .nbFormat{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#personal .nbEditBar{justify-content:space-between;margin:12px 0 8px}
+#personal .nbEditBar .nbTabs{display:flex;min-width:196px}
+#personal .nbEditor{border:1px solid var(--nbLine);border-radius:12px;overflow:hidden;margin-bottom:6px}
+#personal .nbEditor:focus-within{border-color:var(--nbBlue)}
+#personal .nbFormat{background:var(--nbField);padding:5px 8px;border-bottom:1px solid var(--nbLine)}
+#personal .nbEditor [hidden]{display:none}
+#personal .nbFormat button{font:550 14px system-ui;padding:5px 9px;color:inherit;border-radius:6px}
+#personal .nbFormat button:hover,#personal .nbFormat button[aria-pressed=true]{color:var(--nbBlue);background:var(--panel,white)}
+#personal .nbFormat [aria-label=Bold]{font-weight:850}
+#personal .nbFormat [aria-label=Italic]{font:italic 700 17px Georgia,serif}
+#personal #nbBody,#personal .nbRich .ProseMirror{display:block;box-sizing:border-box;height:clamp(220px,38vh,620px);min-height:180px;resize:vertical;overflow:auto;outline:none;margin:0;padding:14px 18px;background:var(--panel,white);border-radius:0}
+#personal #nbBody[hidden]{display:none}
+#personal #nbBody{font:15px/1.65 ui-monospace,monospace;tab-size:4}
+#personal .nbBody{white-space:normal;overflow-wrap:anywhere}
+#personal .nbBody :is(p,h1,h2,h3,h4,h5,h6,li,pre){color:inherit;white-space:pre-wrap;letter-spacing:normal;text-transform:none}
+#personal .nbBody p,#personal .nbBody li{font:inherit;margin:0 0 .65em}
+#personal .nbBody :is(ul,ol){padding-left:1.6em;margin:.4em 0 1em}
+#personal .nbBody li,#personal .nbBody li p{margin:.12em 0}
+#personal #nbMain .nbBody :is(h1,h2,h3,h4,h5,h6){font:680 1.08em/1.3 system-ui;letter-spacing:-.02em;margin:1em 0 .4em}
+#personal #nbMain .nbBody h1{font-size:1.55em}
+#personal #nbMain .nbBody h2{font-size:1.32em}
+#personal #nbMain .nbBody h3{font-size:1.15em}
+#personal #nbMain .nbBody>:first-child,#personal #nbMain .ProseMirror>:first-child{margin-top:0}
+#personal .nbBody blockquote{margin:12px 0;padding:4px 16px;border-left:3px solid var(--nbBlue);color:var(--nbMuted)}
+#personal .nbBody code,#personal .nbBody pre,#personal .nbGuide pre{padding:2px 5px;border-radius:5px;font: .92em/1.5 ui-monospace,monospace;background:var(--nbField)}
+#personal .nbBody pre,#personal .nbGuide pre{padding:12px;white-space:pre-wrap}
+#personal .nbBody .nbPageLink,#personal .nbBody .nbWebLink{color:var(--nbBlue);text-decoration:underline;text-underline-offset:3px}
+#personal .nbBody .nbPicture{display:inline-block;max-width:100%;vertical-align:middle;color:var(--nbMuted)}
+#personal .nbBody .nbPicture img{margin:4px 0;max-height:45vh}
+#personal .nbRich .nbPicture img{cursor:default}
+#personal #nbAttached .nbRow{flex-wrap:wrap}

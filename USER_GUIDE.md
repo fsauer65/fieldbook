@@ -169,9 +169,17 @@ Keep notes and files together on your drive. For example, you can make a page fo
 
 ![Saturday hike page linking to a packing list with a text attachment and Summarize button](docs/screenshots/personal.png)
 
+### Format a note
+
+Choose **New page** or **Edit**. The **WYSIWYG** tab lets you select text and format it with the toolbar. Use **¶** for a regular paragraph, **H1–H3** for headings, and the list, quotation, bold, italic and code buttons for other styles. Use **Source** to edit Markdown directly. Both tabs work on the same draft. **Markdown help** shows examples inside the editor.
+
+To put an image in a note, use **Attach file**, place the cursor in the text and choose **Embed** next to the image. You can place the same image more than once. In Source the reference looks like `![Trail](attachment:trail.jpg)`. The text inside the brackets describes the image. Use Embed to handle spaces and special characters in a filename.
+
+Save the page and click an embedded image to use the zoom viewer. To remove one placement, select it in WYSIWYG and press Delete, or remove its Markdown in Source. The file stays attached. Removing the attachment itself makes all of its placements unavailable until you reattach the file. Remote images and HTML are disabled.
+
 ### Make a linked notebook
 
-1. Click **New page**, name it **Saturday hike** and write a note. Press **Command–S** to save.
+1. Click **New page**, name it **Saturday hike** and write a note. Press **Command–S** or **Ctrl–S** to save.
 2. Type `[[Packing list]]` in the note and save again. If the link has a dashed underline, click it to create that page.
 3. Open **Packing list**. Under **Linked from**, click **Saturday hike** to return to the first note. Links still work if you rename a page.
 

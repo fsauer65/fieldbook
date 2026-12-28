@@ -1,3 +1,4 @@
+import {markdownEditor,renderNote,noteMedia,guide,isPicture} from './markdown.js'
 import {imageViewer} from './image-viewer.js'
 import {readImageText} from './vision.js'
 const $=id=>document.getElementById(id)
@@ -12,7 +13,7 @@ function add(parent,tag,text='',cls=''){
  return node
 }
 function button(parent,text,fn,cls){
- const b=add(parent,'button',text,cls)
+ const b=add(parent||document.createDocumentFragment(),'button',text,cls)
  b.type='button'
  b.onclick=fn
  return b
@@ -32,7 +33,7 @@ export function photoTitle(subject,find){
  return title
 }
 export function mountNotebook(tab,api,read){
- let pendingPhoto,ocrController,drag,disposeImage
+ let pendingPhoto,ocrController,drag,disposeImage,editor,mediaView
  const nav=document.querySelector('[data-tab="personal"]')
  const main=$('nbMain'),list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
  const dialog=$('nbDialog'),options=$('nbOptions')
@@ -53,6 +54,8 @@ export function mountNotebook(tab,api,read){
  nav.hidden=false
  const find=t=>pages.find(p=>[p.title,...p.aliases].some(a=>fold(a)===fold(t)))
  const reset=()=>{
+  editor?.destroy();editor=null
+  mediaView?.close();mediaView=null
   urls.forEach(url=>URL.revokeObjectURL(url));urls=[]
   main.replaceChildren()
   $('nbPane').scrollTop=0
@@ -209,20 +212,13 @@ export function mountNotebook(tab,api,read){
   button(top,'Edit',()=>edit(p),'primary')
   add(main,'h1',p.title)
   const text=add(main,'div','','nbBody')
-  for(const line of p.body.split('\n')){
-   const h=line.match(/^(#{1,3})\s+/)
-   const block=add(text,h?'h'+(h[1].length+1):'div')
-   const str=line.slice(h?.[0].length||0)
-   let pos=0
-   for(const m of str.matchAll(links)){
-    block.append(str.slice(pos,m.index))
-    const id=linkId(p,m[1]),target=pages.find(x=>x.id===id)
-    const b=button(block,target&&find(m[1])===target?target.title:m[1],()=>target?open(target):id?follow(id):edit(null,m[1]),id?'':'missing')
-    b.title=id?'Open linked page':'Create linked page'
-    pos=m.index+m[0].length
-   }
-   block.append(str.slice(pos)||(!str?'\u00a0':''))
-  }
+  mediaView=noteMedia(p,api,preview)
+  renderNote(text,p.body,mediaView,label=>{
+   const id=linkId(p,label),target=pages.find(x=>x.id===id)
+   const b=button(null,target&&find(label)===target?target.title:label,()=>target?open(target):id?follow(id):edit(null,label),id?'':'missing')
+   b.title=id?'Open linked page':'Create linked page'
+   return b
+  })
   for(const ref of p.references||[])button(main,ref.title+' ↗',()=>read(ref.doc,ref.para).catch(()=>{status.textContent='Reference unavailable.'}))
   if(p.files.length)add(main,'h3','Attachments')
   for(const name of p.files){
@@ -250,7 +246,11 @@ export function mountNotebook(tab,api,read){
    status.textContent=page.pendingSources?.length?'Downloading source and saving…':'Saving…'
    const fields=main.querySelectorAll('input,textarea')
    fields.forEach(f=>f.readOnly=true)
-   const result=await api.save(page).finally(()=>fields.forEach(f=>f.readOnly=false))
+   editor?.lock(true)
+   const result=await api.save(page).finally(()=>{
+    editor?.lock(false)
+    fields.forEach(f=>f.readOnly=false)
+   })
    if(result.error){status.textContent=result.error;return}
    pages=[result.page,...pages.filter(x=>x.id!==result.page.id)]
    dirty=false;draft=null;query.value=''
@@ -315,13 +315,9 @@ export function mountNotebook(tab,api,read){
   }
   select.onchange()
  }
- function insertLink(title){
-  const body=$('nbBody')
-  body.setRangeText('[['+title+']]',body.selectionStart,body.selectionEnd,'end')
-  body.dispatchEvent(new Event('input'));body.focus()
- }
+ function insertLink(title){editor.link(title)}
  function attach(name){
-  if(!draft.files.includes(name)){draft.files.push(name);dirty=true}
+  if(!draft.files.includes(name)){draft.files.push(name);dirty=true;editor?.attachmentsChanged()}
   attachments()
  }
  function attachments(){
@@ -335,8 +331,14 @@ export function mountNotebook(tab,api,read){
   for(const name of draft.files){
    const row=add(wrap,'div','','nbRow')
    button(row,name,()=>preview(name))
+   if(isPicture(name))button(row,'Embed',()=>editor.embed(name))
    offerOCR(row,name)
-   button(row,'Remove',()=>{dirty=true;draft.files=draft.files.filter(n=>n!==name);attachments()})
+   button(row,'Remove',()=>{
+    dirty=true
+    draft.files=draft.files.filter(n=>n!==name)
+    editor.attachmentsChanged()
+    attachments()
+   })
   }
  }
  function edit(p=null,title='',attached=[]){
@@ -365,10 +367,15 @@ export function mountNotebook(tab,api,read){
   body.id='nbBody';body.placeholder='Write a note…';body.value=draft.body;body.maxLength=500000
   body.setAttribute('aria-label','Page text')
   body.oninput=()=>{dirty=true;draft.body=body.value}
-  add(main,'small','[[Page name]] links to a page  ·  # creates a heading  ·  ⌘S saves')
+  mediaView=noteMedia(draft,api,preview)
+  editor=markdownEditor(main,body,mediaView,()=>{
+   picker('Markdown help')
+   guide(add(options,'div','','nbGuide'))
+  },message=>{status.textContent=message})
+  add(main,'small','Choose Embed beside an attached image to place it in the page.')
   add(main,'div').id='nbAttached'
   attachments()
-  if(title||p)body.focus();else name.focus()
+  if(title||p)editor.focus();else name.focus()
  }
  async function imported(names){
   files=(await api.search('')).results;results=files;query.value=''
@@ -446,7 +453,7 @@ export function mountNotebook(tab,api,read){
  $('nbFiles').onclick=()=>switchMode('Files')
  $('nbArchive').onclick=()=>switchMode('Archived')
  function offerOCR(row,name){
-  if(/\.(png|jpe?g|gif|webp|avif)$/i.test(name))button(row,'Read text (OCR)',()=>readAttachment(name))
+  if(isPicture(name))button(row,'Read text (OCR)',()=>readAttachment(name))
  }
  async function readAttachment(name){
   if(busy)return
@@ -483,12 +490,7 @@ export function mountNotebook(tab,api,read){
     dialog.close()
     if(!draft)edit(current)
     if(!draft)return
-    const body=$('nbBody')
-    body.value=value
-    body.dispatchEvent(new Event('input'))
-    body.focus()
-    body.setSelectionRange(value.length,value.length)
-    body.scrollTop=body.scrollHeight
+    editor.replace(value)
    },'primary')
    field.oninput=()=>{append.disabled=!field.value.trim()}
    button(options,'Cancel',()=>dialog.close())
@@ -631,9 +633,7 @@ export function mountNotebook(tab,api,read){
     if(!draft)return
     const input=$('nbBody')
     const section=['# Summary · '+source,result.paragraph].join('\n')
-    input.value=[input.value.trimEnd(),section.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
-    input.dispatchEvent(new Event('input'))
-    input.scrollTop=input.scrollHeight
+    editor.replace([input.value.trimEnd(),section.replaceAll('[[','［［')].filter(Boolean).join('\n\n'))
    },'primary')
   }),'primary')
  }
@@ -835,7 +835,7 @@ export function mountNotebook(tab,api,read){
   run(start)
  }
  window.addEventListener('keydown',e=>{
-  if(!$('personal').hidden&&draft&&!dialog.open&&e.metaKey&&e.key.toLowerCase()==='s'){
+  if(!$('personal').hidden&&draft&&!dialog.open&&(e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){
    e.preventDefault();save(draft)
   }
  })

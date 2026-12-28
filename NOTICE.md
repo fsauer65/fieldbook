@@ -98,3 +98,7 @@ Inspired by [OpenFactBook](https://openfactbook.org/about/). Fieldbook builds it
 ### Offline translation
 
 The browser language detector in public/vendor/tinyld.js is the normal browser build of [tinyld 1.3.4](https://www.npmjs.com/package/tinyld/v/1.3.4), distributed under the MIT license included in that file. Optional [TranslateGemma weights](https://huggingface.co/google/translategemma-4b-it) are subject to [Google’s Gemma Terms of Use](https://ai.google.dev/gemma/terms).
+
+### Personal Markdown editor
+
+Fieldbook bundles ProseMirror and the Markdown libraries it uses for offline editing. See [the editor dependency notices](public/vendor/prosemirror-LICENSE.txt) for the component licenses.
