@@ -62,6 +62,12 @@ export function mountNotebook(tab,api,read){
   }finally{busy=false;$('personal').removeAttribute('aria-busy')}
  }
  const preview=file=>run(async()=>{
+  if(/\.pdf$/i.test(file)){
+   await writing.catch(()=>{})
+   const result=await api.openPDF(file)
+   if(result?.error)status.textContent=result.error
+   return
+  }
   picker(file)
   dialog.classList.add('nbPreview')
   const notice=add(options,'small','Loading preview…')
@@ -69,8 +75,7 @@ export function mountNotebook(tab,api,read){
    await inline(file,options)
    if(options.childElementCount>1){notice.remove();return}
    const text=await api.preview(file)
-   notice.textContent=/\.pdf$/i.test(file)?'Extracted text · Export the PDF from Files for the original layout.':''
-   if(!notice.textContent)notice.remove()
+   notice.remove()
    add(options,'pre',text||'No preview available. Export a copy to open it in another app.').tabIndex=0
   }catch{notice.textContent='Preview unavailable. Export a copy from Files to open it in another app.'}
  })
@@ -137,7 +142,7 @@ export function mountNotebook(tab,api,read){
   if(!leave())return
   current=null;reset();fileView=name
   add(main,'h1',name)
-  button(main,'Preview',()=>preview(name),'primary')
+  button(main,/\.pdf$/i.test(name)?'Open PDF & annotate ↗':'Preview',()=>preview(name),'primary')
   button(main,'Export unencrypted copy…',()=>run(()=>api.exportFile(name)))
   organize(main,{file:name})
   button(main,'New page with file',()=>edit(null,'',[name]))

@@ -121,16 +121,48 @@ function documentStore(base,db,seal,open,locked,scope=''){
    return name
   }catch(e){db.exec('ROLLBACK');throw e}
  }
- function* chunks(item){
+ function* chunks(item,start=0){
   locked()
-  let size=0,n=0
-  for(const row of db.prepare(`SELECT n,data FROM ${names.blobs} WHERE id=? ORDER BY n`).iterate(item.id)){
+  let size=0,n=start
+  for(const row of db.prepare('SELECT n,data FROM '+names.blobs+' WHERE id=? AND n>=? AND n<? ORDER BY n').iterate(item.id,start,start+item.n)){
    if(row.n!==n)throw Error('Missing chunk')
    const data=open(row.data,item.id+':'+n++)
    size+=data.length
    yield data
   }
-  if(size!==item.size||n!==item.n)throw Error('Incomplete attachment')
+  if(size!==item.size||n!==start+item.n)throw Error('Incomplete attachment')
+ }
+ // The original stays at chunks [0,n). The annotated PDF follows it under
+ // the same attachment ID and protection, so moving a page carries both.
+ function pdf(name,expected,bytes){
+  if(!/\.pdf$/i.test(name))throw Error('Not a PDF')
+  const item=resolve(name),tag=item.markup?.revision||item.id
+  if(!bytes){
+   const version=item.markup||item
+   if(version.size>256*1024**2)throw Error('PDF too large for viewer')
+   const data=Buffer.concat([...chunks({...version,id:item.id},item.markup?item.n:0)])
+   if(data.subarray(0,5).toString()!=='%PDF-')throw Error('Invalid PDF')
+   return {tag,data}
+  }
+  if(tag!==expected)return {conflict:true}
+  if(!Buffer.isBuffer(bytes)||bytes.length<item.size||bytes.length>Math.min(item.size+64*1024**2,256*1024**2)||
+     bytes.subarray(0,5).toString()!=='%PDF-'||!bytes.subarray(-2048).includes('%%EOF'))throw Error('Incomplete PDF')
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const {id,...record}=resolve(name)
+   if(id!==item.id||(record.markup?.revision||id)!==expected)throw Error('Changed PDF')
+   db.prepare('DELETE FROM '+names.blobs+' WHERE id=? AND n>=?').run(id,item.n)
+   const insert=db.prepare('INSERT INTO '+names.blobs+' VALUES (?,?,?)')
+   let n=item.n
+   for(let i=0;i<bytes.length;i+=chunkSize){
+    insert.run(id,n,seal(bytes.subarray(i,i+chunkSize),id+':'+n))
+    n++
+   }
+   const revision=randomUUID()
+   put(id,{...record,markup:{n:n-item.n,size:bytes.length,revision}})
+   db.exec('COMMIT')
+   return {tag:revision}
+  }catch(e){db.exec('ROLLBACK');throw e}
  }
  function bytes(name,max){
   const item=resolve(name)
@@ -154,7 +186,7 @@ function documentStore(base,db,seal,open,locked,scope=''){
   })
  }
  const docs={
-  resolve,bytes,text,importStream,base,
+  resolve,bytes,text,pdf,importStream,base,
   async copy(source,choose){
    if(!(await fs.promises.lstat(source)).isFile())throw Error('Invalid file')
    const stream=fs.createReadStream(source,{highWaterMark:chunkSize})
@@ -349,12 +381,12 @@ function workspace(base){
   for(const {id,...record} of chosen){
    if(record.kind==='file'){
     let size=0
-    for(let n=0;n<record.n;n++){
+    for(let n=0;n<record.n+(record.markup?.n||0);n++){
      const aad=id+':'+n,bytes=open(get.get(id,n).data,aad)
      size+=bytes.length
      put.run(id,n,seal(bytes,aad))
     }
-    if(size!==record.size)throw Error('Invalid attachment')
+    if(size!==record.size+(record.markup?.size||0))throw Error('Invalid attachment')
     if(!same)db.prepare(`DELETE FROM ${from.blobs} WHERE id=?`).run(id)
    }
    save.run(id,seal(JSON.stringify(record),id))

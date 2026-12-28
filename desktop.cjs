@@ -97,6 +97,33 @@ async function writeParagraph(material,retry=false,overview=false){
   worker.stdin.end(windows?'':prompt)
  })
 }
+// Only the viewer window created for this attachment can request its bytes.
+// No private PDF, filename or folder token is served by the HTTP server.
+const viewers=new Map()
+const viewerPath='/original/pdfjs/web/viewer.html?doc=personal'
+ipcMain.handle('personal-pdf',(event,action,tag,bytes)=>{
+ const entry=viewers.get(event.sender)
+ if(!entry||event.senderFrame!==event.sender.mainFrame||event.senderFrame.url.split('#')[0]!==origin+viewerPath)throw Error('PDF unavailable')
+ if(action==='read')return entry.docs.pdf(entry.name)
+ if(action==='save'&&bytes instanceof Uint8Array)return entry.docs.pdf(entry.name,tag,Buffer.from(bytes))
+ throw Error('Invalid PDF operation')
+})
+function openPDF(docs,name){
+ if(!/\.pdf$/i.test(name))throw Error('Invalid PDF')
+ if(docs.resolve(name).size>256*1024**2)return {error:'This PDF exceeds the 256 MB viewer limit. Export it from Files to open it in another app.'}
+ for(const entry of viewers.values())if(entry.name===name){entry.win.focus();return}
+ const win=windowFor(main,true),sender=win.webContents
+ viewers.set(sender,{win,docs,name})
+ win.once('closed',()=>viewers.delete(sender))
+ return win.loadURL(origin+viewerPath)
+}
+async function closePDFs(){
+ for(const {win} of viewers.values()){
+  const ok=await win.webContents.executeJavaScript('window.flushPersonalPDF?.() ?? true')
+  if(!ok)throw Error('Save or close the PDF before changing folders.')
+  if(!win.isDestroyed())win.destroy()
+ }
+}
 let documentsBusy=false
 ipcMain.handle('personal',async(event,action,arg)=>{
  if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
@@ -112,6 +139,9 @@ ipcMain.handle('personal',async(event,action,arg)=>{
    throw Error('Unknown reference')
   }
   if(action==='status')return await vault.status()
+  if(action==='lock'||action==='folder'&&!['locate','targets'].includes(arg.action)){
+   try{await closePDFs()}catch{return {error:'Save or close the open Personal PDF first, then try again.'}}
+  }
   if(action==='lock')return vault.lock()
   if(action==='folder'){
    try{return await vault.change(arg)}
@@ -133,6 +163,7 @@ ipcMain.handle('personal',async(event,action,arg)=>{
   })
   if(action==='media')return await notebook.media(arg)
   if(action==='search')return await docs.search(arg)
+  if(action==='openPDF')return await openPDF(docs,arg)
   if(action==='preview')return await docs.text(arg)
   if(action==='export'){
    docs.resolve(arg)
@@ -192,12 +223,12 @@ const windowColor=()=>nativeTheme.shouldUseDarkColors?'#141619':'#f2f4f7'
 nativeTheme.on('updated',()=>{
  for(const win of BrowserWindow.getAllWindows())win.setBackgroundColor(windowColor())
 })
-function windowFor(parent){
+function windowFor(parent,personalPDF=false){
  const win=new BrowserWindow({width:1240,height:900,minWidth:780,minHeight:620,show:!test,parent,
-  backgroundColor:windowColor(),webPreferences:{preload:parent?undefined:path.join(__dirname,'personal-preload.cjs'),backgroundThrottling:!test,nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'fieldbook'}})
- win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(origin+'/'))e.preventDefault()})
+  backgroundColor:windowColor(),webPreferences:{preload:parent&&!personalPDF?undefined:path.join(__dirname,'personal-preload.cjs'),backgroundThrottling:!test,nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'fieldbook'}})
+ win.webContents.on('will-navigate',(e,url)=>{if(personalPDF||!url.startsWith(origin+'/'))e.preventDefault()})
  win.webContents.setWindowOpenHandler(({url})=>{
-  if(url.startsWith(origin+'/original/'))windowFor(win).loadURL(url)
+  if(!personalPDF&&url.startsWith(origin+'/original/'))windowFor(win).loadURL(url)
   return {action:'deny'}
  })
  return win
@@ -231,7 +262,7 @@ app.whenReady().then(()=>{
      e.preventDefault()
      if(flushing)return
      flushing=true
-     main.webContents.executeJavaScript('window.flushFieldbook?.()').then(()=>{
+     closePDFs().then(()=>main.webContents.executeJavaScript('window.flushFieldbook?.()')).then(()=>{
       flushed=true;main.close()
      }).catch(()=>{
       flushing=false

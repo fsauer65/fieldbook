@@ -14,7 +14,7 @@ function revision(file){
 }
 export async function pdfNotes(req,res,lib,host,root=process.env.FIELD_ARCHIVES||'runtime/archives'){
  if(req.method==='GET'&&req.url.startsWith('/original/pdfjs/')){
-  const viewer=/^\/original\/pdfjs\/web\/viewer\.html\?doc=\d+:\d+$/.test(req.url)
+  const viewer=/^\/original\/pdfjs\/web\/viewer\.html\?doc=(?:\d+:\d+|personal)$/.test(req.url)
   const path=req.url.split('?')[0].slice('/original/'.length)
   if(!/^pdfjs\/(web|build)\/(?:[\w.-]+\/)*[\w.-]+$/.test(path)||path.includes('..')||(!viewer&&path.endsWith('.html')))throw Error('Invalid viewer path')
   res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; object-src 'none'; frame-ancestors 'none'")

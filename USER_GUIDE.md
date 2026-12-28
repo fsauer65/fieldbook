@@ -177,7 +177,7 @@ Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
 
-Click an attachment to preview it. Drag the lower-right corner to resize the viewer. PDF previews show extracted text. To see the original layout, export a copy from **Files**.
+Click a PDF attachment to open it in the same viewer as Library PDFs. You can zoom, search, highlight and draw. Annotations save with the attachment in Personal and share its password protection. Switching folders or locking closes the viewer. **Export unencrypted copy** under **Files** exports the original. For text attachments, drag the lower-right corner to resize the preview.
 
 - Click **Import files** to copy files from your computer. If a name is already in use, **Keep Both** preserves both copies. **Replace** overwrites the copy on the drive.
 - To save a file from a website, click **From URL** and paste a public HTTPS link. While editing a note, press Enter or choose **Download and attach**. The dialog shows progress until the download finishes. Choose **Save page** to keep the attachment on the page. Files can be up to about 2 GB. For HTML pages up to 8 MB, Fieldbook saves readable text and the source URL. Interactive content, images and formatting may be missing.
