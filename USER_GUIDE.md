@@ -51,7 +51,7 @@ Choose **Tools** to browse eight groups or type part of a tool name. Choose **Al
 - **Outdoors** uses Sky calculations for sunrise, sunset and remaining daylight in your device time zone. Terrain and weather can change actual visibility. Elevation gain sums climbs between samples. Use your own elevations or a route with continuous terrain coverage.
 - **Electrical** covers DC resistive loads, battery runtime and solar charging. Adjust the efficiency and peak sunlight assumptions for your equipment.
 - **Construction** estimates area, volume, pitch and material quantities. Use matching units for measurements and coverage.
-- **Communications** includes a US radio listening reference, NATO spelling and Morse. Choose Encode or Decode and press Play to hear the code at the selected words per minute. Use spaces between letters and / between words.
+- **Communications** includes a US radio listening reference, NATO spelling and Morse. Choose Encode or Decode and press Play to hear the code at the selected words per minute. Use spaces between letters and / between words. Select **Repeat until stopped** for continuous playback. In Encode mode, insert live GPS coordinates or the center of the Routes map at the cursor. Check the preview first. The map center can be anywhere, including the default map view. Coordinates are a snapshot and stay fixed during repeats. In **Routes**, select **Morse** beside a pin to append its coordinates to the message and open the encoder.
 - **General** includes the unit converter, stopwatch and countdown timer. Timers run across tabs while Fieldbook stays open. The countdown shows an in-app alert.
 
 ### Translate offline

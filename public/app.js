@@ -1067,7 +1067,10 @@ $('verify').onclick=async()=>{
  const r=await api('sample')
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
-const showVoice=atlas(api,initial.regional,initial.area,initial.units,record)
+const showVoice=atlas(api,initial.regional,initial.area,initial.units,record,pin=>{
+ tab('tools')
+ showTool('Morse code',{pin})
+})
 $('mapSearch').onclick=()=>{
  if($('q').value.trim())return ask(false,true)
  tab('atlas');showVoice.findNearby('')
@@ -1144,7 +1147,7 @@ async function showStartup(action='status'){
 import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
 const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
-const showTool=mountFieldTools({tab,imperial:()=>$('units').value==='imperial',gps:()=>gps,route:()=>showVoice.currentTrip()})
+const showTool=mountFieldTools({tab,imperial:()=>$('units').value==='imperial',gps:()=>gps,mapCenter:()=>showVoice.mapCenter(),route:()=>showVoice.currentTrip()})
 document.querySelector('[data-tab="tools"]').onclick=()=>{tab('tools');showTool()}
 const tools=mountTools({tab,showTool,api,setQuestion,save:flushPersonal?.savePhoto})
 function translateSelection(){

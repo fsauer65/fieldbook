@@ -1,4 +1,4 @@
-import {units,convert,fmt,point,coordinates,bearing,elevation,ohm,spell,duration,morseTiming} from './field-math.js'
+import {units,convert,fmt,point,coordinates,bearing,elevation,ohm,spell,duration,morseTiming,morseLocation} from './field-math.js'
 import {livePoint} from './sky.js'
 import {Observer,SearchRiseSet,Equator,Horizon} from './astronomy.js'
 
@@ -198,11 +198,11 @@ function calculator(panel,[name,,fields,compute],context){
    update()
   })
  })
- if(morse)morsePlayer(panel,inputs,actions)
+ const openMorse=morse&&morsePlayer(panel,inputs,actions,context)
  grid.oninput=update
  update()
  if(['Sunrise & sunset','Daylight remaining','Arrival time'].includes(name))setInterval(()=>{if(!panel.hidden)update()},15000)
- return update
+ return openMorse||update
 }
 
 function timer(panel,countdown,badge){
@@ -313,18 +313,61 @@ export function mountFieldTools(context){
  return show
 }
 
-function morsePlayer(panel,inputs,actions){
+function morsePlayer(panel,inputs,actions,context){
+ const [mode,field]=inputs
+ const locations=add(panel,'div','','ftLocations')
+ actions.before(locations)
+ function insertText(text){
+  const {value,selectionStart:a,selectionEnd:b}=field
+  const before=a&&/\S/.test(value[a-1])?' ':''
+  const after=b<value.length&&/\S/.test(value[b])?' ':''
+  field.setRangeText(before+text+after,a,b,'end')
+  field.focus()
+  field.dispatchEvent(new Event('input',{bubbles:true}))
+ }
+ function source(label,read){
+  const insert=button(locations,label,()=>{
+   const text=morseLocation(read())
+   if(!text){refresh();return}
+   insertText(text)
+  })
+  const caption=add(insert,'small')
+  function refresh(){
+   const text=morseLocation(read())
+   insert.disabled=!text
+   const preview=text||'Unavailable'
+   if(caption.textContent!==preview)caption.textContent=preview
+  }
+  return refresh
+ }
+ const gps=source('Insert live GPS',()=>livePoint(context.gps()))
+ const map=source('Insert map center',context.mapCenter)
+ function refreshLocations(){
+  locations.hidden=mode.value!=='Encode'
+  if(!locations.hidden){gps();map()}
+ }
+ const drafts={Encode:'',Decode:''}
+ field.addEventListener('input',()=>{drafts[mode.value]=field.value})
+ mode.addEventListener('input',()=>{
+  field.value=drafts[mode.value]
+  refreshLocations()
+ })
+ refreshLocations()
  const speed=input(actions,choice('Speed (WPM)',[12,5,8,15,20,25]))
  const status=add(panel,'small')
  status.role='status'
+ const label=add(actions,'label','','ftRepeat')
+ const repeat=add(label,'input')
+ repeat.type='checkbox'
+ label.append('Repeat until stopped')
  let audio,tone,started=false
  function stop(){
   if(tone){tone.onended=null;if(started)tone.stop();tone.disconnect();tone=null}
   play.textContent='▶ Play'
   status.textContent=''
  }
- const play=button(actions,'▶ Play',async()=>{
-  if(tone){stop();return}
+ const play=button(actions,'▶ Play',()=>tone?stop():playMessage(false),'primary')
+ async function playMessage(replaying){
   try{
    const [mode,text]=inputs.map(el=>el.value.trim())
    const code=mode==='Encode'?spell(text,mode):text
@@ -336,7 +379,7 @@ function morsePlayer(panel,inputs,actions){
    play.textContent='■ Stop'
    await audio.resume()
    if(tone!==osc)return
-   const gain=audio.createGain(),unit=1.2/Number(speed.value),start=audio.currentTime+.04
+   const gain=audio.createGain(),unit=1.2/Number(speed.value),start=audio.currentTime+(replaying?7*unit:.04)
    osc.frequency.value=650
    osc.connect(gain).connect(audio.destination)
    gain.gain.setValueAtTime(0,start)
@@ -347,12 +390,17 @@ function morsePlayer(panel,inputs,actions){
     gain.gain.setValueAtTime(.16,off-.005)
     gain.gain.linearRampToValueAtTime(0,off)
    }
-   osc.onended=()=>{if(tone===osc){tone=null;play.textContent='▶ Play'}}
+   osc.onended=()=>{
+    if(tone!==osc)return
+    tone=null
+    if(repeat.checked&&!panel.hidden&&!tools.hidden)playMessage(true)
+    else play.textContent='▶ Play'
+   }
    osc.start(start)
    started=true
    osc.stop(start+tones.at(-1)[1]*unit)
   }catch(e){tone=null;play.textContent='▶ Play';status.textContent=e.message}
- },'primary')
+ }
  function reset(){
   stop()
   play.disabled=!inputs[1].value.trim()
@@ -360,6 +408,24 @@ function morsePlayer(panel,inputs,actions){
  reset()
  for(const el of [...inputs,speed])el.addEventListener('input',reset)
  const tools=document.getElementById('tools')
- const visibility=new MutationObserver(()=>{if(panel.hidden||tools.hidden)stop()})
+ let refreshTimer
+ function syncVisibility(){
+  clearInterval(refreshTimer)
+  if(panel.hidden||tools.hidden){stop();return}
+  refreshLocations()
+  refreshTimer=setInterval(refreshLocations,1000)
+ }
+ const visibility=new MutationObserver(syncVisibility)
  for(const el of [panel,tools])visibility.observe(el,{attributeFilter:['hidden']})
+ return data=>{
+  syncVisibility()
+  const text=morseLocation(data?.pin)
+  if(!text)return
+  if(mode.value!=='Encode'){
+   mode.value='Encode'
+   mode.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  field.setSelectionRange(field.value.length,field.value.length)
+  insertText(text)
+ }
 }

@@ -43,3 +43,8 @@
 .ftPanel output.ftClock{font-size:clamp(27px,6vw,54px);text-align:center}
 #ftAlert{position:fixed;bottom:20px;right:20px;z-index:1000;color:white;background:#175cc4}
 @media(max-width:680px){#ftCards,.ftGrid{grid-template-columns:1fr}#tools #ftFilter{flex-grow:1}}
+
+.ftLocations:not([hidden]){display:flex;flex-wrap:wrap;gap:8px}
+.ftLocations small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
+.ftRepeat{display:flex;align-items:center;gap:7px;cursor:pointer}
+#tools .ftRepeat input{flex:none;min-width:0;width:18px;height:18px;appearance:auto;accent-color:var(--blue)}

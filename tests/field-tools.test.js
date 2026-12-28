@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {convert,conversionQuery,coordinates,point,bearing,elevation,ohm,spell,morseTiming,duration} from '../public/field-math.js'
+import {convert,conversionQuery,coordinates,point,bearing,elevation,ohm,spell,morseTiming,morseLocation,duration} from '../public/field-math.js'
 import {catalog,daylight,toolRequest} from '../public/field-tools.js'
 
 const run=Object.fromEntries(catalog.flatMap(group=>group[3].map(([name,,,fn])=>[name,fn])))
@@ -57,4 +57,15 @@ test('travel units and date rollover',()=>{
  assert.equal(run['Fuel needed']('km',250,8),'20 L')
  assert.match(run['Arrival time']('km',120,60,'2026-01-01T23:00'),/02:00:00/)
  assert.equal(duration(90061),'25:01:01')
+})
+
+test('Morse coordinates retain hemisphere and decimal precision through playback encoding',()=>{
+ for(const [p,text] of [[[33.5,-112.25],'33.50000N 112.25000W'],[[-45,170],'45.00000S 170.00000E'],[[0,0],'0.00000N 0.00000E']]){
+  assert.equal(morseLocation(p),text)
+  const code=spell(text,'Encode')
+  assert.ok(morseTiming(code).length)
+  assert.equal(spell(code,'Decode'),text)
+ }
+ assert.equal(spell('.','Encode'),'.-.-.-')
+ for(const p of [undefined,null,[NaN,2],[100,0],[0,181],[1]])assert.equal(morseLocation(p),undefined)
 })

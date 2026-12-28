@@ -74,8 +74,12 @@ export function ohm(pair,a,b){
  const i=inputs.I??(inputs.R?v/inputs.R:inputs.W/v)
  return [v,i,v/i,v*i]
 }
-const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
-const codes='.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----.'.split(' ')
+export function morseLocation(p){
+ if(!Array.isArray(p)||p.length!==2||!p.every((v,i)=>Number.isFinite(v)&&Math.abs(v)<=(i?180:90)))return
+ return p.map((v,i)=>Math.abs(v).toFixed(5)+(i?'EW':'NS')[Number(v<0)]).join(' ')
+}
+const alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.'
+const codes='.- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. .-.-.-'.split(' ')
 const words='Alfa Bravo Charlie Delta Echo Foxtrot Golf Hotel India Juliett Kilo Lima Mike November Oscar Papa Quebec Romeo Sierra Tango Uniform Victor Whiskey X-ray Yankee Zulu Zero One Two Three Four Five Six Seven Eight Nine'.split(' ')
 export function spell(text,mode){
  if(mode==='Decode')return text.trim().split(/\s*\/\s*|\s{3,}/).map(w=>w.split(/\s+/).map(c=>alphabet[codes.indexOf(c)]||'?').join('')).join(' ')

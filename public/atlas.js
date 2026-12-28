@@ -104,7 +104,7 @@ export function routeRequests(send,current,update){
   }
  }
 }
-export function atlas(api,installed,area,units='imperial',record=()=>{}){
+export function atlas(api,installed,area,units='imperial',record=()=>{},openMorse){
  const appearance=window.matchMedia('(prefers-color-scheme: dark)')
  appearance.addEventListener('change',()=>{
   paint()
@@ -814,6 +814,11 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
    const stopName=i===0?(toOnly?'To':'From'):i===stops.length-1?'To':'Via '+i
    button(row,(group===avoid?'Avoid':(i+1)+' '+stopName)+' · '+(labels.get(p)||coords(p)),()=>{center=p;span=.035;refresh()})
    if(group===stops)businessDetails(row,businesses.get(p))
+   if(openMorse){
+    button(row,'Morse',()=>openMorse(p))
+    row.lastChild.title='Open Morse with '+coords(p)
+    row.lastChild.setAttribute('aria-label',row.lastChild.title)
+   }
    button(row,'×',()=>{group.splice(i,1);if(!stops.length)toOnly=false;change();sync()})
    $('stops').append(row)
   })
@@ -1640,6 +1645,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   finally{nearForm.querySelector('button').disabled=false}
  }
  showVoice.livePoint=()=>position?.slice()
+ showVoice.mapCenter=()=>center.slice()
  showVoice.currentTrip=()=>trip
  showVoice.distance=m=>measure(m)
  showVoice.planRequest=async(mode,rows,open)=>{
