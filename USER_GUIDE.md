@@ -381,7 +381,7 @@ Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafr
 2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another computer, select it again.
 3. Wait outside with a clear view of the sky. Look for a blue dot in **Routes**. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
 4. Before leaving, try **Settings → Navigation tests → Test voice** with Wi-Fi off. Check your computer’s volume if you hear nothing.
-5. Return to **Routes** and click **Start guidance**. Keep Fieldbook open and the computer awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
+5. Return to **Routes** and click **Start guidance**. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress, including when muted. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. Keep Fieldbook open and the computer awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
 
 If the location is more than ten seconds old, wait for a fresh reading before planning. Spoken instructions pause if the receiver goes five seconds without a new position.
 

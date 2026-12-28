@@ -11,7 +11,7 @@ export function distance(m,units='metric'){
 }
 
 // Linear reference along the actual shape, including bends and repeated roads.
-export function tracker({path,steps},mode,getUnits=()=>'metric'){
+export function tracker({path,steps,seconds},mode,getUnits=()=>'metric'){
  const cfg=limits[mode]
  if(!cfg||path.length<2||!steps.length)throw Error('Plan a road or trail route first.')
  const at=[0]
@@ -20,6 +20,24 @@ export function tracker({path,steps},mode,getUnits=()=>'metric'){
  if(!end)throw Error('Choose distinct route endpoints.')
  const turns=steps.map((step,index)=>({...step,index,at:at[step.shape]}))
  if(turns.some(t=>!Number.isFinite(t.at)))throw Error('Missing maneuver location.')
+ // Weight progress by each maneuver's planned travel time. A mile on
+ // a local street can take much longer than a mile on a highway.
+ const segments=[]
+ let elapsed=0
+ for(const [i,turn] of turns.entries()){
+  const finish=turns[i+1]?.at??end
+  if(finish<=turn.at)continue
+  if(!Number.isFinite(turn.seconds)||turn.seconds<0){elapsed=0;break}
+  segments.push({start:turn.at,finish,elapsed,duration:turn.seconds})
+  elapsed+=turn.seconds
+ }
+ function estimate(pos,time){
+  if(!Number.isFinite(seconds)||seconds<=0)return
+  const segment=elapsed&&segments.find(s=>pos<s.finish)
+  const fraction=segment?
+   (segment.elapsed+segment.duration*(pos-segment.start)/(segment.finish-segment.start))/elapsed:pos/end
+  return {meters:end-pos,seconds:Math.max(0,seconds*(1-fraction)),time}
+ }
  let progress,lastFixTime,previousTime,furthest=0,announced='',state='',bad=0
  function locate([lat,lon],time){
   const scale=111195*Math.cos(lat*Math.PI/180)
@@ -68,7 +86,9 @@ export function tracker({path,steps},mode,getUnits=()=>'metric'){
   const instruction=next?.arrival?'You will reach your next stop.':next?.instruction||'You will reach the end of the planned route.'
   const departure=initial&&pos<15&&turns[0].departure&&stage!=='near'?turns[0].instruction+' ':''
   const text=departure+(remaining<6?instruction:'In '+distance(remaining,getUnits())+', '+instruction)
-  return cue('tracking',text,next?.index??steps.length-1,(next?.index??'end')+'-'+stage)
+  const result=cue('tracking',text,next?.index??steps.length-1,(next?.index??'end')+'-'+stage)
+  result.eta=estimate(pos,fix.time)
+  return result
  }
 }
 
@@ -96,7 +116,7 @@ export function guidance(audio=speaker(),getUnits=()=>'metric'){
   audio.stop();track=null;current=null;muted=false
  }
  function status(){
-  return {active:!!track,muted,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
+  return {active:!!track,muted,eta:current?.eta,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
  }
  function update(fix,now){
   if(!track)return

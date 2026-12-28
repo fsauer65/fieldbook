@@ -205,7 +205,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    <details id="routeHelp"><summary>Route help</summary><small>Search by address, town, landmark, intersection or coordinates. Paste decimal degrees, DDM, DMS, UTM (N/S hemisphere), MGRS or USNG into From, To or a stop. Choose a result or press Return. Grid references use the square center. Check estimated pins. A blank From uses a fresh GPS fix when you plan. Connect a receiver in Settings.</small></details>
   </aside>`+
  '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label title="Experimental grayscale near-infrared reflectance, not thermal imagery"><input type="checkbox" id="nir"> Near infrared</label><label><input type="checkbox" id="relief"> Elevation</label><label><input type="checkbox" id="publicLand"> Public land</label><label><input type="checkbox" id="wildlife"> Wildlife</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
- '<div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
+ '<div id="routeEta" hidden><strong id="etaClock"></strong><span id="etaLeft"></span></div><div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
  '<div id="coordinateMarker" hidden><strong id="coordinateText"></strong> <button id="dismissCoordinate">Remove marker</button></div><small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
  '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button><small id="tripSaved" role="status"></small></div>'+
  '<div id="terrain"></div><label>Override declination ° <input id="decl" type="number" min="-180" max="180" step="0.1" placeholder="East +"></label>'+
@@ -262,9 +262,28 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   }
   drawGPS()
  }
+ let etaExpiry
+ function displayEta(eta){
+  clearTimeout(etaExpiry)
+  const box=$('routeEta')
+  box.hidden=true
+  if(!eta)return
+  const now=Date.now(),age=now-eta.time
+  if(!(age>=0&&age<5000))return
+  const arrival=new Date(now+eta.seconds*1000)
+  const options={hour:'numeric',minute:'2-digit'}
+  if(arrival.toDateString()!==new Date(now).toDateString())Object.assign(options,{month:'short',day:'numeric'})
+  const minutes=Math.ceil(eta.seconds/60)
+  const duration=eta.seconds<60?'<1 min':minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+minutes%60+' min'
+  $('etaClock').textContent='ETA '+arrival.toLocaleString(undefined,options)
+  $('etaLeft').textContent=duration+' · '+measure(eta.meters)+' left'
+  box.hidden=false
+  etaExpiry=setTimeout(()=>{box.hidden=true},5000-age)
+ }
  function showVoice(state={},fix){
   const matches=trip?.voiceId!=null&&state.id===trip.voiceId
   const active=matches&&state.active
+  displayEta(active&&state.eta)
   muted=!!state.muted
   $('voiceStart').disabled=!trip||!!trip.direct||active
   $('voiceStart').hidden=$('voiceTest').disabled=active

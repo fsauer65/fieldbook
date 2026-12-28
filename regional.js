@@ -310,7 +310,7 @@ export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],b
   const steps=trip.legs.flatMap((l,i)=>{
    const rows=l.maneuvers.map((m,j)=>({
     instruction:m.instruction,road:m.street_names?.find(n=>/^(I|US|Interstate)[ -]?[0-9]/i.test(n)),km:m.length,point:paths[i][m.begin_shape_index],
-    shape:offset+m.begin_shape_index,departure:j===0,arrival:j===l.maneuvers.length-1
+    shape:offset+m.begin_shape_index,seconds:m.time,departure:j===0,arrival:j===l.maneuvers.length-1
    }))
    offset+=paths[i].length
    return rows

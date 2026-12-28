@@ -252,3 +252,10 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 #atlas #mapLegend summary{cursor:pointer;font-size:13px;padding:4px 12px;color:var(--blue)}
 #atlas .layerbar{gap:8px 11px;flex-wrap:wrap}
 #atlas #outdoorTip button+button{margin-top:6px}
+
+@media screen {
+ #routeEta:not([hidden]){position:absolute;top:14px;left:50%;transform:translateX(-50%);max-width:calc(100% - 130px);width:max-content;display:grid;text-align:center;gap:2px;padding:10px 14px;border-radius:12px;background:#103e36;color:white;box-shadow:0 2px 8px #0003;pointer-events:none;font-variant-numeric:tabular-nums}
+ #routeEta strong{font-size:18px;line-height:1.25}
+ #etaLeft{font-size:13px;color:#d4eee6}
+}
+@media print{#routeEta{display:none}}
