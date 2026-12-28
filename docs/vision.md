@@ -1,6 +1,6 @@
 # Offline photo recognition
 
-Use **Fast** for a first look and **Detailed** for a second reading of a label or a closer look at an object. The results are suggestions. Both models made mistakes on text. Check the photo and the original reference.
+In Ask, use **Fast** for a first look and **Detailed** for a second reading of a label or a closer look at an object. The results are suggestions. Both models made mistakes on text. Check the photo and the original reference.
 
 ## Model selection
 
@@ -37,3 +37,7 @@ Use 2,4,8 for a full comparison where memory allows. The first and total times a
 With networking disabled, test cancel, retry, a missing projector, a locked folder, a stale page and a full destination. Quit and reopen. Check that photo prompts, images, extracted text and answers are absent from Ask history and restored state. Explicitly opening a library article follows normal reading history rules. Lock the protected folder during attachment analysis and check that the result cannot reappear. Confirm the original photo remains untouched.
 
 The renderer rotates and resizes the image and removes EXIF metadata from the analysis copy. The CLI reads this copy and the prompt from a temporary directory on the host. They are plaintext while in use. Fieldbook removes them on completion and attempts cleanup after an interrupted run at next launch. This is ordinary deletion, without a secure erasure guarantee. Saving an original photo retains its original metadata in Personal.
+
+## Personal photo sources
+
+Personal always runs the Detailed model locally and preserves the instruction for retries. Explicit source requests can send the inferred topic to Internet Archive, Wikipedia, iFixit and Jackery. These are targeted lookups. Availability and coverage vary. The photo itself stays local. Use “offline” to suppress network lookup. A source chosen in a draft downloads when the page is saved. The existing From URL flow also accepts public HTTPS pages and extracts static text without running scripts.

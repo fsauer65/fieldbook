@@ -100,3 +100,7 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal #personalList [draggable=true]:active{cursor:grabbing}
 #personal aside{overflow:auto}
 #personal #personalList{min-height:92px}
+#personal .visionSources{margin:12px 0;padding:12px;border:1px solid var(--nbLine);border-radius:12px}
+#personal .visionSources .nbChoice{padding:8px;margin:4px 0;cursor:pointer;overflow-wrap:anywhere}
+#personal .visionSources .nbChoice:has(:checked){background:var(--nbField);border-radius:8px}
+#personal .visionSources input[type=radio]{width:auto;vertical-align:middle;margin-right:8px}

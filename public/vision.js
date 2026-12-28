@@ -31,8 +31,8 @@ async function normalize(file){
   return canvas.toDataURL('image/jpeg',.91).split(',')[1]
  }finally{bitmap.close()}
 }
-async function analyze(image,q,signal,detailed){
- const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,q,detailed})})
+async function analyze(image,q,signal,detailed,personal){
+ const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,q,detailed,personal})})
  const data=await res.json()
  if(!res.ok)throw Error(data.error)
  return data
@@ -49,7 +49,71 @@ export function exactReference(hits,q){
  return hits.find(h=>Array.isArray(h.doc)&&h.doc[0].endsWith('.zim')&&fold(h.title)===fold(q))
 }
 
-export function photoSession(root,file,{close,save,api,read,question='',privatePage=false,original=false}){
+export function sourceIntent(q){
+ if(/\b(offline|local only|don't|do not|no internet|without internet)\b/i.test(q))return ''
+ if(!/\b(search|look up|find|attach|download|fetch|get|online|web)\b/i.test(q))return ''
+ if(/\bmanuals?\b/i.test(q)&&!/\b(guides?|info|information|pages?)\b/i.test(q))return 'manual'
+ if(/\b(guides?|tutorials?|instructions?)\b/i.test(q))return 'guide'
+ return /\b(web|online|internet|articles?|sources?|info|information|resources?|references?|documentation|specs|specifications)\b/i.test(q)?'info':''
+}
+export function rankSources(topic,kind,items){
+ const terms=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]
+ const words=terms(topic),unique=new Map()
+ for(const item of items){
+  const title=terms(item.title+' '+(item.snippet||'')),matches=words.filter(w=>title.includes(w))
+  if(!matches.length||words.some(w=>/\d/.test(w)&&!title.includes(w)))continue
+  if(matches.length<words.length/2)continue
+  const type=kind==='manual'?/manual/i:kind==='guide'?/guide|tutorial|repair/i:/./
+  const score=matches.length*10+(type.test(item.title)?5:0)+(item.exact?3:0)+(item.local?2:0)
+  unique.set(item.url||item.local,{...item,score})
+ }
+ return [...unique.values()].sort((a,b)=>b.score-a.score)
+}
+function sourcePicker(root,topic,kind,lookup,local,saveButton){
+ const box=add(root,'div','','visionSources')
+ add(box,'strong','Choose a source')
+ const row=add(box,'div','','visionRow')
+ const query=input(row,'Product or topic',100)
+ query.value=topic
+ const go=button(row,'Search again',search)
+ const summary=add(box,'small')
+ const list=add(box,'div')
+ let selected,serial=0
+ function option(label,item,checked){
+  const line=add(list,'label','','nbChoice')
+  const radio=add(line,'input')
+  radio.type='radio';radio.name='photoSource';radio.checked=checked
+  line.append(label)
+  if(checked)selected=item
+  radio.onchange=()=>{selected=item}
+ }
+ async function search(){
+  const current=++serial
+  const topic=query.value.trim()
+  selected=null;list.replaceChildren()
+  if(!topic){summary.textContent='Enter the subject or model to search.';return}
+  go.disabled=true;saveButton.disabled=true
+  summary.textContent='Checking online sources and this folder…'
+  const response=await lookup({topic,kind}).catch(()=>({unavailable:true,results:[]}))
+  if(current!==serial||!box.isConnected)return
+  go.disabled=false;saveButton.disabled=false
+  const matches=rankSources(topic,kind,[...local,...response.results])
+  const auto=matches.length===1&&matches[0].exact&&/\d/.test(topic)&&kind==='manual'
+  const status=response.unavailable?'Online lookup unavailable. ':response.invalid?'Check the search terms. ':response.partial?'Some online sources were unavailable. ':''
+  summary.textContent=status+(auto?'One exact manufacturer match. Review before saving.':matches.length?'Ranked by match. Choose one or skip.':'No matching sources. Try a shorter name or use From URL in the editor.')
+  matches.slice(0,8).forEach((item,index)=>{
+   const source=item.local?'This folder':new URL(item.url).hostname+' · '+(item.web?'Page text':'PDF')
+   option((index+1)+'. '+item.title+' · '+source,item,auto)
+  })
+  if(matches.length)option('Skip source',null,!auto)
+ }
+ query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}}
+ query.oninput=()=>{serial++;list.replaceChildren();selected=null;go.disabled=false;saveButton.disabled=false;summary.textContent='Search again to update the matches.'}
+ search()
+ return ()=>selected
+}
+
+export function photoSession(root,file,{close,save,api,read,question='',privatePage=false,original=false,lookup,local=[]}){
  root.replaceChildren()
  const card=add(root,'article','','visionCard')
  const top=add(card,'div','','visionRow')
@@ -64,9 +128,10 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  task.value=question
  const submit=button(line,'Analyze',()=>run(),'primary')
  const quick=add(card,'div','','visionRow')
- button(quick,'Identify',()=>run(true)).title='Request a fresh identification with Detailed'
+ button(quick,'Identify',()=>run(true)).title='Analyze with Detailed'
  for(const [label,hint] of [['Read text','Transcribe the visible text exactly. Mark uncertain characters.'],['Troubleshoot','What visible faults can you see? What information would help confirm them?']])
-  button(quick,label,()=>{task.value=hint;run()})
+  button(quick,label,()=>run(false,hint))
+ if(privatePage)add(card,'small','Detailed runs offline. Requests for online sources send the identified topic to public catalogs. Add “offline” to keep the request local.')
  const note=add(card,'p','Preparing photo…')
  note.setAttribute('role','status')
  const cancel=button(card,'Cancel',()=>controller?.abort())
@@ -109,11 +174,15 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
   const actions=add(output,'div','','visionRow')
   const refs=add(output,'div')
   let sources=[]
-  if(result.tier==='Fast'&&!result.fallback)button(actions,'Check with Detailed',()=>run(true))
-  if(save)button(actions,privatePage?'Add to page draft':'Save to Personal',()=>save({
-   file,ext:types[file.type],answer:draft?.value??result.answer,
+  let chosen
+  const saveButton=save&&button(actions,privatePage?'Add to page draft':'Save to Personal',()=>save({
+   file,source:chosen?.(),ext:types[file.type],answer:draft?.value??result.answer,
    text:privatePage&&!includeText?.checked?'':text?.value||'',sources,attachOriginal:includePhoto?.checked
   }),'primary')
+  if(privatePage&&result.kind){
+   actions.before(refs)
+   chosen=sourcePicker(refs,result.search,result.kind,lookup,local,saveButton)
+  }
   if(!privatePage){
    const terms=input(actions,'Library search terms',100)
    if(text)button(actions,'Use text',()=>{terms.value=text.value.trim().slice(0,100);terms.focus()})
@@ -156,22 +225,26 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    if(result.search)search()
   }
  }
- async function run(detailed=false){
+ async function run(detailed=false,hint){
   if(!image||controller||disposed)return
-  const q=detailed?'':task.value.trim()
+  const q=hint||task.value.trim()
+  const kind=privatePage&&sourceIntent(q)
+  detailed=privatePage||detailed
   controller=new AbortController()
   cancel.hidden=false;submit.disabled=true;task.disabled=true
   quick.hidden=true
-  note.textContent=detailed?'Checking the identification with Detailed…':'Analyzing on this computer…'
+  note.textContent=detailed?'Analyzing with Detailed…':'Analyzing on this computer…'
   try{
-   const request=q&&previous?'Previous observation: '+previous.slice(0,850)+'\nFollow-up: '+q:q
-   const result=await analyze(image,request,controller.signal,detailed)
+   const request=kind?'Identify the subject in ANSWER and summarize visible identifying features. In SEARCH give only brand and product name with model number, or a specific subject for non-products. Exclude serial numbers and personal information. The application independently handles the following source request. Do not discuss availability or search results. Request: '+q:
+    q&&previous&&!privatePage&&!detailed?'Previous observation: '+previous.slice(0,850)+'\nFollow-up: '+q:q
+   const result=await analyze(image,request,controller.signal,detailed,privatePage)
    if(disposed)return
    version++;comparison?.remove()
    previous=result.answer
-   note.textContent=result.tier+' · Offline'+(result.fallback?' · Preferred model unavailable. Used an available tier.':'')
-   task.value='';task.placeholder='Ask a follow-up';submit.textContent='Ask AI'
-   show({...result,readText:q.startsWith('Transcribe the visible text')})
+   note.textContent=result.tier+(kind?' · Photo analyzed locally':' · Offline')+(result.fallback?' · Preferred model unavailable. Used an available tier.':'')
+   if(privatePage)submit.textContent='Analyze again'
+   else{task.value='';task.placeholder='Ask a follow-up';submit.textContent='Ask AI'}
+   show({...result,kind,readText:q.startsWith('Transcribe the visible text')})
    if(privatePage)output.scrollIntoView({block:'nearest'})
   }catch(e){note.textContent=controller.signal.aborted?'Analysis canceled.':e.message}
   finally{cancel.hidden=true;controller=null;submit.disabled=false;task.disabled=false;quick.hidden=false}

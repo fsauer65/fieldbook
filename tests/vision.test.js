@@ -87,3 +87,32 @@ test('palm tree never selects Tree for a side-by-side photo',()=>{
  assert.equal(exactReference([tree,palm],'palm tree'),palm)
  assert.equal(exactReference([tree,palm],'Canary Island date palm'),undefined)
 })
+
+import {rankSources,sourceIntent} from '../public/vision.js'
+import {findSources,downloadSources} from '../notebook.cjs'
+
+test('Personal online lookup requires an explicit source request and respects offline instructions',()=>{
+ assert.equal(sourceIntent('find and attach any manuals you can find'),'manual')
+ assert.equal(sourceIntent('look up a guide'),'guide')
+ assert.equal(sourceIntent('find general information from a web page'),'info')
+ for(const q of ['','identify this','extract the model','find a manual offline','do not search online'])assert.equal(sourceIntent(q),'')
+})
+test('ranked sources reject other models and keep matching guides distinct',()=>{
+ const items=[{title:'Brand 7200 guide',local:'wrong'},{title:'Brand 3600 overview',local:'second'},{title:'Brand 3600 guide',local:'first'}]
+ assert.deepEqual(rankSources('Brand 3600','guide',items).map(i=>i.local),['first','second'])
+})
+test('catalog resolves the manufacturer PDF and ignores unrelated accessories',async()=>{
+ const topic='Jackery Explorer 1000'
+ const get=async url=>{
+  if(url.includes('suggest.json'))return JSON.stringify({resources:{results:{products:[{title:topic,url:'/products/example'}]}}})
+  if(url.endsWith('/products/example'))return 'https://r.jackery.net/productGuide/Jackery Explorer 1000 User Manual.pdf https://r.jackery.net/productGuide/Solar User Manual.pdf'
+  throw Error('offline')
+ }
+ const {results}=await findSources({topic,kind:'manual'},get)
+ assert.equal(results.length,1)
+ assert.equal(results[0].exact,true)
+ assert.equal((await downloadSources(results,async()=>Buffer.from('%PDF-1.7 test %%EOF')))[0].ext,'pdf')
+ await assert.rejects(downloadSources(results,async()=>Buffer.from('<html>error</html>')))
+ await assert.rejects(downloadSources([{url:'https://example.org/a.pdf',title:'test'}],get))
+ assert.equal((await findSources({topic,kind:'guide'},async()=>{throw Error('offline')})).unavailable,true)
+})

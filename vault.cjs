@@ -178,19 +178,25 @@ function documentStore(base,db,seal,open,locked,scope=''){
    return {total:all.length,limited,results:results.sort((a,b)=>b.modified-a.modified)}
   },
   pages:()=>records().filter(r=>r.kind==='page').map(r=>r.value).sort((a,b)=>b.modified-a.modified),
-  savePhotoPage(page,{bytes,ext}){
+  savePhotoPage(page,photo,attachments=[]){
    locked()
-   const id=randomUUID(),name='Photo-'+id+'.'+ext
    db.exec('BEGIN IMMEDIATE')
    try{
-    let n=0
-    const insert=db.prepare(`INSERT INTO ${names.blobs} VALUES (?,?,?)`)
-    for(let i=0;i<bytes.length;i+=chunkSize){
-     insert.run(id,n,seal(bytes.subarray(i,i+chunkSize),id+':'+n))
-     n++
+    const taken=new Set(files().map(f=>fold(f.name)))
+    for(const {bytes,ext,stem} of [...attachments,...(photo?[photo]:[])]){
+     const id=randomUUID(),base=stem||'Photo-'+id
+     let name=base+'.'+ext
+     for(let i=2;taken.has(fold(name));i++)name=base+' ('+i+').'+ext
+     taken.add(fold(name))
+     let n=0
+     const insert=db.prepare(`INSERT INTO ${names.blobs} VALUES (?,?,?)`)
+     for(let i=0;i<bytes.length;i+=chunkSize){
+      insert.run(id,n,seal(bytes.subarray(i,i+chunkSize),id+':'+n))
+      n++
+     }
+     put(id,{kind:'file',name,size:bytes.length,n,modified:Date.now()})
+     page.files.push(name)
     }
-    put(id,{kind:'file',name,size:bytes.length,n,modified:Date.now()})
-    page.files.push(name)
     put('page:'+page.id,{kind:'page',value:page})
     db.exec('COMMIT')
    }catch(e){db.exec('ROLLBACK');throw e}

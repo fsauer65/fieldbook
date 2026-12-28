@@ -130,11 +130,12 @@ export function cleanupVision(){
   }
  }
 }
-export async function analyzePhoto({image,q='',detailed=false},signal){
+export async function analyzePhoto({image,q='',detailed=false,personal=false},signal){
  signal.throwIfAborted()
  if(active)throw Error('Another photo is being analyzed.')
  if(typeof q!=='string'||q.length>1500)throw Error('Shorten your question.')
- const {n,requested,available}=visionStatus(undefined,detailed===true?'Detailed':undefined)
+ const {n,requested,available}=visionStatus(undefined,personal===true||detailed===true?'Detailed':undefined)
+ if(personal&&n!==4)throw Error('Personal photos require the Detailed model. Check available memory and the 4B model files.')
  if(!n)throw Error('Vision is unavailable. Check the local models and vision runtime. Text search still works.')
  const bytes=decodePhoto(image)
  const dir=mkdtempSync(join(tmpdir(),'fieldbook-photo-'+process.pid+'-'))
@@ -145,7 +146,7 @@ export async function analyzePhoto({image,q='',detailed=false},signal){
   let size=n,result
   try{result=await infer(size,dir,signal)}
   catch(e){
-   if(signal.aborted||size!==4||!available.includes(2))throw e
+   if(personal||signal.aborted||size!==4||!available.includes(2))throw e
    size=2
    result=await infer(size,dir,signal)
   }

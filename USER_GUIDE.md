@@ -41,14 +41,14 @@ Type a question, a place or a few words, then choose what you want to do.
 1. Choose **＋ Photo** in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.
 2. Choose **Analyze** for automatic recognition. You can also type a question or choose **Identify**, **Read text** or **Troubleshoot**. Use **Cancel** to stop. Ask a follow-up while the photo is open.
 
-   **Identify** asks the Detailed model for a likely name, visible clues and a detail to check next. After a Fast answer, **Check with Detailed** gives a fresh identification without changing your settings. If the larger model cannot run, Fieldbook can fall back to Fast.
+   **Identify** asks the Detailed model for a likely name, visible clues and a detail to check next. If the larger model cannot run, Fieldbook can fall back to Fast.
 3. Check any extracted text against the photo. Correct mistakes and choose **Use text** to fill the library search box. Shorten the terms if needed, then choose **Search Library**. When a matching illustrated article is available, compare the photos side by side. Open a title to check the source.
 
 Recognition can invent details, including model numbers. Never use a photo identification to decide whether a plant is edible, an animal is safe to touch or equipment is safe to operate.
 
 **Remove photo** clears the session. Fieldbook keeps photo questions and answers out of Ask history. Analysis uses temporary files on this computer. Opening articles still uses normal reading history. Choose **Save to Personal** to keep selected items in a new or existing page. The original photo may contain location metadata. To analyze an existing attachment, open its page in Personal, choose **Analyze image** and then **Add to page draft** or **Discard**.
 
-**Settings → Vision** lets you switch between Automatic, Fast and Detailed. If vision is missing, check that the drive has the matching app and model files. Text search remains available.
+For Ask, **Settings → Vision** lets you switch between Automatic, Fast and Detailed. If vision is missing, check that the drive has the matching app and model files. Text search remains available.
 
 ### Why did this result come first?
 
@@ -167,14 +167,18 @@ Attached files move with a page. If a file belongs to several pages, detach it f
 
 ### Add information from a photo
 
-Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. Save before quitting to keep the photo. The original can include location metadata.
+Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Personal always uses Detailed and keeps your instructions for retries. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. Save before quitting to keep the photo. The original can include location metadata.
+
+To attach a source, try “Find and attach the user manual” or “Find a guide online.” Recognition runs locally. A source lookup sends the identified search topic to public catalogs. It can include words from the photo. Add “offline” to avoid online lookup. Check the topic, edit it if needed and choose **Search again**.
+
+Review the ranked matches. A single exact manufacturer manual may be preselected. Choose a source or **Skip source**. Fieldbook attaches a matching file from the current folder or downloads the selected source when you save. If the download fails, retry or remove it to save the rest of your page.
 
 Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
 
 - Click **Import files** to copy files from your computer. If a name is already in use, **Keep Both** preserves both copies. **Replace** overwrites the copy on the drive.
-- To save a file from a website, click **From URL** and paste a direct link to the file. Use a public link starting with `https://`. Files can be up to about 2 GB.
+- To save a file from a website, click **From URL** and paste a public HTTPS link. Files can be up to about 2 GB. For HTML pages up to 8 MB, Fieldbook saves readable text and the source URL. Interactive content, images and formatting may be missing.
 - **Already on the drive?** Open the page, click **Edit → Attach file** and choose the file. Save the page to keep the link.
 
 Removing an attachment from a page leaves the file on the drive.

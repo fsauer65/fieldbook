@@ -1,5 +1,6 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('personal',{
+ photoSources:model=>ipcRenderer.invoke('personal','photoSources',model),
  status:()=>ipcRenderer.invoke('personal','status'),
  folder:value=>ipcRenderer.invoke('personal','folder',value),
  lock:()=>ipcRenderer.invoke('personal','lock'),

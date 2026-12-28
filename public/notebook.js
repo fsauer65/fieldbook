@@ -209,7 +209,7 @@ export function mountNotebook(tab,api,read){
  }
  function save(page){
   return run(async()=>{
-   status.textContent='Saving…'
+   status.textContent=page.pendingSources?.length?'Downloading source and saving…':'Saving…'
    const fields=main.querySelectorAll('input,textarea')
    fields.forEach(f=>f.readOnly=true)
    const photo=page===draft&&draftPhoto
@@ -217,7 +217,7 @@ export function mountNotebook(tab,api,read){
    if(result.error){status.textContent=result.error;return}
    pages=[result.page,...pages.filter(x=>x.id!==result.page.id)]
    dirty=false;draft=null;draftPhoto=null;query.value=''
-   if(photo)files=[{name:result.page.files.at(-1),modified:Date.now()},...files]
+   for(const name of result.page.files)if(!files.some(f=>f.name===name))files.unshift({name,modified:Date.now()})
    results=files
    status.textContent=''
    busy=false;open(result.page)
@@ -290,6 +290,11 @@ export function mountNotebook(tab,api,read){
  function attachments(){
   const wrap=$('nbAttached')
   wrap.replaceChildren()
+  for(const item of draft.pendingSources||[]){
+   const row=add(wrap,'div','','nbRow')
+   add(row,'small',item.title+' · downloads on save')
+   button(row,'Remove',()=>{draft.pendingSources=draft.pendingSources.filter(x=>x!==item);dirty=true;attachments()})
+  }
   if(draftPhoto){
    const row=add(wrap,'div','','nbRow')
    add(row,'small','Original photo · attaches when you save this page')
@@ -344,7 +349,7 @@ export function mountNotebook(tab,api,read){
   picker('Save from URL')
   const input=add(options,'input')
   input.type='url';input.placeholder='https://…'
-  add(options,'p','Use a direct HTTPS file link. Download contacts the host and saves a local copy up to 2 GB. Only save files you trust and have permission to copy.')
+  add(options,'p','Enter an HTTPS page or file link. Download saves readable web page text with the source URL or the original file up to 2 GB. Only save files you trust and have permission to copy.')
   button(options,'Download',()=>run(async()=>{
    dialog.close()
    status.textContent='Downloading to this drive…'
@@ -352,7 +357,7 @@ export function mountNotebook(tab,api,read){
     const name=await api.download(input.value.trim())
     await imported([name])
     status.textContent='Saved '+name
-   }catch{status.textContent='Download failed. Check the direct HTTPS file link, connection and available space.'}
+   }catch{status.textContent='Download failed. Check the HTTPS link, readable page content, connection and available space.'}
   }),'primary')
   input.focus()
  }
@@ -401,11 +406,12 @@ export function mountNotebook(tab,api,read){
   picker('Photo → '+target)
   dialog.classList.add('nbVision')
   disposePhoto=photoSession(options,file,{
+   lookup:api.photoSources,local:files.filter(f=>/\.(pdf|txt|docx|rtf)$/i.test(f.name)).map(f=>({title:f.name,local:f.name})),
    privatePage:true,original:!existing&&!draftPhoto,close:()=>dialog.close(),
-   save:async({answer,text,ext,attachOriginal})=>{
+   save:async({answer,text,ext,attachOriginal,source})=>{
     if(busy)return
     const note=[answer,text].filter(Boolean).join('\n\n').replaceAll('[[','［［')
-    if(!note.trim()&&!attachOriginal)return
+    if(!note.trim()&&!attachOriginal&&!source)return
     if((draft||current)?.body.length+note.length+2>500000){alert('Shorten the note before adding this result.');return}
     let photo
     if(attachOriginal){
@@ -419,7 +425,12 @@ export function mountNotebook(tab,api,read){
     const body=$('nbBody')
     body.value=[body.value.trimEnd(),note].filter(Boolean).join('\n\n')
     body.dispatchEvent(new Event('input'))
-    if(photo){draftPhoto=photo;attachments()}
+    if(photo)draftPhoto=photo
+    if(source?.local)attach(source.local)
+    if(source?.url){
+     draft.pendingSources=[...(draft.pendingSources||[]).filter(x=>x.url!==source.url),source]
+    }
+    attachments()
     body.scrollTop=body.scrollHeight
     if(!draft.title)$('nbTitle').focus()
    }

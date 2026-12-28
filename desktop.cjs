@@ -102,6 +102,7 @@ ipcMain.handle('personal',async(event,action,arg)=>{
  if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
     event.senderFrame.url!==origin+'/')throw Error('Documents unavailable')
  if(action==='cancelSummary'){summaryCancelled=true;summaryWorker?.kill();return}
+ if(action==='photoSources')return require('./notebook.cjs').findSources(arg)
  if(documentsBusy)throw Error('Documents unavailable')
  documentsBusy=true
  try{

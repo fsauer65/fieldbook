@@ -30,3 +30,40 @@ def lead(entry):
         text=' '.join(re.sub(r'\[\d+\]','',text).split())
         if len(text)>=45:return text[:520]
     return ''
+
+def web_text(raw):
+    """Read static HTML without running scripts or fetching embedded resources."""
+    class Page(Text):
+        omitted = {'style', 'script', 'nav', 'footer', 'form', 'svg', 'template', 'noscript', 'aside', 'head'}
+        def __init__(self):
+            super().__init__()
+            self.article = None
+            self.start = None
+        def handle_starttag(self, tag, attrs):
+            if tag in self.omitted:
+                self.skip += 1
+            if self.skip:
+                return
+            if tag in ('article', 'main') and self.start is None:
+                self.start = len(self.parts)
+            if tag in ('p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'br', 'tr', 'section', 'blockquote'):
+                self.parts.append('\n')
+            if tag in ('td', 'th'):
+                self.parts.append('  ')
+        def handle_endtag(self, tag):
+            if tag in self.omitted:
+                self.skip = max(0, self.skip - 1)
+            if not self.skip and tag in ('article', 'main') and self.start is not None:
+                candidate = ''.join(self.parts[self.start:])
+                if len(candidate) > len(self.article or ''):
+                    self.article = candidate
+                self.start = None
+    parser = Page()
+    parser.feed(raw)
+    parser.close()
+    text = parser.article if len((parser.article or '').strip()) > 100 else ''.join(parser.parts)
+    return '\n'.join(' '.join(line.split()) for line in text.splitlines() if line.strip())[:900000]
+
+if __name__ == '__main__':
+    import sys
+    sys.stdout.buffer.write(web_text(sys.stdin.buffer.read().decode('utf8', 'replace')).encode())

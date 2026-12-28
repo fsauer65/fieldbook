@@ -136,3 +136,17 @@ test('status check leaves a pristine distribution untouched',t=>{
  assert.equal(store.status().id,'home')
  assert.throws(raw,{code:'ENOENT'})
 })
+test('web text, original photo and document attachments commit together and respect folder protection',async t=>{
+ const {store,book,raw}=fixture(t)
+ const folder=await store.change({action:'create',label:'Test',password})
+ const {page}=await book().save(note)
+ const doc={ext:'txt',stem:'Guide',bytes:Buffer.from('local reference 3517')}
+ store.documents().savePhotoPage(page,{ext:'jpg',bytes:Buffer.from('photo')},[doc,doc])
+ assert.deepEqual(page.files.slice(0,2),['Guide.txt','Guide (2).txt'])
+ assert.equal(page.files.length,3)
+ store.lock()
+ assert.ok(!raw().includes('local reference 3517'))
+ await store.change({action:'open',id:folder.id,password})
+ assert.equal((await book().pages())[0].files.length,3)
+ assert.equal(store.documents().bytes('Guide.txt',1024).toString(),'local reference 3517')
+})
