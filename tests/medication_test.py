@@ -1,6 +1,7 @@
-import sys,unittest,tempfile,sqlite3,zlib
+import os,sys,unittest,tempfile,sqlite3,zlib
 from pathlib import Path
-sys.path[:0]=[str(Path(__file__).resolve().parents[1]),str(Path(__file__).resolve().parents[1]/'scripts')]
+core=Path(os.environ['FIELD_TEST_APP'])/'core' if os.environ.get('FIELD_TEST_APP') else Path(__file__).resolve().parents[1]
+sys.path[:0]=[str(core),str(core/'scripts')]
 import medications as m
 import dailymed as d
 xml=b'''<document xmlns="urn:hl7-org:v3"><setId root="example"/><title>Sample</title>

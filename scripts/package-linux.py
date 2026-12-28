@@ -1,5 +1,7 @@
 """Add two self-contained Linux desktops to a link-free Fieldbook kit."""
+import io
 import json
+import tarfile
 from pathlib import Path
 import runpy
 import shutil
@@ -11,9 +13,26 @@ repo = Path(__file__).resolve().parents[1]
 build = repo / '.build/portable'
 
 
+def install_linux_x64_luajit(app):
+    # Valhalla 3.9.3's bundled LuaJIT crashes when initializing the x64 tile
+    # builder under emulation. Keep its exact library lookup name and ABI.
+    packages = app / 'core/runtime/reader/lib/python3.12/site-packages'
+    library, = (packages / 'pyvalhalla.libs').glob('libluajit-5-*.so.2.1.0')
+    data = subprocess.check_output(['tar', 'xOf', build / 'linux-luajit-amd64.deb', 'data.tar.xz'])
+    with tarfile.open(fileobj=io.BytesIO(data), mode='r:xz') as archive:
+        for member, dest in [
+            ('./usr/lib/x86_64-linux-gnu/libluajit-5.1.so.2.1.1737090214', library),
+            ('./usr/share/doc/libluajit-5.1-2/copyright', app / 'licenses/LuaJIT.txt'),
+        ]:
+            with archive.extractfile(member) as reader:
+                dest.write_bytes(reader.read())
+
+
 def assemble(dest, source):
     tools = dest / 'Prepare Fieldbook'
     tools.mkdir(exist_ok=True)
+    for name in ['ubuntu-desktop.py', 'Ubuntu.txt']:
+        shutil.copy2(repo / 'scripts' / name, tools)
     shutil.copy2(repo / 'scripts/prepare-linux.sh', tools / 'Prepare.sh')
     shutil.copy2(repo / 'scripts/Start Fieldbook.sh', dest)
     refresh = runpy.run_path(str(repo / 'scripts/package-portable.py'))['refresh']
@@ -59,6 +78,8 @@ def assemble(dest, source):
             if name.startswith(f'linux_{cpu}/'):
                 with zipfile.ZipFile(build / name) as z:
                     z.extractall(packages)
+        if arch == 'x64':
+            install_linux_x64_luajit(app)
         # Keep the wheel's relative library lookup paths intact on exFAT.
         for tool in (packages / 'valhalla/bin').iterdir():
             tool.chmod(0o755)

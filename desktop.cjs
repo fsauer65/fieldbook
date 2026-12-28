@@ -8,7 +8,12 @@ let server,main,origin,quitting=false
 const {ipcMain,shell}=require('electron')
 const windows=process.platform==='win32'
 const appDir=process.platform!=='darwin'?path.dirname(process.execPath):path.resolve(process.execPath,'../../../..')
-const volume=path.basename(path.dirname(appDir))==='Runtime'?path.resolve(appDir,'../..'):appDir
+const installedLinux=process.platform==='linux'&&appDir==='/opt/fieldbook/runtime'
+const volume=installedLinux?process.env.FIELDBOOK_DRIVE:path.basename(path.dirname(appDir))==='Runtime'?path.resolve(appDir,'../..'):appDir
+if(installedLinux&&(!volume||!path.isAbsolute(volume)||!fs.existsSync(path.join(volume,'Archives')))){
+ dialog.showErrorBox('Fieldbook','Open Start Fieldbook.sh from your Fieldbook drive.')
+ app.exit(1)
+}
 const vault=require('./vault.cjs').vault(volume)
 let summaryWorker,summaryCancelled=false
 async function summarize(docs,{name,range},progress=()=>{}){

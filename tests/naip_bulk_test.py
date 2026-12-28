@@ -1,10 +1,12 @@
 """Offline seam test for the app's packaged NAIP runtime."""
+import os
 import runpy
 import tempfile
 import unittest
 from pathlib import Path
 
-worker=runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/naip-bulk.py'))
+core=Path(os.environ['FIELD_TEST_APP'])/'core' if os.environ.get('FIELD_TEST_APP') else Path(__file__).resolve().parents[1]
+worker=runpy.run_path(str(core/'scripts/naip-bulk.py'))
 rio=worker['rasterio']
 np=worker['np']
 

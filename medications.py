@@ -1,6 +1,7 @@
 """CPU-only, sparse TF-IDF vectors for product profiles and WikiMed leads."""
 import collections,json,math,re,sqlite3,sys,os,time,unicodedata
 from pathlib import Path
+from contextlib import ExitStack, closing
 STOP=set('of on in for or the and to by an is from used with a as this at it are be has that was how what can i do does should about my your use taking take'.split())
 def name_tokens(value):
     plain=unicodedata.normalize('NFKD',value.lower()).encode('ascii','ignore').decode()
@@ -244,8 +245,13 @@ def pick(rows,q):
         return val+sum(t in name for t in keys)+.1*sum(t in b.lower() for t in keys)
     return max(range(len(rows)),key=lambda n:score(rows[n]))
 def lookup(root,request):
+    # Release read handles before Windows replaces or removes either index.
+    with ExitStack() as stack:
+        return _lookup(root,request,stack)
+
+def _lookup(root,request,stack):
     dbfile=root/'DailyMed.sqlite'
-    med=open_db(dbfile) if dbfile.exists() else None
+    med=stack.enter_context(closing(open_db(dbfile))) if dbfile.exists() else None
     if 'doc' in request:
         if not med:raise ValueError('DailyMed unavailable')
         return document(med,request['doc'])
@@ -276,7 +282,7 @@ def lookup(root,request):
             if len(hits)>=1:break
     wiki=root/'WikiMed.sqlite'
     if wiki.exists():
-        db=open_db(wiki)
+        db=stack.enter_context(closing(open_db(wiki)))
         name=info(db)['source']
         if (root/name).exists():
             for r in rank(db,q,False)[:8 if browse else 3]:

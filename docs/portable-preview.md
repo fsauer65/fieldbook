@@ -9,7 +9,7 @@ The preview uses one exFAT partition. The universal Mac app and the Windows and 
 | Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview tested under x64 emulation. Native x64 PC validation pending. |
 | Windows 11 on Arm | Start Fieldbook.cmd | Native ARM64 Electron, Node, AI and startup helper. Verified automatic launch and AI version in UTM from exFAT. Python and Valhalla use x64 emulation. |
 | Debian 13 | Start Fieldbook.sh | ARM64 desktop, routing and preparation help tested on a virtual exFAT disk under Xvfb. |
-| Ubuntu 24.04 | Start Fieldbook.sh | ARM64 routing and browser fallback HTTP response tested. Default VM policy blocked Electron. |
+| Ubuntu 24.04 | Start Fieldbook.sh | ARM64 desktop tested on virtual exFAT after optional setup. Route, Personal unlock, page, RTF preview, relock and uninstall passed. Browser fallback HTTP response tested. |
 | Red Hat Enterprise Linux 10 | Start Fieldbook.sh | UBI 10 container checks only. ARM64 served the offline page. ARM64 and emulated x64 read the example route. Desktop unverified. |
 
 ## Linux preview
@@ -18,7 +18,9 @@ Open a terminal in the USB root and run `sh "Start Fieldbook.sh"`. The launcher 
 
 Where user namespaces or desktop libraries are unavailable, the launcher starts a local server on a random loopback port and asks xdg-open to open it. In a minimal environment, open the printed URL manually. The browser can keep its own local history. Personal requires the desktop app. Stop the server with Ctrl+C before ejecting. Keep sandbox protection enabled.
 
-The small Linux x64 tile build crashed under emulation in Ubuntu and UBI 10. Use existing routing tiles on x64. Native x64 hardware and Linux update parity are unverified. The ARM64 small tile build passed.
+On a trusted Ubuntu 24.04 computer, follow [Ubuntu.txt](../scripts/Ubuntu.txt) for optional desktop setup. This needs an administrator and installs one runtime under /opt/fieldbook. The AppArmor profile is specific to the installed executable. It leaves the global namespace policy unchanged. The launcher checks the kit manifest digest before selecting the installed runtime. Repeat setup after kit changes. Archives and Personal remain on the drive.
+
+The synthetic tile build and 1.181 km route passed with ARM64 and emulated x64. The x64 package substitutes Debian's LuaJIT library for the one in the Valhalla wheel. The original library crashed during tile construction under emulation. Native x64 hardware and full Linux update parity are unverified.
 
 Run `sh "Prepare Fieldbook/Prepare.sh"` to copy a prepared kit. Test the small synthetic fixture with `sh "Start Fieldbook.sh" --fieldbook-check` on a disposable drive. This check requires the desktop and never switches to browser mode. Use a Linux filesystem for test scratch space when running the source suite because its symlink tests cannot create links on exFAT.
 
@@ -43,7 +45,11 @@ bash scripts/build-portable.sh .build/exfat-test/Fieldbook.app .build/kit
 python3 tests/prepare_drive.py
 ```
 
-The build fetches pinned dependencies, cross-compiles the Windows startup helper and Intel completion tool, and assembles the apps. No collection is bundled. Do not use the legacy full-build instructions to populate a test drive. The current preparation path requires a prebuilt library. Generating every dataset from scratch on Windows or Intel is unfinished.
+The build fetches pinned dependencies, cross-compiles the Windows startup helper and Intel completion tool, and assembles the apps. No collection is bundled. Do not use the legacy full-build instructions to populate a test drive. The current preparation path requires a prebuilt library. Generating every dataset from scratch on Windows, Intel Mac or Linux is unfinished.
+
+## Small importer checks
+
+Set FIELD_TEST_APP to the absolute path of the target resources/app folder (or the x64 subfolder of the Universal Mac package). Run the matching bundled Python with `-IB tests/portable-importers.py` from the checkout. These 15 offline checks exercise postal and landmark indexing, rejection of an incomplete retailer update, business processing and restart, medication labels, and aerial imagery. They use tiny inputs and simulated transfers. They do not download full feeds, publish nationwide updates, or build an empty drive from sources.
 
 ## Verification
 

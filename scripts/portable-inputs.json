@@ -39,6 +39,10 @@
     "sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
     "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz"
   },
+  "linux-luajit-amd64.deb": {
+    "sha256": "bff40b395d3036deb69e55d25ccf780e01b4e874c7738bea3e1a824be01c3f09",
+    "url": "https://deb.debian.org/debian/pool/main/l/luajit/libluajit-5.1-2_2.1.0+openresty20250117-2_amd64.deb"
+  },
   "linux_aarch64/affine-3.0.1-py3-none-any.whl": {
     "sha256": "cda3b303325e7bf2bf34817e68753a0d1c4cacbdd451fe67c4878dc2ecbaa540"
   },

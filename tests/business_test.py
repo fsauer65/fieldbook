@@ -75,7 +75,9 @@ class BusinessTest(unittest.TestCase):
                 """)
             def encode(batch):return np.ones((len(batch),384),dtype='f')
             def stop(batch):raise InterruptedError()
-            place['build'](root,source,'AZ',encode)
+            # A small batch can finish within one Windows timer tick.
+            with patch('time.monotonic',return_value=1):
+                place['build'](root,source,'AZ',encode)
             original=target.read_bytes()
             def refresh(fn):enrich(root,source,'AZ',fn,place['describe'])
             with self.assertRaises(InterruptedError):refresh(stop)

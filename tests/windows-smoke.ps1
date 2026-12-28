@@ -18,6 +18,13 @@ Push-Location $core
 try {
     if ((& $node -p process.arch) -ne $arch) { throw 'Incorrect Node architecture' }
     Invoke-CheckedProgram $python @('-IB','-c','import fcntl,libzim,osmium,onnxruntime,pypdfium2,rasterio,serial,tokenizers')
+    $previousApp = $env:FIELD_TEST_APP
+    try {
+        $env:FIELD_TEST_APP = $app
+        Invoke-CheckedProgram $python @('-IB',"$PSScriptRoot\portable-importers.py")
+    } finally {
+        $env:FIELD_TEST_APP = $previousApp
+    }
     Invoke-CheckedProgram $python @('-IB',"$PSScriptRoot\portable-routing.py",$core,$fixture)
     Invoke-CheckedProgram $node @("$PSScriptRoot\portable-vault.cjs",$app,$scratch.FullName,'create')
     Invoke-CheckedProgram $node @("$PSScriptRoot\portable-vault.cjs",$app,$scratch.FullName,'read')
