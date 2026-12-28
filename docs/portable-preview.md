@@ -66,20 +66,18 @@ The build fetches pinned dependencies, cross-compiles the Windows startup helper
 
 ### Releasing a universal kit
 
-CI runs source regressions, preparation tests and miniature archive tests for pull requests and pushes to main. It uses separate x64 and ARM64 runners for Windows, macOS and Ubuntu. In GitHub Actions, select **Universal runtime checks**, choose **Run workflow** and enable **Download and test the published runtime** to test a published pin. Each job then downloads all six archives, uses its own bundled tools to build a tiny library, and runs the importer and app regressions. The optional check needs about 14.3 GB of downloads across six runners. It does not build the nationwide collections or test USB hardware, desktop launch, OS startup integration or every Linux distribution. The workflow has read-only repository access. Release builds currently run on the maintainer's prepared Apple silicon machine. A clean hosted runner lacks the trusted app template and relocated Intel router.
+**Universal runtime checks** runs source regressions, preparation tests and miniature archive tests on pull requests and pushes to `main`. It uses x64 and ARM64 runners for Windows, macOS and Ubuntu. Pull requests cannot publish.
 
-Choose a new tag for every release. Use a freshly assembled, tested kit with no personal files. The packager accepts only the runtime trees, preparation tools, launchers and their file index. ZIPs are generated separately so each stays below 2 GiB. They contain no Archives or Phone Library trees.
+After a push to `main`, including a merged PR, the release jobs work as follows.
 
-```sh
-tag=runtime-v0.1.0-preview.1
-out=.build/release-work/$tag
-python3 scripts/runtime_release.py .build/kit "$out" "$tag"
-cp "$out/manifest.json" runtime-release.json
-bash scripts/publish-runtime.sh "$out"
-python3 init.py --release-dir "$out" check
-```
+1. Compare the checkout to the tag in `runtime-release.json`. [The input list](../.github/release/changes.py) includes app and importer code, the native build scripts and dependencies, launchers, bundled help, screenshots and notices. Repository-only documentation, tests, workflow configuration and the pin itself do not trigger packaging. Keep the list in sync when adding a new packaged path. Comparing against the published version also catches changes left by a failed build.
+2. Once all six source checks pass, a hosted Apple silicon runner restores the template and Intel router from the checksum-pinned first preview. Keep that archive available. It replaces the template sources, compiles native helpers, assembles the six runtimes and creates six ZIPs. It compares file hashes, paths and executable permissions with the pinned release. A change to the tag or ZIP compression alone does not publish a release.
+3. Each host installs the same candidate from the workflow artifact, creates a small sample, and runs importer and app tests. This does not build the nationwide collections or test USB hardware, desktop launch or startup integration.
+4. Only the final job has repository write access. It tags a commit containing the new installer pin, verifies all seven uploaded assets against GitHub’s checksums, publishes a prerelease and fast-forwards `main` to the tagged commit. Versions use `runtime-v0.1.0-preview.<run ID>`. Do not edit the pin by hand. The bot needs permission to push tags and fast-forward `main`. A newer main commit supersedes a stale candidate.
 
-Use an empty cache and run a sample installation before releasing. Commit the pin with the corresponding code. After the reviewed commit is on GitHub, check it out, authenticate the GitHub CLI with release permissions and run `bash scripts/publish-runtime.sh "$out" --draft`. The script verifies the local pin, sizes and checksums, checks the pin against HEAD and creates a draft targeted at HEAD. Review the seven files and release notes in GitHub before publishing. Verify the download with a clean checkout after publication. Keep old tagged assets available for reproducible builds.
+Use **Run workflow** with **Build and test a candidate without publishing** to rehearse a build, or **Download and test the published runtime** to check the existing pin. Neither manual option publishes. Each six-host test transfers roughly 14 GB in total.
+
+If publication fails, inspect the job and use **Re-run failed jobs** while the candidate artifact is available (three days). This reuses the same version and verifies any existing tag and uploaded files. Never overwrite a published release. If a newer push superseded a draft, check the new run before retiring the unused draft.
 
 ## Building from sources
 
