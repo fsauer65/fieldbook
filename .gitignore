@@ -7,3 +7,11 @@ runtime/
 dist/
 __pycache__/
 *.pyc
+
+# Local production tools and signing material
+/scripts/production/
+/scripts/release-mac.sh
+/tests/production_mac.py
+/docs/mac-signing.md
+*.p12
+*.p8
