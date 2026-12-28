@@ -11,7 +11,7 @@ build.mkdir(parents=True, exist_ok=True)
 inputs = json.loads((repo / 'scripts/portable-inputs.json').read_text())
 for name, spec in inputs.items():
     out = build / name
-    out.parent.mkdir(exist_ok=True)
+    out.parent.mkdir(parents=True, exist_ok=True)
     temp = out.with_name(out.name + '.part')
     if not out.exists():
         if 'url' in spec:

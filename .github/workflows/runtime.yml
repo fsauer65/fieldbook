@@ -72,7 +72,7 @@ jobs:
         run: python3 .github/release/changes.py >> "$GITHUB_OUTPUT"
 
   build:
-    needs: [detect, preparation]
+    needs: detect
     if: needs.detect.outputs.changed == 'true' || inputs.rehearse
     runs-on: macos-15
     timeout-minutes: 90
@@ -107,7 +107,7 @@ jobs:
           retention-days: 3
 
   validate:
-    needs: build
+    needs: [build, preparation]
     if: needs.build.outputs.changed == 'true' || inputs.rehearse
     strategy: *hosts
     runs-on: ${{ matrix.os }}

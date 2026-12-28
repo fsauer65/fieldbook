@@ -1,7 +1,10 @@
 """Release gates, including a local Git round trip with a fake GitHub release."""
+import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -16,6 +19,24 @@ import publish
 
 
 class Gates(unittest.TestCase):
+    def test_fetch_into_empty_cache(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            scripts = root / 'scripts'
+            scripts.mkdir()
+            fetch = scripts / 'fetch-portable.py'
+            shutil.copyfile(repo / 'scripts/fetch-portable.py', fetch)
+            item = 'init/common/test.whl'
+            spec = dict(url='https://example.org/test', sha256=hashlib.sha256(b'wheel').hexdigest())
+            (scripts / 'portable-inputs.json').write_text(json.dumps({item: spec}))
+            def download(args, check):
+                Path(args[-1]).write_bytes(b'wheel')
+            with patch('subprocess.run', side_effect=download) as curl:
+                runpy.run_path(str(fetch))
+                runpy.run_path(str(fetch))
+            self.assertEqual(curl.call_count, 1)
+            self.assertEqual((root / '.build/portable' / item).read_bytes(), b'wheel')
+
     def test_input_scope(self):
         for name in ('README.md', 'BUILD.md', 'docs/portable-preview.md', 'tests/sample.py',
                      'runtime-release.json', 'scripts/runtime_release.py', 'scripts/test-suite.sh',
