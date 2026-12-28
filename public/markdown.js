@@ -56,6 +56,31 @@ export function attachmentName(src,files){
  }catch{}
 }
 
+// Keep source formatting when possible. Verify replacements against the parsed
+// images so code samples, unrelated links and plain text are never renamed.
+export function renameImages(body,oldName,newName){
+ if(!isPicture(oldName)||!body.includes('attachment:'))return body
+ const doc=parseNote(body),src=imageSource(newName)
+ let changed=false
+ const tree=doc.toJSON()
+ function visit(node){
+  if(node.type==='image'&&attachmentName(node.attrs.src,[oldName])){
+   node.attrs={...node.attrs,src}
+   changed=true
+  }
+  node.content?.forEach(visit)
+ }
+ visit(tree)
+ if(!changed)return body
+ const expected=schema.nodeFromJSON(tree)
+ const candidate=body.replace(/attachment:[^\s)>]+/g,match=>attachmentName(match,[oldName])?src:match)
+ if(parseNote(candidate).eq(expected))return candidate
+ // Handles reference-style Markdown, escaped parentheses and code examples.
+ const serialized=writeNote(expected)
+ if(!parseNote(serialized).eq(expected))throw Error('Cannot safely update this image reference.')
+ return serialized
+}
+
 function tag(parent,type,text,cls){
  const el=document.createElement(type)
  if(cls)el.className=cls

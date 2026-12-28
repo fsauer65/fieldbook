@@ -37,3 +37,10 @@ test('raw HTML stays inert and code is not treated as embedded content',()=>{
  assert.equal(doc.firstChild.childCount,1)
  assert.equal(doc.firstChild.firstChild.type.name,'text')
 })
+
+import {renameImages} from '../public/markdown.js'
+test('rename changes only actual image destinations, preserving examples and other names',()=>{
+ const text='![a](attachment:old.jpg)\n\n`![a](attachment:old.jpg)`\n\n![other](attachment:old.jpg.png)'
+ assert.equal(renameImages(text,'old.jpg','new.jpg'),text.replace('attachment:old.jpg','attachment:new.jpg'))
+ assert.equal(renameImages('![alt][pic]\n\n[pic]: attachment:old.jpg','old.jpg','new.jpg'),'![alt][pic]\n\n[pic]: attachment:new.jpg')
+})

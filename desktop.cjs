@@ -172,6 +172,11 @@ ipcMain.handle('personal',async(event,action,arg)=>{
   if(action==='summary')return await summarize(docs,arg,data=>{if(!event.sender.isDestroyed())event.sender.send('personal-summary-progress',data)})
   if(action==='session')return await notebook.session(arg)
   if(action==='pages')return await notebook.pages()
+  if(action==='rename'){
+   const result=await notebook.rename(arg.name,arg.next)
+   if(!result.error)for(const viewer of viewers.values())if(viewer.name===arg.name)viewer.name=result.name
+   return result
+  }
   if(action==='savePhoto')return await notebook.save(arg.page,arg.photo)
   if(action==='save')return await notebook.save(arg)
   if(action==='download')return await notebook.download(arg,data=>{

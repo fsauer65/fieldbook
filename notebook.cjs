@@ -163,6 +163,14 @@ function notebook(docs){
    let attachments
    try{attachments=await downloadSources(input.pendingSources||[])}
    catch{return {error:'Could not download the selected source. Retry or remove it to save without it.'}}
+   if(photo){
+    const name=typeof photo.name==='string'?photo.name.trim().normalize('NFC'):''
+    const suffix=extname(name),ext=suffix.slice(1)
+    const valid=ext.toLowerCase().replace(/^jpeg$/,'jpg')===photo.ext&&
+     !name.startsWith('.')&&!/[\\/:*?"<>|\x00-\x1f]/.test(name)&&Buffer.byteLength(name)<=255&&
+     !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name)
+    photo={bytes:photo.bytes,ext:valid?ext:photo.ext,stem:valid?name.slice(0,-suffix.length):'Photo'}
+   }
    docs.savePhotoPage(page,photo,attachments)
    return {page}
   }
@@ -249,7 +257,11 @@ function notebook(docs){
    await fs.rename(tmp,file)
   }finally{await fs.rm(tmp,{force:true})}
  }
- return {pages,save,download,media,session}
+ async function rename(name,next){
+  const {renameImages}=await import(require('node:fs').existsSync(join(__dirname,'core'))?'./core/public/markdown.js':'./public/markdown.js')
+  return docs.renameFile(name,next,renameImages)
+ }
+ return {pages,save,download,media,session,rename}
 }
 // Store only the label already present in this page and the permanent page ID.
 // No folder paths or private destination titles need updating after a move.

@@ -121,6 +121,52 @@ function documentStore(base,db,seal,open,locked,scope=''){
    return name
   }catch(e){db.exec('ROLLBACK');throw e}
  }
+ function renameFile(name,next,renameImages){
+  locked()
+  if(typeof next!=='string'||!next||next!==next.trim()||next.startsWith('.')||
+     /[\\/:*?"<>|\x00-\x1f]|\.$/.test(next)||Buffer.byteLength(next)>255||
+     /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(next))return {error:'Choose a valid filename without path separators or special characters.'}
+  if(extname(next).toLowerCase()!==extname(name).toLowerCase())return {error:'Keep the original file extension.'}
+  db.exec('BEGIN IMMEDIATE')
+  try{
+   const all=records(),file=all.find(r=>r.kind==='file'&&r.name===name)
+   if(!file)throw Error('Unknown file')
+   if(all.some(r=>r.kind==='file'&&r!==file&&fold(r.name)===fold(next))){
+    db.exec('ROLLBACK')
+    return {error:'That filename is already in use. Choose another name.'}
+   }
+   const revisions=new Map(),modified=Date.now()
+   function update(page){
+    if(!page?.files?.includes(name))return false
+    page.files=page.files.map(f=>f===name?next:f)
+    page.body=renameImages(page.body,name,next)
+    if(page.body.length>500000)throw Error('Page too long')
+    return true
+   }
+   // The blob ID stays stable, including any saved PDF markup.
+   const {id,...meta}=file
+   put(id,{...meta,name:next,modified})
+   for(const row of all){
+    if(row.kind!=='page'||!update(row.value))continue
+    const page=row.value
+    const previous=page.revision
+    page.revision=randomUUID()
+    revisions.set(previous,page.revision)
+    page.modified=modified
+    put(row.id,{kind:'page',value:page})
+   }
+   const session=all.find(r=>r.kind==='session')?.value
+   if(session){
+    if(session.fileView===name)session.fileView=next
+    const draft=session.draft
+    update(draft)
+    if(draft&&revisions.has(draft.revision))draft.revision=revisions.get(draft.revision)
+    put('session',{kind:'session',value:session})
+   }
+   db.exec('COMMIT')
+   return {name:next,draft:session?.draft}
+  }catch(e){db.exec('ROLLBACK');throw e}
+ }
  function* chunks(item,start=0){
   locked()
   let size=0,n=start
@@ -186,7 +232,7 @@ function documentStore(base,db,seal,open,locked,scope=''){
   })
  }
  const docs={
-  resolve,bytes,text,pdf,importStream,base,
+  resolve,bytes,text,pdf,importStream,renameFile,base,
   async copy(source,choose){
    if(!(await fs.promises.lstat(source)).isFile())throw Error('Invalid file')
    const stream=fs.createReadStream(source,{highWaterMark:chunkSize})
@@ -219,7 +265,7 @@ function documentStore(base,db,seal,open,locked,scope=''){
    try{
     const taken=new Set(files().map(f=>fold(f.name)))
     for(const {bytes,ext,stem} of [...attachments,...(photo?[photo]:[])]){
-     const id=randomUUID(),base=stem||'Photo-'+id
+     const id=randomUUID(),base=stem||'Photo'
      let name=base+'.'+ext
      for(let i=2;taken.has(fold(name));i++)name=base+' ('+i+').'+ext
      taken.add(fold(name))

@@ -29,6 +29,7 @@ if(location.pathname==='/original/pdfjs/web/viewer.html'&&location.search==='?do
   },
   session:value=>ipcRenderer.invoke('personal','session',value),
   pages:()=>ipcRenderer.invoke('personal','pages'),
+  rename:(name,next)=>ipcRenderer.invoke('personal','rename',{name,next}),
   savePhoto:value=>ipcRenderer.invoke('personal','savePhoto',value),
   save:page=>ipcRenderer.invoke('personal','save',page),
   download:async(url,update)=>{

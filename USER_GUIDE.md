@@ -199,6 +199,10 @@ Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
 
+Photos saved from Ask keep their original filenames. Fieldbook uses Photo.jpg or the corresponding file type for unnamed images and adds a number to avoid duplicates.
+
+Choose **Rename** beside an attachment or open it in **Files** and choose **Rename**. Edit the name and keep the file extension. Renaming takes effect immediately on every page sharing the file, including embedded images and your current draft. Canceling page edits does not undo a filename change.
+
 Click an image attachment to enlarge it. Pinch or use the wheel to zoom around a detail and drag to pan. Double-click or double-tap to zoom in or return to fit. The **−**, **+**, **Fit** controls and the arrow keys also work.
 
 Click a PDF attachment to open it in the same viewer as Library PDFs. You can zoom, search, highlight and draw. Annotations save with the attachment in Personal and share its password protection. Switching folders or locking closes the viewer. **Export unencrypted copy** under **Files** exports the original. For text attachments, drag the lower-right corner to resize the preview.

@@ -151,6 +151,7 @@ export function mountNotebook(tab,api,read){
   current=null;reset();fileView=name
   add(main,'h1',name)
   button(main,/\.pdf$/i.test(name)?'Open PDF & annotate ↗':'Preview',()=>preview(name),'primary')
+  button(main,'Rename',()=>renameAttachment(name))
   button(main,'Export unencrypted copy…',()=>run(()=>api.exportFile(name)))
   organize(main,{file:name})
   button(main,'New page with file',()=>edit(null,'',[name]))
@@ -224,6 +225,7 @@ export function mountNotebook(tab,api,read){
   for(const name of p.files){
    const row=add(main,'div','','nbFile')
    button(row,name+' ↗',()=>preview(name))
+   button(row,'Rename',()=>renameAttachment(name))
    offerOCR(row,name)
    if(/\.(pdf|docx|rtf|txt|md)$/i.test(name))button(row,'Summarize',()=>summary(name))
    if(/\.(png|jpe?g|gif|webp|avif|mp3|wav|ogg|m4a|mp4|webm|mov)$/i.test(name)){
@@ -332,6 +334,7 @@ export function mountNotebook(tab,api,read){
    const row=add(wrap,'div','','nbRow')
    button(row,name,()=>preview(name))
    if(isPicture(name))button(row,'Embed',()=>editor.embed(name))
+   button(row,'Rename',()=>renameAttachment(name))
    offerOCR(row,name)
    button(row,'Remove',()=>{
     dirty=true
@@ -452,6 +455,59 @@ export function mountNotebook(tab,api,read){
  $('nbPages').onclick=()=>switchMode('Pages')
  $('nbFiles').onclick=()=>switchMode('Files')
  $('nbArchive').onclick=()=>switchMode('Archived')
+ function renameAttachment(name){
+  if(busy)return
+  picker('Rename attachment')
+  const input=add(options,'input')
+  input.value=name
+  input.setAttribute('aria-label','Filename')
+  const suffix=name.lastIndexOf('.')>0?name.slice(name.lastIndexOf('.')):''
+  add(options,'p','Renaming updates all pages using this file immediately, including embedded images. Keep the file extension.')
+  const message=add(options,'small')
+  message.setAttribute('role','alert')
+  const submit=button(options,'Rename',async()=>{
+   if(busy)return
+   const next=input.value.trim().normalize('NFC')
+   if(!next||next===name){input.focus();return}
+   if(suffix&&!next.toLowerCase().endsWith(suffix.toLowerCase())){
+    message.textContent='Keep the '+suffix+' extension.'
+    return
+   }
+   input.readOnly=submit.disabled=true
+   message.textContent='Updating references…'
+   // Persist first so the transaction also updates the latest unsaved draft.
+   const saved=persist()
+   await run(async()=>{
+    await saved
+    const result=await api.rename(name,next)
+    if(result.error){message.textContent=result.error;return}
+    if(draft){
+     const wasDirty=dirty
+     Object.assign(draft,result.draft)
+     editor.replace(draft.body)
+     editor.attachmentsChanged()
+     dirty=wasDirty
+     attachments()
+    }
+    if(fileView===name)fileView=next
+    lastSession=JSON.stringify(snapshot())
+    await refresh()
+    current=pages.find(p=>p.id===current?.id)
+    dialog.close()
+    busy=false
+    if(!draft){
+     if(current)open(current,false)
+     else showFile(next)
+    }
+    status.textContent='Renamed to '+next
+   })
+   input.readOnly=submit.disabled=false
+   if(dialog.open&&status.textContent)message.textContent='Could not rename the file. Check the drive and try again.'
+  },'primary')
+  input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();submit.click()}}
+  input.focus()
+  input.setSelectionRange(0,name.length-suffix.length)
+ }
  function offerOCR(row,name){
   if(isPicture(name))button(row,'Read text (OCR)',()=>readAttachment(name))
  }
@@ -539,7 +595,7 @@ export function mountNotebook(tab,api,read){
    controls.forEach(el=>el.disabled=true)
    message.textContent='Saving…'
    try{
-    const attachment=photo?.checked?{ext:data.ext,bytes:new Uint8Array(await data.file.arrayBuffer())}:null
+    const attachment=photo?.checked?{name:data.file.name,ext:data.ext,bytes:new Uint8Array(await data.file.arrayBuffer())}:null
     const result=attachment?await api.savePhoto({page,photo:attachment}):await api.save(page)
     if(result.error){message.textContent=result.error;return}
     dialog.close()

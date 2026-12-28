@@ -176,3 +176,55 @@ test('Personal PDF annotation revisions follow the protected file and keep the o
  assert.deepEqual(reopened.bytes(name,1024),original)
  assert.ok(reopened.pdf(name).data.includes('edited'))
 })
+
+test('photo filenames keep their extension and number duplicate and unnamed images',async t=>{
+ const {book}=fixture(t)
+ let page=note
+ for(const name of ['jackery.jpg','jackery.jpg','Label.JPEG',undefined,'../unsafe.jpg']){
+  ;({page}=await book().save(page,{name,ext:'jpg',bytes:Buffer.from('original')}))
+ }
+ assert.deepEqual(page.files,['jackery.jpg','jackery (2).jpg','Label.JPEG','Photo.jpg','Photo (2).jpg'])
+})
+test('rename updates embedded pictures, shared pages and an unsaved draft in a protected folder',async t=>{
+ const {store,book,raw}=fixture(t)
+ const folder=await store.change({action:'create',label:'Fixtures',password})
+ const docs=store.documents()
+ const old='Photo-123.jpg',next='Jackery (2) 雪.jpg',url='attachment:Jackery%20%282%29%20%E9%9B%AA.jpg'
+ await docs.importStream(old,[Buffer.from('picture bytes')])
+ const id=docs.resolve(old).id
+ const body='![front](attachment:Photo-123.jpg) and ![side](attachment:Photo-123.jpg "Label")\n\nPhoto-123.jpg'
+ const {page}=await book().save({...note,body,files:[old]})
+ await book().save({...note,title:'Archived',body,files:[old],archived:true})
+ await book().session({draft:{...page,body:body+'\n\nUnsaved'},dirty:true,fileView:old})
+ const result=await book().rename(old,next)
+ assert.equal(result.name,next)
+ assert.equal(docs.resolve(next).id,id)
+ assert.ok((await book().save(page)).error)
+ store.lock()
+ assert.ok(!raw().includes('Jackery (2)'))
+ await store.change({action:'open',id:folder.id,password})
+ assert.equal((await book().media(next)).bytes.toString(),'picture bytes')
+ const expected=body.replaceAll('attachment:Photo-123.jpg',url)
+ for(const item of await book().pages()){
+  assert.deepEqual(item.files,[next])
+  assert.equal(item.body,expected)
+ }
+ const session=await book().session()
+ assert.equal(session.fileView,next)
+ assert.equal(session.draft.body,expected+'\n\nUnsaved')
+ assert.deepEqual(session.draft.files,[next])
+ assert.ok((await book().save(session.draft)).page)
+})
+test('invalid, conflicting and failed renames leave pages and files intact',async t=>{
+ const {store,book}=fixture(t)
+ const docs=store.documents()
+ await docs.importStream('a.png',[Buffer.from('a')])
+ await docs.importStream('b.png',[Buffer.from('b')])
+ const {page}=await book().save({...note,files:['a.png']})
+ for(const name of ['B.png','a.txt','../new.png','.png','CON.png','']){
+  assert.ok((await book().rename('a.png',name)).error)
+ }
+ assert.throws(()=>docs.renameFile('a.png','ok.png',()=>{throw Error('rewrite failed')}))
+ assert.equal(docs.bytes('a.png',8).toString(),'a')
+ assert.deepEqual(await book().pages(),[page])
+})
