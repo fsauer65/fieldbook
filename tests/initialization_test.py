@@ -1,4 +1,5 @@
 """Offline contract tests for the portable preparation kit."""
+import json
 import os
 from pathlib import Path
 import sys
@@ -39,6 +40,30 @@ class Preparation(unittest.TestCase):
         with self.assertRaises(ValueError):
             command('../custom',repo)
 
+    def test_failed_sample_does_not_publish_partial_tiles(self):
+        with TemporaryDirectory() as folder:
+            work = Path(folder)
+            tools = work/'tools'
+            for name in ('library','magnetic'):
+                (tools/'source'/name).mkdir(parents=True)
+            (tools/'source/fieldbook.json').write_text('{}')
+            build = Build(tools,{},work,work)
+
+            def generate(sample,script,root):
+                self.assertEqual(script,'scripts/smoke_import.py')
+                (root/'Data/roads').mkdir()
+                if fail:
+                    raise InterruptedError()
+
+            with patch.object(Build,'run',generate):
+                fail = True
+                with self.assertRaises(InterruptedError):
+                    build.fixtures()
+                self.assertFalse(build.root.exists())
+                fail = False
+                build.fixtures()
+                self.assertTrue((build.data/'roads').is_dir())
+
     @patch.dict(os.environ)
     def test_explicit_resume(self):
         with TemporaryDirectory() as folder:
@@ -74,6 +99,8 @@ class Preparation(unittest.TestCase):
             with patch.object(Build,'stages',second):
                 start()
             self.assertTrue((dest/'Archives').is_dir())
+            with patch.object(Build,"stages",second): start()
+            self.assertEqual(json.loads((dest/'.fieldbook-init/build.json').read_text())['completed'].count('Archives'),1)
 
 
 if __name__=='__main__':

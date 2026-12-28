@@ -1,5 +1,14 @@
 # Portable preview
 
+## Starting from a fresh clone
+
+A checkout alone cannot prepare a universal USB. The repository entry point requires a prebuilt kit. It does not download the kit or compile the runtimes. Changes to importer code in the checkout take effect after repackaging.
+
+- **With a trusted kit or a working portable USB**, use its Prepare Fieldbook launcher on a supported host. Choose C to copy an existing library or B to download and index the collections on a separate empty exFAT drive. A runtime-only kit has no library to copy.
+- **Without a kit**, follow [Developer packaging](#developer-packaging) on an Apple silicon Mac. It requires an existing app template and a separately prepared Intel router. Once you have the kit, follow [Building from sources](#building-from-sources) on any supported host.
+
+For a local kit in `.build/kit`, run `python3 init.py plan` and `python3 init.py check` from the checkout. Use `python3 init.py smoke DEST` for a small offline sample including the runtimes. Use a different empty destination for `python3 init.py build DEST`. Replace DEST with the mounted drive path.
+
 The preview uses one exFAT partition. The universal Mac app and the Windows and Linux runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
 
 | Host | Open | Validation |

@@ -54,7 +54,9 @@ class Build:
         self.worker = self.src/'scripts/import_worker.py'
 
     def run(self, name, *args):
-        subprocess.run([self.bin['python'],'-IBu','-X','utf8',self.worker,name,*args],cwd=self.work,check=True)
+        env = dict(os.environ, FIELD_ARCHIVES=str(self.root), FIELD_INDEX=str(self.data/'library'))
+        subprocess.run([self.bin['python'],'-IBu','-X','utf8',self.worker,name,*args],
+                       cwd=self.work,env=env,check=True)
 
     def initial(self, name):
         self.run(*command(name,self.root,initial=True,cache=self.cache))
@@ -121,13 +123,21 @@ class Build:
         self.run('scripts/gutenberg.py',self.cache/'pg_catalog.csv',self.root,self.cache/'rdf-files.tar.bz2')
         self.run('book_vectors.py','build',self.root)
 
+    def fixtures(self):
+        # A failed attempt can leave nonempty tile directories and partial indexes.
+        # Keep incomplete samples separate from the staged collection.
+        with tempfile.TemporaryDirectory(dir=self.work) as tmp:
+            sample = Build(self.src.parent, self.bin, self.target, Path(tmp))
+            sample.foundation()
+            sample.run('scripts/smoke_import.py', sample.root)
+            sample.root.rename(self.root)
+
     def stages(self, smoke):
-        if not smoke:
-            yield 'dependencies',lambda:self.run('scripts/check_imports.py')
-        yield 'foundation', self.foundation
         if smoke:
-            yield 'offline-fixtures', lambda:self.run('scripts/smoke_import.py',self.root)
+            yield 'offline-fixtures', self.fixtures
         else:
+            yield 'dependencies',lambda:self.run('scripts/check_imports.py')
+            yield 'foundation', self.foundation
             yield 'models',self.models
             yield 'maps', self.maps
             yield 'satellite',lambda:self.run('scripts/satellite.py',self.cache/'nasa',self.root)
@@ -162,7 +172,6 @@ def initialize(kit, binaries, py_target, args):
     os.environ.update(FIELD_IMPORT_CORE=str(binaries['core']),FIELD_PYTHON_TARGET=py_target,
                       FIELD_IMPORT_WORKER=str(build.worker),FIELD_TILE_BUILDER=str(binaries['builder']),
                       FIELD_TILE_ROUTER=str(binaries['router']),FIELD_ROUTING_NODE=str(binaries['node']),
-                      FIELD_ARCHIVES=str(build.root),FIELD_INDEX=str(build.data/'library'),
                       FIELD_MAP_WORKERS='1',FIELD_GPU='0',FIELD_METAL='0',PYTHONUTF8='1')
     if args.action=='check':
         with tempfile.TemporaryDirectory() as tmp:
@@ -180,9 +189,6 @@ def initialize(kit, binaries, py_target, args):
     if args.resume:
         prep['check'](work)
         prep['check'](marker)
-        state = json.loads(marker.read_text())
-        if any(state.get(k)!=v for k,v in identity.items()):
-            raise ValueError('Resume with the same kit and mode')
     else:
         for name in (*prep['KIT'],*prep['DATA'],prep['MANIFEST']):
             if os.path.lexists(target/name):
@@ -192,6 +198,9 @@ def initialize(kit, binaries, py_target, args):
         marker.write_text(json.dumps(state))
     with (work/'lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        state = json.loads(marker.read_text())
+        if any(state.get(k)!=v for k,v in identity.items()):
+            raise ValueError('Resume with the same kit and mode')
         if not args.data_only:
             prep['prepare'](kit,kit,target,kit_only=True)
         def finish(name):
@@ -202,15 +211,25 @@ def initialize(kit, binaries, py_target, args):
         for name, action in build.stages(smoke):
             if name in state['completed']:
                 continue
+            if smoke and name=='offline-fixtures' and build.root.is_dir():
+                # Only a fully generated sample is renamed into this location.
+                prep['check'](build.root)
+                finish(name)
+                continue
             print('Starting',name,flush=True)
             action()
             finish(name)
         for name in ('Phone Library','Archives'):
             src = work/name
             dst = target/name
-            if not src.exists() and state.get('publishing')==name and dst.is_dir():
-                finish(name)
             if name in state['completed']:
+                prep['check'](dst)
+                if not dst.is_dir():
+                    raise NotADirectoryError(dst)
+                continue
+            if not src.exists() and state.get('publishing')==name and dst.is_dir():
+                prep['check'](dst)
+                finish(name)
                 continue
             if os.path.lexists(dst):
                 raise FileExistsError(dst)
