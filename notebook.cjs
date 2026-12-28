@@ -120,6 +120,14 @@ async function* checkedDownload(stream,pdf,report){
  }
  if(!size||pdf&&(header.toString()!=='%PDF-'||!tail.includes('%%EOF')))throw Error('Incomplete download')
 }
+function namedPhoto(photo){
+ const name=typeof photo.name==='string'?photo.name.trim().normalize('NFC'):''
+ const suffix=extname(name),ext=suffix.slice(1)
+ const valid=ext.toLowerCase().replace(/^jpeg$/,'jpg')===photo.ext&&
+  !name.startsWith('.')&&!/[\\/:*?"<>|\x00-\x1f]/.test(name)&&Buffer.byteLength(name)<=255&&
+  !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name)
+ return {bytes:photo.bytes,ext:valid?ext:photo.ext,stem:valid?name.slice(0,-suffix.length):'Photo'}
+}
 function notebook(docs){
  async function folder(){
   const dir=join(await docs.folder(),'.wiki')
@@ -164,12 +172,7 @@ function notebook(docs){
    try{attachments=await downloadSources(input.pendingSources||[])}
    catch{return {error:'Could not download the selected source. Retry or remove it to save without it.'}}
    if(photo){
-    const name=typeof photo.name==='string'?photo.name.trim().normalize('NFC'):''
-    const suffix=extname(name),ext=suffix.slice(1)
-    const valid=ext.toLowerCase().replace(/^jpeg$/,'jpg')===photo.ext&&
-     !name.startsWith('.')&&!/[\\/:*?"<>|\x00-\x1f]/.test(name)&&Buffer.byteLength(name)<=255&&
-     !/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\./i.test(name)
-    photo={bytes:photo.bytes,ext:valid?ext:photo.ext,stem:valid?name.slice(0,-suffix.length):'Photo'}
+    photo=namedPhoto(photo)
    }
    docs.savePhotoPage(page,photo,attachments)
    return {page}
@@ -236,6 +239,16 @@ function notebook(docs){
    }
   }finally{res.destroy();await fs.rm(temp,{force:true})}
  }
+ async function addImage(photo){
+  if(!(photo?.bytes instanceof Uint8Array)||!photo.bytes.length||photo.bytes.length>32*1024**2||
+     !['jpg','png','webp','gif','avif'].includes(photo.ext))throw Error('Invalid image')
+  const {stem,ext,bytes}=namedPhoto(photo)
+  function* parts(){
+   const chunk=256*1024
+   for(let i=0;i<bytes.length;i+=chunk)yield bytes.subarray(i,i+chunk)
+  }
+  return docs.importStream(stem+'.'+ext,parts(),undefined,32*1024**2)
+ }
  async function media(name){
   const file=await docs.resolve(name),type=formats[extname(name).slice(1).toLowerCase()]
   if(docs.bytes)return /^(image|video|audio)\//.test(type)&&file.size<=32*1024**2?{type,bytes:docs.bytes(name,32*1024**2)}:null
@@ -261,7 +274,7 @@ function notebook(docs){
   const {renameImages}=await import(require('node:fs').existsSync(join(__dirname,'core'))?'./core/public/markdown.js':'./public/markdown.js')
   return docs.renameFile(name,next,renameImages)
  }
- return {pages,save,download,media,session,rename}
+ return {pages,save,download,media,session,rename,addImage}
 }
 // Store only the label already present in this page and the permanent page ID.
 // No folder paths or private destination titles need updating after a move.

@@ -44,3 +44,12 @@ test('rename changes only actual image destinations, preserving examples and oth
  assert.equal(renameImages(text,'old.jpg','new.jpg'),text.replace('attachment:old.jpg','attachment:new.jpg'))
  assert.equal(renameImages('![alt][pic]\n\n[pic]: attachment:old.jpg','old.jpg','new.jpg'),'![alt][pic]\n\n[pic]: attachment:new.jpg')
 })
+
+import {imageFormat} from '../public/notebook.js'
+test('image transfer recognizes clipboard MIME and dropped filenames and rejects unsupported data',()=>{
+ assert.equal(imageFormat({type:'image/png',size:200}),'png')
+ assert.equal(imageFormat({type:'',name:'photo.JPEG',size:100}),'jpg')
+ assert.equal(imageFormat({type:'image/webp',name:'x.webp',size:500}),'webp')
+ assert.throws(()=>imageFormat({type:'image/svg+xml',name:'file.svg',size:50}))
+ assert.throws(()=>imageFormat({type:'image/gif',size:32*1024**2+1}))
+})

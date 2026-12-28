@@ -173,7 +173,9 @@ Keep notes and files together on your drive. For example, you can make a page fo
 
 Choose **New page** or **Edit**. The **WYSIWYG** tab lets you select text and format it with the toolbar. Use **¶** for a regular paragraph, **H1–H3** for headings, and the list, quotation, bold, italic and code buttons for other styles. Use **Source** to edit Markdown directly. Both tabs work on the same draft. **Markdown help** shows examples inside the editor.
 
-To put an image in a note, use **Attach file**, place the cursor in the text and choose **Embed** next to the image. You can place the same image more than once. In Source the reference looks like `![Trail](attachment:trail.jpg)`. The text inside the brackets describes the image. Use Embed to handle spaces and special characters in a filename.
+Drop an image file onto the spot where it belongs in **WYSIWYG** or **Source**. To paste an image or screenshot, put the cursor in the note and press **Command–V** or **Ctrl–V**. Fieldbook copies each image into the current Personal folder and embeds it in your draft. Save the page to keep the placement. As with other imports, canceling the draft leaves the copied files in **Files**. JPEG, PNG, GIF, WebP and AVIF images up to 32 MB each are supported.
+
+For a file already in Personal, use **Attach file**, place the cursor in the text and choose **Embed** next to the image. You can place the same image more than once. In Source the reference looks like `![Trail](attachment:trail.jpg)`. The text inside the brackets describes the image. Use Embed to handle spaces and special characters in a filename.
 
 Save the page and click an embedded image to use the zoom viewer. To remove one placement, select it in WYSIWYG and press Delete, or remove its Markdown in Source. The file stays attached. Removing the attachment itself makes all of its placements unavailable until you reattach the file. Remote images and HTML are disabled.
 

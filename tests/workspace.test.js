@@ -228,3 +228,25 @@ test('invalid, conflicting and failed renames leave pages and files intact',asyn
  assert.equal(docs.bytes('a.png',8).toString(),'a')
  assert.deepEqual(await book().pages(),[page])
 })
+
+test('image imports preserve bytes, number duplicates and stay in the unlocked folder',async t=>{
+ const {store,book,raw}=fixture(t)
+ const {id}=await store.change({action:'create',label:'Photographs',password})
+ const bytes=Buffer.from('clipboard image fixture'.repeat(14000))
+ const image={name:'Trip photo.JPEG',ext:'jpg',bytes}
+ const first=await book().addImage(image)
+ const second=await book().addImage(image)
+ assert.equal(first,'Trip photo.JPEG')
+ assert.equal(second,'Trip photo (2).JPEG')
+ assert.equal(await book().addImage({name:'../bad.png',bytes,ext:'png'}),'Photo.png')
+ await assert.rejects(book().addImage({name:'file.svg',bytes,ext:'svg'}))
+ await assert.rejects(book().addImage({name:'empty.png',bytes:Buffer.alloc(0),ext:'png'}))
+ const body='![Image](attachment:Trip%20photo.JPEG)'
+ await book().save({...note,files:[first,second],body})
+ store.lock()
+ assert.equal(raw().includes('clipboard image fixture'),false)
+ assert.equal((await book().pages()).length,0)
+ await store.change({action:'open',id,password})
+ assert.equal((await book().pages())[0].body,body)
+ assert.deepEqual((await book().media(first)).bytes,bytes)
+})

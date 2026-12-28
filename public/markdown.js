@@ -131,7 +131,9 @@ export function noteMedia(page,api,preview){
   })
   return el
  }
- return {image,close(){
+ return {image,remember(name,file){
+  if(!closed&&!cache.has(name))cache.set(name,Promise.resolve(URL.createObjectURL(file)))
+ },close(){
   closed=true
   for(const item of cache.values())item.then(url=>{if(url)URL.revokeObjectURL(url)})
   cache.clear()
@@ -159,11 +161,31 @@ export function guide(root){
   tag(root,'strong',label)
   tag(root,'pre',sample)
  }
- tag(root,'p','Attach a file, then choose Embed beside the image to insert it at the cursor. This handles spaces in filenames. Select an inline image and press Delete to remove it without detaching the file.')
+ tag(root,'p','Drop an image into either editor or paste it at the cursor. You can also attach a file, then choose Embed beside the image to insert it at the cursor. This handles spaces in filenames. Select an inline image and press Delete to remove it without detaching the file.')
  tag(root,'p','In WYSIWYG use Ctrl or ⌘ with B for bold, I for italic, Z to undo or S to save. Shift + Enter adds a line break. Remote images and raw HTML are disabled.')
 }
 
-export function markdownEditor(root,body,media,help,warn){
+// Textareas have no DOM text nodes for pointer hit testing. Mirror their
+// wrapping and scroll offset just for the duration of a drop.
+function sourceOffset(body,x,y){
+ const rect=body.getBoundingClientRect(),style=getComputedStyle(body)
+ const mirror=tag(document.body,'div')
+ try{
+  for(const prop of ['font','lineHeight','letterSpacing','wordSpacing','whiteSpace','overflowWrap','wordBreak','tabSize','direction','textAlign','padding']){
+   mirror.style[prop]=style[prop]
+  }
+  Object.assign(mirror.style,{position:'fixed',left:rect.left+body.clientLeft+'px',top:rect.top+body.clientTop+'px',
+   width:body.clientWidth+'px',height:body.clientHeight+'px',boxSizing:'border-box',opacity:'0',overflow:'hidden',zIndex:'2147483647'})
+  mirror.textContent=body.value+'\u200b'
+  mirror.scrollTop=body.scrollTop
+  mirror.scrollLeft=body.scrollLeft
+  const range=document.caretRangeFromPoint(x,y)
+  if(range?.startContainer===mirror.firstChild)return Math.min(range.startOffset,body.value.length)
+  return y<rect.top+rect.height/2?0:body.value.length
+ }finally{mirror.remove()}
+}
+
+export function markdownEditor(root,body,media,help,warn,importImages){
  const bar=tag(root,'div',null,'nbEditBar')
  const tabs=tag(bar,'div',null,'nbTabs')
  const visual=button(tabs,'WYSIWYG','WYSIWYG',()=>switchTo(true))
@@ -272,6 +294,44 @@ export function markdownEditor(root,body,media,help,warn){
    view.dispatch(view.state.tr.replaceSelectionWith(node,false).scrollIntoView())
    view.focus()
   }
+ }
+ function transfer(event){
+  const drop=event.type==='drop'
+  const data=drop?event.dataTransfer:event.clipboardData
+  if(!data)return
+  const files=Array.from(data.files)
+  if(!files.length)return
+  event.preventDefault()
+  event.stopPropagation()
+  if(locked)return
+  const images=files.filter(f=>f.type.startsWith('image/')||isPicture(f.name))
+  if(!images.length){warn('Use Attach file for non-image files.');return}
+  if(body.hidden){
+   if(drop){
+    const hit=view.posAtCoords({left:event.clientX,top:event.clientY})
+    if(!hit){warn('Drop the image on the page text.');return}
+    view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(hit.pos))))
+   }
+   if(view.state.selection.$from.parent.type===n.code_block){
+    warn('Choose a position outside the code block first.')
+    return
+   }
+  }else if(drop){
+   const pos=sourceOffset(body,event.clientX,event.clientY)
+   body.setSelectionRange(pos,pos)
+  }
+  importImages(images)
+ }
+ for(const area of [rich,body]){
+  // Capture before ProseMirror handles HTML and plain-text clipboard content.
+  for(const type of ['drop','paste'])area.addEventListener(type,transfer,true)
+  area.addEventListener('dragover',event=>{
+   if(!event.dataTransfer.types.includes('Files'))return
+   event.preventDefault()
+   event.dataTransfer.dropEffect='copy'
+   area.classList.add('nbImageDrop')
+  })
+  for(const type of ['dragleave','drop'])area.addEventListener(type,()=>area.classList.remove('nbImageDrop'),true)
  }
  switchTo(true,false)
  return {

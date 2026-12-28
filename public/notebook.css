@@ -149,3 +149,4 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal .nbBody .nbPicture img{margin:4px 0;max-height:45vh}
 #personal .nbRich .nbPicture img{cursor:default}
 #personal #nbAttached .nbRow{flex-wrap:wrap}
+#personal .nbRich.nbImageDrop,#personal #nbBody.nbImageDrop{outline:2px dashed var(--nbBlue);outline-offset:-3px}

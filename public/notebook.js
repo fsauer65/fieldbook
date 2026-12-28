@@ -18,6 +18,13 @@ function button(parent,text,fn,cls){
  b.onclick=fn
  return b
 }
+export function imageFormat(file){
+ const mime={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/avif':'avif'}
+ const ext=mime[file.type]||(!file.type&&isPicture(file.name)&&file.name.split('.').pop().toLowerCase().replace(/^jpeg$/,'jpg'))
+ if(typeof ext!=='string'||!ext)throw Error('Use a JPEG, PNG, WebP, GIF or AVIF image.')
+ if(!file.size||file.size>32*1024**2)throw Error('Use an image up to 32 MB.')
+ return ext
+}
 export function appendOCR(body,text){
  const plain=text.trim().replaceAll('[[','［［')
  return plain?body+(body?'\n\n':'')+plain:body
@@ -374,11 +381,43 @@ export function mountNotebook(tab,api,read){
   editor=markdownEditor(main,body,mediaView,()=>{
    picker('Markdown help')
    guide(add(options,'div','','nbGuide'))
-  },message=>{status.textContent=message})
-  add(main,'small','Choose Embed beside an attached image to place it in the page.')
+  },message=>{status.textContent=message},importImages)
+  add(main,'small','Drop images into the note or paste at the cursor. Use Embed for existing attachments.')
   add(main,'div').id='nbAttached'
   attachments()
   if(title||p)editor.focus();else name.focus()
+ }
+ function importImages(images){
+  if(busy||!draft)return
+  run(async()=>{
+   main.inert=true
+   status.textContent='Attaching images…'
+   const added=[]
+   let error=''
+   try{
+    await writing.catch(()=>{})
+    for(const file of images){
+     try{
+      const ext=imageFormat(file)
+      const bitmap=await createImageBitmap(file).catch(()=>{throw Error('Cannot open this image.')})
+      bitmap.close()
+      const name=await api.addImage({name:file.name,ext,bytes:new Uint8Array(await file.arrayBuffer())})
+      draft.files.push(name)
+      dirty=true
+      mediaView.remember(name,file)
+      added.push(name)
+      files.unshift({name,modified:Date.now()})
+     }catch(e){error=e.message}
+    }
+   }finally{main.inert=false}
+   if(added.length){
+    results=files;sidebar();attachments()
+    for(const name of added)editor.embed(name)
+   }
+   const skipped=images.length-added.length
+   if(skipped)status.textContent=skipped+(skipped===1?' image':' images')+' skipped. '+error
+   else if(status.textContent==='Attaching images…')status.textContent=''
+  })
  }
  async function imported(names){
   files=(await api.search('')).results;results=files;query.value=''

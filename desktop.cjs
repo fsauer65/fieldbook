@@ -177,6 +177,7 @@ ipcMain.handle('personal',async(event,action,arg)=>{
    if(!result.error)for(const viewer of viewers.values())if(viewer.name===arg.name)viewer.name=result.name
    return result
   }
+  if(action==='addImage')return await notebook.addImage(arg)
   if(action==='savePhoto')return await notebook.save(arg.page,arg.photo)
   if(action==='save')return await notebook.save(arg)
   if(action==='download')return await notebook.download(arg,data=>{
