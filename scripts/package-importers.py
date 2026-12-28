@@ -18,7 +18,7 @@ def bundle(tools):
                     'scripts/*.json', 'scripts/aliases.js', 'scripts/check-us-routing.mjs',
                     'scripts/ocr.cjs', 'public/route.js'):
         for f in repo.glob(pattern):
-            if f.name == 'init.py':
+            if f.name in ('init.py', 'runtime_release.py'):
                 continue
             target = src / f.relative_to(repo)
             target.parent.mkdir(parents=True, exist_ok=True)

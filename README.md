@@ -6,6 +6,8 @@ Fieldbook is designed for days in the backcountry, extended power outages and ev
 
 ## Guides
 
+- **[Universal USB preview](docs/portable-preview.md)** — Run `python3 init.py` from a checkout with a published runtime release, or provide the matching local archives. Every drive includes macOS, Windows and Linux.
+
 - **[Build Guide](BUILD.md)** — Start with an empty drive. Check storage and time requirements, download the collections and prepare your USB drive.
 - **[User Guide](USER_GUIDE.md)** — Already have a Fieldbook drive? Follow the illustrated walkthrough from first launch to planning a route. You can also open **Help** in the app while offline.
 

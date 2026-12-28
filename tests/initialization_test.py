@@ -10,6 +10,13 @@ from types import SimpleNamespace
 
 repo = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(repo), str(repo/'scripts')]
+if os.name == 'nt':
+    # Mirror the fcntl shim installed into the packaged Windows interpreter.
+    import types
+    import runpy
+    lock = types.ModuleType('fcntl')
+    lock.__dict__.update(runpy.run_path(str(repo/'scripts/windows-lock.py')))
+    sys.modules['fcntl'] = lock
 from init import host, runtime
 from importers import command
 from initialize import Build, initialize

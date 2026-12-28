@@ -39,9 +39,13 @@ def runtime(kit, system, arch):
 def main(argv):
     home = Path(__file__).resolve().parent
     packaged = (home/'prepare-drive.py').is_file()
-    default = home.parent if packaged else home/'.build/kit'
+    default = home.parent if packaged else None
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--kit',type=Path,default=default)
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument('--kit',type=Path,default=default,help='Use an existing trusted universal kit')
+    if not packaged:
+        source.add_argument('--release-dir',type=Path,help='Read pinned release archives from a local folder')
+
     parser.add_argument('action',nargs='?',choices=['copy','plan','check','build','smoke'])
     parser.add_argument('paths',nargs='*',type=Path,metavar='PATH')
     parser.add_argument('--data-only',action='store_true',help='Smoke-test data generation without copying binaries')
@@ -53,35 +57,52 @@ def main(argv):
     args = parser.parse_intermixed_args(argv)
     if args.data_only and args.action!='smoke':
         parser.error('--data-only requires smoke')
+    if args.action in ('build','smoke') and len(args.paths)!=1:
+        parser.error('build and smoke require one destination')
+    if args.action in ('plan','check') and args.paths:
+        parser.error('plan and check take no paths')
+    if args.resume and args.action not in ('build','smoke'):
+        parser.error('Use --resume with build or smoke. Repeat a copy to resume it.')
+    if args.dry_run and args.action!='copy':
+        parser.error('Use --dry-run with copy, or plan to inspect a build')
     system, arch = host(platform.system(),platform.machine(),os.environ)
+    if args.kit is None:
+        bootstrap = runpy.run_path(str(home/'scripts/runtime_release.py'))['install']
+        try:
+            args.kit = bootstrap(home/'runtime-release.json',home/'.build/releases',args.release_dir)
+        except (OSError, ValueError, RuntimeError) as error:
+            parser.exit(1,f'Cannot prepare the universal runtime. {error}\n')
     kit = args.kit.resolve(strict=True)
     tools = kit/'Prepare Fieldbook'
     binaries = runtime(kit,system,arch)
     if not packaged or Path(sys.executable).resolve() != binaries['python'].resolve():
-        return subprocess.call([binaries['python'],'-IB',tools/'init.py',*argv])
+        forwarded = [args.action] if args.action else []
+        forwarded.extend(map(str,args.paths))
+        for flag in ('data_only','resume','dry_run'):
+            if getattr(args,flag):
+                forwarded.append('--'+flag.replace('_','-'))
+        return subprocess.call([binaries['python'],'-IB',tools/'init.py',*forwarded])
     print(f'Fieldbook · {system} {arch}',flush=True)
     if not args.action:
-        answer = input('Copy an existing library [C] or build from sources [B]? ').strip().upper()
-        if answer not in ('','B','C'):
-            parser.error('Choose B or C')
-        args.action = 'build' if answer=='B' else 'copy'
-        if args.action=='build':
+        has_library = (kit/'Archives').is_dir()
+        choices = 'Copy this library [C], ' if has_library else ''
+        answer = input(choices+'build from sources [B] or create a small offline sample [S]? ').strip().upper()
+        if not answer:
+            return 0
+        if answer not in ('B','S') and not (has_library and answer=='C'):
+            parser.error('Choose one of the listed actions')
+        args.action = {'B':'build','S':'smoke','C':'copy'}[answer]
+        if args.action in ('build','smoke'):
             value = input('Empty destination drive path (blank cancels): ').strip().strip('"')
-            if not value or input('Large online build. Type BUILD to start: ')!='BUILD':
+            if not value or (args.action=='build' and input('Large online build. Type BUILD to start: ')!='BUILD'):
                 return 0
             args.paths = [Path(value)]
     if args.action=='copy':
-        if args.resume:
-            parser.error('Repeat a copy to resume it')
         sys.argv = [str(tools/'prepare-drive.py'),*map(str,args.paths),'--kit',str(kit)]
         if args.dry_run:
             sys.argv.append('--dry-run')
         runpy.run_path(sys.argv[0],run_name='__main__')
         return 0
-    if args.dry_run:
-        parser.error('Use plan to inspect a build')
-    if len(args.paths) != int(args.action in ('build','smoke')):
-        parser.error('build and smoke require one destination. plan and check take none.')
     src = tools/'source'
     sys.path.insert(0,str(src/'scripts'))
     from initialize import initialize

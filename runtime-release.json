@@ -1,0 +1,37 @@
+{
+  "assets": {
+    "linux-arm64.zip": {
+      "expanded": 1084335096,
+      "sha256": "8b44504935bc22ef0ea77344a25db9b003e8f92d9c67539b6d24e02cca7b054c",
+      "size": 395621507
+    },
+    "linux-x64.zip": {
+      "expanded": 1610727824,
+      "sha256": "e0e03d5f7e1d8afb5a76938799e48417bd65dc1d060c3d28aefd806965f97a60",
+      "size": 503649285
+    },
+    "mac-universal.zip": {
+      "expanded": 2118369360,
+      "sha256": "0ce91738d958e602efe0cbb7a12a0031b7b10175b3aa75cc150168763b07b5b5",
+      "size": 734872086
+    },
+    "preparation-tools.zip": {
+      "expanded": 48184683,
+      "sha256": "e6b8478fa29b1fb5c0efafe3dab8a4abc9f368e84fcc173ebd72e4d4f9f979c0",
+      "size": 15212439
+    },
+    "windows-arm64.zip": {
+      "expanded": 896486602,
+      "sha256": "750c722f7fcec3b071d89b71a5a48a5c70915ef39e4f36a1d39c485970e57041",
+      "size": 355913265
+    },
+    "windows-x64.zip": {
+      "expanded": 943245319,
+      "sha256": "229cbec69673a36931f3215fe281e0ee1cf73b1a87e3325041c234c8a53740db",
+      "size": 374289730
+    }
+  },
+  "format": 1,
+  "index_sha256": "a3a507306a8f0d2769911429df1fad93f696e4310171be28cefb6a6eb4eb5d4e",
+  "tag": "runtime-v0.1.0-preview.1"
+}

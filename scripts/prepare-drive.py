@@ -31,9 +31,11 @@ def check(path):
         raise ValueError(f'Unsupported entry: {path}')
 
 
-def inventory(source, target):
+def inventory(source, target, *, mount=None):
     check(source)
-    if len(str(target).encode('utf-16-le')) // 2 >= 260:
+    # A Mac or Linux mount prefix becomes a drive letter on Windows.
+    windows_path = str(target) if mount is None or os.name=='nt' else 'X:/' + target.relative_to(mount).as_posix()
+    if len(windows_path.encode('utf-16-le')) // 2 >= 260:
         raise ValueError(f'Long Windows path: {target}')
     if source.is_file():
         yield source, target
@@ -47,7 +49,7 @@ def inventory(source, target):
         if folded in seen or RESERVED.match(name) or name.endswith((' ', '.')) or re.search(r'[<>:"/\\|?*\x00-\x1f]', name):
             raise ValueError(f'Incompatible name or collision: {item}')
         seen.add(folded)
-        yield from inventory(item, target / name)
+        yield from inventory(item, target / name, mount=mount)
     yield source, target
 
 
@@ -76,7 +78,7 @@ def prepare(kit, library, target, dry=False, *, kit_only=False):
         for name in names:
             if name == 'Phone Library' and not (root / name).exists():
                 continue
-            entries.extend(inventory(root / name, target / name))
+            entries.extend(inventory(root / name, target / name, mount=target))
     for name in ('Personal Documents', 'Personal.sqlite', 'Fieldbook Personal.sparsebundle'):
         if os.path.lexists(target / name):
             raise ValueError('Personal already exists at destination')

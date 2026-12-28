@@ -1,4 +1,5 @@
 from pathlib import Path
+import os
 import runpy
 import tempfile
 import unittest
@@ -8,6 +9,17 @@ prepare = module['prepare']
 
 
 class TestDrive(unittest.TestCase):
+    def test_drive_letter_budget(self):
+        with tempfile.TemporaryDirectory() as folder:
+            mount = Path(folder) / ('a' * 230)
+            source = Path(folder) / 'sample'
+            source.touch()
+            inventory = module['inventory']
+            if os.name != 'nt':
+                self.assertEqual(len(list(inventory(source, mount / 'road data.sqlite', mount=mount))), 1)
+            with self.assertRaisesRegex(ValueError, 'Long Windows path'):
+                list(inventory(source, mount / ('b'*257), mount=mount))
+
     def test_copy(self):
         with tempfile.TemporaryDirectory() as folder:
             src, dest = [Path(folder) / p for p in ('source', 'dest')]
