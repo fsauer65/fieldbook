@@ -48,3 +48,6 @@
 .ftLocations small{display:block;font-weight:400;font-variant-numeric:tabular-nums}
 .ftRepeat{display:flex;align-items:center;gap:7px;cursor:pointer}
 #tools .ftRepeat input{flex:none;min-width:0;width:18px;height:18px;appearance:auto;accent-color:var(--blue)}
+.ftListen{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}
+#tools .ftListen button[aria-pressed=true]{background:#b42536;color:white}
+.ftListen small{font-variant-numeric:tabular-nums}

@@ -22,7 +22,7 @@ core="$app/core"
 mkdir -p "$core/runtime" "$app/licenses"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string Fieldbook "$contents/Info.plist"; done
 plutil -replace CFBundleIdentifier -string org.fieldbook.offline.pilot "$contents/Info.plist"
-plutil -replace NSMicrophoneUsageDescription -string "Dictate questions offline in Fieldbook." "$contents/Info.plist"
+plutil -replace NSMicrophoneUsageDescription -string "Fieldbook uses the microphone for offline dictation and live Morse decoding." "$contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 15.0 "$contents/Info.plist"
 mkdir -p "$core/scripts"
 cp scripts/download.sh scripts/install-ifixit.sh "$core/scripts/"

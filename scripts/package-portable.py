@@ -127,7 +127,7 @@ def assemble(template, dest):
     arm_builder(source / "core")
     install_whisper(source/'core', 'mac-arm64')
     subprocess.run(['plutil', '-replace', 'NSMicrophoneUsageDescription', '-string',
-                    'Dictate questions offline in Fieldbook.', arm/'Contents/Info.plist'], check=True)
+                    'Fieldbook uses the microphone for offline dictation and live Morse decoding.', arm/'Contents/Info.plist'], check=True)
     # Keep the runtime interpreter intact. Import workers load third-party wheels.
     reader = source / 'core/runtime/reader/bin'
     shutil.copy2(reader/'python3', reader/'python-import')

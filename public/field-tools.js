@@ -1,3 +1,4 @@
+import {mountMorseListener} from './morse-listener.js'
 import {units,convert,fmt,point,coordinates,bearing,elevation,ohm,spell,duration,morseTiming,morseLocation} from './field-math.js'
 import {livePoint} from './sky.js'
 import {Observer,SearchRiseSet,Equator,Horizon} from './astronomy.js'
@@ -407,11 +408,12 @@ function morsePlayer(panel,inputs,actions,context){
  }
  reset()
  for(const el of [...inputs,speed])el.addEventListener('input',reset)
+ const endListening=mountMorseListener({panel,mode,field,speed,play,stopPlayback:stop})
  const tools=document.getElementById('tools')
  let refreshTimer
  function syncVisibility(){
   clearInterval(refreshTimer)
-  if(panel.hidden||tools.hidden){stop();return}
+  if(panel.hidden||tools.hidden){endListening();stop();return}
   refreshLocations()
   refreshTimer=setInterval(refreshLocations,1000)
  }
