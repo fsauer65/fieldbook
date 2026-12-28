@@ -1,5 +1,6 @@
+import {formats,parseCoordinates} from './coordinates.js'
 import {mountMorseListener} from './morse-listener.js'
-import {units,convert,fmt,point,coordinates,bearing,elevation,ohm,spell,duration,morseTiming,morseLocation} from './field-math.js'
+import {units,convert,fmt,point,bearing,elevation,ohm,spell,duration,morseTiming,morseLocation} from './field-math.js'
 import {livePoint} from './sky.js'
 import {Observer,SearchRiseSet,Equator,Horizon} from './astronomy.js'
 
@@ -48,7 +49,7 @@ export const catalog=[
   ['Countdown timer','Set a duration']
  ]],
  ['Navigation','#0077bb','M12 2a10 10 0 1 0 .01 0M17 7l-3 7-7 3 3-7zM10 10l4 4',[
-  ['Coordinate converter','Decimal degrees, degrees and minutes, or DMS. Try 33° 30′ N, 112° 5′ W.',[location('Latitude, longitude')],s=>coordinates(point(s))],
+  ['Coordinate converter','Enter latitude and longitude (DD, DDM or DMS), UTM with N/S hemisphere, MGRS or USNG.'],
   ['Bearing & distance','Straight line and initial true bearing.',[location('From'),location('To')],(a,b)=>bearing(point(a),point(b))],
   ['Pace calculator','Enter elapsed time in minutes, including fractions.',[distance,choice('Distance unit',['km','mi']),positive('Minutes')],(d,u,m)=>duration(m*60/d)+' per '+u+' · '+fmt(d*60/m)+' '+u+'/h']
  ]],
@@ -271,6 +272,7 @@ export function mountFieldTools(context){
     add(panel,'h1',name)
     add(panel,'p',item.tool[1])
     if(name==='Unit converter')refresh=converter(panel)
+    else if(name==='Coordinate converter')refresh=coordinateConverter(panel,context,show)
     else if(name==='Stopwatch'||name==='Countdown timer')timer(panel,name==='Countdown timer',add(item.link,'span'))
     else refresh=calculator(panel,item.tool,context)
    }
@@ -429,5 +431,75 @@ function morsePlayer(panel,inputs,actions,context){
   }
   field.setSelectionRange(field.value.length,field.value.length)
   insertText(text)
+ }
+}
+
+function coordinateConverter(panel,context,show){
+ const grid=add(panel,'div','','ftGrid')
+ const field=input(grid,{label:'Coordinates',type:'text',placeholder:'33° 30′ N, 112° 5′ W or 12S UC 99371 07244'})
+ field.dataset.initialFocus=''
+ field.spellcheck=false
+ const sources=add(panel,'div','','ftSources')
+ const gps=button(sources,'Use GPS',()=>{
+  const fix=livePoint(context.gps())
+  if(fix)use(fix)
+  else status.textContent='No live GPS fix. Check the receiver in Settings.'
+ })
+ const picker=add(sources,'select')
+ picker.setAttribute('aria-label','Use map pin')
+ let pins=[]
+ picker.onchange=()=>{
+  const pin=pins[picker.selectedIndex-1]
+  if(pin)use(pin.p)
+  picker.selectedIndex=0
+ }
+ button(sources,'Use map center',()=>use(context.mapCenter()))
+ const status=add(panel,'small','','ftCoordStatus')
+ status.role='status'
+ const actions=add(panel,'div','','ftCoordActions')
+ const rows=add(panel,'div','','ftCoords')
+ function use(p){
+  field.value=formats(p)[0][1]
+  update()
+ }
+ function update(){
+  actions.replaceChildren()
+  rows.replaceChildren()
+  status.textContent=''
+  if(!field.value.trim())return
+  try{
+   const {p,size}=parseCoordinates(field.value)
+   const results=formats(p)
+   status.textContent=results.length===3?'Outside the UTM grid (80°S to 84°N). Angular formats only.':
+    size?'Center of a '+size.toLocaleString()+' m grid square. Extra digits do not increase accuracy.':'WGS 84 · UTM distances in meters'
+   for(const [key,label] of [['map','Show on map'],['route','Route to'],['save','Save location']]){
+    button(actions,label,()=>{
+     try{context.coordinateAction(key,p.slice())}catch(e){status.textContent=e.message}
+    },key==='map'?'primary':'')
+   }
+   button(actions,'Send to Morse',()=>show('Morse code',{pin:p}))
+   for(const [label,value] of results){
+    const row=add(rows,'div'),body=add(row,'div')
+    add(body,'small',label)
+    add(body,'strong',value)
+    const copy=button(row,'Copy',async()=>{
+     try{
+      await navigator.clipboard.writeText(value)
+      copy.textContent='Copied'
+      setTimeout(()=>copy.textContent='Copy',1600)
+     }catch{status.textContent='Select the coordinate text and copy it manually.'}
+    })
+    copy.setAttribute('aria-label','Copy '+label)
+   }
+  }catch(e){status.textContent=e.message}
+ }
+ field.oninput=update
+ return ()=>{
+  pins=context.pins()
+  picker.replaceChildren(new Option(pins.length?'Use map pin…':'No pins in Routes',''))
+  picker.disabled=!pins.length
+  for(const {label} of pins)picker.add(new Option(label,label))
+  gps.title='Use a fresh GPS fix'
+  update()
  }
 }

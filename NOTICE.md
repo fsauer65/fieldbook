@@ -102,3 +102,5 @@ The browser language detector in public/vendor/tinyld.js is the normal browser b
 ### Personal Markdown editor
 
 Fieldbook bundles ProseMirror and the Markdown libraries it uses for offline editing. See [the editor dependency notices](public/vendor/prosemirror-LICENSE.txt) for the component licenses.
+
+Coordinate conversion uses Chris Veness’s geodesy 2.4.0 (MIT), bundled in public/vendor/geodesy with angle conversions inlined to avoid changing Number.prototype and northing checks expanded for zone edges at 80°S and 84°N. MGRS uses the supplied latitude for band selection and the band midpoint for row disambiguation. https://github.com/chrisveness/geodesy

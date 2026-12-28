@@ -34,25 +34,7 @@ export function conversionQuery(q){
  if(group&&Number.isFinite(value))return {group,value,from,to,result:convert(value,from,to)}
 }
 export const fmt=n=>Number(n.toPrecision(9)).toString()
-export function point(text){
- const parts=text.trim().toUpperCase().split(/\s*,\s*/)
- if(parts.length!==2)throw Error('Separate latitude and longitude with a comma.')
- return parts.map((part,i)=>{
-  const match=part.match(/^([+-]?)(\d+(?:\.\d+)?)(?:[°\s]+(\d+(?:\.\d+)?)(?:['′\s]+(\d+(?:\.\d+)?))?)?\s*[°'′"″]?\s*([NSEW]?)$/)
-  if(!match)throw Error('Use decimal degrees or degrees, minutes and seconds.')
-  const [,sign,deg,min=0,sec=0,dir]=match
-  const value=+deg+min/60+sec/3600
-  if((dir&&(sign||!(i?'EW':'NS').includes(dir)))||min>=60||sec>=60||value>(i?180:90)||(min&&deg.includes('.'))||(sec&&min.includes('.')))throw Error('Check coordinate ranges and directions.')
-  return (sign==='-'||/[SW]/.test(dir))?-value:value
- })
-}
-export function coordinates(p){
- function angle(v,i,dms){
-  const scale=dms?360000:6000000,n=Math.round(Math.abs(v)*scale),r=n%scale
-  return Math.floor(n/scale)+'° '+(dms?Math.floor(r/6000)+'′ '+(r%6000)/100+'″':r/100000+'′')+' '+(i?'EW':'NS')[Number(v<0)]
- }
- return [p.map(fmt).join(', '),...[false,true].map(mode=>p.map((v,i)=>angle(v,i,mode)).join(', '))].join('\n')
-}
+export {point,coordinates} from './coordinates.js'
 export function bearing(a,b){
  const {meters,bearing}=leg(a,b)
  const ambiguous=meters<.001||Math.abs(meters-Math.PI*6371000)<.01||Math.abs(a[0])===90

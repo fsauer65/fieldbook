@@ -51,3 +51,12 @@
 .ftListen{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px}
 #tools .ftListen button[aria-pressed=true]{background:#b42536;color:white}
 .ftListen small{font-variant-numeric:tabular-nums}
+.ftSources,.ftCoordActions,.ftCoords>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ftSources{margin-top:10px}
+#tools :is(.ftSources,.ftCoordActions,.ftCoords) button{margin:0}
+#tools .ftSources select{max-width:min(300px,100%);text-overflow:ellipsis}
+.ftCoordStatus{display:block;margin:12px 0}
+.ftCoords{margin-top:16px}
+.ftCoords>div{padding:10px 0;border-top:1px solid var(--border,#ddd);justify-content:space-between}
+.ftCoords strong{display:block;font-size:17px;font-variant-numeric:tabular-nums;user-select:text;overflow-wrap:anywhere}
+.ftCoords>div>div{flex:1;min-width:min(210px,100%)}

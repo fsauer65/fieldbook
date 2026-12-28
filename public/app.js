@@ -1147,7 +1147,10 @@ async function showStartup(action='status'){
 import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
 const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
-const showTool=mountFieldTools({tab,imperial:()=>$('units').value==='imperial',gps:()=>gps,mapCenter:()=>showVoice.mapCenter(),route:()=>showVoice.currentTrip()})
+const showTool=mountFieldTools({tab,imperial:()=>$('units').value==='imperial',gps:()=>gps,mapCenter:()=>showVoice.mapCenter(),route:()=>showVoice.currentTrip(),
+ pins:()=>showVoice.coordinatePins(),
+ coordinateAction:(action,p)=>showVoice.coordinateAction(action,p,()=>tab('atlas'))
+})
 document.querySelector('[data-tab="tools"]').onclick=()=>{tab('tools');showTool()}
 const tools=mountTools({tab,showTool,api,setQuestion,save:flushPersonal?.savePhoto})
 function translateSelection(){

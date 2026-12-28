@@ -244,6 +244,18 @@ Summaries work best with English text. If you can’t select words in a scanned 
 
 ## Routes
 
+### Coordinates and map pins
+
+Paste a coordinate pair into **From**, **To** or **Add a stop** and press Return. The same formats work in **Tools → Coordinate converter**.
+
+- Decimal degrees such as `33.5, -112.083333`, degrees and decimal minutes such as `33° 30′ N, 112° 5′ W`, or degrees, minutes and seconds such as `33° 30′ 0″ N, 112° 5′ 0″ W`.
+- UTM such as `12 N 399371.82 3707244.33`. Use zone, hemisphere (N or S), easting and northing in meters. The S in a UTM hemisphere means south, while the S in the following grid examples is a latitude band.
+- MGRS such as `12SUC9937107244` or USNG such as `12S UC 99371 07244`. Include the zone, band and square letters. Equal-length easting and northing groups specify the grid square. Fieldbook uses its center. A shorter reference covers a larger area.
+
+The converter uses WGS 84. Grid conversions cover 80°S to 84°N. Outside that range use angular coordinates. Verify the map datum and precision before sharing a location.
+
+Choose **Use map pin** to select a route point, **Use map center** for the center of the view, or **Use GPS** for a fresh fix. Copy any format separately. **Show on map** places a removable C marker without changing the route. **Route to** sets the destination and uses the current start or live GPS if available. **Save location** opens Saved places. **Send to Morse** appends the coordinates to the encoder draft.
+
 ### Outdoor maps
 
 The nearest NOAA transmitter appears beside **Opacity**. Fieldbook uses a live GPS fix when available and otherwise measures from the map center. The closest transmitter may not have the clearest signal.
