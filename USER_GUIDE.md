@@ -42,6 +42,18 @@ In the desktop app, click the microphone beside the question box and allow micro
 
 Whisper transcribes speech offline and appends it to any text in the box. Check names and numbers before asking or searching. Fieldbook keeps the recording in memory during transcription. The resulting text follows the same session and history rules as a typed question.
 
+### Field tools
+
+Choose **Tools** to browse eight groups or type part of a tool name. Choose **All tools** to return. In Ask, try **Open stopwatch** or **Convert 17 gallons to liters**. Direct conversions run locally without AI. Unqualified gallons mean US gallons. Specify Imperial gallons when needed.
+
+- **Navigation** converts coordinates and calculates initial true bearing, straight-line distance and pace. Separate latitude and longitude with a comma. **Use GPS** copies a live fix once.
+- **Travel** estimates range, fuel needed, consumption and arrival time. **Use planned route** copies distance from Routes. Reapply after changing the route or units.
+- **Outdoors** uses Sky calculations for sunrise, sunset and remaining daylight in your device time zone. Terrain and weather can change actual visibility. Elevation gain sums climbs between samples. Use your own elevations or a route with continuous terrain coverage.
+- **Electrical** covers DC resistive loads, battery runtime and solar charging. Adjust the efficiency and peak sunlight assumptions for your equipment.
+- **Construction** estimates area, volume, pitch and material quantities. Use matching units for measurements and coverage.
+- **Communications** includes a US radio listening reference, NATO spelling and Morse. Choose Encode or Decode and press Play to hear the code at the selected words per minute. Use spaces between letters and / between words.
+- **General** includes the unit converter, stopwatch and countdown timer. Timers run across tabs while Fieldbook stays open. The countdown shows an in-app alert.
+
 ### Translate offline
 
 Choose **Tools → Translate**. Type, paste, dictate or use **Read photo**. Check the detected language and any recognized text, select a target, then click **Translate**. Choose the source manually for short phrases or when detection is uncertain. Each passage can contain up to 1,200 characters.

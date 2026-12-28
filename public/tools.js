@@ -9,7 +9,7 @@ export function detected(text,strict=false){
  if(strict&&(text.trim().length<7||best.accuracy<.5||next?.accuracy>best.accuracy*.65))return ''
  return best.lang
 }
-export function mountTools({tab,api,setQuestion,save}){
+export function mountTools({tab,showTool,api,setQuestion,save}){
  const el=id=>document.getElementById('tr'+id)
  const from=el('From'),to=el('To'),pref=el('Preferred'),text=el('Text'),out=el('Result')
  const status=el('Status'),speak=el('Speak'),play=window.playback
@@ -141,7 +141,9 @@ export function mountTools({tab,api,setQuestion,save}){
  }
  el('Go').onclick=()=>work()
  const tools=document.getElementById('tools')
- new MutationObserver(()=>{if(tools.hidden){stop();if(operation)cancel()}}).observe(tools,{attributes:true,attributeFilter:['hidden']})
+ const translate=document.getElementById('ftTranslate')
+ const visibility=new MutationObserver(()=>{if(tools.hidden||translate.hidden){finish?.();stop();if(operation)cancel()}})
+ for(const panel of [tools,translate])visibility.observe(panel,{attributes:true,attributeFilter:['hidden']})
  window.addEventListener('pagehide',stop)
  play?.languages().then(list=>{for(const code of list)voices.add(code);voice()}).catch(()=>{})
  api('translate',{action:'status'}).then(info=>{
@@ -159,6 +161,7 @@ export function mountTools({tab,api,setQuestion,save}){
   if(value.length>text.maxLength){alert('Select up to 1,200 characters.');return}
   if(text.value&&text.value!==value&&!confirm('Replace the current text in Translate?'))return
   tab('tools')
+  showTool('Translate')
   manual=false
   text.value=value
   from.value=src

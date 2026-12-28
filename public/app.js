@@ -1,3 +1,5 @@
+import {mountFieldTools,toolRequest} from './field-tools.js'
+import {conversionQuery,fmt} from './field-math.js'
 import {mountTools} from './tools.js'
 import {mountDictation} from './dictation.js'
 import {outdoorIntent} from './outdoor-map.js'
@@ -850,6 +852,19 @@ let turn=0
 async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ const requested=!mapOnly&&toolRequest(q)
+ if(requested){++turn;r.replaceChildren();tab('tools');showTool(requested);return}
+ const conversion=!mapOnly&&conversionQuery(q)
+ if(conversion){
+  ++turn
+  lastAsk={kind:'Search',title:q}
+  record(lastAsk)
+  r.replaceChildren()
+  const card=add(r,'article'),{value,from,result,to}=conversion
+  add(card,'h2',value+' '+from+' = '+fmt(result)+' '+to)
+  add(card,'button','Open unit converter').onclick=()=>{tab('tools');showTool('Unit converter',conversion)}
+  return
+ }
  let outdoors
  {
   const token=++turn
@@ -1129,7 +1144,9 @@ async function showStartup(action='status'){
 import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
 const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
-const tools=mountTools({tab,api,setQuestion,save:flushPersonal?.savePhoto})
+const showTool=mountFieldTools({tab,imperial:()=>$('units').value==='imperial',gps:()=>gps,route:()=>showVoice.currentTrip()})
+document.querySelector('[data-tab="tools"]').onclick=()=>{tab('tools');showTool()}
+const tools=mountTools({tab,showTool,api,setQuestion,save:flushPersonal?.savePhoto})
 function translateSelection(){
  const selected=window.getSelection().toString().trim()
  if(selected)tools.open(selected)

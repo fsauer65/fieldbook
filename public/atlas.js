@@ -1640,6 +1640,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   finally{nearForm.querySelector('button').disabled=false}
  }
  showVoice.livePoint=()=>position?.slice()
+ showVoice.currentTrip=()=>trip
  showVoice.distance=m=>measure(m)
  showVoice.planRequest=async(mode,rows,open)=>{
   await zonesLoaded

@@ -3,6 +3,7 @@
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
+<button id="ftAlert" role="status" hidden>Time’s up! Open timer</button>
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
 <h1>Ask the library</h1>
@@ -70,6 +71,13 @@
 
 <section id="tools" hidden>
 <div class="eyebrow">FIELD TOOLS &nbsp; / &nbsp; OFFLINE</div>
+<div id="ftHome">
+<div class="ftHeading"><h1>Field tools</h1><input id="ftFilter" type="search" aria-label="Find a tool" placeholder="Find a tool"></div>
+<div id="ftCards"></div>
+<p id="ftEmpty" hidden>No matching tools. Try another name.</p>
+</div>
+<button id="ftBack" hidden>‹ All tools</button>
+<div id="ftTranslate" hidden>
 <h1>Translate</h1>
 <div id="trLanguages">
 <label>From<select id="trFrom"><option value="">Detect language</option></select></label>
@@ -91,6 +99,7 @@
 </div>
 <p id="trStatus" role="status"></p>
 <small>Check names, numbers and technical terms against the original. Reply reverses the languages for the next speaker.</small>
+</div>
 </section>
 <section id="settings" hidden>
 <div class="eyebrow">FIELDBOOK</div><h1>Settings</h1>
