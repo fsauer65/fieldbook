@@ -21,6 +21,7 @@ import {join} from 'node:path'
 import {activity} from './activity.js'
 import {trips} from './trips.js'
 import {readdirSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
+const checking=process.argv.includes('--fieldbook-check')
 const geo=geocoder()
 let finding=false
 async function nearby(q,origin){
@@ -261,7 +262,11 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/near'&&valid(body.point))return send(geo?.near(body.point)||null)
   if(req.url==='/zones')return send(zones(body))
-  if(req.url==='/activity')return send(activity(body))
+  if(req.url==='/activity'){
+   // The sample route must neither load nor replace a real session.
+   if(checking)return send(body.action==='list'?[]:{})
+   return send(activity(body))
+  }
   if(req.url==='/trips')return send(trips(body))
   if(req.url==='/favorites')return send(favorites(body))
   if(req.url==='/roads'||req.url==='/road-names'){

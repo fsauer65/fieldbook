@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from texts import read,lead
 root=Path(sys.argv[1])
-files={p.name:p for p in root.glob('*.zim')}
+files={p.name:p for p in root.glob('*.zim') if not p.name.startswith('._')}
 if '--assets' in sys.argv:
     # Reuse an open archive for a burst of CSS, fonts and illustrations.
     import base64

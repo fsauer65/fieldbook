@@ -36,10 +36,11 @@ open -n -W --stdout "$profile/result.txt" --stderr "$profile/error.txt" \
 cat "$profile/result.txt"
 ```
 
-Both checks should print a distance of 1.18 km. Inspect the output since
+Both checks should print a distance of 1.18 km or its equivalent in miles. Inspect the output since
 open alone cannot report test success. The sample includes display data
 as well as routing tiles. Without display data a map error can overwrite
-the route result. The built-in check expects metric units. It runs in search-only
+the route result. The built-in check accepts either unit and skips saved activity.
+This sample runs in search-only
 mode, without AI weights. Python/SQLite and llama-cli --version also ran.
 One launch logged Electron task policy warnings but completed successfully.
 

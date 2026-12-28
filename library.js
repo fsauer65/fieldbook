@@ -24,7 +24,7 @@ function models(){
 }
 export const modelName=()=>models()[0]?.[0]||'Search only'
 export function library(dir=guides){
- const docs=readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&/\.(txt|md)$/i.test(f.name)).map((f,id)=>{
+ const docs=readdirSync(dir,{withFileTypes:true}).filter(f=>f.isFile()&&!f.name.startsWith('._')&&/\.(txt|md)$/i.test(f.name)).map((f,id)=>{
   const [title,source,...body]=readFileSync(dir+'/'+f.name,'utf8').split(/\r?\n/)
   return {id,title,source,body:body.join('\n').trim().split(/\n\n+/)}
  })

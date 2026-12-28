@@ -9,7 +9,7 @@ import {join} from 'node:path'
 const root=process.env.FIELD_ARCHIVES||'runtime/archives'
 export function inventory(){
  if(!existsSync(root))return []
- const files=readdirSync(root), medicine=files.filter(f=>/^wikipedia_en_medicine.*\.zim$/.test(f)).sort().at(-1)
+ const files=readdirSync(root).filter(f=>!f.startsWith('._')), medicine=files.filter(f=>/^wikipedia_en_medicine.*\.zim$/.test(f)).sort().at(-1)
  return files.filter(f=>!f.startsWith("wikipedia_en_medicine")||f===medicine).filter(f=>/\.zim(\.part)?$/.test(f)).map(name=>{
   const size=statSync(join(root,name),{throwIfNoEntry:false})?.size||0
   return {name,mb:Math.floor(size/1048576)}

@@ -14,7 +14,7 @@ export function collections(root=join(data,'library')){
  const folders=[root]
  if(process.env.FIELD_ARCHIVES)folders.push(join(process.env.FIELD_ARCHIVES,'Indexed'),join(process.env.FIELD_ARCHIVES,'Reference'))
  if(process.env.FIELD_OUTDOORS)folders.push(join(process.env.FIELD_OUTDOORS,'Reference'))
- const indexes=folders.flatMap(dir=>(existsSync(dir)?readdirSync(dir):[]).filter(name=>name.endsWith('.sqlite')).sort().map(name=>({dir,name})))
+ const indexes=folders.flatMap(dir=>(existsSync(dir)?readdirSync(dir):[]).filter(name=>!name.startsWith('._')&&name.endsWith('.sqlite')).sort().map(name=>({dir,name})))
   // Append new wilderness manuals after older shelves to keep existing reading history valid.
   .sort((a,b)=>shelfOrder(a.name)-shelfOrder(b.name))
   .map(({dir,name},i)=>{

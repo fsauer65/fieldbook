@@ -200,7 +200,7 @@ app.whenReady().then(()=>{
   const stored=fs.readFileSync(id,'utf8')
   if(/^[a-f0-9-]{36}$/.test(stored))device=stored
  }catch{} // A read-only profile always requires confirmation.
- server=spawn(path.join(root,windows?'node.exe':'node'),['server.js'],{cwd:root,env:{FIELD_DEVICE_ID:device,FIELD_GPS_PREFS:test?'':path.join(settings,'receiver.json'),FIELD_AUTO_NAIP:test?'0':'1',FIELD_GPU:process.env.FIELD_GPU||'auto',FIELD_IVF:process.env.FIELD_IVF||'1',FIELD_PROBES:process.env.FIELD_PROBES||'0',FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(volume,'Archives'),...(windows?{APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,SystemRoot:process.env.SystemRoot,PATH:path.join(process.env.SystemRoot,'System32'),TEMP:app.getPath('temp'),TMP:app.getPath('temp'),USERPROFILE:app.getPath('home')}:{PATH:'/usr/bin:/bin'}),PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
+ server=spawn(path.join(root,windows?'node.exe':'node'),test?['server.js','--fieldbook-check']:['server.js'],{cwd:root,env:{FIELD_DEVICE_ID:test?'':device,FIELD_GPS_PREFS:test?'':path.join(settings,'receiver.json'),FIELD_AUTO_NAIP:test?'0':'1',FIELD_GPU:process.env.FIELD_GPU||'auto',FIELD_IVF:process.env.FIELD_IVF||'1',FIELD_PROBES:process.env.FIELD_PROBES||'0',FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(volume,'Archives'),...(windows?{APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,SystemRoot:process.env.SystemRoot,PATH:path.join(process.env.SystemRoot,'System32'),TEMP:app.getPath('temp'),TMP:app.getPath('temp'),USERPROFILE:app.getPath('home')}:{PATH:'/usr/bin:/bin'}),PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
  let error=''
  server.stderr.on('data',b=>{error=(error+b).slice(-1000)})
  server.on('error',fail)
@@ -236,7 +236,7 @@ app.whenReady().then(()=>{
     const voiceReady=await main.webContents.executeJavaScript("!document.querySelector('#voiceStart').disabled && !!document.querySelector('#voiceTest') && !!document.querySelector('#voiceStop')")
     if(!voiceReady)throw Error('Voice controls unavailable '+JSON.stringify(result))
     console.log(JSON.stringify(result))
-    if(!result[1].includes('km'))throw Error('Route smoke test failed')
+    if(!/\d\s+(?:mi|km)\b/.test(result[1]))throw Error('Route smoke test failed')
     app.quit()
    }
   }catch(e){fail(e)}
