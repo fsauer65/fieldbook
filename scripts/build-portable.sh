@@ -7,7 +7,12 @@ python3 scripts/fetch-portable.py
 build="$PWD/.build/portable"
 mkdir -p "$build/llama-src"
 tar xf "$build/b13669.tar.gz" -C "$build/llama-src" --strip-components=1
-tar xf "$build/go.tar.gz" -C "$build"
+case "$(uname -m)" in
+  arm64) go_archive=go.tar.gz ;;
+  x86_64) go_archive=go-darwin-amd64.tar.gz ;;
+  *) echo 'A Mac build host is required' >&2; exit 1 ;;
+esac
+tar xf "$build/$go_archive" -C "$build"
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 GOCACHE="$PWD/.build/go-cache" \
   "$build/go/bin/go" build -trimpath -ldflags="-H=windowsgui" -o "$build/FieldbookStartup.exe" scripts/windows/startup.go
 GOOS=windows GOARCH=arm64 CGO_ENABLED=0 GOCACHE="$PWD/.build/go-cache" \

@@ -20,13 +20,16 @@ permissions:
 
 jobs:
   preparation:
-    strategy: &hosts
+    needs: build
+    # PRs and unchanged pushes skip packaging but still run every source check.
+    if: "!cancelled()"
+    strategy:
       fail-fast: false
       matrix:
         include:
           - {os: ubuntu-24.04, target: linux-x64, arch: x64}
           - {os: ubuntu-24.04-arm, target: linux-arm64, arch: arm64}
-          - {os: macos-15, target: mac-arm64, arch: arm64}
+          - {os: macos-26, target: mac-arm64, arch: arm64}
           - {os: macos-15-intel, target: mac-x64, arch: x64}
           - {os: windows-2025, target: win-x64, arch: x64}
           - {os: windows-11-arm, target: win-arm64, arch: arm64}
@@ -58,6 +61,17 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.test_release
         run: python tests/released_runtime.py --expect ${{ matrix.target }}
 
+      - name: Download candidate
+        if: needs.build.result == 'success' && (needs.build.outputs.changed == 'true' || inputs.rehearse)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: &candidate
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          path: .build/candidate
+      - name: Test candidate with synthetic data
+        if: needs.build.result == 'success' && (needs.build.outputs.changed == 'true' || inputs.rehearse)
+        run: python tests/released_runtime.py --candidate .build/candidate --expect ${{ matrix.target }}
+
   detect:
     if: github.repository == 'fsauer65/fieldbook' && (github.event_name == 'push' || inputs.rehearse)
     runs-on: ubuntu-24.04
@@ -74,7 +88,7 @@ jobs:
   build:
     needs: detect
     if: needs.detect.outputs.changed == 'true' || inputs.rehearse
-    runs-on: macos-15
+    runs-on: macos-15-intel
     timeout-minutes: 90
     outputs:
       changed: ${{ steps.package.outputs.changed }}
@@ -106,31 +120,10 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-  validate:
-    needs: [build, preparation]
-    if: needs.build.outputs.changed == 'true' || inputs.rehearse
-    strategy: *hosts
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
-        with:
-          python-version: '3.12'
-          architecture: ${{ matrix.arch }}
-      - &download
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.build.outputs.artifact }}
-          merge-multiple: true
-          path: .build/candidate
-      - run: python tests/released_runtime.py --candidate .build/candidate --expect ${{ matrix.target }}
-
   publish:
-    needs: [build, validate]
+    needs: [build, preparation]
     if: >-
+      !cancelled() && needs.build.result == 'success' && needs.preparation.result == 'success' &&
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       github.repository == 'fsauer65/fieldbook' && needs.build.outputs.changed == 'true'
     runs-on: ubuntu-24.04
@@ -142,7 +135,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
-      - *download
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: *candidate
       - name: Verify uploads, publish preview and advance the installer pin
         env:
           GH_TOKEN: ${{ github.token }}
