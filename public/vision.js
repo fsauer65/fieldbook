@@ -188,7 +188,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
   let sources=[]
   let chosen
   const saveButton=save&&button(actions,privatePage?'Add to page draft':'Save to Personal',()=>save({
-   file,source:chosen?.(),ext:types[file.type],answer:draft?.value??result.answer,
+   file,subject:result.search,source:chosen?.(),ext:types[file.type],answer:draft?.value??result.answer,
    text:privatePage&&!includeText?.checked?'':text?.value||'',sources,attachOriginal:includePhoto?.checked
   }),'primary')
   if(privatePage){

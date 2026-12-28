@@ -16,6 +16,16 @@ function button(parent,text,fn,cls){
  b.onclick=fn
  return b
 }
+export function photoTitle(subject,find){
+ const base=(subject||'').replace(/[\[\]]/g,'').replace(/\s+/g,' ').trim().slice(0,160)
+ if(!base||/^(unknown|unidentified|none|n\/a|unclear|not applicable)$/i.test(base))return ''
+ let title=base
+ for(let n=2;find(title);n++){
+  const suffix=' ('+n+')'
+  title=base.slice(0,160-suffix.length)+suffix
+ }
+ return title
+}
 export function mountNotebook(tab,api,read){
  let pendingPhoto,disposePhoto,draftPhoto,drag
  const nav=document.querySelector('[data-tab="personal"]')
@@ -408,7 +418,7 @@ export function mountNotebook(tab,api,read){
   disposePhoto=photoSession(options,file,{
    lookup:api.photoSources,local:files.filter(f=>/\.(pdf|txt|docx|rtf)$/i.test(f.name)).map(f=>({title:f.name,local:f.name})),
    privatePage:true,original:!existing&&!draftPhoto,close:()=>dialog.close(),
-   save:async({answer,text,ext,attachOriginal,source})=>{
+   save:async({answer,text,ext,attachOriginal,source,subject})=>{
     if(busy)return
     const note=[answer,text].filter(Boolean).join('\n\n').replaceAll('[[','［［')
     if(!note.trim()&&!attachOriginal&&!source)return
@@ -422,6 +432,10 @@ export function mountNotebook(tab,api,read){
     dialog.close()
     if(!draft)edit(current||(singleItem()?pages[0]:null))
     if(!draft)return
+    if(!draft.id&&!draft.title.trim()){
+     draft.title=photoTitle(subject,find)
+     $('nbTitle').value=draft.title
+    }
     const body=$('nbBody')
     body.value=[body.value.trimEnd(),note].filter(Boolean).join('\n\n')
     body.dispatchEvent(new Event('input'))
@@ -453,6 +467,7 @@ export function mountNotebook(tab,api,read){
   for(const p of pages.filter(p=>singleItem()||!p.archived))add(select,'option',p.title).value=p.id
   const title=add(panel,'input')
   title.placeholder='New page title';title.maxLength=160
+  title.value=photoTitle(data.subject,find)
   title.setAttribute('aria-label',title.placeholder)
   select.onchange=()=>{title.hidden=!!select.value}
   select.onchange()

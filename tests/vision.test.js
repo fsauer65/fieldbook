@@ -127,3 +127,13 @@ test('web search distinguishes a service limit, offline and no matches',async()=
  assert.equal((await findSources(input,async()=>{throw Error('offline')})).unavailable,true)
  assert.deepEqual(await findSources(input,async()=>Response.json({data:{web:[]}})),{results:[]})
 })
+
+import {photoTitle} from '../public/notebook.js'
+test('photo titles use the recognized subject and avoid existing names and aliases',()=>{
+ const taken=new Set(['Canon EOS R50','Canon EOS R50 (2)'])
+ const suggest=subject=>photoTitle(subject,title=>taken.has(title))
+ assert.equal(suggest('Jackery HomePower 3600 Plus'),'Jackery HomePower 3600 Plus')
+ assert.equal(suggest(' [Canon]\nEOS R50 '),'Canon EOS R50 (3)')
+ assert.equal(suggest('Unknown'),'')
+ assert.equal(suggest(''),'')
+})

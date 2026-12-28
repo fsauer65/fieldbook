@@ -167,7 +167,7 @@ Attached files move with a page. If a file belongs to several pages, detach it f
 
 ### Add information from a photo
 
-Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Personal always uses Detailed and keeps your instructions for retries. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. Save before quitting to keep the photo. The original can include location metadata.
+Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Personal always uses Detailed and keeps your instructions for retries. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. If a new page has no title, Fieldbook suggests the identified subject as its name. You can edit it before saving. Save before quitting to keep the photo. The original can include location metadata.
 
 To attach a source, try “Find and attach the user manual” or “Find a guide online.” Recognition runs locally. A web search sends the search terms to Firecrawl, which has usage limits. It can include words from the photo. Add “offline” to avoid online lookup. Check the topic, edit it if needed and choose **Search again**. You can also choose **Read text**, correct the transcription and select a few words. **Use recognized text** copies your selection into the search box. Review it before choosing **Search web**.
 
