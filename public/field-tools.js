@@ -143,8 +143,19 @@ function calculator(panel,[name,,fields,compute],context){
  })
  const actions=add(panel,'div','','trActions')
  const out=add(panel,'output')
+ const morse=name==='Morse code'
+ if(morse){
+  grid.classList.add('ftMorse')
+  inputs[1].dataset.initialFocus=''
+  inputs[1].spellcheck=false
+ }
  const symbols={V:'Voltage (V)',I:'Current (A)',R:'Resistance (Ω)',W:'Power (W)'}
  function update(){
+  if(morse){
+   const [mode,field]=inputs
+   field.placeholder=mode.value==='Encode'?'Enter message, e.g. SOS':'Enter Morse code, e.g. ... --- ...'
+   if(!field.value.trim()){out.textContent='';return}
+  }
   const unit=inputs.find(el=>el.tagName==='SELECT'&&/^(mi|km)\b/.test(el.value))?.value
   if(unit)fields.forEach((field,i)=>{
    const label=inputs[i].previousElementSibling
@@ -187,7 +198,7 @@ function calculator(panel,[name,,fields,compute],context){
    update()
   })
  })
- if(name==='Morse code')morsePlayer(panel,inputs,actions)
+ if(morse)morsePlayer(panel,inputs,actions)
  grid.oninput=update
  update()
  if(['Sunrise & sunset','Daylight remaining','Arrival time'].includes(name))setInterval(()=>{if(!panel.hidden)update()},15000)
@@ -269,7 +280,8 @@ export function mountFieldTools(context){
   if(!item){filter.value='';filter.oninput()}
   if(item){
    if(data||name!=='Unit converter')panels.get(name).refresh?.(data)
-   back.focus()
+   const target=panels.get(name).panel.querySelector('[data-initial-focus]')||back
+   target.focus()
   }
   window.scrollTo(0,0)
  }
@@ -341,7 +353,12 @@ function morsePlayer(panel,inputs,actions){
    osc.stop(start+tones.at(-1)[1]*unit)
   }catch(e){tone=null;play.textContent='▶ Play';status.textContent=e.message}
  },'primary')
- for(const el of [...inputs,speed])el.addEventListener('input',stop)
+ function reset(){
+  stop()
+  play.disabled=!inputs[1].value.trim()
+ }
+ reset()
+ for(const el of [...inputs,speed])el.addEventListener('input',reset)
  const tools=document.getElementById('tools')
  const visibility=new MutationObserver(()=>{if(panel.hidden||tools.hidden)stop()})
  for(const el of [panel,tools])visibility.observe(el,{attributeFilter:['hidden']})

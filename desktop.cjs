@@ -306,6 +306,15 @@ app.whenReady().then(()=>{
     const result=await main.webContents.executeJavaScript("(async()=>{for(let n=0;n<240;n++){if(document.querySelector('#sampleTrip:enabled')&&document.querySelector('#go:enabled'))break;await new Promise(r=>setTimeout(r,250))}document.querySelector('#sampleTrip').click();for(let n=0;n<240;n++){if(document.querySelector('#directions button'))break;await new Promise(r=>setTimeout(r,250))}return [document.querySelector('#inventory').textContent,document.querySelector('#distance').textContent,document.querySelector('#model').textContent]})()")
     const voiceReady=await main.webContents.executeJavaScript("!document.querySelector('#voiceStart').disabled && !!document.querySelector('#voiceTest') && !!document.querySelector('#voiceStop')")
     if(!voiceReady)throw Error('Voice controls unavailable '+JSON.stringify(result))
+    const morseReady=await main.webContents.executeJavaScript(`(()=>{
+     document.querySelector('[data-tab="tools"]').click()
+     Array.from(document.querySelectorAll('#ftCards button')).find(b=>b.textContent.startsWith('Morse code')).click()
+     const field=document.querySelector('.ftMorse input')
+     if(!field||document.activeElement!==field)return false
+     document.execCommand('insertText',false,'SOS')
+     return field.selectionStart===3&&field.closest('article').querySelector('output').textContent==='... --- ...'
+    })()`)
+    if(!morseReady)throw Error('Morse message input did not accept typing')
     console.log(JSON.stringify(result))
     if(!/\d\s+(?:mi|km)\b/.test(result[1]))throw Error('Route smoke test failed')
     app.quit()

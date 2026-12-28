@@ -36,6 +36,9 @@
 .ftGrid label:only-child{grid-column:1/-1}
 .ftPanel button{margin:10px 8px 0 0}
 .ftPanel output{display:block;background:var(--tint,#edf5ff);padding:18px;margin-top:18px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums;user-select:text}
+.ftPanel output:empty{display:none}
+#tools .ftMorse input{font-size:17px;cursor:text;caret-color:currentColor}
+@media(min-width:681px){.ftGrid.ftMorse{grid-template-columns:150px minmax(0,1fr);align-items:end}}
 .ftPanel output.ftHint{color:var(--muted);font-size:15px;font-weight:400}
 .ftPanel output.ftClock{font-size:clamp(27px,6vw,54px);text-align:center}
 #ftAlert{position:fixed;bottom:20px;right:20px;z-index:1000;color:white;background:#175cc4}
