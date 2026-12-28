@@ -1,13 +1,13 @@
 # Portable preview
 
-The preview uses one exFAT partition. All three runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
+The preview uses one exFAT partition. All four runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
 
 | Host | Open | Validation |
 | --- | --- | --- |
 | Apple silicon, macOS 15+ | Fieldbook.app | Local app and fixture tested |
 | Intel, macOS 13.5+ | Fieldbook Intel.app | Tested under Rosetta on a newer Mac |
-| Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview, VM tests pending |
-| Windows 11 on Arm | Start Fieldbook.cmd | x64 emulation tested in UTM with a small exFAT image |
+| Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview tested under x64 emulation. Native x64 PC validation pending. |
+| Windows 11 on Arm | Start Fieldbook.cmd | Native ARM64 Electron, Node, AI and startup helper. Verified automatic launch and AI version in UTM from exFAT. Python and Valhalla use x64 emulation. |
 
 ## Copy an existing offline collection
 
@@ -17,7 +17,7 @@ Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attac
 2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac or **Prepare.cmd** on Windows. Enter the destination path, check the space estimate and type COPY. The utility does not format or fetch data.
 3. For a separate legacy library and preview kit, pass the library root and destination as the two arguments to the same command. Add `--dry-run` to inspect first. Only Archives and Phone Library come from the library. Existing Personal content stays on the source. Ordinary history, settings, public PDF annotations and saved trips in Archives will travel.
 4. Keep the source unchanged during the copy. On interruption, rerun with the same paths. Each completed file is compared with the source. A different destination file stops the copy. Temporary files use space on the destination. The space estimate excludes filesystem allocation overhead.
-5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment.
+5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment. After changing runtime versions or architecture, re-enable startup to register the new checksum.
 
 ## Developer packaging
 
@@ -42,13 +42,13 @@ Then test launch offline, saved trips, a small book and search index, encrypted 
 Use a disposable virtual USB disk with the Windows runtime at the root, a synthetic road grid, and an empty Personal area. Copy the repository’s `tests` folder and `scripts/prepare-drive.py` to matching locations at the root. In Command Prompt, change to the test drive root and run the following commands. The test suite loads JavaScript from the packaged application. The update tests simulate downloads and free space for small datasets.
 
 ```bat
-set "FIELD_TEST_APP=%CD%Runtime\win-x64\resources\app"
+set "FIELD_TEST_APP=%CD%Runtime\win-arm64\resources\app"
 set "CORE=%FIELD_TEST_APP%\core"
 "%CORE%\node.exe" --test tests\portable-regression.mjs
 "%CORE%\runtime\reader\python.exe" -IB tests\prepare_drive.py
 "%CORE%\runtime\reader\python.exe" -IB tests\business_test.py
 "%CORE%\node.exe" tests\windows-startup.mjs
-start "" /wait "Runtime\win-x64\Fieldbook.exe" --fieldbook-check
+start "" /wait "Runtime\win-arm64\Fieldbook.exe" --fieldbook-check
 echo %errorlevel%
 ```
 

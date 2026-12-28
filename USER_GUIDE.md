@@ -4,7 +4,7 @@
 
 ## Get started
 
-This portable preview targets Apple silicon Macs running macOS 15 or later, Intel Macs running macOS 13.5 or later, and Windows 10/11 x64. Windows 11 on Arm uses x64 emulation. Windows validation is pending. Use a separate exFAT drive for the preview.
+This portable preview targets Apple silicon Macs running macOS 15 or later, Intel Macs running macOS 13.5 or later, Windows 10/11 x64, and Windows 11 on Arm. Start Fieldbook.cmd selects the native Windows app automatically. On Arm, Python and Valhalla still run under x64 emulation. Use a separate exFAT drive for the preview.
 
 **How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **271 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
 

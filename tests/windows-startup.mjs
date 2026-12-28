@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url'
 assert.equal(process.platform,'win32')
 const core=dirname(process.execPath)
 const root=resolve(core,'../../../../..')
-assert.equal(core,join(root,'Runtime','win-x64','resources','app','core'))
+assert.equal(core,join(root,'Runtime','win-'+process.arch,'resources','app','core'))
 const {windowsStartup}=await import(pathToFileURL(join(core,'startup-windows.js')))
 const scratch=await mkdtemp(join(tmpdir(),'fieldbook-startup-'))
 process.env.FIELD_ARCHIVES=join(root,'Archives')

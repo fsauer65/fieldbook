@@ -11,6 +11,10 @@
     "sha256": "5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f",
     "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-darwin-x64.zip"
   },
+  "electron-v45.8.2-win32-arm64.zip": {
+    "sha256": "5d12016a128e277d8f765daccd6102ceae349f526b6f77879fb7b75fe8a55e94",
+    "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-arm64.zip"
+  },
   "electron-v45.8.2-win32-x64.zip": {
     "sha256": "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3",
     "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip"
@@ -18,6 +22,10 @@
   "go.tar.gz": {
     "sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
     "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz"
+  },
+  "llama-b13669-bin-win-cpu-arm64.zip": {
+    "sha256": "809ede380aaa10212b16e07fdd079c1c4a20fcdeb7b834a055003e8682bb4329",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13669/llama-b13669-bin-win-cpu-arm64.zip"
   },
   "llama-b13669-bin-win-cpu-x64.zip": {
     "sha256": "8ab8b659deda9eb9c47d3188f835b55a455a0d03be3cfe2035c7c85f8fcc825e",
@@ -141,6 +149,10 @@
     "sha256": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272",
     "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-x64.tar.gz"
   },
+  "node-v24.24.0-win-arm64.zip": {
+    "sha256": "e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f",
+    "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-arm64.zip"
+  },
   "node-v24.24.0-win-x64.zip": {
     "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
     "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip"
@@ -226,5 +238,8 @@
   },
   "win_amd64/urllib3-2.8.1-py3-none-any.whl": {
     "sha256": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435"
+  },
+  "win_arm64/msvc_runtime-14.51.36231-cp312-cp312-win_arm64.whl": {
+    "sha256": "348e6adaa9a9e3b41fcd6e7bf2990da266d8f5bc6a1aaed9dab201c2c0f2d748"
   }
 }

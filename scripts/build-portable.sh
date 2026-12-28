@@ -10,6 +10,8 @@ tar xf "$build/b13669.tar.gz" -C "$build/llama-src" --strip-components=1
 tar xf "$build/go.tar.gz" -C "$build"
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 GOCACHE="$PWD/.build/go-cache" \
   "$build/go/bin/go" build -trimpath -ldflags="-H=windowsgui" -o "$build/FieldbookStartup.exe" scripts/windows/startup.go
+GOOS=windows GOARCH=arm64 CGO_ENABLED=0 GOCACHE="$PWD/.build/go-cache" \
+  "$build/go/bin/go" build -trimpath -ldflags="-H=windowsgui" -o "$build/FieldbookStartup-arm64.exe" scripts/windows/startup.go
 cmake -S "$build/llama-src" -B "$build/llama-build" -G Ninja \
  -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.5 \
  -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_ACCELERATE=OFF \

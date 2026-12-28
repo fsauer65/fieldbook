@@ -2,7 +2,8 @@
 param([Parameter(Mandatory=$true)][string]$Kit)
 $ErrorActionPreference = 'Stop'
 $Kit = (Resolve-Path -LiteralPath $Kit).Path
-$app = Join-Path $Kit 'Runtime\win-x64\resources\app'
+$arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64' -or $env:PROCESSOR_IDENTIFIER -like 'ARM*') { 'arm64' } else { 'x64' }
+$app = Join-Path $Kit "Runtime\win-$arch\resources\app"
 $core = Join-Path $app 'core'
 $python = Join-Path $core 'runtime\reader\python.exe'
 $node = Join-Path $core 'node.exe'
@@ -15,6 +16,7 @@ function Invoke-CheckedProgram($Program, [string[]]$Arguments) {
 }
 Push-Location $core
 try {
+    if ((& $node -p process.arch) -ne $arch) { throw 'Incorrect Node architecture' }
     Invoke-CheckedProgram $python @('-IB','-c','import fcntl,libzim,osmium,onnxruntime,pypdfium2,rasterio,serial,tokenizers')
     Invoke-CheckedProgram $python @('-IB',"$PSScriptRoot\portable-routing.py",$core,$fixture)
     Invoke-CheckedProgram $node @("$PSScriptRoot\portable-vault.cjs",$app,$scratch.FullName,'create')

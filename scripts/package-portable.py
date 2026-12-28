@@ -55,6 +55,50 @@ def refresh(app):
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
 
 
+def verify_windows(dest):
+    # Fail packaging if a native component was copied from the wrong build.
+    for arch, machine in [('x64', 0x8664), ('arm64', 0xaa64)]:
+        parent = dest / 'Runtime' / ('win-' + arch)
+        core = parent / 'resources/app/core'
+        for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
+                     core / 'runtime/bin/llama-completion.exe']:
+            with file.open('rb') as stream:
+                stream.seek(60)
+                stream.seek(int.from_bytes(stream.read(4), 'little'))
+                if stream.read(6) != b'PE\0\0' + machine.to_bytes(2, 'little'):
+                    raise ValueError(f'Expected {arch} executable at {file}')
+
+
+def windows_arm64(dest):
+    # Keep the full runtime self-contained for startup digest verification.
+    # Python extensions and Valhalla run in separate x64 processes.
+    source = dest / 'Runtime/win-x64/resources/app'
+    parent = dest / 'Runtime/win-arm64'
+    parent.mkdir()
+    unpack(build / 'electron-v45.8.2-win32-arm64.zip', parent)
+    (parent / 'electron.exe').rename(parent / 'Fieldbook.exe')
+    app = parent / 'resources/app'
+    def exclude(folder, names):
+        if Path(folder) == source / 'core':
+            return [n for n in names if n.endswith(('.exe', '.dll'))]
+        return ['bin'] if Path(folder) == source / 'core/runtime' else []
+    shutil.copytree(source, app, ignore=exclude)
+    core = app / 'core'
+    with zipfile.ZipFile(build / 'node-v24.24.0-win-arm64.zip') as z:
+        (core / 'node.exe').write_bytes(z.read('node-v24.24.0-win-arm64/node.exe'))
+    shutil.copy2(build / 'FieldbookStartup-arm64.exe', core / 'FieldbookStartup.exe')
+    bin_dir = core / 'runtime/bin'
+    unpack(build / 'llama-b13669-bin-win-cpu-arm64.zip', bin_dir)
+    with zipfile.ZipFile(build / 'win_arm64/msvc_runtime-14.51.36231-cp312-cp312-win_arm64.whl') as z:
+        for name in z.namelist():
+            if '/data/Scripts/' in name and name.endswith('.dll'):
+                (bin_dir / Path(name).name).write_bytes(z.read(name))
+            if name.endswith('/licenses/LICENSE'):
+                (bin_dir / 'LICENSE-msvc-runtime').write_bytes(z.read(name))
+    launcher = (repo / 'scripts/windows/start.cmd').read_text()
+    (dest / 'Start Fieldbook.cmd').write_bytes(launcher.replace('\n', '\r\n').encode('ascii'))
+
+
 def assemble(template, dest):
     dest.mkdir()
     tools = dest / 'Prepare Fieldbook'
@@ -120,9 +164,11 @@ def assemble(template, dest):
                 for dll in (reader / 'pyvalhalla.libs').glob('*.dll'):
                     shutil.copy2(dll, roads)
                 windows_libraries(core)
-                (dest / 'Start Fieldbook.cmd').write_bytes(b'@start "" "%~dp0Runtime\\win-x64\\Fieldbook.exe"\r\n')
             else:
                 prepare(parent, dest / 'Fieldbook Intel.app')
+
+    windows_arm64(dest)
+    verify_windows(dest)
 
 
 if __name__ == '__main__':

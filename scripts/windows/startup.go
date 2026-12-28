@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"time"
@@ -103,13 +104,17 @@ func digest(root string) (string, error) {
 	return fmt.Sprintf("%x", h.Sum(nil)), err
 }
 func main() {
+	folder := "win-x64"
+	if runtime.GOARCH == "arm64" {
+		folder = "win-arm64"
+	}
 	if len(os.Args) == 3 && os.Args[1] == "usb" {
 		fmt.Println(usb(os.Args[2]))
 		return
 	}
 	if len(os.Args) == 3 && os.Args[1] == "identify" {
 		root := os.Args[2]
-		sum, err := digest(filepath.Join(root, "Runtime", "win-x64"))
+		sum, err := digest(filepath.Join(root, "Runtime", folder))
 		if err != nil {
 			os.Exit(1)
 		}
@@ -146,7 +151,7 @@ func main() {
 			if serial(root) != config.Serial || !usb(root) {
 				continue
 			}
-			runtime := filepath.Join(root, "Runtime", "win-x64")
+			runtime := filepath.Join(root, "Runtime", folder)
 			if _, err := os.Stat(filepath.Join(runtime, "Fieldbook.exe")); err != nil {
 				continue
 			}

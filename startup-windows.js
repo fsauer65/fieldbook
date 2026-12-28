@@ -9,7 +9,7 @@ import {setTimeout as wait} from 'node:timers/promises'
 const exec=promisify(execFile)
 export async function windowsStartup(action){
  const root=resolve(process.env.FIELD_ARCHIVES,'..')
- const core=join(root,'Runtime','win-x64','resources','app','core')
+ const core=join(root,'Runtime','win-'+process.arch,'resources','app','core')
  const source=join(core,'FieldbookStartup.exe')
  const folder=join(process.env.LOCALAPPDATA,'Fieldbook','Startup')
  const helper=join(folder,'FieldbookStartup.exe')
