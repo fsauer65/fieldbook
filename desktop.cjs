@@ -124,6 +124,12 @@ async function closePDFs(){
   if(!win.isDestroyed())win.destroy()
  }
 }
+const playback=require('./speech.cjs').speech()
+ipcMain.handle('speech',(event,...args)=>{
+ if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+    event.senderFrame.url!==origin+'/')throw Error('Speech unavailable')
+ return playback.handle(...args)
+})
 const speech=require('./dictation.cjs').dictation(
  path.join(root,'runtime','bin',windows?'whisper-cli.exe':'whisper-cli'),
  path.join(volume,'Archives','Data','models','ggml-base.bin'))
@@ -287,7 +293,7 @@ app.whenReady().then(()=>{
      return
     }
     })
-   main.on('closed',()=>{speech.cancel();main=null;app.quit()})
+   main.on('closed',()=>{playback.stop();speech.cancel();main=null;app.quit()})
    await main.loadURL(origin+'/')
    if(test){
     const filesReady=await main.webContents.executeJavaScript("window.personal.status().then(v=>typeof v.locked==='boolean')")

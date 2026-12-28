@@ -1,3 +1,4 @@
+import {mountTools} from './tools.js'
 import {mountDictation} from './dictation.js'
 import {outdoorIntent} from './outdoor-map.js'
 import {encyclopedia} from './wiki.js'
@@ -49,7 +50,7 @@ $('model').textContent=model
 let restoring=true,opened,lastAsk,skyView,lastFix,previous='',saving=Promise.resolve(),clearing=false
 const state=await api('activity').catch(()=>({}))
 lastFix=state.lastFix
-const wiki=encyclopedia(api,tab,record)
+const wiki=encyclopedia(api,tab,record,selection=>tools.open(selection))
 function unavailable(){
  $('sessionStatus').textContent='Unable to save activity. Check that your drive is writable.'
 }
@@ -103,6 +104,9 @@ async function read(id,n){
  record(opened)
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
+ const selectionButton=add(el,'button','Translate selection')
+ selectionButton.onmousedown=e=>e.preventDefault()
+ selectionButton.onclick=translateSelection
  if(d.edition){
   add(el,'p','Historical reference. Use current guidance for safety, food preservation and health.','warning')
   const launch=add(el,'button','Open original HTML edition')
@@ -930,10 +934,25 @@ async function ask(generate,mapOnly=false){
  lastAsk={kind:generate?'Question':'Search',title:q}
  record(lastAsk)
  const id=++turn;r.replaceChildren()
- const topic=outdoors?.topic||q
+ const language=outdoors?'en':tools.language(q)
+ let topic=outdoors?.topic||q
  if(outdoors)add(r,'p','Use Find on map for nearby public land and historical wildlife ranges. Check local access and hunting rules separately.')
  const pending=add(r,'p','Searching…')
  try{
+  if(language!=='en'){
+   pending.textContent='Translating your question offline…'
+   try{
+    const translated=await api('translate',{text:q,from:language,to:'en'})
+    if(id!==turn)return
+    if(translated.text.length>350)throw Error('Translation exceeds the search limit.')
+    topic=translated.text
+    add(r,'p','Searching for “'+topic+'”')
+   }catch{
+    if(id!==turn)return
+    add(r,'p','Could not translate this question. Searching the original text.')
+   }
+   pending.textContent='Searching…'
+  }
   const {hits,mode}=await api('search',{q:topic})
   if(id!==turn)return
   pending.remove()
@@ -953,10 +972,28 @@ async function ask(generate,mapOnly=false){
    if(generate&&idx>=3)add(a,'small',' · Additional search result')
    if(h.page){const pdf=add(a,'a',' Open PDF');pdf.href='/original/pdfjs/web/viewer.html?doc='+h.doc+'#page='+h.page;pdf.target='_blank';pdf.rel='noopener'}
    add(a,'small',h.match);add(a,'p',h.body)
+   const link=add(a,'button','Translate')
+   link.onmousedown=e=>e.preventDefault()
+   link.onclick=()=>{
+    const selection=window.getSelection()
+    const excerpt=a.contains(selection.anchorNode)?selection.toString().trim():''
+    tools.open(excerpt||h.body,'en',language==='en'?'':language)
+   }
   }
   if(!generate)return
   box.textContent='Generating locally… You can read the passages now.'
   const result=await api('ask',{q:topic})
+  if(id!==turn)return
+  let original
+  if(language!=='en'&&result.text){
+   box.textContent='Translating the answer offline…'
+   try{
+    const translated=await api('translate',{from:'en',to:language,text:result.text})
+    original=result.text
+    result.text=translated.text
+   }catch{result.untranslated=true}
+   if(id!==turn)return
+  }
   const item={kind:'AI answer',title:q,text:result.text||result.note,model:result.model,
    sources:hits.slice(0,3).map(h=>({title:h.title,doc:h.doc,para:h.para}))}
   record(item)
@@ -966,7 +1003,14 @@ async function ask(generate,mapOnly=false){
   if(!result.text){add(box,'p',result.note);return}
   const a=add(box,'article','')
   add(a,'small',result.model+' · '+result.backend)
+  if(result.untranslated)add(a,'small',' · Translation unavailable, showing original')
   add(a,'p',result.text)
+  add(a,'button','Translate').onclick=()=>tools.open(result.text,original?language:'en')
+  if(original){
+   const details=add(a,'details','')
+   add(details,'summary','English original')
+   add(details,'p',original)
+  }
   add(a,'div','AI draft · Check the original passages before relying on this answer.','warning')
  }catch(e){add(r,'p',e.message)}
 }
@@ -1085,6 +1129,12 @@ async function showStartup(action='status'){
 import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
 const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
+const tools=mountTools({tab,api,setQuestion,save:flushPersonal?.savePhoto})
+function translateSelection(){
+ const selected=window.getSelection().toString().trim()
+ if(selected)tools.open(selected)
+ else alert('Select a passage first.')
+}
 mountVision({api,read,save:flushPersonal?.savePhoto,begin:()=>{turn++}})
 
 function showAnswer(entry){

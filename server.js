@@ -67,7 +67,9 @@ try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
-const files={'/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
+import {languages} from './public/languages.js'
+import {translate,translator,stopTranslation} from './translate.js'
+const files={'/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
 if(process.env.FIELD_AUTO_NAIP==='1'){
@@ -199,11 +201,29 @@ const server=http.createServer(async(req,res)=>{
    return res.end(readFileSync('public/'+f))
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
-  if(req.url==='/vision')req.setEncoding('utf8')
+  if(req.url==='/vision'||req.url==='/translate')req.setEncoding('utf8')
   let data=''
   for await(const part of req){data+=part;if(data.length>(req.url==='/vision'?7*1024*1024:req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
+  if(req.url==='/translate'){
+   if(body.action==='status'){
+    const file=join(settingsDir,'ask-language.txt')
+    const preference=body.preference
+    if(preference!==undefined){
+     if(typeof preference!=='string'||preference&&!Object.hasOwn(languages,preference))throw Error('Invalid language')
+     mkdirSync(settingsDir,{recursive:true,mode:0o700})
+     writeFileSync(file+'.'+process.pid,preference,{mode:0o600})
+     renameSync(file+'.'+process.pid,file)
+    }
+    let saved=''
+    try{saved=readFileSync(file,'utf8').trim()}catch{}
+    return send({model:translator(),preference:Object.hasOwn(languages,saved)?saved:''})
+   }
+   const controller=new AbortController()
+   res.once('close',()=>controller.abort())
+   return send(await translate(body,controller.signal))
+  }
   if(req.url==='/vision-settings')return send(visionStatus(body.preference))
   if(req.url==='/vision'){
    const controller=new AbortController()
@@ -330,7 +350,7 @@ const server=http.createServer(async(req,res)=>{
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
 try{cleanupVision()}catch{}
-process.on('exit',()=>{stopVision();refresh.stop();voice.stop();gps.connect('')})
+process.on('exit',()=>{stopTranslation();stopVision();refresh.stop();voice.stop();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1'){

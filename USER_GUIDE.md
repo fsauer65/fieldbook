@@ -42,6 +42,16 @@ In the desktop app, click the microphone beside the question box and allow micro
 
 Whisper transcribes speech offline and appends it to any text in the box. Check names and numbers before asking or searching. Fieldbook keeps the recording in memory during transcription. The resulting text follows the same session and history rules as a typed question.
 
+### Translate offline
+
+Choose **Tools → Translate**. Type, paste, dictate or use **Read photo**. Check the detected language and any recognized text, select a target, then click **Translate**. Choose the source manually for short phrases or when detection is uncertain. Each passage can contain up to 1,200 characters.
+
+**Listen** uses an installed voice on this computer. **Reply** clears the text and reverses the languages for the next speaker. The swap button puts the translation back in the input. **Use in Ask** copies a short translation to the question box without submitting it. **Save to Personal** lets you choose a page for both versions.
+
+Ask detects the language of longer questions automatically. For short questions choose **Settings → Ask language**. Library searches use an English translation when available. Ask AI translates the answer back and keeps the English version available. Original sources stay in their original language. Use **Translate** beside a result or **Translate selection** while reading a library passage.
+
+Translation is approximate. Check technical terms, names and numbers against the source. Basic translation uses the existing Qwen model. The [optional TranslateGemma model](docs/translation.md) improves translation and adds about 2.49 GB.
+
 ### Ask about a photo
 
 1. Choose **＋ Photo** in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.

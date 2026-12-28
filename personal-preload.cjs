@@ -5,6 +5,11 @@ if(location.pathname==='/original/pdfjs/web/viewer.html'&&location.search==='?do
   save:(tag,bytes)=>ipcRenderer.invoke('personal-pdf','save',tag,bytes)
  })
 }else if(location.pathname==='/'){
+ contextBridge.exposeInMainWorld('playback',{
+  languages:()=>ipcRenderer.invoke('speech','languages'),
+  play:(lang,text)=>ipcRenderer.invoke('speech','play',lang,text),
+  stop:()=>ipcRenderer.invoke('speech','stop')
+ })
  contextBridge.exposeInMainWorld('dictation',{
   ready:()=>ipcRenderer.invoke('dictation','ready'),
   transcribe:samples=>ipcRenderer.invoke('dictation','transcribe',samples),

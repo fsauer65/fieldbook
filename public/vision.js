@@ -15,7 +15,7 @@ function input(parent,hint,max=350){
  el.placeholder=hint;el.setAttribute('aria-label',hint);el.maxLength=max;el.autocomplete='off'
  return el
 }
-async function normalize(file){
+export async function normalize(file){
  if(!Object.hasOwn(types,file.type)||file.size>32*1024**2)throw Error('Choose a JPEG, PNG or WebP up to 32 MB.')
  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>null)
  if(!bitmap)throw Error('Cannot open that image. Try a different file.')

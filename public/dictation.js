@@ -2,9 +2,9 @@ export function insertSpeech(value,speech,limit){
  const text=[value.trimEnd(),speech.trim()].filter(Boolean).join(' ')
  return text.length>limit?null:text
 }
-export function mountDictation(api,field){
+export function mountDictation(api,field,tools=false){
  if(!api)return
- const el=id=>document.getElementById(id)
+ const el=id=>document.getElementById(tools?'tr'+id:id)
  const mic=el('askMic'),bar=el('micBar'),message=el('micStatus'),cancel=el('micCancel')
  let active
  mic.hidden=false
@@ -30,7 +30,7 @@ export function mountDictation(api,field){
   }
   mic.disabled=false
   mic.setAttribute('aria-pressed','false')
-  mic.title='Dictate a question offline'
+  mic.title=tools?'Dictate text offline':'Dictate a question offline'
   mic.setAttribute('aria-label',mic.title)
   display(text)
  }
@@ -124,6 +124,12 @@ export function mountDictation(api,field){
  }
  cancel.onclick=()=>finish()
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&active)finish()})
+ if(tools){
+  const panel=document.getElementById('tools')
+  new MutationObserver(()=>{if(panel.hidden)finish()}).observe(panel,{attributes:true,attributeFilter:['hidden']})
+  window.addEventListener('pagehide',()=>finish())
+  return ()=>finish()
+ }
  const observer=new MutationObserver(()=>{if(el('ask').hidden||el('query').hidden)finish()})
  for(const id of ['ask','query'])observer.observe(el(id),{attributes:true,attributeFilter:['hidden']})
  field.form.addEventListener('submit',()=>finish())

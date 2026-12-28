@@ -51,7 +51,7 @@ jobs:
         run: node --test tests/portable-regression.mjs
         env:
           FIELD_TEST_SOURCE: '1'
-      - run: node --test tests/vision.test.js tests/workspace.test.js tests/dictation.test.js
+      - run: node --test tests/vision.test.js tests/workspace.test.js tests/dictation.test.js tests/translation.test.js
       - run: python init.py --help
       - run: python tests/runtime_release_test.py
       - run: python tests/release_automation.py

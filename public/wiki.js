@@ -91,7 +91,7 @@ function historyButton(label,path){
  button.append(icon(path))
  return button
 }
-export function encyclopedia(api,tab,record=()=>{}){
+export function encyclopedia(api,tab,record=()=>{},translate){
  const reader=document.getElementById('reader')
  let stack=[],index=-1,origin,serial=0,view
  function stop(){
@@ -167,6 +167,16 @@ export function encyclopedia(api,tab,record=()=>{}){
     identity.title=d.title
     identity.append(make('strong',d.title),source)
     bar.append(back,next,identity,jump,exit,status)
+    if(translate){
+     const selection=make('button','Translate selection')
+     selection.onmousedown=e=>e.preventDefault()
+     selection.onclick=()=>{
+      const text=frame.contentWindow.getSelection().toString().trim()
+      if(text)translate(text)
+      else status.textContent='Select an article passage first.'
+     }
+     bar.append(selection)
+    }
     const nodes=[bar]
     if(d.passage){
      const excerpt=make('details')

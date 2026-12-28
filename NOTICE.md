@@ -94,3 +94,7 @@ Inspired by [OpenFactBook](https://openfactbook.org/about/). Fieldbook builds it
 - [US Fish and Wildlife Service hunting and fishing opportunities](https://www.arcgis.com/home/item.html?id=065d1db901644430a6dedc4cdf644b62). Derived station listings and approximate centers. Source agencies do not endorse this product or warrant these data. Consult current agency rules and maps.
 - [NOAA Weather Radio](https://www.weather.gov/nwr/coverage/stations). National Weather Service coverage listings, without live service status.
 - [GBIF](https://www.gbif.org/) occurrence samples from records marked [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Each species in the offline index lists its taxon key and contributing dataset UUIDs. See https://www.gbif.org/dataset/ followed by the UUID. Half-degree cells represent sampled records and cannot be interpreted as abundance, complete distribution or food safety.
+
+### Offline translation
+
+The browser language detector in public/vendor/tinyld.js is the normal browser build of [tinyld 1.3.4](https://www.npmjs.com/package/tinyld/v/1.3.4), distributed under the MIT license included in that file. Optional [TranslateGemma weights](https://huggingface.co/google/translategemma-4b-it) are subject to [Google’s Gemma Terms of Use](https://ai.google.dev/gemma/terms).

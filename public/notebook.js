@@ -509,7 +509,7 @@ export function mountNotebook(tab,api,read){
   if(!pendingPhoto||security.locked)return
   const data=pendingPhoto
   pendingPhoto=null
-  if(draft){status.textContent='Save or cancel your draft, then choose Save to Personal again in Ask.';return}
+  if(draft){status.textContent='Save or cancel your draft, then choose Save to Personal again.';return}
   if(currentFolder().kind==='file'){status.textContent='Select a folder and try Save to Personal again.';return}
   picker('Save to Personal')
   add(options,'p',currentFolder().label+(security.protected?' · Password protected':' · Unencrypted'))
@@ -529,8 +529,8 @@ export function mountNotebook(tab,api,read){
    box.type='checkbox';box.checked=true;row.append(label)
    return box
   }
-  const photo=check('Original photo, including its metadata')
-  const analysis=check('Analysis')
+  const photo=data.file&&check('Original photo, including its metadata')
+  const analysis=check(data.file?'Analysis':'Original and translation')
   const ocr=data.text&&check('Recognized text')
   const refs=data.sources.length>0&&check('Library links')
   const message=add(panel,'p')
@@ -539,25 +539,25 @@ export function mountNotebook(tab,api,read){
    const page=old?{...old}:{title:title.value.trim(),files:[],body:''}
    if(!page.title){message.textContent='Enter a page title.';return}
    const note=[analysis.checked&&data.answer,ocr?.checked&&data.text].filter(Boolean).join('\n\n')
-   if(!note&&!photo.checked&&!refs?.checked){message.textContent='Select something to save.';return}
+   if(!note&&!photo?.checked&&!refs?.checked){message.textContent='Select something to save.';return}
    if(note)page.body=[page.body,note.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
    if(refs?.checked)page.references=[...(page.references||[]),...data.sources]
    const controls=dialog.querySelectorAll('button,input,select')
    controls.forEach(el=>el.disabled=true)
    message.textContent='Saving…'
    try{
-    const attachment=photo.checked?{ext:data.ext,bytes:new Uint8Array(await data.file.arrayBuffer())}:null
-    const result=await api.savePhoto({page,photo:attachment})
+    const attachment=photo?.checked?{ext:data.ext,bytes:new Uint8Array(await data.file.arrayBuffer())}:null
+    const result=attachment?await api.savePhoto({page,photo:attachment}):await api.save(page)
     if(result.error){message.textContent=result.error;return}
     dialog.close()
     pages=[result.page,...pages.filter(p=>p.id!==result.page.id)]
     busy=false;open(result.page)
     busy=true
     try{await refresh()}catch{status.textContent='Saved. Reopen Personal to refresh the file list.'}
-   }catch{message.textContent='Could not save. Check free space. Your result remains in Ask.'}
+   }catch{message.textContent='Could not save. Check free space. Your original result is still available.'}
    finally{controls.forEach(el=>el.disabled=false)}
   }),'primary')
-  button(panel,'Cancel',()=>{dialog.close();tab('ask')})
+  button(panel,'Cancel',()=>{dialog.close();tab(data.file?'ask':'tools')})
  }
  persist.savePhoto=data=>{
   if(busy)return
