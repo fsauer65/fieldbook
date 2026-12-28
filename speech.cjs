@@ -8,15 +8,27 @@ const exe=mac?'/usr/bin/say':windows?require('node:path').join(process.env.Syste
 const ps=code=>['-NoProfile','-NonInteractive','-Command',
  '[Console]::InputEncoding=[Console]::OutputEncoding=[Text.Encoding]::UTF8; Add-Type -AssemblyName System.Speech; $s=New-Object System.Speech.Synthesis.SpeechSynthesizer; '+code]
 
-function macVoices(text){
- const voices=new Map()
- for(const line of text.split('\n')){
-  const m=line.match(/^(.+?)\s+([a-z]{2,3})_\w+\s+#/)
-  if(!m)continue
-  const code=m[2]==='nb'?'no':m[2]
-  if(!voices.has(code)||voices.get(code).includes('('))voices.set(code,m[1])
+function selectVoices(entries){
+ const voices=new Map(),scores=new Map()
+ for(const [locale,name] of entries){
+  const [language,region]=locale.split(/[-_]/)
+  const code=language==='nb'?'no':language
+  // Prefer Netherlands Dutch even if a Belgian voice is listed first.
+  const score=(code==='nl'&&region?.toUpperCase()==='NL'?2:0)+(name.includes('(')?0:1)
+  if(score>(scores.get(code)??-1)){
+   scores.set(code,score)
+   voices.set(code,name)
+  }
  }
  return voices
+}
+function macVoices(text){
+ const entries=[]
+ for(const line of text.split('\n')){
+  const m=line.match(/^(.+?)\s+([a-z]{2,3}_\w+)\s+#/)
+  if(m)entries.push([m[2],m[1]])
+ }
+ return selectVoices(entries)
 }
 function speech(){
  let current,loaded
@@ -24,14 +36,13 @@ function speech(){
   if(mac)return macVoices((await run(exe,['-v','?'])).stdout)
   const args=windows?ps('$s.GetInstalledVoices() | Where-Object Enabled | ForEach-Object { $_.VoiceInfo.Culture.Name }'):['--voices']
   const {stdout}=await run(exe,args,{windowsHide:true})
-  const map=new Map()
+  const entries=[]
   for(const line of stdout.split('\n')){
    const locale=windows?line.trim():line.trim().split(/\s+/)[1]
    if(!/^[a-z]{2,3}(-[a-zA-Z0-9]+)*$/.test(locale))continue
-   const code=locale.split('-')[0]
-   if(!map.has(code))map.set(code,locale)
+   entries.push([locale,locale])
   }
-  return map
+  return selectVoices(entries)
  }
  function stop(){current?.kill();current=null}
  async function handle(action,lang,text){
@@ -56,4 +67,4 @@ function speech(){
  }
  return {handle,stop}
 }
-module.exports={speech,macVoices}
+module.exports={speech,macVoices,selectVoices}

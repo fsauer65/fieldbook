@@ -30,3 +30,10 @@ test('voice list maps locales to local language codes and ignores malformed entr
  const voices=speech.macVoices('Eddy (German)   de_DE # Hallo\nAnna  de_DE  # Hallo\nNora nb_NO # Hei\nOther')
  assert.deepEqual([...voices],[['de','Anna'],['no','Nora']])
 })
+test('Dutch prefers the Netherlands regardless of voice order, with a Belgian fallback',()=>{
+ const be='Ellen  nl_BE # Hallo',nl='Xander  nl_NL # Hallo'
+ for(const lines of [[be,nl],[nl,be]])assert.equal(speech.macVoices(lines.join('\n')).get('nl'),'Xander')
+ assert.equal(speech.macVoices(be).get('nl'),'Ellen')
+ assert.equal(speech.selectVoices([['nl-BE','nl-BE'],['nl-NL','nl-NL']]).get('nl'),'nl-NL')
+ assert.equal(speech.selectVoices([['nl','nl']]).get('nl'),'nl')
+})
