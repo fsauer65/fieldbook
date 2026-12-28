@@ -6,10 +6,12 @@
 
 This portable preview targets Apple silicon Macs running macOS 15 or later, Intel Macs running macOS 13.5 or later, Windows 10/11 x64, and Windows 11 on Arm. Start Fieldbook.cmd selects the native Windows app automatically. On Arm, Python and Valhalla still run under x64 emulation. Use a separate exFAT drive for the preview.
 
+**Linux preview** — From a terminal in the drive folder, run `sh "Start Fieldbook.sh"`. It chooses x64 or ARM64 automatically. The USB must allow execution. If the desktop sandbox or libraries are unavailable, the launcher can open the offline site in your browser. Personal requires the desktop app. In browser mode, press Ctrl+C in that terminal before ejecting. Start manually each time on Linux.
+
 **How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **271 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
 
-1. Plug in the drive and open it in Finder or File Explorer.
-2. Open **Fieldbook.app** on either Mac architecture, or **Start Fieldbook.cmd** on Windows. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** in place.
+1. Plug in the drive and open it in your file manager.
+2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** in place.
 3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
 
 **Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. You can also try **Settings → Navigation tests → Load example**. Test each Mac you plan to use. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.

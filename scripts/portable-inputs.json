@@ -7,9 +7,25 @@
     "sha256": "7e3468bde68650fb8f63b663a24c56d0bb3353abd16158939b1de0ad60dab195",
     "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20250612/cpython-3.12.11%2B20250612-x86_64-apple-darwin-install_only.tar.gz"
   },
+  "cpython-3.12.11+20250612-aarch64-unknown-linux-gnu-install_only.tar.gz": {
+    "sha256": "19e8d91b8c5cdb41c485e0d7daa726db6dd64c9a459029f738d5e55ad8da7c6f",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20250612/cpython-3.12.11%2B20250612-aarch64-unknown-linux-gnu-install_only.tar.gz"
+  },
+  "cpython-3.12.11+20250612-x86_64-unknown-linux-gnu-install_only.tar.gz": {
+    "sha256": "8e8bb0dbc815fb0b3912e0d8fc0a4f4aaac002bfc1f6cb0fcd278f2888f11bcf",
+    "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20250612/cpython-3.12.11%2B20250612-x86_64-unknown-linux-gnu-install_only.tar.gz"
+  },
   "electron-v45.8.2-darwin-x64.zip": {
     "sha256": "5f24b6b10fdc4c40ca1ff4927cc4f7f29a3743f63230a4970d10c282f5b8ab2f",
     "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-darwin-x64.zip"
+  },
+  "electron-v45.8.2-linux-arm64.zip": {
+    "sha256": "95495383472fad0dd0ad369db46ec53b59ec74b47ce44efc3f67011b8b31eecc",
+    "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-arm64.zip"
+  },
+  "electron-v45.8.2-linux-x64.zip": {
+    "sha256": "fac4e412c83c71d4fe78c098aba46486db84e76e7511bce28dfe914ee2c737a3",
+    "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-linux-x64.zip"
   },
   "electron-v45.8.2-win32-arm64.zip": {
     "sha256": "5d12016a128e277d8f765daccd6102ceae349f526b6f77879fb7b75fe8a55e94",
@@ -22,6 +38,170 @@
   "go.tar.gz": {
     "sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
     "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz"
+  },
+  "linux_aarch64/affine-3.0.1-py3-none-any.whl": {
+    "sha256": "cda3b303325e7bf2bf34817e68753a0d1c4cacbdd451fe67c4878dc2ecbaa540"
+  },
+  "linux_aarch64/attrs-26.1.0-py3-none-any.whl": {
+    "sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+  },
+  "linux_aarch64/certifi-2026.11.20-py3-none-any.whl": {
+    "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+  },
+  "linux_aarch64/charset_normalizer-3.5.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "70f65dd0c2ed79ea2d9776096e9c7d25e398c2c03eb31877753598d201d91784"
+  },
+  "linux_aarch64/click-8.5.1-py3-none-any.whl": {
+    "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+  },
+  "linux_aarch64/click_plugins-1.1.1.2-py2.py3-none-any.whl": {
+    "sha256": "008d65743833ffc1f5417bf0e78e8d2c23aab04d9745ba817bd3e71b0feb6aa6"
+  },
+  "linux_aarch64/cligj-0.7.2-py3-none-any.whl": {
+    "sha256": "c1ca117dbce1fe20a5809dc96f01e1c2840f6dcc939b3ddbb1111bf330ba82df"
+  },
+  "linux_aarch64/colorama-0.4.6-py2.py3-none-any.whl": {
+    "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+  },
+  "linux_aarch64/flatbuffers-25.2.10-py2.py3-none-any.whl": {
+    "sha256": "ebba5f4d5ea615af3f7fd70fc310636fbb2bbd1f566ac0a23d98dd412de50051"
+  },
+  "linux_aarch64/idna-3.22-py3-none-any.whl": {
+    "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+  },
+  "linux_aarch64/libzim-4.1.0-cp311-abi3-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "791fccae1b3364c310320326dfea0277bc4677cb72719472ab9591750dd4a5e8"
+  },
+  "linux_aarch64/numpy-2.2.6-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "f2618db89be1b4e05f7a1a847a9c1c0abd63e63a1607d892dd54668dd92faf87"
+  },
+  "linux_aarch64/onnxruntime-1.22.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "984cea2a02fcc5dfea44ade9aca9fe0f7a8a2cd6f77c258fc4388238618f3928"
+  },
+  "linux_aarch64/osmium-4.4.0-cp312-cp312-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "937b1c6ee6dad5c508943ee9df5480ed44778088643dd5d703f98546db756a33"
+  },
+  "linux_aarch64/packaging-25.0-py3-none-any.whl": {
+    "sha256": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484"
+  },
+  "linux_aarch64/pillow-11.3.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "97f07ed9f56a3b9b5f49d3661dc9607484e85c67e27f3e8be2c7d28ca032fec7"
+  },
+  "linux_aarch64/protobuf-6.32.1-cp39-abi3-manylinux2014_aarch64.whl": {
+    "sha256": "2f5b80a49e1eb7b86d85fcd23fe92df154b9730a725c3b38c4e43b9d77018bf4"
+  },
+  "linux_aarch64/pyparsing-3.3.4-py3-none-any.whl": {
+    "sha256": "908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac"
+  },
+  "linux_aarch64/pypdfium2-5.16.0-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "eed3dcd8ca89a4333ba55900ff3ffa69489a09baf36a508828754b1f913134a9"
+  },
+  "linux_aarch64/pyserial-3.5-py2.py3-none-any.whl": {
+    "sha256": "c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0"
+  },
+  "linux_aarch64/pyvalhalla-3.9.3-cp312-abi3-manylinux_2_28_aarch64.whl": {
+    "sha256": "ae53672819129a7dbe18c097d5413cb35b289503d9d289816431955c652b1cd8"
+  },
+  "linux_aarch64/rasterio-1.4.4-cp312-cp312-manylinux_2_28_aarch64.whl": {
+    "sha256": "c1c722da390dc264aeccdc0dc200ca37923875d910ca4cd5bec0fec351bb818e"
+  },
+  "linux_aarch64/requests-2.34.2-py3-none-any.whl": {
+    "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+  },
+  "linux_aarch64/striprtf-0.0.35-py3-none-any.whl": {
+    "sha256": "2c8e207f47c9de355374d604167b17c99a06eb4d238e07cfba772f8669db60e4"
+  },
+  "linux_aarch64/tokenizers-0.21.4-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl": {
+    "sha256": "39b376f5a1aee67b4d29032ee85511bbd1b99007ec735f7f35c8a2eb104eade5"
+  },
+  "linux_aarch64/urllib3-2.8.1-py3-none-any.whl": {
+    "sha256": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435"
+  },
+  "linux_x86_64/affine-3.0.1-py3-none-any.whl": {
+    "sha256": "cda3b303325e7bf2bf34817e68753a0d1c4cacbdd451fe67c4878dc2ecbaa540"
+  },
+  "linux_x86_64/attrs-26.1.0-py3-none-any.whl": {
+    "sha256": "c647aa4a12dfbad9333ca4e71fe62ddc36f4e63b2d260a37a8b83d2f043ac309"
+  },
+  "linux_x86_64/certifi-2026.11.20-py3-none-any.whl": {
+    "sha256": "7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f"
+  },
+  "linux_x86_64/charset_normalizer-3.5.3-cp312-cp312-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl": {
+    "sha256": "e5e4785d8a0adeadfbdf75f4efc357911842674651cbafd7e97f69b11ec3cbc6"
+  },
+  "linux_x86_64/click-8.5.1-py3-none-any.whl": {
+    "sha256": "8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37"
+  },
+  "linux_x86_64/click_plugins-1.1.1.2-py2.py3-none-any.whl": {
+    "sha256": "008d65743833ffc1f5417bf0e78e8d2c23aab04d9745ba817bd3e71b0feb6aa6"
+  },
+  "linux_x86_64/cligj-0.7.2-py3-none-any.whl": {
+    "sha256": "c1ca117dbce1fe20a5809dc96f01e1c2840f6dcc939b3ddbb1111bf330ba82df"
+  },
+  "linux_x86_64/colorama-0.4.6-py2.py3-none-any.whl": {
+    "sha256": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+  },
+  "linux_x86_64/flatbuffers-25.2.10-py2.py3-none-any.whl": {
+    "sha256": "ebba5f4d5ea615af3f7fd70fc310636fbb2bbd1f566ac0a23d98dd412de50051"
+  },
+  "linux_x86_64/idna-3.22-py3-none-any.whl": {
+    "sha256": "31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4"
+  },
+  "linux_x86_64/libzim-4.1.0-cp311-abi3-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+    "sha256": "cd26c60e90a2d7f619a6db98e89892d1f429cdbb80d47a4318a659b1d985db1f"
+  },
+  "linux_x86_64/numpy-2.2.6-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": {
+    "sha256": "fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249"
+  },
+  "linux_x86_64/onnxruntime-1.22.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+    "sha256": "2d39a530aff1ec8d02e365f35e503193991417788641b184f5b1e8c9a6d5ce8d"
+  },
+  "linux_x86_64/osmium-4.4.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+    "sha256": "ecafde45fe14ee68ac6090745b797aecc907dc7daa2ea4d33ebd568b37aa9733"
+  },
+  "linux_x86_64/packaging-25.0-py3-none-any.whl": {
+    "sha256": "29572ef2b1f17581046b3a2227d5c611fb25ec70ca1ba8554b24b0e69331a484"
+  },
+  "linux_x86_64/pillow-11.3.0-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl": {
+    "sha256": "676b2815362456b5b3216b4fd5bd89d362100dc6f4945154ff172e206a22c024"
+  },
+  "linux_x86_64/protobuf-6.32.1-cp39-abi3-manylinux2014_x86_64.whl": {
+    "sha256": "b1864818300c297265c83a4982fd3169f97122c299f56a56e2445c3698d34710"
+  },
+  "linux_x86_64/pyparsing-3.3.4-py3-none-any.whl": {
+    "sha256": "908d480b884e4c8418067f47abf4c4a90ac920b2b4e9436d6ca18080337b2dac"
+  },
+  "linux_x86_64/pypdfium2-5.16.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": {
+    "sha256": "0e3db86fab2a61f32fee081bad893fd7935bf2ff48f1dadd4d38d53d27058e75"
+  },
+  "linux_x86_64/pyserial-3.5-py2.py3-none-any.whl": {
+    "sha256": "c4451db6ba391ca6ca299fb3ec7bae67a5c55dde170964c7a14ceefec02f2cf0"
+  },
+  "linux_x86_64/pyvalhalla-3.9.3-cp312-abi3-manylinux_2_28_x86_64.whl": {
+    "sha256": "3b9aea5b8035ca5a5cb3073f8ca36a85402ec6cc6b629e47f3f1e7bc5a4d7873"
+  },
+  "linux_x86_64/rasterio-1.4.3-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": {
+    "sha256": "8e90c2c300294265c16becc9822337ded0f01fb8664500b4d77890d633d8cd0e"
+  },
+  "linux_x86_64/requests-2.34.2-py3-none-any.whl": {
+    "sha256": "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+  },
+  "linux_x86_64/striprtf-0.0.35-py3-none-any.whl": {
+    "sha256": "2c8e207f47c9de355374d604167b17c99a06eb4d238e07cfba772f8669db60e4"
+  },
+  "linux_x86_64/tokenizers-0.21.4-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl": {
+    "sha256": "51b7eabb104f46c1c50b486520555715457ae833d5aee9ff6ae853d1130506ff"
+  },
+  "linux_x86_64/urllib3-2.8.1-py3-none-any.whl": {
+    "sha256": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435"
+  },
+  "llama-b13669-bin-ubuntu-arm64.tar.gz": {
+    "sha256": "b00a490c07dd80a748ce6c23b677e399b9f571623c6b4c71ca41cb52ad6ab274",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13669/llama-b13669-bin-ubuntu-arm64.tar.gz"
+  },
+  "llama-b13669-bin-ubuntu-x64.tar.gz": {
+    "sha256": "87287bb056f515fed0b15a4613ba8339b918941804a544fdce7323ea39c11192",
+    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13669/llama-b13669-bin-ubuntu-x64.tar.gz"
   },
   "llama-b13669-bin-win-cpu-arm64.zip": {
     "sha256": "809ede380aaa10212b16e07fdd079c1c4a20fcdeb7b834a055003e8682bb4329",
@@ -148,6 +328,14 @@
   "node-v24.24.0-darwin-x64.tar.gz": {
     "sha256": "584e8ea7a28ae61bd74d550c23883026b6febf7c0def35588a0ff62128875272",
     "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-darwin-x64.tar.gz"
+  },
+  "node-v24.24.0-linux-arm64.tar.gz": {
+    "sha256": "b6f6681e3560e4d61ffbcd6686e25640624276f4b6b28015647bbeee0fb9a5a8",
+    "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-arm64.tar.gz"
+  },
+  "node-v24.24.0-linux-x64.tar.gz": {
+    "sha256": "dde10a3a9dc4b3a942ecd0aef322dd9ed3ad869eebe7988cfba8101efd6ea937",
+    "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-linux-x64.tar.gz"
   },
   "node-v24.24.0-win-arm64.zip": {
     "sha256": "e182bd1026a6811c5ef22d8380dcc0bbb78006f752ee911f830f9b418e0da22f",

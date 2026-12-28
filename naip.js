@@ -439,7 +439,7 @@ export function previewNAIP(file,level=128,root=folder){
   if(existsSync(dest))return dest
   mkdirSync(dir,{recursive:true})
   const tmp=dest+'.tmp.'+file.slice(-3)
-  if(process.platform==='win32')await run(readerPath,['-IB','scripts/thumbnail.py',String(level*(match[3]?2:1)),join(root,file),tmp],{timeout:15000,windowsHide:true})
+  if(process.platform!=='darwin')await run(readerPath,['-IB','scripts/thumbnail.py',String(level*(match[3]?2:1)),join(root,file),tmp],{timeout:15000,windowsHide:true})
   else await run('/usr/bin/sips',['-Z',String(level*(match[3]?2:1)),join(root,file),'--out',tmp],{timeout:15000})
   renameSync(tmp,dest)
   return dest

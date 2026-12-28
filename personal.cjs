@@ -66,7 +66,17 @@ function personal(base){
    }else{
     const {name:stem,ext}=path.parse(name)
     for(let n=1;;n++){
-     try{saved=n===1?name:stem+' ('+n+')'+ext;await fs.link(tmp,path.join(root,saved));break}
+     try{
+      saved=n===1?name:stem+' ('+n+')'+ext
+      const target=path.join(root,saved)
+      try{await fs.link(tmp,target)}
+      catch(e){
+       if(!['EPERM','ENOTSUP','EOPNOTSUPP'].includes(e.code))throw e
+       // exFAT has no hard links. Keep the same no-overwrite guarantee.
+       await fs.copyFile(tmp,target,fs.constants.COPYFILE_EXCL)
+      }
+      break
+     }
      catch(e){if(e.code!=='EEXIST'||action!=='both')throw e}
     }
    }

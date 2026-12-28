@@ -24,7 +24,7 @@ Fieldbook is designed for days in the backcountry, extended power outages and ev
 
 ## What you need
 
-See [Portable preview](docs/portable-preview.md) for the Mac and Windows test matrix and USB preparation steps. You’ll need internet access to build the drive, update its collections or download extra books and imagery. Once saved, they travel with the drive.
+See [Portable preview](docs/portable-preview.md) for the Mac, Windows, and Linux test matrix and USB preparation steps. You’ll need internet access to build the drive, update its collections or download extra books and imagery. Once saved, they travel with the drive.
 
 For live navigation, connect the [Adafruit USB GPS receiver](USER_GUIDE.md#live-gps-and-voice) where it can receive satellite signals. You can browse maps and plan routes without a receiver.
 

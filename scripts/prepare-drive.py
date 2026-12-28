@@ -9,7 +9,7 @@ import shutil
 import stat
 import unicodedata
 
-KIT = ('Fieldbook.app', 'Runtime', 'Start Fieldbook.cmd', 'Prepare Fieldbook')
+KIT = ('Fieldbook.app', 'Runtime', 'Start Fieldbook.cmd', 'Start Fieldbook.sh', 'Prepare Fieldbook')
 DATA = ('Archives', 'Phone Library')
 RESERVED = re.compile(r'^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)', re.I)
 BLOCK = 4 * 1024**2

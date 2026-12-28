@@ -80,7 +80,7 @@ export function speaker(launch=spawn){
  }
  function say(text){
   stop();error=''
-  const proc=child=launch(...(process.platform==='win32'?['powershell.exe',['-NoProfile','-NonInteractive','-Command',"$voice = New-Object -ComObject SAPI.SpVoice; $voice.Speak([Console]::In.ReadToEnd())"]]:['/usr/bin/say',[]]),{stdio:['pipe','ignore','ignore']})
+  const proc=child=launch(...(process.platform==='win32'?['powershell.exe',['-NoProfile','-NonInteractive','-Command',"$voice = New-Object -ComObject SAPI.SpVoice; $voice.Speak([Console]::In.ReadToEnd())"]]:process.platform==='linux'?['/usr/bin/espeak-ng',['--stdin']]:['/usr/bin/say',[]]),{stdio:['pipe','ignore','ignore']})
   function failed(){if(child===proc)error='Speech unavailable. Check the voices installed on this computer.'}
   proc.on('error',failed)
   proc.stdin.on('error',failed)

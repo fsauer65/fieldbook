@@ -7,7 +7,7 @@ const test=process.argv.includes('--fieldbook-check')
 let server,main,origin,quitting=false
 const {ipcMain,shell}=require('electron')
 const windows=process.platform==='win32'
-const appDir=windows?path.dirname(process.execPath):path.resolve(process.execPath,'../../../..')
+const appDir=process.platform!=='darwin'?path.dirname(process.execPath):path.resolve(process.execPath,'../../../..')
 const volume=path.basename(path.dirname(appDir))==='Runtime'?path.resolve(appDir,'../..'):appDir
 const vault=require('./vault.cjs').vault(volume)
 let summaryWorker,summaryCancelled=false

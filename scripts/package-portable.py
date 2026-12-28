@@ -149,7 +149,7 @@ def assemble(template, dest):
                 shutil.copy2(build / 'FieldbookStartup.exe', core)
                 shutil.copy2(repo / 'scripts/windows-lock.py', reader / 'fcntl.py')
             else:
-                for pattern in ('node-*.tar.gz', 'cpython-*.tar.gz'):
+                for pattern in ('node-*-darwin-x64.tar.gz', 'cpython-*-apple-darwin-*.tar.gz'):
                     subprocess.run(['tar', 'xf', next(build.glob(pattern)), '-C', tmp], check=True)
                 shutil.copy2(tmp / 'node-v24.24.0-darwin-x64/bin/node', core)
                 shutil.copytree(tmp / 'python', reader, ignore=shutil.ignore_patterns('__pycache__', '*.pyc', 'include', 'share'))
@@ -172,6 +172,7 @@ def assemble(template, dest):
 
     windows_arm64(dest)
     verify_windows(dest)
+    runpy.run_path(str(repo / 'scripts/package-linux.py'))['assemble'](dest, source)
 
 
 if __name__ == '__main__':

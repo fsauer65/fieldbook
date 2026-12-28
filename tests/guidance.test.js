@@ -78,6 +78,8 @@ test('speech goes through standard input, stays out of commands and cancels on s
    assert.match(args[3],/SAPI\.SpVoice/)
    assert.match(args[3],/\[Console\]::In\.ReadToEnd\(\)/)
    assert.ok(!args.join(' ').includes('Turn'))
+  }else if(process.platform==='linux'){
+   assert.equal(cmd,'/usr/bin/espeak-ng');assert.deepEqual(args,['--stdin'])
   }else{
    assert.equal(cmd,'/usr/bin/say');assert.deepEqual(args,[])
   }

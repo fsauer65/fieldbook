@@ -311,5 +311,9 @@ server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http:/
 process.on('exit',()=>{refresh.stop();voice.stop();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
- if(process.env.LAUNCH_FIELD==='1')spawn('/usr/bin/open',['http://127.0.0.1:'+server.address().port])
+ if(process.env.LAUNCH_FIELD==='1'){
+  const url='http://127.0.0.1:'+server.address().port
+  const opener=spawn(process.platform==='linux'?'/usr/bin/xdg-open':'/usr/bin/open',[url])
+  opener.on('error',()=>console.error('Open '+url+' in a local browser.'))
+ }
 })
