@@ -354,7 +354,7 @@ function morsePlayer(panel,inputs,actions,context){
   refreshLocations()
  })
  refreshLocations()
- const speed=input(actions,choice('Speed (WPM)',[12,5,8,15,20,25]))
+ const speed=input(actions,choice('Playback (WPM)',[12,5,8,15,20,25]))
  const status=add(panel,'small')
  status.role='status'
  const label=add(actions,'label','','ftRepeat')

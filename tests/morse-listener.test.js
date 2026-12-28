@@ -51,3 +51,38 @@ test('a word separator appears only when the next letter is ready',()=>{
  assert.equal(partial.pending,'.')
  assert.equal(decoder.push(pcm.subarray(16000)).code,'. / .')
 })
+
+function receive(pcm){
+ const decoder=morseDecoder()
+ let live
+ for(let i=0;i<pcm.length;i+=2048)live=decoder.push(pcm.subarray(i,i+2048))
+ return {live,text:spell(decoder.finish(),'Decode')}
+}
+
+test('automatic reception of 20 WPM, 600 Hz with unrelated playback speed',()=>{
+ const {live,text}=receive(samples('come rescue us',20,600))
+ assert.equal(live.wpm,20)
+ assert.equal(live.hz,600)
+ assert.equal(spell(live.code,'Decode'),'COME RESCUE US')
+ assert.equal(text,'COME RESCUE US')
+})
+test('automatic timing tolerates reflections and short interruptions',()=>{
+ const source=samples('COME RESCUE US',20,600)
+ const room=source.map((v,i)=>v+.42*(source[i-320]||0)+.19*(source[i-640]||0))
+ room.fill(0,1120,1280)
+ room.fill(0,5280,5440)
+ assert.equal(receive(room).text,'COME RESCUE US')
+})
+test('estimate timing across pitches and speeds without an initial WPM hint',()=>{
+ for(const wpm of [5,8,12,15,18,20,22,25,28,30]){
+  const {live,text}=receive(samples('CQ TEST 123',wpm,487))
+  assert.equal(text,'CQ TEST 123',wpm+' WPM')
+  assert.ok(Math.abs(live.wpm-wpm)<=1)
+ }
+})
+test('retry last capture from timings after stopping with a mismatched manual speed',()=>{
+ const decoder=morseDecoder(12)
+ decoder.push(samples('COME RESCUE US',20,600))
+ assert.notEqual(spell(decoder.finish(),'Decode'),'COME RESCUE US')
+ for(const rate of [20,0])assert.equal(spell(decoder.finish(rate),'Decode'),'COME RESCUE US')
+})
