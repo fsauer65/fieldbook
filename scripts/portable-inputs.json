@@ -35,6 +35,10 @@
     "sha256": "995589212d0daceb6e37e828dcc565765c343aba9bf2b7acbc4f912c8b1be3b3",
     "url": "https://github.com/electron/electron/releases/download/v45.8.2/electron-v45.8.2-win32-x64.zip"
   },
+  "go-darwin-amd64.tar.gz": {
+    "sha256": "830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597",
+    "url": "https://go.dev/dl/go1.27.5.darwin-amd64.tar.gz"
+  },
   "go.tar.gz": {
     "sha256": "fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0",
     "url": "https://go.dev/dl/go1.27.5.darwin-arm64.tar.gz"

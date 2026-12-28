@@ -13,15 +13,34 @@ from init import host, runtime
 from scripts.runtime_release import install
 
 
+def verify_universal_mac(kit):
+    """Check both architecture slices and their helpers in the actual extracted ZIP."""
+    app = kit / 'Fieldbook.app'
+    subprocess.run(['codesign', '--verify', '--deep', '--strict', '--all-architectures', app], check=True)
+    subprocess.run(['lipo', app/'Contents/MacOS/Electron', '-verify_arch', 'arm64', 'x86_64'], check=True)
+    for arch, cpu in [('x64', 'x86_64'), ('arm64', 'arm64')]:
+        paths = runtime(kit, 'mac', arch)
+        paths['completion'] = paths['core']/'runtime/bin/llama-completion'
+        for key in ('node', 'python', 'builder', 'router', 'completion'):
+            subprocess.run(['lipo', paths[key], '-verify_arch', cpu], check=True)
+    print('Verified universal Mac signatures, Electron slices and both sets of helpers', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--expect', help='Expected runtime, e.g. linux-arm64')
+    parser.add_argument('--candidate', type=Path, help='Local folder with six ZIPs and manifest.json')
     args = parser.parse_args()
     system, cpu = host(platform.system(),platform.machine(),os.environ)
     selected = f'{system}-{cpu}'
     if args.expect and selected != args.expect:
         parser.error(f'Expected {args.expect}, detected {selected}')
-    kit = install(repo/'runtime-release.json',repo/'.build/releases')
+    if args.candidate:
+        kit = install(args.candidate/'manifest.json',repo/'.build/candidate-cache',args.candidate)
+    else:
+        kit = install(repo/'runtime-release.json',repo/'.build/releases')
+    if system == 'mac':
+        verify_universal_mac(kit)
     binaries = runtime(kit,system,cpu)
     env = dict(os.environ,FIELD_TEST_APP=str(binaries['core'].parent))
     env.pop('FIELD_TEST_SOURCE',None)

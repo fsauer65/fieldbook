@@ -55,7 +55,7 @@ Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attac
 
 ## Developer packaging
 
-Use an Apple silicon Mac with command line tools, CMake, Ninja and Python 3.9+. Prepare a trusted Apple silicon template with the existing data moved outside its application, then make it link-free with `scripts/prepare-exfat-mac.py`. Follow the [Intel routing probe](intel-valhalla-probe.md) to put the relocated binaries in `.build/intel-valhalla-probe/standalone`. Use a new output directory.
+Use an Intel or Apple silicon Mac with command line tools, CMake, Ninja and Python 3.9+. Prepare a trusted Apple silicon template with the existing data moved outside its application, then make it link-free with `scripts/prepare-exfat-mac.py`. Follow the [Intel routing probe](intel-valhalla-probe.md) to put the relocated binaries in `.build/intel-valhalla-probe/standalone`. Use a new output directory.
 
 ```sh
 bash scripts/build-portable.sh .build/exfat-test/Fieldbook.app .build/kit
@@ -66,20 +66,19 @@ The build fetches pinned dependencies, cross-compiles the Windows startup helper
 
 ### Releasing a universal kit
 
-CI runs source regressions, preparation tests and miniature archive tests for pull requests and pushes to main. It uses separate x64 and ARM64 runners for Windows, macOS and Ubuntu. In GitHub Actions, select **Universal runtime checks**, choose **Run workflow** and enable **Download and test the published runtime** to test a published pin. Each job then downloads all six archives, uses its own bundled tools to build a tiny library, and runs the importer and app regressions. The optional check needs about 14.3 GB of downloads across six runners. It does not build the nationwide collections or test USB hardware, desktop launch, OS startup integration or every Linux distribution. The workflow has read-only repository access. Release builds currently run on the maintainer's prepared Apple silicon machine. A clean hosted runner lacks the trusted app template and relocated Intel router.
+**Universal runtime checks** runs source regressions, preparation tests and miniature archive tests on pull requests and pushes to `main`. It uses x64 and ARM64 runners for Windows, macOS and Ubuntu. Pull requests cannot publish.
 
-Choose a new tag for every release. Use a freshly assembled, tested kit with no personal files. The packager accepts only the runtime trees, preparation tools, launchers and their file index. ZIPs are generated separately so each stays below 2 GiB. They contain no Archives or Phone Library trees.
+After a push to `main`, including a merged PR, the release jobs work as follows.
 
-```sh
-tag=runtime-v0.1.0-preview.1
-out=.build/release-work/$tag
-python3 scripts/runtime_release.py .build/kit "$out" "$tag"
-cp "$out/manifest.json" runtime-release.json
-bash scripts/publish-runtime.sh "$out"
-python3 init.py --release-dir "$out" check
-```
+1. Compare the checkout to the tag in `runtime-release.json`. [The input list](../.github/release/changes.py) includes app and importer code, the native build scripts and dependencies, launchers, bundled help, screenshots and notices. Repository-only documentation, tests, workflow configuration and the pin itself do not trigger packaging. Keep the list in sync when adding a new packaged path. Comparing against the published version also catches changes left by a failed build.
+2. A hosted Intel Mac runner restores the template and Intel router from the checksum-pinned first preview. Keep that archive available. It replaces the template sources, compiles native helpers, assembles the six runtimes and creates six ZIPs. It compares file hashes, paths and executable permissions with the pinned release. A change to the tag or ZIP compression alone does not publish a release.
+3. Each host runs its source checks, then installs the same candidate from the workflow artifact, creates a small sample, and runs importer and app tests. This does not build the nationwide collections or test USB hardware, desktop launch or startup integration.
+4. Previews require passing tests on Intel macOS, both Windows hosts and both Linux hosts. The Intel job also verifies the extracted app signature, both Electron slices and the CPU architecture of both sets of Python, Node, routing and AI helpers. These are ad hoc signatures. The preview does not use a Developer ID or Apple notarization.
+5. Only the publish job has repository write access. It tags a commit containing the new installer pin, verifies all seven uploaded assets against GitHub’s checksums, publishes a prerelease and fast-forwards `main` to the tagged commit. Versions use `runtime-v0.1.0-preview.<run ID>`. Do not edit the pin by hand. The bot needs permission to push tags and fast-forward `main`. A newer main commit supersedes a stale candidate.
 
-Use an empty cache and run a sample installation before releasing. Commit the pin with the corresponding code. After the reviewed commit is on GitHub, check it out, authenticate the GitHub CLI with release permissions and run `bash scripts/publish-runtime.sh "$out" --draft`. The script verifies the local pin, sizes and checksums, checks the pin against HEAD and creates a draft targeted at HEAD. Review the seven files and release notes in GitHub before publishing. Verify the download with a clean checkout after publication. Keep old tagged assets available for reproducible builds.
+Use **Run workflow** with **Build and test a candidate without publishing** to rehearse a build, or **Download and test the published runtime** to check the existing pin. Neither manual option publishes. Each six-host test transfers roughly 14 GB in total. The Intel builder uses the ARM binaries from the verified archive. One native Apple silicon job checks the source and exercises the packaged runtime on macOS 26. This advisory job runs independently of preview publication. A failed test adds a warning and job summary. A runner shortage appears in the job status. Retry the advisory job to reuse the existing artifact. Require a passing native ARM test before promoting a preview to stable.
+
+If publication fails, inspect the job and use **Re-run failed jobs** while the candidate artifact is available (three days). This reuses the same version and verifies any existing tag and uploaded files. Never overwrite a published release. If a newer push superseded a draft, check the new run before retiring the unused draft.
 
 ## Building from sources
 
