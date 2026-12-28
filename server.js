@@ -248,8 +248,16 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
   if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units})
   if(req.url==='/vision-reference'){
-   const {doc:[archive,path],src}=await wikiPhoto(body.id)
-   return send({src,url:'/zim/'+[archive,...path.split('/')].map(encodeURIComponent).join('/')})
+   let id=body.id
+   if(!id){
+    // Let the encyclopedia resolve exact redirects, including common and scientific names.
+    const name=inventory().find(a=>/^wikipedia_en_all.*\.zim$/.test(a.name))?.name
+    if(!name||typeof q!=='string'||!q.trim()||q.length>100)return send(null)
+    const key=q.trim().replace(/\s+/g,'_')
+    id=[name,key[0].toUpperCase()+key.slice(1)]
+   }
+   const {doc:[archive,path],src,title}=await wikiPhoto(id)
+   return send({doc:[archive,path],src,title,url:'/zim/'+[archive,...path.split('/')].map(encodeURIComponent).join('/')})
   }
   if(req.url==='/wiki'){
    const {html,...article}=await wikiArticle(body.id,body.para)

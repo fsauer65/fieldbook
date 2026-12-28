@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os'
 import {randomUUID} from 'node:crypto'
 import {vault} from '../vault.cjs'
 import {notebook} from '../notebook.cjs'
-import {localReference} from '../public/vision.js'
+import {exactReference,localReference} from '../public/vision.js'
 
 test('automatic vision selection, manual override and missing pairs',()=>{
  assert.equal(selectTier('Automatic',8,[2,4]).n,2)
@@ -72,4 +72,18 @@ test('Chromium JPEG with ICC profile is accepted, oversized dimensions are rejec
  assert.deepEqual(decodePhoto(bytes.toString('base64')),bytes)
  bytes[22]=12
  assert.throws(()=>decodePhoto(bytes.toString('base64')))
+})
+
+test('identification preserves visible evidence and uses the species for lookup',()=>{
+ const result=parseVision('CLUES: Thick trunk and arching fronds.\nMATCH: Possibly a date palm (*Phoenix canariensis*).\nCHECK: Photograph leaflets.\nSEARCH: Phoenix canariensis\nTEXT: NONE')
+ assert.equal(result.search,'Phoenix canariensis')
+ assert.equal(result.answer,'Possibly a date palm (Phoenix canariensis).\n\nThick trunk and arching fronds.\n\nPhotograph leaflets.')
+ assert.equal(parseVision('MATCH: Cannot identify this plant.\nSEARCH: Tree').search,'')
+})
+test('palm tree never selects Tree for a side-by-side photo',()=>{
+ const tree={title:'Tree',doc:['wiki.zim','Tree']}
+ const palm={title:'Palm tree',doc:['wiki.zim','Palm_tree']}
+ assert.equal(exactReference([tree],'palm tree'),undefined)
+ assert.equal(exactReference([tree,palm],'palm tree'),palm)
+ assert.equal(exactReference([tree,palm],'Canary Island date palm'),undefined)
 })

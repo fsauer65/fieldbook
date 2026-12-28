@@ -31,8 +31,8 @@ async function normalize(file){
   return canvas.toDataURL('image/jpeg',.91).split(',')[1]
  }finally{bitmap.close()}
 }
-async function analyze(image,q,signal){
- const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,q})})
+async function analyze(image,q,signal,detailed){
+ const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,q,detailed})})
  const data=await res.json()
  if(!res.ok)throw Error(data.error)
  return data
@@ -44,9 +44,9 @@ export function localReference(url,raw,archive,origin=location.origin){
  const src=new URL(raw,new URL(url,origin))
  if(src.origin===origin&&src.pathname.startsWith('/zim/'+encodeURIComponent(archive)+'/'))return src.href
 }
-async function reference(hit,api){
- const {url,src}=await api('vision-reference',{id:hit.doc})
- return localReference(url,src,hit.doc[0])
+export function exactReference(hits,q){
+ const fold=s=>s.trim().toLowerCase().replaceAll('_',' ')
+ return hits.find(h=>Array.isArray(h.doc)&&h.doc[0].endsWith('.zim')&&fold(h.title)===fold(q))
 }
 
 export function photoSession(root,file,{close,save,api,read,question='',privatePage=false}){
@@ -62,9 +62,10 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  const line=add(card,'div','','visionRow')
  const task=input(line,'Optional question or instructions')
  task.value=question
- const submit=button(line,'Analyze',run,'primary')
+ const submit=button(line,'Analyze',()=>run(),'primary')
  const quick=add(card,'div','','visionRow')
- for(const [label,hint] of [['Identify','Identify the subject. For a species, explain visible traits and possible lookalikes.'],['Read text','Transcribe the visible text exactly. Mark uncertain characters.'],['Troubleshoot','What visible faults can you see? What information would help confirm them?']])
+ button(quick,'Identify',()=>run(true)).title='Request a fresh identification with Detailed'
+ for(const [label,hint] of [['Read text','Transcribe the visible text exactly. Mark uncertain characters.'],['Troubleshoot','What visible faults can you see? What information would help confirm them?']])
   button(quick,label,()=>{task.value=hint;run()})
  const note=add(card,'p','Preparing photo…')
  note.setAttribute('role','status')
@@ -76,7 +77,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  function show(result){
   output.replaceChildren()
   add(output,'h3','Possible identification and observations')
-  add(output,'p',result.answer)
+  add(output,'p',result.answer,'visionAnswer')
   add(output,'small','AI can misidentify objects and species. A photo cannot establish whether something is safe to eat, handle or operate.')
   let text
   if(result.text){
@@ -89,6 +90,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
   const actions=add(output,'div','','visionRow')
   const refs=add(output,'div')
   let sources=[]
+  if(result.tier==='Fast'&&!result.fallback)button(actions,'Check with Detailed',()=>run(true))
   if(save)button(actions,privatePage?'Add to page draft':'Save to Personal',()=>save({
    file,ext:types[file.type],answer:result.answer,text:text?.value||'',sources
   }),'primary')
@@ -107,19 +109,22 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
     try{
      const {hits}=await api('search',{q})
      if(current!==version)return
+     const exact=exactReference(hits,q)
+     const refData=await api('vision-reference',exact?{id:exact.doc}:{q}).catch(()=>null)
+     const hit=refData&&(exact||{doc:refData.doc,title:refData.title,para:0})
+     if(hit)hits.unshift(hit)
+     if(current!==version)return
      refs.textContent=hits.length?'Related passages · Check the original source':'No close matches. Try fewer words.'
      const seen=new Set()
      for(const h of hits){
       if(seen.has(h.title))continue
       seen.add(h.title);sources.push({title:h.title,doc:h.doc,para:h.para})
       button(refs,h.title+' ↗',()=>read(h.doc,h.para))
-      add(refs,'p',h.body)
+      if(h.body)add(refs,'p',h.body)
       if(seen.size===3)break
      }
-     const hit=sources.find(h=>Array.isArray(h.doc)&&h.doc[0].endsWith('.zim')&&
-      h.title.toLowerCase().split(' (')[0].length>2&&q.toLowerCase().includes(h.title.toLowerCase().split(' (')[0]))
      if(!hit)return
-     const src=await reference(hit,api).catch(()=>null)
+     const src=localReference(refData.url,refData.src,hit.doc[0])
      if(!src||current!==version)return
      const ref=comparison=add(compare,'figure')
      const photo=add(ref,'img')
@@ -131,16 +136,16 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    if(result.search)search()
   }
  }
- async function run(){
+ async function run(detailed=false){
   if(!image||controller||disposed)return
-  const q=task.value.trim()
+  const q=detailed?'':task.value.trim()
   controller=new AbortController()
   cancel.hidden=false;submit.disabled=true;task.disabled=true
   quick.hidden=true
-  note.textContent='Analyzing on this computer…'
+  note.textContent=detailed?'Checking the identification with Detailed…':'Analyzing on this computer…'
   try{
    const request=q&&previous?'Previous observation: '+previous.slice(0,850)+'\nFollow-up: '+q:q
-   const result=await analyze(image,request,controller.signal)
+   const result=await analyze(image,request,controller.signal,detailed)
    if(disposed)return
    version++;comparison?.remove()
    previous=result.answer

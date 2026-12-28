@@ -64,7 +64,7 @@ if 'wiki' in request:
 
         parser = LeadPhoto()
         parser.feed(bytes(item.content).decode('utf8','replace'))
-        print(json.dumps(dict(doc=[name,entry.path],src=parser.src)))
+        print(json.dumps(dict(title=entry.title,doc=[name,entry.path],src=parser.src)))
         sys.exit()
     n=request.get('para')
     lines=read(archive,entry.path) if type(n)==int and n>=0 else []

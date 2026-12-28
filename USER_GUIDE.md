@@ -40,6 +40,8 @@ Type a question, a place or a few words, then choose what you want to do.
 
 1. Choose **＋ Photo** in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.
 2. Choose **Analyze** for automatic recognition. You can also type a question or choose **Identify**, **Read text** or **Troubleshoot**. Use **Cancel** to stop. Ask a follow-up while the photo is open.
+
+   **Identify** asks the Detailed model for a likely name, visible clues and a detail to check next. After a Fast answer, **Check with Detailed** gives a fresh identification without changing your settings. If the larger model cannot run, Fieldbook can fall back to Fast.
 3. Check any extracted text against the photo. Correct mistakes and choose **Use text** to fill the library search box. Shorten the terms if needed, then choose **Search Library**. When a matching illustrated article is available, compare the photos side by side. Open a title to check the source.
 
 Recognition can invent details, including model numbers. Never use a photo identification to decide whether a plant is edible, an animal is safe to touch or equipment is safe to operate.
