@@ -1,5 +1,5 @@
 import {imageViewer} from './image-viewer.js'
-import {photoSession} from './vision.js'
+import {readImageText} from './vision.js'
 const $=id=>document.getElementById(id)
 const fold=s=>s.trim().normalize('NFC').toLowerCase()
 const links=/\[\[([^\[\]\n]{1,160})\]\]/g
@@ -17,6 +17,10 @@ function button(parent,text,fn,cls){
  b.onclick=fn
  return b
 }
+export function appendOCR(body,text){
+ const plain=text.trim().replaceAll('[[','［［')
+ return plain?body+(body?'\n\n':'')+plain:body
+}
 export function photoTitle(subject,find){
  const base=(subject||'').replace(/[\[\]]/g,'').replace(/\s+/g,' ').trim().slice(0,160)
  if(!base||/^(unknown|unidentified|none|n\/a|unclear|not applicable)$/i.test(base))return ''
@@ -28,7 +32,7 @@ export function photoTitle(subject,find){
  return title
 }
 export function mountNotebook(tab,api,read){
- let pendingPhoto,disposePhoto,draftPhoto,drag,disposeImage
+ let pendingPhoto,ocrController,drag,disposeImage
  const nav=document.querySelector('[data-tab="personal"]')
  const main=$('nbMain'),list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
  const dialog=$('nbDialog'),options=$('nbOptions')
@@ -137,7 +141,7 @@ export function mountNotebook(tab,api,read){
  function leave(){
   if(busy)return false
   if(dirty&&!confirm('Discard unsaved page changes?'))return false
-  dirty=false;draft=null;draftPhoto=null;return true
+  dirty=false;draft=null;return true
  }
  function showFile(name){
   if(!leave())return
@@ -224,7 +228,7 @@ export function mountNotebook(tab,api,read){
   for(const name of p.files){
    const row=add(main,'div','','nbFile')
    button(row,name+' ↗',()=>preview(name))
-   if(/\.(png|jpe?g|webp)$/i.test(name))button(row,'Analyze image',()=>analyzeAttachment(name))
+   offerOCR(row,name)
    if(/\.(pdf|docx|rtf|txt|md)$/i.test(name))button(row,'Summarize',()=>summary(name))
    if(/\.(png|jpe?g|gif|webp|avif|mp3|wav|ogg|m4a|mp4|webm|mov)$/i.test(name)){
     button(row,'Show media',e=>run(async()=>{
@@ -246,11 +250,10 @@ export function mountNotebook(tab,api,read){
    status.textContent=page.pendingSources?.length?'Downloading source and saving…':'Saving…'
    const fields=main.querySelectorAll('input,textarea')
    fields.forEach(f=>f.readOnly=true)
-   const photo=page===draft&&draftPhoto
-   const result=await (photo?api.savePhoto({page,photo}):api.save(page)).finally(()=>fields.forEach(f=>f.readOnly=false))
+   const result=await api.save(page).finally(()=>fields.forEach(f=>f.readOnly=false))
    if(result.error){status.textContent=result.error;return}
    pages=[result.page,...pages.filter(x=>x.id!==result.page.id)]
-   dirty=false;draft=null;draftPhoto=null;query.value=''
+   dirty=false;draft=null;query.value=''
    for(const name of result.page.files)if(!files.some(f=>f.name===name))files.unshift({name,modified:Date.now()})
    results=files
    status.textContent=''
@@ -329,14 +332,10 @@ export function mountNotebook(tab,api,read){
    add(row,'small',item.title+(item.pdf?' · PDF':' · Page text')+' · downloads on save')
    button(row,'Remove',()=>{draft.pendingSources=draft.pendingSources.filter(x=>x!==item);dirty=true;attachments()})
   }
-  if(draftPhoto){
-   const row=add(wrap,'div','','nbRow')
-   add(row,'small','Original photo · attaches when you save this page')
-   button(row,'Remove',()=>{draftPhoto=null;attachments()})
-  }
   for(const name of draft.files){
    const row=add(wrap,'div','','nbRow')
    button(row,name,()=>preview(name))
+   offerOCR(row,name)
    button(row,'Remove',()=>{dirty=true;draft.files=draft.files.filter(n=>n!==name);attachments()})
   }
  }
@@ -355,7 +354,6 @@ export function mountNotebook(tab,api,read){
   name.setAttribute('aria-label','Page name')
   name.oninput=()=>{dirty=true;draft.title=name.value}
   const tools=add(main,'div','','nbTools')
-  button(tools,'＋ Photo',pickPhoto)
   button(tools,'Link page',linkPicker)
   button(tools,'Attach file',()=>{
    picker('Attach a file')
@@ -447,63 +445,56 @@ export function mountNotebook(tab,api,read){
  $('nbPages').onclick=()=>switchMode('Pages')
  $('nbFiles').onclick=()=>switchMode('Files')
  $('nbArchive').onclick=()=>switchMode('Archived')
- function pickPhoto(){
-  if(busy||!loaded)return
-  $('nbPhotoFile').click()
+ function offerOCR(row,name){
+  if(/\.(png|jpe?g|gif|webp|avif)$/i.test(name))button(row,'Read text (OCR)',()=>readAttachment(name))
  }
- $('nbPhoto').onclick=pickPhoto
- $('nbPhotoFile').onchange=e=>{
-  const file=e.target.files[0]
-  e.target.value=''
-  if(file)photoEditor(file)
- }
- function analyzeAttachment(name){
-  run(async()=>{
+ async function readAttachment(name){
+  if(busy)return
+  const page=draft||current
+  const controller=ocrController=new AbortController()
+  picker('Read text (OCR)')
+  dialog.classList.add('nbOCR')
+  add(options,'strong',name)
+  const message=add(options,'p','Reading text offline…')
+  message.setAttribute('role','status')
+  const cancel=button(options,'Cancel',()=>dialog.close())
+  try{
    const media=await api.media(name)
-   if(!media){status.textContent='Choose an image up to 32 MB.';return}
-   photoEditor(new Blob([media.bytes],{type:media.type}),name)
-  })
- }
- function photoEditor(file,existing){
-  const target=draft?.title||(!draft&&current?.title)||'New page'
-  picker('Photo → '+target)
-  dialog.classList.add('nbVision')
-  disposePhoto=photoSession(options,file,{
-   lookup:api.photoSources,local:files.filter(f=>/\.(pdf|txt|docx|rtf)$/i.test(f.name)).map(f=>({title:f.name,local:f.name})),
-   privatePage:true,original:!existing&&!draftPhoto,close:()=>dialog.close(),
-   save:async({answer,text,ext,attachOriginal,source,subject})=>{
-    if(busy)return
-    const note=[answer,text].filter(Boolean).join('\n\n').replaceAll('[[','［［')
-    if(!note.trim()&&!attachOriginal&&!source)return
-    if((draft||current)?.body.length+note.length+2>500000){alert('Shorten the note before adding this result.');return}
-    let photo
-    if(attachOriginal){
-     try{photo={ext,bytes:new Uint8Array(await file.arrayBuffer())}}
-     catch{alert('Could not read the original photo. Try again.');return}
-     if(!dialog.open||!dialog.classList.contains('nbVision'))return
-    }
+   if(!dialog.open||controller.signal.aborted)return
+   if(!media)throw Error('Choose an image up to 32 MB.')
+   const file=new Blob([media.bytes],{type:media.type})
+   const preview=add(options,'img')
+   preview.alt=name
+   preview.src=URL.createObjectURL(file)
+   controller.signal.addEventListener('abort',()=>URL.revokeObjectURL(preview.src),{once:true})
+   const recognized=await readImageText(file,controller.signal)
+   if(!dialog.open||controller.signal.aborted)return
+   if(!recognized)throw Error('No readable text found. Try a clearer image.')
+   cancel.remove()
+   message.textContent='Check the text against the image. You can correct it before adding it to the page.'
+   const field=add(options,'textarea')
+   field.setAttribute('aria-label','Recognized text')
+   field.value=recognized
+   field.dir='auto'
+   const append=button(options,'Add to page draft',()=>{
+    if(page!==(draft||current)||!page.files.includes(name))return
+    const value=appendOCR(page.body,field.value)
+    if(value.length>500000){message.textContent='Shorten the text to fit this page.';return}
     dialog.close()
-    if(!draft)edit(current||(singleItem()?pages[0]:null))
+    if(!draft)edit(current)
     if(!draft)return
-    if(!draft.id&&!draft.title.trim()){
-     draft.title=photoTitle(subject,find)
-     $('nbTitle').value=draft.title
-    }
     const body=$('nbBody')
-    body.value=[body.value.trimEnd(),note].filter(Boolean).join('\n\n')
+    body.value=value
     body.dispatchEvent(new Event('input'))
-    if(photo)draftPhoto=photo
-    if(source?.local)attach(source.local)
-    if(source?.url){
-     const {title,url}=source
-     draft.pendingSources=[...(draft.pendingSources||[]).filter(x=>x.url!==url),{title,url,pdf:!source.web}]
-    }
-    attachments()
+    body.focus()
+    body.setSelectionRange(value.length,value.length)
     body.scrollTop=body.scrollHeight
-    if(!draft.title)$('nbTitle').focus()
-   }
-  })
-  if(security.protected&&!draft)button(options,'Lock',()=>{dialog.close();$('nbSecurity').click()})
+   },'primary')
+   field.oninput=()=>{append.disabled=!field.value.trim()}
+   button(options,'Cancel',()=>dialog.close())
+  }catch(e){
+   if(!controller.signal.aborted)message.textContent=e.message||'Could not read this image.'
+  }
  }
  function chooseDestination(){
   if(!pendingPhoto||security.locked)return
@@ -684,7 +675,6 @@ export function mountNotebook(tab,api,read){
   $('nbProtect').textContent=state.protected?'Remove password':'Protect '+currentFolder().kind
   const single=['page','file'].includes(currentFolder().kind)
   $('newPage').hidden=single
-  $('nbPhoto').hidden=single&&currentFolder().kind==='file'
   $('personalAdd').hidden=single
   $('webImport').hidden=single
  }
@@ -737,10 +727,6 @@ export function mountNotebook(tab,api,read){
   return !draft&&!busy&&loaded
  }
  async function changeFolder(request,message){
-  if(request.action==='lock'&&draftPhoto){
-   status.textContent='Save the attached photo or remove it before locking.'
-   return
-  }
   if(request.action!=='lock'&&!available())return
   const saved=persist()
   await run(async()=>{
@@ -750,7 +736,7 @@ export function mountNotebook(tab,api,read){
    if(dialog.open)dialog.close()
    reset();list.replaceChildren();options.replaceChildren();$('nbHeading').textContent=''
    pages=[];files=[];results=[];history=[];query.value=''
-   current=draft=draftPhoto=fileView=null
+   current=draft=fileView=null
    dirty=loaded=false;lastSession='';mode='Pages'
    setSecurity(state)
    await start(request)
@@ -833,11 +819,11 @@ export function mountNotebook(tab,api,read){
  }
  $('nbSecurity').onclick=()=>changeFolder({action:'lock'},status)
  dialog.addEventListener('close',()=>{
-  dialog.classList.remove('nbVision','nbPreview')
+  dialog.classList.remove('nbOCR','nbPreview')
   dialog.style.removeProperty('width')
   dialog.style.removeProperty('height')
   disposeImage?.();disposeImage=null
-  disposePhoto?.();disposePhoto=null
+  ocrController?.abort();ocrController=null
   if(!dialog.open)options.replaceChildren()
  })
  document.querySelector('header').addEventListener('click',()=>{pendingPhoto=null})

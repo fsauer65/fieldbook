@@ -1,7 +1,7 @@
 import {languages} from './languages.js'
 import {detectAll} from './vendor/tinyld.js'
 import {mountDictation} from './dictation.js'
-import {normalize} from './vision.js'
+import {readImageText} from './vision.js'
 
 export function detected(text,strict=false){
  const [best,next]=detectAll(text)
@@ -15,7 +15,7 @@ export function mountTools({tab,api,setQuestion,save}){
  const status=el('Status'),speak=el('Speak'),play=window.playback
  const finish=mountDictation(window.dictation,text,true)
  new MutationObserver(()=>{
-  el('askMic').textContent=el('askMic').getAttribute('aria-pressed')==='true'?'Stop':'Dictate'
+  el('askMic').querySelector('span').textContent=el('askMic').getAttribute('aria-pressed')==='true'?'Stop':'Dictate'
  }).observe(el('askMic'),{attributes:true,attributeFilter:['aria-pressed']})
  const voices=new Set()
  let manual=false,source='',operation,playing,model='',lastTarget='es'
@@ -112,19 +112,20 @@ export function mountTools({tab,api,setQuestion,save}){
   update()
   status.textContent=file?'Reading photo offline…':'Translating offline…'
   try{
-   const body=file?{image:await normalize(file),q:'Transcribe only the visible text in the original language in the TEXT field. Do not translate.',detailed:true}:{from:source,to:to.value,text:text.value}
-   if(operation!==controller)return
-   const res=await fetch(file?'/vision':'/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})
-   const result=await res.json()
-   if(operation!==controller)return
-   if(!res.ok)throw Error(result.error)
    if(file){
-    if(!result.text)throw Error('No readable text. Try a clearer photo.')
-    if(result.text.length>text.maxLength)throw Error('Too much text. Crop the photo to a smaller area.')
-    text.value=result.text
+    const recognized=await readImageText(file,controller.signal)
+    if(operation!==controller)return
+    if(!recognized)throw Error('No readable text. Try a clearer photo.')
+    if(recognized.length>text.maxLength)throw Error('Too much text. Crop the photo to a smaller area.')
+    text.value=recognized
     reset(true)
     status.textContent='Check the recognized text, then choose Translate.'
    }else{
+    const body={from:source,to:to.value,text:text.value}
+    const res=await fetch('/translate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:controller.signal})
+    const result=await res.json()
+    if(operation!==controller)return
+    if(!res.ok)throw Error(result.error)
     out.textContent=result.text
     out.lang=to.value
     status.textContent=result.model+' · Offline'

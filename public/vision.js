@@ -15,8 +15,8 @@ function input(parent,hint,max=350){
  el.placeholder=hint;el.setAttribute('aria-label',hint);el.maxLength=max;el.autocomplete='off'
  return el
 }
-export async function normalize(file){
- if(!Object.hasOwn(types,file.type)||file.size>32*1024**2)throw Error('Choose a JPEG, PNG or WebP up to 32 MB.')
+export async function normalize(file,ocr=false){
+ if(!(Object.hasOwn(types,file.type)||ocr&&['image/gif','image/avif'].includes(file.type))||file.size>32*1024**2)throw Error('Choose a JPEG, PNG or WebP up to 32 MB.')
  const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'}).catch(()=>null)
  if(!bitmap)throw Error('Cannot open that image. Try a different file.')
  try{
@@ -31,8 +31,15 @@ export async function normalize(file){
   return canvas.toDataURL('image/jpeg',.91).split(',')[1]
  }finally{bitmap.close()}
 }
-async function analyze(image,q,signal,detailed,personal){
- const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,q,detailed,personal})})
+export async function readImageText(file,signal){
+ const image=await normalize(file,true)
+ const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,ocr:true,detailed:true})})
+ const result=await res.json()
+ if(!res.ok)throw Error(result.error)
+ return result.text
+}
+async function analyze(image,q,signal,detailed){
+ const res=await fetch('/vision',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({image,q,detailed})})
  const data=await res.json()
  if(!res.ok)throw Error(data.error)
  return data
@@ -75,76 +82,24 @@ export function rankSources(topic,kind,items){
  }
  return [...unique.values()].sort((a,b)=>b.score-a.score)
 }
-function sourcePicker(root,topic,kind,lookup,local,saveButton,text){
- const box=add(root,'div','','visionSources')
- add(box,'strong','Web search')
- const row=add(box,'div','','visionRow')
- const query=input(row,'Product or topic',100)
- query.value=topic
- const go=button(row,'Search web',search)
- if(text)button(row,'Use recognized text',()=>{
-  const selection=text.value.slice(text.selectionStart,text.selectionEnd)
-  query.value=(selection||text.value).replace(/\s+/g,' ').trim().slice(0,100)
-  query.oninput();query.focus()
- })
- const summary=add(box,'small')
- const list=add(box,'div')
- summary.textContent='Review the search terms before sending them to Firecrawl.'
- let selected,serial=0
- function option(label,item,checked){
-  const line=add(list,'label','','nbChoice')
-  const radio=add(line,'input')
-  radio.type='radio';radio.name='photoSource';radio.checked=checked
-  line.append(label)
-  if(item?.snippet)add(line,'small',item.snippet)
-  if(checked)selected=item
-  radio.onchange=()=>{selected=item}
- }
- async function search(){
-  const current=++serial
-  const topic=query.value.trim()
-  selected=null;list.replaceChildren()
-  if(!topic){summary.textContent='Enter the subject or model to search.';return}
-  go.textContent='Search again';go.disabled=true;saveButton.disabled=true
-  summary.textContent='Searching the web and this folder…'
-  const response=await lookup({topic,kind}).catch(()=>({unavailable:true,results:[]}))
-  if(current!==serial||!box.isConnected)return
-  go.disabled=false;saveButton.disabled=false
-  const matches=rankSources(topic,kind,[...local,...response.results])
-  const auto=matches.length===1&&matches[0].exact&&/\d/.test(topic)&&kind==='manual'
-  const status=response.limited?'Web search limit reached. Try later. ':response.unavailable?'Web search unavailable. ':response.invalid?'Check the search terms. ':''
-  summary.textContent=status+(!matches.length&&status?'':auto?'One matching PDF. Review before saving.':matches.length?kind==='manual'?'PDF files are listed first. Web pages save as text only.':'Ranked by match. Choose one or skip.':'No matching sources. Try a shorter name or use From URL in the editor.')
-  matches.slice(0,8).forEach((item,index)=>{
-   const source=item.local?'This folder':new URL(item.url).hostname+' · '+(item.web?'Web page · text only':'PDF file')
-   option((index+1)+'. '+item.title+' · '+source,item,auto)
-  })
-  if(matches.length)option('Skip source',null,!auto)
- }
- query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}}
- query.oninput=()=>{serial++;list.replaceChildren();selected=null;go.disabled=false;saveButton.disabled=false;summary.textContent='Search again to update the matches.'}
- if(kind&&topic)search()
- return ()=>selected
-}
-
-export function photoSession(root,file,{close,save,api,read,question='',privatePage=false,original=false,lookup,local=[]}){
+export function photoSession(root,file,{close,save,api,read,question=''}){
  root.replaceChildren()
  const card=add(root,'article','','visionCard')
  const top=add(card,'div','','visionRow')
- add(top,'strong',privatePage?'Analyze image':'Ask about a photo')
- button(top,privatePage?'Discard':'Remove photo',close)
+ add(top,'strong','Ask about a photo')
+ button(top,'Remove photo',close)
  const compare=add(card,'div','','visionCompare')
  const figure=add(compare,'figure'),img=add(figure,'img')
  img.alt='Selected photo'
  add(figure,'figcaption','Your photo')
  const line=add(card,'div','','visionRow')
- const task=input(line,privatePage?'What should I add? For example, extract the model and capacity.':'Optional question or instructions')
+ const task=input(line,'Optional question or instructions')
  task.value=question
  const submit=button(line,'Analyze',()=>run(),'primary')
  const quick=add(card,'div','','visionRow')
  button(quick,'Identify',()=>run(true)).title='Analyze with Detailed'
  for(const [label,hint] of [['Read text','Transcribe the visible text exactly. Mark uncertain characters.'],['Troubleshoot','What visible faults can you see? What information would help confirm them?']])
   button(quick,label,()=>run(false,hint))
- if(privatePage)add(card,'small','Detailed runs offline. Requests for online sources send the identified topic to Firecrawl for web search. Add “offline” to keep the request local.')
  const note=add(card,'p','Preparing photo…')
  note.setAttribute('role','status')
  const cancel=button(card,'Cancel',()=>controller?.abort())
@@ -154,16 +109,8 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  let image,url,controller,disposed=false,previous='',comparison,version=0
  function show(result){
   output.replaceChildren()
-  let draft,includeText,includePhoto
-  if(privatePage){
-   add(output,'h3','Review what goes in your note')
-   draft=add(output,'textarea')
-   draft.setAttribute('aria-label','Answer to add to the note')
-   draft.rows=5;draft.value=result.answer
-  }else{
-   add(output,'h3','Possible identification and observations')
-   add(output,'p',result.answer,'visionAnswer')
-  }
+  add(output,'h3','Possible identification and observations')
+  add(output,'p',result.answer,'visionAnswer')
   add(output,'small','AI can misidentify objects and species. A photo cannot establish whether something is safe to eat, handle or operate.')
   let text
   if(result.text){
@@ -173,92 +120,68 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    text.setAttribute('aria-label','Correct recognized text')
    text.value=result.text;text.rows=Math.min(8,result.text.split('\n').length+1)
   }
-  if(privatePage){
-   function choice(label,checked){
-    const row=add(output,'label','','nbChoice')
-    const box=add(row,'input')
-    box.type='checkbox';box.checked=checked
-    row.append(label)
-    return box
-   }
-   if(text)includeText=choice('Include recognized text',result.readText)
-   if(original)includePhoto=choice('Attach original photo with metadata when I save',true)
-  }
   const actions=add(output,'div','','visionRow')
   const refs=add(output,'div')
   let sources=[]
-  let chosen
-  const saveButton=save&&button(actions,privatePage?'Add to page draft':'Save to Personal',()=>save({
-   file,subject:result.search,source:chosen?.(),ext:types[file.type],answer:draft?.value??result.answer,
-   text:privatePage&&!includeText?.checked?'':text?.value||'',sources,attachOriginal:includePhoto?.checked
+  if(save)button(actions,'Save to Personal',()=>save({
+   file,subject:result.search,ext:types[file.type],answer:result.answer,text:text?.value||'',sources
   }),'primary')
-  if(privatePage){
-   actions.before(refs)
-   chosen=sourcePicker(refs,result.search,result.kind,lookup,local,saveButton,text)
+  const terms=input(actions,'Library search terms',100)
+  if(text)button(actions,'Use text',()=>{terms.value=text.value.trim().slice(0,100);terms.focus()})
+  terms.value=result.search
+  button(actions,'Search Library',search)
+  terms.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}}
+  async function search(){
+   const q=terms.value.trim()
+   if(!q)return terms.focus()
+   const current=++version
+   comparison?.remove();sources=[]
+   refs.textContent='Searching offline…'
+   try{
+    const {hits}=await api('search',{q})
+    if(current!==version)return
+    const exact=exactReference(hits,q)
+    const refData=await api('vision-reference',exact?{id:exact.doc}:{q}).catch(()=>null)
+    const hit=refData&&(exact||{doc:refData.doc,title:refData.title,para:0})
+    if(hit)hits.unshift(hit)
+    if(current!==version)return
+    refs.textContent=hits.length?'Related passages · Check the original source':'No close matches. Try fewer words.'
+    const seen=new Set()
+    for(const h of hits){
+     if(seen.has(h.title))continue
+     seen.add(h.title);sources.push({title:h.title,doc:h.doc,para:h.para})
+     button(refs,h.title+' ↗',()=>read(h.doc,h.para))
+     if(h.body)add(refs,'p',h.body)
+     if(seen.size===3)break
+    }
+    if(!hit)return
+    const src=localReference(refData.url,refData.src,hit.doc[0])
+    if(!src||current!==version)return
+    const ref=comparison=add(compare,'figure')
+    const photo=add(ref,'img')
+    photo.alt=hit.title;photo.onerror=()=>ref.remove();photo.src=src
+    button(ref,hit.title+' ↗',()=>read(hit.doc,hit.para))
+    add(ref,'figcaption','Reference · '+hit.doc[0].split('_')[0]+' · Comparison only')
+   }catch{if(current===version)refs.textContent='Library unavailable. Try again.'}
   }
-  if(!privatePage){
-   const terms=input(actions,'Library search terms',100)
-   if(text)button(actions,'Use text',()=>{terms.value=text.value.trim().slice(0,100);terms.focus()})
-   terms.value=result.search
-   button(actions,'Search Library',search)
-   terms.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}}
-   async function search(){
-    const q=terms.value.trim()
-    if(!q)return terms.focus()
-    const current=++version
-    comparison?.remove();sources=[]
-    refs.textContent='Searching offline…'
-    try{
-     const {hits}=await api('search',{q})
-     if(current!==version)return
-     const exact=exactReference(hits,q)
-     const refData=await api('vision-reference',exact?{id:exact.doc}:{q}).catch(()=>null)
-     const hit=refData&&(exact||{doc:refData.doc,title:refData.title,para:0})
-     if(hit)hits.unshift(hit)
-     if(current!==version)return
-     refs.textContent=hits.length?'Related passages · Check the original source':'No close matches. Try fewer words.'
-     const seen=new Set()
-     for(const h of hits){
-      if(seen.has(h.title))continue
-      seen.add(h.title);sources.push({title:h.title,doc:h.doc,para:h.para})
-      button(refs,h.title+' ↗',()=>read(h.doc,h.para))
-      if(h.body)add(refs,'p',h.body)
-      if(seen.size===3)break
-     }
-     if(!hit)return
-     const src=localReference(refData.url,refData.src,hit.doc[0])
-     if(!src||current!==version)return
-     const ref=comparison=add(compare,'figure')
-     const photo=add(ref,'img')
-     photo.alt=hit.title;photo.onerror=()=>ref.remove();photo.src=src
-     button(ref,hit.title+' ↗',()=>read(hit.doc,hit.para))
-     add(ref,'figcaption','Reference · '+hit.doc[0].split('_')[0]+' · Comparison only')
-    }catch{if(current===version)refs.textContent='Library unavailable. Try again.'}
-   }
-   if(result.search)search()
-  }
+  if(result.search)search()
  }
  async function run(detailed=false,hint){
   if(!image||controller||disposed)return
-  const q=hint&&privatePage?[hint,task.value.trim()].filter(Boolean).join(' '):hint||task.value.trim()
-  const kind=privatePage&&sourceIntent(q)
-  detailed=privatePage||detailed
+  const q=hint||task.value.trim()
   controller=new AbortController()
   cancel.hidden=false;submit.disabled=true;task.disabled=true
   quick.hidden=true
   note.textContent=detailed?'Analyzing with Detailed…':'Analyzing on this computer…'
   try{
-   const request=kind?'Identify the subject in ANSWER and summarize visible identifying features. In TEXT transcribe the visible label exactly for the note. In SEARCH give only brand and product name with model number, or a specific subject for non-products. Exclude serial numbers and personal information. The application independently handles the following source request. Do not discuss availability or search results. Request: '+q:
-    q&&previous&&!privatePage&&!detailed?'Previous observation: '+previous.slice(0,850)+'\nFollow-up: '+q:q
-   const result=await analyze(image,request,controller.signal,detailed,privatePage)
+   const request=q&&previous&&!detailed?'Previous observation: '+previous.slice(0,850)+'\nFollow-up: '+q:q
+   const result=await analyze(image,request,controller.signal,detailed)
    if(disposed)return
    version++;comparison?.remove()
    previous=result.answer
-   note.textContent=result.tier+(kind?' · Photo analyzed locally':' · Offline')+(result.fallback?' · Preferred model unavailable. Used an available tier.':'')
-   if(privatePage)submit.textContent='Analyze again'
-   else{task.value='';task.placeholder='Ask a follow-up';submit.textContent='Ask AI'}
-   show({...result,kind,readText:/\b(ocr|transcribe|read (?:the )?text|extract (?:the )?text)\b/i.test(q)})
-   if(privatePage)output.scrollIntoView({block:'nearest'})
+   note.textContent=result.tier+' · Offline'+(result.fallback?' · Preferred model unavailable. Used an available tier.':'')
+   task.value='';task.placeholder='Ask a follow-up';submit.textContent='Ask AI'
+   show(result)
   }catch(e){note.textContent=controller.signal.aborted?'Analysis canceled.':e.message}
   finally{cancel.hidden=true;controller=null;submit.disabled=false;task.disabled=false;quick.hidden=false}
  }

@@ -17,7 +17,6 @@ if(location.pathname==='/original/pdfjs/web/viewer.html'&&location.search==='?do
  })
  contextBridge.exposeInMainWorld('personal',{
   openPDF:name=>ipcRenderer.invoke('personal','openPDF',name),
-  photoSources:model=>ipcRenderer.invoke('personal','photoSources',model),
   status:()=>ipcRenderer.invoke('personal','status'),
   folder:value=>ipcRenderer.invoke('personal','folder',value),
   lock:()=>ipcRenderer.invoke('personal','lock'),

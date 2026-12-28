@@ -146,3 +146,23 @@ test('manual search prefers direct PDFs and never treats a publisher page as the
  assert.equal(ranked[1].exact,false)
  await assert.rejects(downloadSources([pdf],async()=>({bytes:Buffer.from('<html>Unavailable</html>'),mime:'text/html'})),/Unsupported/)
 })
+
+import {parseOCR} from '../vision.js'
+import {appendOCR} from '../public/notebook.js'
+
+test('attachment OCR preserves field labels and line breaks without adding an identification',()=>{
+ assert.equal(parseOCR('TEXT: Model AB-1234\nCHECK: 12 V\nSEARCH: 08'), 'Model AB-1234\nCHECK: 12 V\nSEARCH: 08')
+ assert.equal(parseOCR('**TEXT:** NONE'),'')
+ assert.equal(parseOCR('Unformatted label'),'Unformatted label')
+})
+test('adding OCR keeps existing edits and prevents unintended page links',()=>{
+ assert.equal(appendOCR('Notes','   '),'Notes')
+ assert.equal(appendOCR('Notes','  [[code]]\nAB-1234  '),'Notes\n\n［［code]]\nAB-1234')
+ assert.equal(appendOCR('',' Label '),'Label')
+})
+test('Ask and Translate expose microphone icons and Personal uses attachments',()=>{
+ const html=readFileSync('public/index.html','utf8')
+ assert.match(html,/id="addPhoto"[^>]*><svg.*?<\/button><button[^>]*id="askMic"[^>]*><svg.*?<\/button><input id="q"/)
+ assert.match(html,/id="traskMic"[^>]*><svg/)
+ assert.doesNotMatch(html,/id="nbPhoto/)
+})

@@ -7,7 +7,7 @@
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
 <h1>Ask the library</h1>
 <p>Ask a question, search the library or find nearby places on the map.</p>
-<form id="query"><button type="button" id="addPhoto">＋ Photo</button><input id="q" required maxlength="350" aria-label="Question" placeholder="Type a question"><button type="button" id="askMic" hidden aria-label="Dictate a question offline" title="Dictate a question offline" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button><button class="primary" id="askAI" disabled>Ask AI</button><button id="search" type="button" disabled>Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
+<form id="query"><button type="button" id="addPhoto" title="Add photo" aria-label="Add photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button><button type="button" id="askMic" hidden aria-label="Dictate a question offline" title="Dictate a question offline" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button><input id="q" required maxlength="350" aria-label="Question" placeholder="Type a question"><button class="primary" id="askAI" disabled>Ask AI</button><button id="search" type="button" disabled>Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
 <div id="micBar" hidden><span id="micStatus" role="status"></span><button type="button" id="micCancel">Cancel</button></div>
 <input hidden id="photoFile" type="file" accept="image/jpeg,image/png,image/webp">
 <div id="photoDesk" hidden></div>
@@ -52,8 +52,7 @@
 </div></section>
 <section id="personal" hidden>
 <aside>
-<div class="nbRow"><h1>Personal</h1><button id="nbPhoto">＋ Photo</button><button id="newPage" class="primary">New page</button></div>
-<input type="file" id="nbPhotoFile" accept="image/jpeg,image/png,image/webp" hidden>
+<div class="nbRow"><h1>Personal</h1><button id="newPage" class="primary">New page</button></div>
 <div id="nbFolders">
 <div class="nbRow"><strong>Folders</strong><button id="nbCreateFolder">＋ Folder</button></div>
 <div id="nbFolder" role="group" aria-label="Folders and protected documents"></div>
@@ -79,7 +78,7 @@
 </div>
 <div id="trPanels">
 <article>
-<div class="trActions"><button id="traskMic" aria-pressed="false" hidden>Dictate</button><button id="trPhoto">Read photo</button><input type="file" id="trFile" accept="image/jpeg,image/png,image/webp" hidden><button id="trClear">Clear</button></div>
+<div class="trActions"><button id="traskMic" type="button" aria-label="Dictate text offline" title="Dictate text offline" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg><span>Dictate</span></button><button id="trPhoto">Read photo</button><input type="file" id="trFile" accept="image/jpeg,image/png,image/webp" hidden><button id="trClear">Clear</button></div>
 <div id="trmicBar" hidden><span id="trmicStatus" role="status"></span> <button id="trmicCancel">Cancel</button></div>
 <textarea id="trText" dir="auto" aria-label="Text to translate" placeholder="Type or paste text" maxlength="1200"></textarea>
 <div class="trActions"><button class="primary" id="trGo" disabled>Translate</button><button id="trCancel" hidden>Cancel</button><small id="trGuess"></small></div>

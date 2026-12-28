@@ -54,7 +54,7 @@ Translation is approximate. Check technical terms, names and numbers against the
 
 ### Ask about a photo
 
-1. Choose **＋ Photo** in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.
+1. Choose the camera icon in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.
 2. Choose **Analyze** for automatic recognition. You can also type a question or choose **Identify**, **Read text** or **Troubleshoot**. Use **Cancel** to stop. Ask a follow-up while the photo is open.
 
    **Identify** asks the Detailed model for a likely name, visible clues and a detail to check next. If the larger model cannot run, Fieldbook can fall back to Fast.
@@ -62,7 +62,7 @@ Translation is approximate. Check technical terms, names and numbers against the
 
 Recognition can invent details, including model numbers. Never use a photo identification to decide whether a plant is edible, an animal is safe to touch or equipment is safe to operate.
 
-**Remove photo** clears the session. Fieldbook keeps photo questions and answers out of Ask history. Analysis uses temporary files on this computer. Opening articles still uses normal reading history. Choose **Save to Personal** to keep selected items in a new or existing page. The original photo may contain location metadata. To analyze an existing attachment, open its page in Personal, choose **Analyze image** and then **Add to page draft** or **Discard**.
+**Remove photo** clears the session. Fieldbook keeps photo questions and answers out of Ask history. Analysis uses temporary files on this computer. Opening articles still uses normal reading history. Choose **Save to Personal** to keep selected items in a new or existing page. The original photo may contain location metadata. To extract text from an existing image attachment, choose **Read text (OCR)** beside it in Personal.
 
 For Ask, **Settings → Vision** lets you switch between Automatic, Fast and Detailed. If vision is missing, check that the drive has the matching app and model files. Text search remains available.
 
@@ -181,13 +181,11 @@ Use **＋ Folder** to organize notes. Drag a page from the sidebar onto another 
 
 Attached files move with a page. If a file belongs to several pages, detach it from the other pages first. Fieldbook stops the move if a name is already in use at the destination.
 
-### Add information from a photo
+### Read text from an image attachment
 
-Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Personal always uses Detailed and keeps your instructions for retries. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. If a new page has no title, Fieldbook suggests the identified subject as its name. You can edit it before saving. Save before quitting to keep the photo. The original can include location metadata.
+Choose **Attach file** in the editor. Beside an attached image, choose **Read text (OCR)**. You can also do this on a saved page. Compare the transcription with the original, correct any mistakes and choose **Add to page draft**. The text is appended to the page. Choose **Save page** to keep the changes. The original stays attached. Recognition runs offline.
 
-To attach a source, try “Find and attach the user manual” or “Find a guide online.” Recognition runs locally. A web search sends the search terms to Firecrawl, which has usage limits. It can include words from the photo. Add “offline” to avoid online lookup. Check the topic, edit it if needed and choose **Search again**. You can also choose **Read text**, correct the transcription and select a few words. **Use recognized text** copies your selection into the search box. Review it before choosing **Search web**.
-
-Review the ranked matches. Manual searches rank direct PDFs first. A single PDF matching the brand, model and website name may be preselected. Choose a source or **Skip source**. Fieldbook attaches a matching file from the current folder or downloads the selected source when you save. If the download fails, retry or remove it to save the rest of your page.
+For identification or questions about a photo, use the camera icon in Ask. Choose **Save to Personal** to keep the result.
 
 Choose **Archive** to hide a page. Open **Archived** to restore it.
 

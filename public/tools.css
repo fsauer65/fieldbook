@@ -8,6 +8,7 @@
 #trText,#trResult{flex:1 0 auto;white-space:pre-wrap;overflow-wrap:anywhere;min-height:190px;width:100%;color:inherit;background:var(--field,#f2f5f9);font:18px/1.55 system-ui;padding:14px;border:0;border-radius:10px;resize:vertical}
 #trResult{background:transparent;user-select:text}
 #trResult:empty::before{content:'Translation';color:var(--muted)}
+#traskMic:not([hidden]){display:inline-flex;align-items:center;gap:6px}
 #traskMic[aria-pressed=true]{background:#b42536;color:white}
 #tools button:disabled{opacity:.5;cursor:default}
 #tools small,#trStatus{color:var(--muted)}
