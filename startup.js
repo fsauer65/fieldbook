@@ -19,6 +19,7 @@ export const watcher=String.raw`#!/bin/zsh
 set -eu
 uuid=$1
 hash=$2
+intel=$3
 marker="$0.attached"
 if ! info=$(/usr/sbin/diskutil info -plist "$uuid" 2>/dev/null); then
  /bin/rm -f "$marker"
@@ -32,12 +33,11 @@ if [[ -z "$root" || ! -d "$root" ]]; then
 fi
 [[ $(field VolumeUUID) == "$uuid" && $(field Internal) == false && $(field BusProtocol) == USB ]] || exit 0
 app="$root/Fieldbook.app"
-if [[ $(/usr/bin/uname -m) == x86_64 && -d "$root/Fieldbook Intel.app" ]]; then app="$root/Fieldbook Intel.app"; fi
 [[ -d "$app" ]] || exit 0
-key="$uuid:$hash:$(/usr/bin/stat -f %d "$root")"
+key="$uuid:$hash:$intel:$(/usr/bin/stat -f %d "$root")"
 if [[ -f "$marker" && $(<"$marker") == "$key" ]]; then exit 0; fi
 if ! /bin/ps -ax -o comm= | /usr/bin/grep -Fxq "$app/Contents/MacOS/Electron"; then
- /usr/bin/codesign --verify --strict -R "=cdhash H\"$hash\"" "$app"
+ /usr/bin/codesign --verify --strict --all-architectures -R "=cdhash H\"$hash\" or cdhash H\"$intel\"" "$app"
  /usr/bin/open "$app"
 fi
 print -r -- "$key" > "$marker"
@@ -45,8 +45,8 @@ print -r -- "$key" > "$marker"
 function xml(value){
  return '<string>'+value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')+'</string>'
 }
-export function configuration(uuid,hash){
- const args=['/bin/zsh','-f',helper,uuid,hash]
+export function configuration(uuid,hash,intel=hash){
+ const args=['/bin/zsh','-f',helper,uuid,hash,intel]
  return '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>'+
   '<key>Label</key>'+xml(label)+'<key>ProgramArguments</key><array>'+args.map(xml).join('')+'</array>'+
   '<key>RunAtLoad</key><true/><key>StartOnMount</key><true/><key>WatchPaths</key><array><string>/Volumes</string></array><key>ThrottleInterval</key><integer>1</integer>'+
@@ -57,18 +57,25 @@ export function eligible(disk,root){
 }
 async function identity(){
  const root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives','..')
- const app=join(root,process.arch==='x64'?'Fieldbook Intel.app':'Fieldbook.app')
- if(process.platform!=='darwin'||process.execPath!==join(app,'Contents/Resources/app/core/node'))return null
+ const app=join(root,'Fieldbook.app')
+ const resources=join(app,'Contents/Resources/app')
+ const universal=existsSync(join(resources,'universal.cjs'))
+ const core=universal&&process.arch==='x64'?join(resources,'x64/core'):join(resources,'core')
+ if(process.platform!=='darwin'||process.execPath!==join(core,'node'))return null
  const data=await run('/usr/sbin/diskutil',['info','-plist',root])
  const disk=JSON.parse(await new Promise((ok,fail)=>{
   const proc=execFile('/usr/bin/plutil',['-convert','json','-o','-','-'],(e,out)=>e?fail(e):ok(out))
   proc.stdin.end(data)
  }))
  if(!eligible(disk,root))return null
- const {stderr}=await exec('/usr/bin/codesign',['-dv','--verbose=4',app])
- const hash=stderr.match(/^CDHash=([a-f0-9]{40})$/m)?.[1]
- if(!hash)throw Error('Cannot identify the signed app.')
- return configuration(disk.VolumeUUID,hash)
+ async function signature(arch){
+  const {stderr}=await exec('/usr/bin/codesign',['-dv','--verbose=4',...arch,app])
+  const hash=stderr.match(/^CDHash=([a-f0-9]{40})$/m)?.[1]
+  if(!hash)throw Error('Cannot identify the signed app.')
+  return hash
+ }
+ if(!universal)return configuration(disk.VolumeUUID,await signature([]))
+ return configuration(disk.VolumeUUID,await signature(['-a','arm64']),await signature(['-a','x86_64']))
 }
 async function loaded(){
  try{await run('/bin/launchctl',['print',domain+'/'+label]);return true}catch{return false}

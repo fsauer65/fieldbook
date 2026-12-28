@@ -1,13 +1,15 @@
 # Portable preview
 
-The preview uses one exFAT partition. All four runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
+The preview uses one exFAT partition. The universal Mac app and both Windows runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
 
 | Host | Open | Validation |
 | --- | --- | --- |
 | Apple silicon, macOS 15+ | Fieldbook.app | Local app and fixture tested |
-| Intel, macOS 13.5+ | Fieldbook Intel.app | Tested under Rosetta on a newer Mac |
+| Intel, macOS 13.5+ | Fieldbook.app | Tested under Rosetta on a newer Mac |
 | Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview tested under x64 emulation. Native x64 PC validation pending. |
 | Windows 11 on Arm | Start Fieldbook.cmd | Native ARM64 Electron, Node, AI and startup helper. Verified automatic launch and AI version in UTM from exFAT. Python and Valhalla use x64 emulation. |
+
+On Mac, open the single **Fieldbook.app**. macOS selects the native Electron binary. Fieldbook then uses the matching Node, Python, routing and AI executables inside the bundle. Intel support targets macOS 13.5 and later on compatible Intel hardware. Apple silicon support targets macOS 15 and later.
 
 ## Copy an existing offline collection
 
@@ -36,6 +38,19 @@ Use the small synthetic route created by `tests/exfat_mac_fixture.py` with a tru
 
 Then test launch offline, saved trips, a small book and search index, encrypted attachments and export across hosts. Check interrupted update confirmation and refusal to auto-launch a changed runtime. Test opt-in, quit while attached, unplug, reconnect, login and removal of startup registration. Verify the drive ejects cleanly. Use only small representative inputs for builds and updates.
 
+
+### Universal Mac test procedure
+
+On an Apple silicon Mac with Rosetta, run both checks from the kit root. Each check should print a route distance, estimate and model selection. Rosetta is only needed for the Intel check. On an Intel Mac run only the x86_64 check.
+
+```sh
+app=Fieldbook.app
+codesign --verify --deep --strict --all-architectures "$app"
+for cpu in arm64 x86_64; do
+  arch -"$cpu" "$app/Contents/MacOS/Electron" --fieldbook-check --user-data-dir="$(mktemp -d)"
+  arch -"$cpu" /bin/sh "Prepare Fieldbook/Prepare.command" --help
+done
+```
 
 ### Windows 11 Arm test procedure
 

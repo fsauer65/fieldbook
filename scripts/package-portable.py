@@ -115,7 +115,8 @@ def assemble(template, dest):
         if wheel.name.startswith(('pypdfium2-', 'striprtf-')):
             unpack(wheel, source / 'core/runtime/documents')
     subprocess.run(['codesign', '--force', '-s', '-', arm], check=True)
-    for win in (False, True):
+    # Copy the plain desktop entry for Windows before merging the Mac app.
+    for win in (True, False):
         with tempfile.TemporaryDirectory() as stage:
             tmp = Path(stage)
             if win:
@@ -165,7 +166,9 @@ def assemble(template, dest):
                     shutil.copy2(dll, roads)
                 windows_libraries(core)
             else:
-                prepare(parent, dest / 'Fieldbook Intel.app')
+                intel = tmp / 'Fieldbook Intel.app'
+                prepare(parent, intel)
+                runpy.run_path(str(repo / 'scripts/universal-mac.py'))['merge'](arm, intel)
 
     windows_arm64(dest)
     verify_windows(dest)
