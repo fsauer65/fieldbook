@@ -1,37 +1,38 @@
 {
   "assets": {
     "linux-arm64.zip": {
-      "expanded": 1084335096,
-      "sha256": "8b44504935bc22ef0ea77344a25db9b003e8f92d9c67539b6d24e02cca7b054c",
-      "size": 395621507
+      "expanded": 1084302841,
+      "sha256": "ecac84dcd3e694cd1a7964faaf86758c575672a1d49784721524fe41425c84cf",
+      "size": 395609081
     },
     "linux-x64.zip": {
-      "expanded": 1610727824,
-      "sha256": "e0e03d5f7e1d8afb5a76938799e48417bd65dc1d060c3d28aefd806965f97a60",
-      "size": 503649285
+      "expanded": 1610695569,
+      "sha256": "ac62ba7c81e5d887ec1c08051f6951f365f8b572582a6f8050cca77e8d44a617",
+      "size": 503636863
     },
     "mac-universal.zip": {
-      "expanded": 2118369360,
-      "sha256": "0ce91738d958e602efe0cbb7a12a0031b7b10175b3aa75cc150168763b07b5b5",
-      "size": 734872086
+      "expanded": 2119845917,
+      "sha256": "8ab12966437bc943d46be7226aaa9dad173be22e26d95db64851f6a64e9eb35c",
+      "size": 736214596
     },
     "preparation-tools.zip": {
-      "expanded": 48184683,
-      "sha256": "e6b8478fa29b1fb5c0efafe3dab8a4abc9f368e84fcc173ebd72e4d4f9f979c0",
-      "size": 15212439
+      "expanded": 48184164,
+      "sha256": "919bfda241a242cc14e820416ad92ceb3387a04565e68ddddcc6a909fcb159cd",
+      "size": 15212110
     },
     "windows-arm64.zip": {
-      "expanded": 896486602,
-      "sha256": "750c722f7fcec3b071d89b71a5a48a5c70915ef39e4f36a1d39c485970e57041",
-      "size": 355913265
+      "expanded": 896454354,
+      "sha256": "7f33fdfefb4fd1f7046241ca7c7425b513af959c2106eaa52fa6ae6ff764fda0",
+      "size": 355900845
     },
     "windows-x64.zip": {
-      "expanded": 943245319,
-      "sha256": "229cbec69673a36931f3215fe281e0ee1cf73b1a87e3325041c234c8a53740db",
-      "size": 374289730
+      "expanded": 943213071,
+      "sha256": "d2336a2f3cec52775896f63226e05a71db357bc4896219fe6be359d27c210339",
+      "size": 374277314
     }
   },
   "format": 1,
-  "index_sha256": "a3a507306a8f0d2769911429df1fad93f696e4310171be28cefb6a6eb4eb5d4e",
-  "tag": "runtime-v0.1.0-preview.1"
+  "index_sha256": "b94497745d1e586a47b65f149a19f541efc15dfea4a35a20a59fc65095fe44f4",
+  "layout_sha256": "351969253e1bac5cbd918b833bd6e3685a87d46757ca838d4c9011159e5f58c0",
+  "tag": "runtime-v0.1.0-preview.52347530725"
 }
