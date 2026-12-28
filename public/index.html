@@ -51,11 +51,17 @@
 </div></section>
 <section id="personal" hidden>
 <aside>
-<div class="nbRow"><h1>Personal</h1><button id="newPage" class="primary">＋ New page</button></div>
+<div class="nbRow"><h1>Personal</h1><button id="nbPhoto">＋ Photo</button><button id="newPage" class="primary">New page</button></div>
+<input type="file" id="nbPhotoFile" accept="image/jpeg,image/png,image/webp" hidden>
+<div id="nbFolders">
+<div class="nbRow"><strong>Folders</strong><button id="nbCreateFolder">＋ Folder</button></div>
+<div id="nbFolder" role="group" aria-label="Folders and protected documents"></div>
+<div class="nbRow"><small id="nbAccess"></small><button id="nbProtect" hidden></button><button id="nbSecurity" hidden>Lock</button></div>
+</div>
 <form id="personalSearch"><input id="personalQuery" type="search" placeholder="Search pages and files" aria-label="Search pages and files" maxlength="200"><button>Search</button></form>
 <div class="nbTabs"><button id="nbPages">Pages</button><button id="nbFiles">Files</button><button id="nbArchive">Archived</button></div>
 <div id="personalList"></div>
-<button id="nbSecurity" hidden></button>
+
 <div class="nbTools"><button id="personalAdd">Import files</button><button id="webImport">From URL</button></div>
 </aside>
 <div id="nbPane"><div id="personalStatus" role="status"></div><div id="nbMain"></div></div>

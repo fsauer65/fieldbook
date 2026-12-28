@@ -68,3 +68,35 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal #nbOptions [role=alert]{color:var(--nbMuted)}
 
 #personal[aria-busy=true] button.nbCancel{pointer-events:auto;opacity:1}
+
+#personal [hidden]{display:none!important}
+#personal #nbFolders{border-block:1px solid var(--nbLine);padding:8px 0}
+#personal select{min-width:0;max-width:100%;background:var(--nbField);color:inherit;border:none;border-radius:9px;font:inherit;padding:9px}
+#nbFolder{flex:1}
+#personal #nbFolders button{padding:6px;font-size:13px}
+#personal #nbAccess{font-size:12px;padding-left:8px}
+#personal .nbFolderForm label,#personal .nbChoice{display:block;margin:12px 0;line-height:1.45}
+#personal .nbFolderForm select{width:100%}
+#personal .nbFolderForm input[type=checkbox],#personal .nbChoice input,#personal .visionSave input[type=checkbox]{width:auto;margin:0 8px 0 0}
+#personal dialog.nbVision{width:min(760px,90vw)}
+#personal .nbVision #nbOptions{max-height:72vh}
+#personal .nbVision .visionCard{padding:0;margin:0;border:none;background:transparent}
+#personal .nbVision .visionCompare img{height:25vh;margin:0}
+#personal .nbVision .visionRow input{flex:1 1 260px;width:auto}
+#personal .nbVision .visionRow strong{margin-right:auto}
+#personal .nbVision .visionCard textarea{resize:vertical}
+#personal .nbVision .visionCard small{display:block}
+#personal #nbMain>.nbRow{flex-wrap:wrap}
+#personal aside>.nbRow:first-child{flex-wrap:wrap}
+#personal #nbFolders{min-height:0;flex:none}
+#personal #nbFolder{max-height:clamp(86px,20vh,210px);overflow:auto;margin:3px 0}
+#personal #nbFolder button{display:flex;width:100%;align-items:center;text-align:left;justify-content:flex-start;gap:9px;color:inherit;padding:7px 10px;font-size:14px;min-height:34px}
+#personal #nbFolder button[aria-pressed=true]{background:var(--tint,#e5f0ff);color:var(--nbBlue)}
+#personal #nbFolder button.nbDrop{outline:2px dashed var(--nbBlue);outline-offset:-2px;background:var(--tint,#e5f0ff)}
+#personal #nbFolder button>*{pointer-events:none}
+#personal #nbFolder button span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#personal .nbFolderIcon{color:var(--nbBlue);font-size:17px}
+#personal #personalList [draggable=true]{cursor:grab}
+#personal #personalList [draggable=true]:active{cursor:grabbing}
+#personal aside{overflow:auto}
+#personal #personalList{min-height:92px}

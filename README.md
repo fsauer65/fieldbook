@@ -36,7 +36,7 @@ Choose **B** for the full build, enter the drive path and type **BUILD**. Setup 
 - **[Maps and aerial imagery](USER_GUIDE.md#map-layers)** — Explore elevation and nationwide satellite imagery at 10-meter resolution where available. Download detailed aerial photos of selected areas in the lower 48 states before a trip.
 - **[GPS and compass](USER_GUIDE.md#navigation)** — Hear turn-by-turn directions with a USB GPS receiver, or follow compass bearings between waypoints beyond the road.
 - **[Sky](USER_GUIDE.md#sky)** — See the stars for your location and time, find north with Polaris or preview tonight’s sky. Switch to red light to preserve night vision.
-- **[Personal fieldbook](USER_GUIDE.md#personal)** — Create a private wiki, attach photos and documents, and summarize files with the offline AI. Personal encrypts your notes and attachments with a password.
+- **[Personal fieldbook](USER_GUIDE.md#personal)** — Create a private wiki, attach photos and documents, and summarize files with the offline AI. Use folders to organize notes and add password protection to selected pages, files or folders. Personal starts unencrypted.
 
 ## What you need
 

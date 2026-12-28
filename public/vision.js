@@ -49,7 +49,7 @@ export function exactReference(hits,q){
  return hits.find(h=>Array.isArray(h.doc)&&h.doc[0].endsWith('.zim')&&fold(h.title)===fold(q))
 }
 
-export function photoSession(root,file,{close,save,api,read,question='',privatePage=false}){
+export function photoSession(root,file,{close,save,api,read,question='',privatePage=false,original=false}){
  root.replaceChildren()
  const card=add(root,'article','','visionCard')
  const top=add(card,'div','','visionRow')
@@ -60,7 +60,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  img.alt='Selected photo'
  add(figure,'figcaption','Your photo')
  const line=add(card,'div','','visionRow')
- const task=input(line,'Optional question or instructions')
+ const task=input(line,privatePage?'What should I add? For example, extract the model and capacity.':'Optional question or instructions')
  task.value=question
  const submit=button(line,'Analyze',()=>run(),'primary')
  const quick=add(card,'div','','visionRow')
@@ -76,8 +76,16 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  let image,url,controller,disposed=false,previous='',comparison,version=0
  function show(result){
   output.replaceChildren()
-  add(output,'h3','Possible identification and observations')
-  add(output,'p',result.answer,'visionAnswer')
+  let draft,includeText,includePhoto
+  if(privatePage){
+   add(output,'h3','Review what goes in your note')
+   draft=add(output,'textarea')
+   draft.setAttribute('aria-label','Answer to add to the note')
+   draft.rows=5;draft.value=result.answer
+  }else{
+   add(output,'h3','Possible identification and observations')
+   add(output,'p',result.answer,'visionAnswer')
+  }
   add(output,'small','AI can misidentify objects and species. A photo cannot establish whether something is safe to eat, handle or operate.')
   let text
   if(result.text){
@@ -87,12 +95,24 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    text.setAttribute('aria-label','Correct recognized text')
    text.value=result.text;text.rows=Math.min(8,result.text.split('\n').length+1)
   }
+  if(privatePage){
+   function choice(label,checked){
+    const row=add(output,'label','','nbChoice')
+    const box=add(row,'input')
+    box.type='checkbox';box.checked=checked
+    row.append(label)
+    return box
+   }
+   if(text)includeText=choice('Include recognized text',result.readText)
+   if(original)includePhoto=choice('Attach original photo with metadata when I save',true)
+  }
   const actions=add(output,'div','','visionRow')
   const refs=add(output,'div')
   let sources=[]
   if(result.tier==='Fast'&&!result.fallback)button(actions,'Check with Detailed',()=>run(true))
   if(save)button(actions,privatePage?'Add to page draft':'Save to Personal',()=>save({
-   file,ext:types[file.type],answer:result.answer,text:text?.value||'',sources
+   file,ext:types[file.type],answer:draft?.value??result.answer,
+   text:privatePage&&!includeText?.checked?'':text?.value||'',sources,attachOriginal:includePhoto?.checked
   }),'primary')
   if(!privatePage){
    const terms=input(actions,'Library search terms',100)
@@ -151,7 +171,8 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    previous=result.answer
    note.textContent=result.tier+' · Offline'+(result.fallback?' · Preferred model unavailable. Used an available tier.':'')
    task.value='';task.placeholder='Ask a follow-up';submit.textContent='Ask AI'
-   show(result)
+   show({...result,readText:q.startsWith('Transcribe the visible text')})
+   if(privatePage)output.scrollIntoView({block:'nearest'})
   }catch(e){note.textContent=controller.signal.aborted?'Analysis canceled.':e.message}
   finally{cancel.hidden=true;controller=null;submit.disabled=false;task.disabled=false;quick.hidden=false}
  }

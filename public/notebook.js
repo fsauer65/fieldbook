@@ -17,7 +17,7 @@ function button(parent,text,fn,cls){
  return b
 }
 export function mountNotebook(tab,api,read){
- let pendingPhoto,disposePhoto
+ let pendingPhoto,disposePhoto,draftPhoto,drag
  const nav=document.querySelector('[data-tab="personal"]')
  const main=$('nbMain'),list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
  const dialog=$('nbDialog'),options=$('nbOptions')
@@ -73,6 +73,7 @@ export function mountNotebook(tab,api,read){
   if(showPages){
    for(const p of matches.filter(p=>p.archived===(mode==='Archived'))){
     const b=button(list,'',()=>open(p),current?.id===p.id?'chosen':'')
+    makeDraggable(b,{page:p.id})
     add(b,'strong',p.title)
     add(b,'small',date(p.modified)+'  ·  '+(p.body.replace(/[\[\]#]/g,'').trim()||'No text yet'))
    }
@@ -81,19 +82,21 @@ export function mountNotebook(tab,api,read){
    if(query.value&&results.length)add(list,'h3','Files')
    for(const f of results){
     const b=button(list,'',()=>draft?attach(f.name):showFile(f.name))
+    makeDraggable(b,{file:f.name})
     add(b,'strong',f.name)
     add(b,'small',(draft?'＋ Attach  ·  ':'')+date(f.modified)+(f.content?'  ·  Text match':''))
    }
   }
   if(!list.childElementCount)add(list,'p',query.value?'No matches':mode==='Pages'?'No pages yet':mode==='Files'?'No files yet':'No archived pages')
  }
+ function singleItem(){return ['page','file'].includes(currentFolder().kind)}
  function welcome(){
   reset()
   const box=add(main,'div','','nbWelcome')
   add(box,'div','PERSONAL WIKI','nbKicker')
   add(box,'h1','Your field notes')
   add(box,'p','Keep records, notes and media together. Link pages by typing [[Page name]] anywhere in a note.')
-  button(box,'Create a page',()=>edit(),'primary')
+  if(!singleItem())button(box,'Create a page',()=>edit(),'primary')
   button(box,'Browse files',()=>switchMode('Files'))
   add(box,'small',(security.protected?'Encrypted when locked.':'Saved without encryption.')+' Personal content stays out of Ask AI.')
  }
@@ -110,7 +113,7 @@ export function mountNotebook(tab,api,read){
  function leave(){
   if(busy)return false
   if(dirty&&!confirm('Discard unsaved page changes?'))return false
-  dirty=false;draft=null;return true
+  dirty=false;draft=null;draftPhoto=null;return true
  }
  function showFile(name){
   if(!leave())return
@@ -118,6 +121,7 @@ export function mountNotebook(tab,api,read){
   add(main,'h1',name)
   button(main,'Preview',()=>preview(name),'primary')
   button(main,'Export unencrypted copy…',()=>run(()=>api.exportFile(name)))
+  organize(main,{file:name})
   button(main,'New page with file',()=>edit(null,'',[name]))
   backlinks(pages.filter(p=>p.files.includes(name)),'Attached to')
   run(()=>inline(name,main))
@@ -136,6 +140,21 @@ export function mountNotebook(tab,api,read){
   add(main,'h3',label)
   for(const p of items)button(main,p.title,()=>open(p))
  }
+ function linkId(p,label){
+  return p.targets?.find(t=>t.label===fold(label))?.id||find(label)?.id
+ }
+ async function follow(id){
+  if(!available())return
+  let location
+  await run(async()=>{
+   await writing.catch(()=>{})
+   location=await api.folder({action:'locate',page:id})
+  })
+  if(!location)return
+  const folder=security.folders.find(f=>f.id===location.id)
+  if(!folder){status.textContent='Linked page unavailable.';return}
+  navigate(folder,id)
+ }
  function open(p,remember=true){
   if(!leave())return
   if(remember&&current&&current.id!==p?.id)history.push(current.id)
@@ -148,6 +167,7 @@ export function mountNotebook(tab,api,read){
   if(history.length)button(top,'‹ Back',()=>open(pages.find(x=>x.id===history.pop()),false))
   add(top,'small',(p.archived?'Archived':'Updated')+' · '+date(p.modified))
   button(top,p.archived?'Restore':'Archive',()=>save({...p,archived:!p.archived}))
+  organize(top,{page:p.id})
   button(top,'Edit',()=>edit(p),'primary')
   add(main,'h1',p.title)
   const text=add(main,'div','','nbBody')
@@ -158,9 +178,9 @@ export function mountNotebook(tab,api,read){
    let pos=0
    for(const m of str.matchAll(links)){
     block.append(str.slice(pos,m.index))
-    const target=find(m[1])
-    const b=button(block,target?.title||m[1],()=>target?open(target):edit(null,m[1]),target?'':'missing')
-    b.title=target?'Open page':'Create linked page'
+    const id=linkId(p,m[1]),target=pages.find(x=>x.id===id)
+    const b=button(block,target&&find(m[1])===target?target.title:m[1],()=>target?open(target):id?follow(id):edit(null,m[1]),id?'':'missing')
+    b.title=id?'Open linked page':'Create linked page'
     pos=m.index+m[0].length
    }
    block.append(str.slice(pos)||(!str?'\u00a0':''))
@@ -185,17 +205,20 @@ export function mountNotebook(tab,api,read){
     }))
    }
   }
-  backlinks(pages.filter(x=>x.id!==p.id&&[...x.body.matchAll(links)].some(m=>find(m[1])?.id===p.id)))
+  backlinks(pages.filter(x=>x.id!==p.id&&[...x.body.matchAll(links)].some(m=>linkId(x,m[1])===p.id)))
  }
  function save(page){
   return run(async()=>{
    status.textContent='Saving…'
    const fields=main.querySelectorAll('input,textarea')
    fields.forEach(f=>f.readOnly=true)
-   const result=await api.save(page).finally(()=>fields.forEach(f=>f.readOnly=false))
+   const photo=page===draft&&draftPhoto
+   const result=await (photo?api.savePhoto({page,photo}):api.save(page)).finally(()=>fields.forEach(f=>f.readOnly=false))
    if(result.error){status.textContent=result.error;return}
    pages=[result.page,...pages.filter(x=>x.id!==result.page.id)]
-   dirty=false;draft=null;query.value='';results=files
+   dirty=false;draft=null;draftPhoto=null;query.value=''
+   if(photo)files=[{name:result.page.files.at(-1),modified:Date.now()},...files]
+   results=files
    status.textContent=''
    busy=false;open(result.page)
   })
@@ -204,6 +227,56 @@ export function mountNotebook(tab,api,read){
   options.replaceChildren()
   $('nbHeading').textContent=title
   dialog.showModal()
+ }
+ function linkPicker(){
+  picker('Link a page')
+  const panel=add(options,'div','','nbFolderForm')
+  const select=add(panel,'select')
+  select.setAttribute('aria-label','Look in folder')
+  for(const f of security.folders){
+   if(f.id===security.id||security.id!=='legacy'&&!['file','legacy'].includes(f.kind))
+    add(select,'option',(f.protected?'🔒 ':'')+f.label).value=f.id
+  }
+  select.value=security.id
+  const area=add(panel,'div')
+  function show(items,privateTarget){
+   area.replaceChildren()
+   const input=add(area,'input')
+   input.placeholder='Link label or page name';input.maxLength=160
+   const hint=add(area,'small','The label is visible to anyone who can read this page.')
+   function link(page){
+    const label=input.value.trim()||(!privateTarget&&page?.title)
+    if(!label||/[\[\]]/.test(label)){hint.textContent='Enter a link label without square brackets.';input.focus();return}
+    const id=linkId(draft,label)
+    if(page&&id&&id!==page.id){hint.textContent='This label already links to another page. Choose a different label.';return}
+    if(page&&!id)draft.targets=[...(draft.targets||[]),{label:fold(label),id:page.id}]
+    dialog.close();insertLink(label)
+   }
+   if(select.value===security.id)button(area,'Insert link',()=>link(),'primary')
+   if(privateTarget)input.placeholder='Enter a public label, e.g. Private note'
+   for(const page of items)if(page.id!==draft.id)button(area,page.title,()=>link(page))
+   if(!items.length)add(area,'p','No pages here yet.')
+   input.focus()
+  }
+  select.onchange=()=>{
+   area.replaceChildren()
+   if(select.value===security.id)return show(pages,false)
+   const folder=security.folders.find(f=>f.id===select.value)
+   const message=add(area,'p')
+   const pass=add(area,'input')
+   pass.hidden=!folder.protected;pass.type='password';pass.placeholder='Folder or item password'
+   const load=()=>run(async()=>{
+    await writing.catch(()=>{})
+    const result=await api.folder({action:'targets',id:folder.id,password:pass.value})
+    pass.value=''
+    if(!panel.isConnected||select.value!==folder.id)return
+    if(result.error){message.textContent=result.error;return}
+    show(result.pages,folder.protected)
+   })
+   if(folder.protected){button(area,'Unlock to choose a page',load);pass.focus()}
+   else load()
+  }
+  select.onchange()
  }
  function insertLink(title){
   const body=$('nbBody')
@@ -217,6 +290,11 @@ export function mountNotebook(tab,api,read){
  function attachments(){
   const wrap=$('nbAttached')
   wrap.replaceChildren()
+  if(draftPhoto){
+   const row=add(wrap,'div','','nbRow')
+   add(row,'small','Original photo · attaches when you save this page')
+   button(row,'Remove',()=>{draftPhoto=null;attachments()})
+  }
   for(const name of draft.files){
    const row=add(wrap,'div','','nbRow')
    button(row,name,()=>preview(name))
@@ -224,7 +302,8 @@ export function mountNotebook(tab,api,read){
   }
  }
  function edit(p=null,title='',attached=[]){
-  if(!leave())return
+  if(!loaded||!leave())return
+  if(!p&&singleItem()){status.textContent='Select a folder to create a new page.';return}
   draft=p?{...p,files:[...p.files]}:{title,body:'',files:attached}
   dirty=!!attached.length
   reset()
@@ -237,14 +316,8 @@ export function mountNotebook(tab,api,read){
   name.setAttribute('aria-label','Page name')
   name.oninput=()=>{dirty=true;draft.title=name.value}
   const tools=add(main,'div','','nbTools')
-  button(tools,'Link page',()=>{
-   picker('Link a page')
-   const input=add(options,'input')
-   input.placeholder='Page name';input.maxLength=160
-   button(options,'Insert link',()=>{if(input.value.trim()){dialog.close();insertLink(input.value.trim())}},'primary')
-   for(const page of pages)if(page.id!==draft.id)button(options,page.title,()=>{dialog.close();insertLink(page.title)})
-   input.focus()
-  })
+  button(tools,'＋ Photo',pickPhoto)
+  button(tools,'Link page',linkPicker)
   button(tools,'Attach file',()=>{
    picker('Attach a file')
    button(options,'Import from computer…',()=>{dialog.close();$('personalAdd').click()})
@@ -306,40 +379,71 @@ export function mountNotebook(tab,api,read){
  $('nbPages').onclick=()=>switchMode('Pages')
  $('nbFiles').onclick=()=>switchMode('Files')
  $('nbArchive').onclick=()=>switchMode('Archived')
+ function pickPhoto(){
+  if(busy||!loaded)return
+  $('nbPhotoFile').click()
+ }
+ $('nbPhoto').onclick=pickPhoto
+ $('nbPhotoFile').onchange=e=>{
+  const file=e.target.files[0]
+  e.target.value=''
+  if(file)photoEditor(file)
+ }
  function analyzeAttachment(name){
   run(async()=>{
    const media=await api.media(name)
    if(!media){status.textContent='Choose an image up to 32 MB.';return}
-   picker(name)
-   disposePhoto=photoSession(options,new Blob([media.bytes],{type:media.type}),{
-    privatePage:true,close:()=>dialog.close(),
-    save:({answer,text})=>{
-     dialog.close()
-     edit(current)
-     const body=$('nbBody')
-     const note=['# Photo · '+name,answer,text].filter(Boolean).join('\n')
-     body.value=[body.value.trimEnd(),note.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
-     body.dispatchEvent(new Event('input'))
-    }
-   })
-   button(options,'Lock Personal',()=>{dialog.close();$('nbSecurity').click()})
+   photoEditor(new Blob([media.bytes],{type:media.type}),name)
   })
+ }
+ function photoEditor(file,existing){
+  const target=draft?.title||(!draft&&current?.title)||'New page'
+  picker('Photo → '+target)
+  dialog.classList.add('nbVision')
+  disposePhoto=photoSession(options,file,{
+   privatePage:true,original:!existing&&!draftPhoto,close:()=>dialog.close(),
+   save:async({answer,text,ext,attachOriginal})=>{
+    if(busy)return
+    const note=[answer,text].filter(Boolean).join('\n\n').replaceAll('[[','［［')
+    if(!note.trim()&&!attachOriginal)return
+    if((draft||current)?.body.length+note.length+2>500000){alert('Shorten the note before adding this result.');return}
+    let photo
+    if(attachOriginal){
+     try{photo={ext,bytes:new Uint8Array(await file.arrayBuffer())}}
+     catch{alert('Could not read the original photo. Try again.');return}
+     if(!dialog.open||!dialog.classList.contains('nbVision'))return
+    }
+    dialog.close()
+    if(!draft)edit(current||(singleItem()?pages[0]:null))
+    if(!draft)return
+    const body=$('nbBody')
+    body.value=[body.value.trimEnd(),note].filter(Boolean).join('\n\n')
+    body.dispatchEvent(new Event('input'))
+    if(photo){draftPhoto=photo;attachments()}
+    body.scrollTop=body.scrollHeight
+    if(!draft.title)$('nbTitle').focus()
+   }
+  })
+  if(security.protected&&!draft)button(options,'Lock',()=>{dialog.close();$('nbSecurity').click()})
  }
  function chooseDestination(){
   if(!pendingPhoto||security.locked)return
   const data=pendingPhoto
   pendingPhoto=null
   if(draft){status.textContent='Save or cancel your draft, then choose Save to Personal again in Ask.';return}
+  if(currentFolder().kind==='file'){status.textContent='Select a folder and try Save to Personal again.';return}
   picker('Save to Personal')
+  add(options,'p',currentFolder().label+(security.protected?' · Password protected':' · Unencrypted'))
   const panel=add(options,'div','','visionSave')
   const select=add(panel,'select')
   select.setAttribute('aria-label','Destination page')
-  add(select,'option','New page').value=''
-  for(const p of pages.filter(p=>!p.archived))add(select,'option',p.title).value=p.id
+  if(!singleItem())add(select,'option','New page').value=''
+  for(const p of pages.filter(p=>singleItem()||!p.archived))add(select,'option',p.title).value=p.id
   const title=add(panel,'input')
   title.placeholder='New page title';title.maxLength=160
   title.setAttribute('aria-label',title.placeholder)
   select.onchange=()=>{title.hidden=!!select.value}
+  select.onchange()
   function check(label){
    const row=add(panel,'label'),box=add(row,'input')
    box.type='checkbox';box.checked=true;row.append(label)
@@ -462,94 +566,194 @@ export function mountNotebook(tab,api,read){
    },'primary')
   }),'primary')
  }
+ function currentFolder(){return security.folders.find(f=>f.id===security.id)}
  function setSecurity(state){
   security=state
-  $('personal').classList.toggle('nbLocked',state.locked)
-  $('nbSecurity').hidden=state.locked
-  $('nbSecurity').textContent=state.protected?'Lock Personal':'Password protection'
-  if(state.locked){
-   disposePhoto?.();disposePhoto=null
-   reset()
-   pages=[];files=[];results=[];history=[]
-   current=draft=null;dirty=loaded=false
-   query.value=''
-   list.replaceChildren();options.replaceChildren()
-   status.textContent=''
-   const box=add(main,'div','','nbWelcome')
-   add(box,'div','PERSONAL WIKI','nbKicker')
-   if(dialog.open)dialog.close()
-   lastSession='';fileView=null;$('nbHeading').textContent=''
-   add(box,'h1',state.setup?'Set up Personal':'Personal is locked')
-   add(box,'p',state.setup?'Choose a password for this drive. There is no password recovery.':'Unlock your pages and files on this computer.')
-   passwordForm(box,state.setup)
+  const select=$('nbFolder')
+  select.replaceChildren()
+  for(const f of state.folders){
+   const selected=f.id===state.id
+   const b=button(select,'',()=>navigate(f))
+   b.dataset.folder=f.id
+   b.setAttribute('aria-pressed',String(selected))
+   add(b,'span',f.kind==='page'?'▤':f.kind==='file'?'▧':'▰','nbFolderIcon')
+   add(b,'span',f.label)
+   if(f.protected)add(b,'small',selected?'Unlocked':'Locked')
+   if(f.kind==='folder'&&!selected){
+    b.ondragover=e=>{
+     if(!drag||busy||draft)return
+     e.preventDefault()
+     e.dataTransfer.dropEffect='move'
+     b.classList.add('nbDrop')
+    }
+    b.ondragleave=e=>{if(!b.contains(e.relatedTarget))b.classList.remove('nbDrop')}
+    b.ondrop=e=>{
+     e.preventDefault()
+     const selection=drag
+     endDrag()
+     if(!selection||!available())return
+     if(f.protected||security.protected)return folderDialog('move',selection,f.id)
+     changeFolder({action:'move',...selection,id:f.id},status)
+    }
+   }
   }
-
+  select.querySelector('[aria-pressed=true]')?.scrollIntoView({block:'nearest'})
+  $('nbAccess').textContent=state.protected?'Unlocked':'Unencrypted'
+  $('nbSecurity').hidden=!state.protected
+  $('nbProtect').hidden=state.id==='home'||state.id==='legacy'
+  $('nbProtect').textContent=state.protected?'Remove password':'Protect '+currentFolder().kind
+  const single=['page','file'].includes(currentFolder().kind)
+  $('newPage').hidden=single
+  $('nbPhoto').hidden=single&&currentFolder().kind==='file'
+  $('personalAdd').hidden=single
+  $('webImport').hidden=single
  }
- async function start(){
+ async function start(destination){
   setSecurity(await api.status())
-  if(security.locked)return
   if(loaded)return
   const state=await api.session()
   await refresh()
   busy=false
+  const target=pages.find(p=>p.id===destination?.page)
+  if(!state.draft&&target)return open(target,false)
+  if(!state.draft&&destination?.file)return showFile(destination.file)
   current=pages.find(p=>p.id===state.page)
   if(state.draft){
    edit(state.draft)
    dirty=!!state.dirty
+   if(target)status.textContent='Finish this draft first, then select the linked page.'
   }else if(state.fileView&&files.some(f=>f.name===state.fileView))showFile(state.fileView)
   else if(state.mode==='Files')switchMode('Files')
+  else if(!pages.length&&files.length&&currentFolder().kind==='file'){mode='Files';sidebar();showFile(files[0].name)}
   else open(current||pages.find(p=>!p.archived),false)
   history=state.history||[]
   if(state.query){query.value=state.query;$('personalSearch').requestSubmit()}
   $('nbPane').scrollTop=state.scroll||0
  }
- function passwordForm(box,setup){
-  function field(label){
-   const input=add(box,'input')
-   input.type='password';input.placeholder=label;input.maxLength=256
-   input.autocomplete=setup?'new-password':'current-password'
-   input.setAttribute('aria-label',label)
+ function endDrag(){
+  drag=null
+  for(const el of $('nbFolder').querySelectorAll('.nbDrop'))el.classList.remove('nbDrop')
+ }
+ function makeDraggable(b,selection){
+  if(security.id==='legacy'||draft)return
+  b.draggable=true
+  b.title='Drag to a folder to move'
+  b.ondragstart=e=>{
+   if(!available()){e.preventDefault();return}
+   drag=selection
+   e.dataTransfer.effectAllowed='move'
+   e.dataTransfer.setData('application/x-fieldbook-item','move')
+  }
+  b.ondragend=endDrag
+ }
+ function organize(where,selection){
+  if(security.id==='legacy')return
+  if(!security.protected)button(where,'Protect',()=>folderDialog('protectItem',selection))
+  if(security.folders.some(f=>f.kind==='folder'&&f.id!==security.id))
+   button(where,'Move',()=>folderDialog('move',selection))
+ }
+ function available(){
+  if(draft)status.textContent='Save or cancel your page edits first.'
+  return !draft&&!busy&&loaded
+ }
+ async function changeFolder(request,message){
+  if(request.action==='lock'&&draftPhoto){
+   status.textContent='Save the attached photo or remove it before locking.'
+   return
+  }
+  if(request.action!=='lock'&&!available())return
+  const saved=persist()
+  await run(async()=>{
+   await saved
+   const state=request.action==='lock'?await api.lock():await api.folder(request)
+   if(state.error){message.textContent=state.error;return}
+   if(dialog.open)dialog.close()
+   reset();list.replaceChildren();options.replaceChildren();$('nbHeading').textContent=''
+   pages=[];files=[];results=[];history=[];query.value=''
+   current=draft=draftPhoto=fileView=null
+   dirty=loaded=false;lastSession='';mode='Pages'
+   setSecurity(state)
+   await start(request)
+  })
+ }
+ function folderDialog(action,selection={},targetId){
+  if(!available())return
+  const {id,page,file}=selection
+  const title={create:'New folder',protectItem:page?'Protect page':'Protect file',open:'Unlock',protect:'Protect folder',move:'Move to folder'}[action]
+  picker(title)
+  const panel=add(options,'div','','nbFolderForm')
+  function field(label,type='text'){
+   const row=add(panel,'label',label)
+   const input=add(row,'input')
+   input.type=type;input.maxLength=type==='password'?256:100
+   input.autocomplete='off'
    return input
   }
-  const pass=field(setup?'Password · 12 or more characters':'Password')
-  const repeat=setup?field('Confirm password'):null
-  const note=add(box,'p')
-  note.setAttribute('role','alert')
-  const submit=button(box,setup?'Encrypt Personal':'Unlock',()=>run(async()=>{
-   if(setup&&(pass.value.length<12||pass.value!==repeat.value)){
-    note.textContent='Use at least 12 characters and match both entries.';return
-   }
-   if(!pass.value){note.textContent='Enter your password.';return}
-   const operation=setup?api.enable(pass.value):api.unlock(pass.value)
-   pass.value='';if(repeat)repeat.value=''
-   note.textContent=setup?'Creating encrypted storage. Keep the drive connected…':'Unlocking…'
-   try{
-    await operation
-    if(dialog.open)dialog.close()
-    await start()
-    chooseDestination()
-   }catch{
-    if(setup){
-     if(dialog.open)dialog.close()
-     setSecurity(await api.status())
-     status.textContent='Setup failed. Check available space, permissions and files before trying again.'
-    }else note.textContent='Could not unlock. Check your password and the drive.'
-   }
-  }),'primary')
-  for(const input of [pass,repeat].filter(Boolean))input.onkeydown=e=>{
-   if(e.key==='Enter'){e.preventDefault();if(setup&&input===pass)repeat.focus();else submit.click()}
+  const setup=['protect','create','protectItem'].includes(action)
+  const name=action==='create'||action==='protectItem'?field(action==='create'?'Folder name':'Public label for this locked item'):null
+  if(name)add(panel,'small','This label remains visible when locked. Choose a non-sensitive name.')
+  if(action==='protectItem')add(panel,'p','The item and its attached files will move to a separate password-protected entry in the folder menu.')
+  let destination,opt
+  if(action==='move'){
+   destination=add(panel,'select')
+   destination.setAttribute('aria-label','Move to folder')
+   for(const f of security.folders.filter(f=>f.kind==='folder'&&f.id!==security.id))
+    add(destination,'option',(f.protected?'🔒 ':'')+f.label).value=f.id
+   if(targetId)destination.value=targetId
+   if(page)add(panel,'p','Attached files move with this page.')
   }
-  pass.focus()
+  if(action==='create'){
+   opt=add(panel,'label')
+   const check=add(opt,'input');check.type='checkbox'
+   opt.append(' Protect with a password');opt=check
+  }
+  const pass=field(setup?'Password · at least 12 characters':'Password','password')
+  const repeat=setup?field('Confirm password','password'):null
+  const info=add(panel,'p')
+  const message=add(panel,'p')
+  message.setAttribute('role','alert')
+  function update(){
+   const target=security.folders.find(f=>f.id===(destination?.value||id))
+   const needs=setup?(!opt||opt.checked):target?.protected
+   pass.parentElement.hidden=!needs
+   if(repeat)repeat.parentElement.hidden=!needs
+   info.textContent=needs?(setup?'There is no password recovery.':'Enter the password for '+target.label+'.'):
+    'Items in this folder are saved without encryption.'
+  }
+  if(opt)opt.onchange=update
+  if(destination)destination.onchange=update
+  update()
+  const submit=button(panel,title,async()=>{
+   if(busy)return
+   if(name&&!name.value.trim()){message.textContent='Choose a name.';return}
+   const password=pass.parentElement.hidden?undefined:pass.value
+   if(password!==undefined&&(password.length<12||repeat&&password!==repeat.value)){
+    message.textContent=repeat?'Use at least 12 characters and match both entries.':'Enter a password of at least 12 characters.';return
+   }
+   if(destination&&security.protected&&!password&&!confirm('Move this item and its attachments into an unencrypted folder?'))return
+   pass.value='';if(repeat)repeat.value=''
+   message.textContent='Working…'
+   submit.disabled=true
+   try{await changeFolder({action,...selection,id:destination?.value||id,label:name?.value,password},message)}
+   finally{submit.disabled=false}
+  },'primary')
+  panel.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();submit.click()}}
+  ;(name||destination||pass).focus()
  }
- $('nbSecurity').onclick=()=>{
-  if(draft){status.textContent='Save or cancel your edits first.';return}
-  if(security.protected)return run(async()=>{
-   try{busy=false;await persist();busy=true;setSecurity(await api.lock())}
-   catch{status.textContent='Still unlocked. Try again.'}
-  })
-
+ function navigate(folder,page){
+  if(!available()||folder.id===security.id)return
+  if(folder.protected)folderDialog('open',{id:folder.id,page})
+  else changeFolder({action:'open',id:folder.id,page},status)
  }
+ $('nbCreateFolder').onclick=()=>folderDialog('create')
+ $('nbProtect').onclick=()=>{
+  if(!available())return
+  if(!security.protected)return folderDialog('protect')
+  if(confirm('Remove password protection and store this item or folder in readable form?'))changeFolder({action:'unprotect'},status)
+ }
+ $('nbSecurity').onclick=()=>changeFolder({action:'lock'},status)
  dialog.addEventListener('close',()=>{
+  dialog.classList.remove('nbVision')
   disposePhoto?.();disposePhoto=null
   if(!dialog.open)options.replaceChildren()
  })

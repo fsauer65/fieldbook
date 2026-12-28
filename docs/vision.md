@@ -34,6 +34,6 @@ Use 2,4,8 for a full comparison where memory allows. The first and total times a
 
 ## Privacy and recovery checks
 
-With networking disabled, test cancel, retry, a missing projector, a locked notebook, a stale page and a full destination. Quit and reopen. Check that photo prompts, images, extracted text and answers are absent from Ask history and restored state. Explicitly opening a library article follows normal reading history rules. Lock Personal during attachment analysis and check that the result cannot reappear. Confirm the original photo remains untouched.
+With networking disabled, test cancel, retry, a missing projector, a locked folder, a stale page and a full destination. Quit and reopen. Check that photo prompts, images, extracted text and answers are absent from Ask history and restored state. Explicitly opening a library article follows normal reading history rules. Lock the protected folder during attachment analysis and check that the result cannot reappear. Confirm the original photo remains untouched.
 
 The renderer rotates and resizes the image and removes EXIF metadata from the analysis copy. The CLI reads this copy and the prompt from a temporary directory on the host. They are plaintext while in use. Fieldbook removes them on completion and attempts cleanup after an interrupted run at next launch. This is ordinary deletion, without a secure erasure guarantee. Saving an original photo retains its original metadata in Personal.

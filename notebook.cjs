@@ -55,6 +55,7 @@ function notebook(docs){
   for(const file of files)if(!old?.files.includes(file))await docs.resolve(file)
   const aliases=[...new Set(old?[...old.aliases,old.title]:[])].filter(t=>normalize(t)!==normalize(title))
   const page={id:old?.id||randomUUID(),revision:randomUUID(),title,body:input.body,aliases,files,modified:Date.now(),archived:!!input.archived}
+  bindLinks(page,all,input.targets||old?.targets)
   if(input.references?.length){
    if(!Array.isArray(input.references)||input.references.length>500||JSON.stringify(input.references).length>200000)throw Error('Too many references')
    page.references=input.references.map(({title,doc,para})=>{
@@ -127,4 +128,18 @@ function notebook(docs){
  }
  return {pages,save,download,media,session}
 }
-module.exports={notebook}
+// Store only the label already present in this page and the permanent page ID.
+// No folder paths or private destination titles need updating after a move.
+function bindLinks(page,pages,targets=page.targets||[]){
+ const known=new Map(targets.map(({label,id})=>{
+  if(typeof label!=='string'||typeof id!=='string'||!/^[a-f0-9-]{36}$/.test(id))throw Error('Invalid link')
+  return [normalize(label),id]
+ }))
+ const bound=[]
+ for(const label of new Set(Array.from(page.body.matchAll(/\[\[([^\[\]\n]{1,160})\]\]/g),m=>normalize(m[1])))){
+  const id=known.get(label)||pages.find(p=>[p.title,...p.aliases].some(a=>normalize(a)===label))?.id
+  if(id)bound.push({label,id})
+ }
+ if(bound.length)page.targets=bound
+}
+module.exports={notebook,bindLinks}

@@ -14,7 +14,7 @@ if(installedLinux&&(!volume||!path.isAbsolute(volume)||!fs.existsSync(path.join(
  dialog.showErrorBox('Fieldbook','Open Start Fieldbook.sh from your Fieldbook drive.')
  app.exit(1)
 }
-const vault=require('./vault.cjs').vault(volume)
+const vault=require('./vault.cjs').workspace(volume)
 let summaryWorker,summaryCancelled=false
 async function summarize(docs,{name,range},progress=()=>{}){
  summaryCancelled=false
@@ -111,9 +111,14 @@ ipcMain.handle('personal',async(event,action,arg)=>{
    throw Error('Unknown reference')
   }
   if(action==='status')return await vault.status()
-  if(action==='unlock')return await vault.unlock(arg)
-  if(action==='lock'||action==='enable'){
-   return action==='lock'?await vault.lock():await vault.enable(arg)
+  if(action==='lock')return vault.lock()
+  if(action==='folder'){
+   try{return await vault.change(arg)}
+   catch(e){
+    return {error:e.message==='shared'?'This file is attached elsewhere. Detach it from the other pages first.':
+     e.message==='duplicate'?'A matching name already exists. Choose another name or destination.':
+     'Could not open or change the folder. Check the password and available space.'}
+   }
   }
   const docs=vault.documents()
   const notebook=require('./notebook.cjs').notebook(docs)
@@ -262,7 +267,7 @@ app.on('before-quit',e=>{
   return
  }
  closing=true
- Promise.resolve().then(()=>vault.lock()).then(()=>{
+ Promise.resolve().then(()=>vault.close()).then(()=>{
   quitting=true;server?.kill();app.quit()
  }).catch(()=>{
   closing=false

@@ -1,5 +1,5 @@
-// All application data, including names and drafts, is encrypted before SQLite sees it.
-// One transaction per import. SQLite rollback journals contain only ciphertext.
+// Original all-encrypted notebooks and the optional protected folders share
+// the same attachment and page implementation. Only unlocked stores expose docs.
 const {DatabaseSync}=require('node:sqlite')
 const {randomBytes,randomUUID,createCipheriv,createDecipheriv,scrypt}=require('node:crypto')
 const derive=require('node:util').promisify(scrypt)
@@ -17,19 +17,8 @@ function vault(base){
   return {protected:exists,locked:!key,setup:!exists}
  }
  function locked(){if(!db||!key)throw Error('Locked')}
- function seal(data,aad){
-  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv)
-  cipher.setAAD(Buffer.from(aad))
-  return Buffer.concat([iv,cipher.update(data),cipher.final(),cipher.getAuthTag()])
- }
- function open(bytes,aad){
-  locked()
-  const data=Buffer.from(bytes)
-  const cipher=createDecipheriv('aes-256-gcm',key,data.subarray(0,12))
-  cipher.setAAD(Buffer.from(aad))
-  cipher.setAuthTag(data.subarray(-16))
-  return Buffer.concat([cipher.update(data.subarray(12,-16)),cipher.final()])
- }
+ const seal=(data,aad)=>encrypt(key,data,aad)
+ const open=(bytes,aad)=>{locked();return decrypt(key,bytes,aad)}
  function lock(){
   db?.close();db=null;key?.fill(0);key=null
   return status()
@@ -59,13 +48,35 @@ function vault(base){
    throw err
   }
  }
+ return {status,enable:p=>connect(p,true),unlock:p=>connect(p,false),lock,documents(){
+  locked()
+  const handle=db
+  return documentStore(base,db,seal,open,()=>{locked();if(handle!==db)throw Error('Closed')})
+ }}
+}
+
+function encrypt(key,data,aad){
+  const iv=randomBytes(12),cipher=createCipheriv('aes-256-gcm',key,iv)
+  cipher.setAAD(Buffer.from(aad))
+  return Buffer.concat([iv,cipher.update(data),cipher.final(),cipher.getAuthTag()])
+ }
+function decrypt(key,bytes,aad){
+  const data=Buffer.from(bytes)
+  const cipher=createDecipheriv('aes-256-gcm',key,data.subarray(0,12))
+  cipher.setAAD(Buffer.from(aad))
+  cipher.setAuthTag(data.subarray(-16))
+  return Buffer.concat([cipher.update(data.subarray(12,-16)),cipher.final()])
+ }
+
+function documentStore(base,db,seal,open,locked,scope=''){
+ const names=scope?tables(scope):{meta:'records',blobs:'chunks'}
  function records(){
   locked()
-  return db.prepare('SELECT id,data FROM records').all().map(({id,data})=>({id,...JSON.parse(open(data,id))}))
+  return db.prepare(`SELECT id,data FROM ${names.meta}`).all().map(({id,data})=>({id,...JSON.parse(open(data,id))}))
  }
  function put(id,record){
   locked()
-  db.prepare('INSERT OR REPLACE INTO records VALUES (?,?)').run(id,seal(JSON.stringify(record),id))
+  db.prepare(`INSERT OR REPLACE INTO ${names.meta} VALUES (?,?)`).run(id,seal(JSON.stringify(record),id))
  }
  function files(){return records().filter(r=>r.kind==='file')}
  function resolve(name){
@@ -93,16 +104,17 @@ function vault(base){
   db.exec('BEGIN IMMEDIATE')
   try{
    let size=0,n=0
-   const insert=db.prepare('INSERT INTO chunks VALUES (?,?,?)')
+   const insert=db.prepare(`INSERT INTO ${names.blobs} VALUES (?,?,?)`)
    for await(const buf of stream){
     size+=Buffer.byteLength(buf)
     if(size>max)throw Error('Too large')
+    locked()
     insert.run(id,n,seal(buf,id+':'+n))
     n++
    }
    if(replace){
-    db.prepare('DELETE FROM chunks WHERE id=?').run(old.id)
-    db.prepare('DELETE FROM records WHERE id=?').run(old.id)
+    db.prepare(`DELETE FROM ${names.blobs} WHERE id=?`).run(old.id)
+    db.prepare(`DELETE FROM ${names.meta} WHERE id=?`).run(old.id)
    }
    put(id,{kind:'file',name,size,n,modified:Date.now()})
    db.exec('COMMIT')
@@ -110,8 +122,9 @@ function vault(base){
   }catch(e){db.exec('ROLLBACK');throw e}
  }
  function* chunks(item){
+  locked()
   let size=0,n=0
-  for(const row of db.prepare('SELECT n,data FROM chunks WHERE id=? ORDER BY n').iterate(item.id)){
+  for(const row of db.prepare(`SELECT n,data FROM ${names.blobs} WHERE id=? ORDER BY n`).iterate(item.id)){
    if(row.n!==n)throw Error('Missing chunk')
    const data=open(row.data,item.id+':'+n++)
    size+=data.length
@@ -171,7 +184,7 @@ function vault(base){
    db.exec('BEGIN IMMEDIATE')
    try{
     let n=0
-    const insert=db.prepare('INSERT INTO chunks VALUES (?,?,?)')
+    const insert=db.prepare(`INSERT INTO ${names.blobs} VALUES (?,?,?)`)
     for(let i=0;i<bytes.length;i+=chunkSize){
      insert.run(id,n,seal(bytes.subarray(i,i+chunkSize),id+':'+n))
      n++
@@ -185,6 +198,216 @@ function vault(base){
   savePage:value=>put('page:'+value.id,{kind:'page',value}),
   session:value=>value===undefined?(records().find(r=>r.kind==='session')?.value||{}):put('session',{kind:'session',value})
  }
- return {status,enable:p=>connect(p,true),unlock:p=>connect(p,false),lock,documents(){locked();return docs}}
+ return docs
 }
-module.exports={vault}
+
+// All tables live in Personal.sqlite so a page and its files can change
+// protection in one transaction. User labels never become SQL identifiers.
+function tables(id){
+ if(!/^(home|[a-f0-9]{32})$/.test(id))throw Error('Invalid folder')
+ return {meta:'items_'+id,blobs:'files_'+id}
+}
+function workspace(base){
+ const file=join(base,'Personal.sqlite')
+ let db,active,legacy
+ function create(id,label,kind){
+  const {meta,blobs}=tables(id)
+  db.prepare('INSERT INTO folders(id,label,kind) VALUES(?,?,?)').run(id,label,kind)
+  db.exec(`CREATE TABLE ${meta}(id TEXT PRIMARY KEY,data BLOB);
+   CREATE TABLE ${blobs}(id TEXT,n INTEGER,data BLOB,PRIMARY KEY(id,n))`)
+ }
+ function transaction(fn){
+  db.exec('BEGIN IMMEDIATE')
+  try{fn();db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}
+ }
+ function init(){
+  if(db)return
+  if(!fs.existsSync(file))fs.closeSync(fs.openSync(file,'wx',0o600))
+  if(!fs.lstatSync(file).isFile())throw Error('Invalid notebook')
+  db=new DatabaseSync(file,{allowExtension:false})
+  try{
+   db.exec('PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON; PRAGMA temp_store=MEMORY; PRAGMA synchronous=FULL; PRAGMA journal_mode=DELETE')
+   const has=name=>!!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?").get(name)
+   if(has('header'))legacy=vault(base)
+   if(!has('folders'))transaction(()=>{
+    db.exec('CREATE TABLE folders(id TEXT PRIMARY KEY,label TEXT UNIQUE COLLATE NOCASE,kind TEXT,salt BLOB,proof BLOB)')
+    create('home','My notes','folder')
+   })
+   active={id:'home'}
+  }catch(e){close();throw e}
+ }
+ function list(){
+  const folders=db.prepare('SELECT id,label,kind,proof IS NOT NULL AS protected FROM folders ORDER BY rowid').all()
+  if(legacy)folders.push({id:'legacy',label:'Original notebook',kind:'legacy',protected:1})
+  return folders
+ }
+ function status(){
+  // The packaged startup check asks for status on pristine, distributable drives.
+  if(!db&&!fs.existsSync(file))return {folders:[{id:'home',kind:'folder',label:'My notes',protected:0}],id:'home',protected:false,locked:false}
+  init()
+  return {folders:list(),id:active.id,protected:!!active.key||active.id==='legacy',locked:false}
+ }
+ function select(next){
+  if(active?.id==='legacy')legacy.lock()
+  active?.key?.fill(0)
+  active=next
+ }
+ function close(){
+  select(null)
+  db?.close();db=null;legacy=null
+ }
+ function lock(){
+  if(!db)return
+  select({id:'home'})
+  return status()
+ }
+ function codec({id,key}){
+  return {
+   seal:(data,aad)=>key?encrypt(key,data,id+':'+aad):Buffer.from(data),
+   open:(data,aad)=>key?decrypt(key,data,id+':'+aad):Buffer.from(data)
+  }
+ }
+ function documents(){
+  init()
+  if(active.id==='legacy')return legacy.documents()
+  const current=active,{seal,open}=codec(current)
+  const check=()=>{
+   if(active!==current)throw Error('Closed folder')
+   const row=db.prepare('SELECT salt FROM folders WHERE id=?').get(current.id)
+   if(!row||!Buffer.from(row.salt||[]).equals(Buffer.from(current.salt||[])))throw Error('Reopen folder')
+  }
+  check()
+  return documentStore(base,db,seal,open,check,current.id)
+ }
+ async function access(id,password,setup=false){
+  const row=db.prepare('SELECT salt,proof FROM folders WHERE id=?').get(id)
+  if(!row&&!setup)throw Error('Unknown folder')
+  if(!setup&&!row.proof)return {id}
+  if(typeof password!=='string'||password.length<12||password.length>256)throw Error('Invalid password')
+  const salt=setup?randomBytes(16):row.salt
+  const key=await derive(password,salt,32,{N:131072,r:8,p:1,maxmem:192*1024**2})
+  const target={id,key,salt}
+  if(!setup){
+   try{
+    if(codec(target).open(row.proof,'proof').toString()!=='Fieldbook folder')throw Error('Invalid password')
+   }catch(e){key.fill(0);throw e}
+  }
+  return target
+ }
+ function saveKey(target){
+  db.prepare('UPDATE folders SET salt=?,proof=? WHERE id=?').run(target.salt||null,
+   target.key?codec(target).seal('Fieldbook folder','proof'):null,target.id)
+ }
+ // Transfer in bounded chunks, including private metadata. A failed move
+ // (even halfway through a multi-GB file) rolls back both sides.
+ function transfer(source,target,selection){
+  const from=tables(source.id),to=tables(target.id),same=source.id===target.id
+  const {open}=codec(source),{seal}=codec(target)
+  const records=db.prepare(`SELECT id,data FROM ${from.meta}`).all().map(({id,data})=>({id,...JSON.parse(open(data,id))}))
+  let chosen=records
+  if(!same){
+   const page=records.find(r=>r.kind==='page'&&r.value.id===selection.page)
+   // Resolve forward links created before their destination existed, in both
+   // directions, before separating the two pages. Roll back with the move.
+   if(page){
+    const {bindLinks}=require('./notebook.cjs')
+    const pages=records.filter(r=>r.kind==='page').map(r=>r.value)
+    const update=db.prepare('UPDATE '+from.meta+' SET data=? WHERE id=?')
+    for(const value of pages){
+     const count=value.targets?.length||0
+     bindLinks(value,pages)
+     if(value!==page.value&&value.targets?.length>count){
+      const id='page:'+value.id
+      update.run(codec(source).seal(JSON.stringify({kind:'page',value}),id),id)
+     }
+    }
+   }
+   const names=page?page.value.files:[selection.file]
+   const files=records.filter(r=>r.kind==='file'&&names.includes(r.name))
+   if(!names.every(n=>files.some(f=>f.name===n))||(!page&&!files.length))throw Error('Missing document')
+   if(records.some(r=>r.kind==='page'&&r!==page&&r.value.files.some(f=>names.includes(f))))throw Error('shared')
+   chosen=page?[page,...files]:files
+   const other=codec(target)
+   const existing=db.prepare(`SELECT id,data FROM ${to.meta}`).all().map(r=>JSON.parse(other.open(r.data,r.id)))
+   const titles=p=>[p.title,...p.aliases].map(fold)
+   if(existing.some(r=>r.kind==='file'&&names.some(n=>fold(n)===fold(r.name))||
+    page&&r.kind==='page'&&titles(r.value).some(t=>titles(page.value).includes(t))))throw Error('duplicate')
+   db.prepare(`DELETE FROM ${from.meta} WHERE id='session'`).run()
+  }
+  const get=db.prepare(`SELECT data FROM ${from.blobs} WHERE id=? AND n=?`)
+  const put=db.prepare(`INSERT ${same?'OR REPLACE':''} INTO ${to.blobs} VALUES (?,?,?)`)
+  const save=db.prepare(`INSERT ${same?'OR REPLACE':''} INTO ${to.meta} VALUES (?,?)`)
+  for(const {id,...record} of chosen){
+   if(record.kind==='file'){
+    let size=0
+    for(let n=0;n<record.n;n++){
+     const aad=id+':'+n,bytes=open(get.get(id,n).data,aad)
+     size+=bytes.length
+     put.run(id,n,seal(bytes,aad))
+    }
+    if(size!==record.size)throw Error('Invalid attachment')
+    if(!same)db.prepare(`DELETE FROM ${from.blobs} WHERE id=?`).run(id)
+   }
+   save.run(id,seal(JSON.stringify(record),id))
+   if(!same)db.prepare(`DELETE FROM ${from.meta} WHERE id=?`).run(id)
+  }
+ }
+ async function change({action,id,label,password,page,file}){
+  init()
+  if(action==='locate'){
+   for(const f of list()){
+    if(f.id!=='legacy'&&db.prepare('SELECT 1 FROM '+tables(f.id).meta+' WHERE id=?').get('page:'+page))return {id:f.id}
+   }
+   return {error:'Linked page unavailable.'}
+  }
+  if(action==='targets'){
+   const scope=await access(id,password)
+   try{
+    const {open}=codec(scope)
+    const rows=db.prepare("SELECT id,data FROM "+tables(id).meta+" WHERE id LIKE 'page:%'").all()
+    return {pages:rows.map(row=>{
+     const {title,id}=JSON.parse(open(row.data,row.id)).value
+     return {title,id}
+    })}
+   }finally{scope.key?.fill(0)}
+  }
+  if(action==='open'){
+   if(id===active.id)return status()
+   if(id==='legacy'&&legacy){await legacy.unlock(password);select({id})}
+   else select(await access(id,password))
+   return status()
+  }
+  if(active.id==='legacy')throw Error('Original notebook')
+  const current=list().find(f=>f.id===active.id)
+  const creating=action==='create'||action==='protectItem'
+  const kind=action==='protectItem'?(page?'page':'file'):'folder'
+  if(creating){
+   label=label?.trim()
+   if(!label||label.length>100||list().some(f=>fold(f.label)===fold(label)))throw Error('duplicate')
+   id=randomUUID().replaceAll('-','')
+  }else if(action==='protect'||action==='unprotect'){
+   if(active.id==='home'||!!active.key!==(action==='unprotect'))throw Error('Invalid operation')
+   id=active.id
+  }else if(action!=='move'||id===active.id||!list().some(f=>f.id===id&&f.kind==='folder'))throw Error('Invalid destination')
+  const next=action==='unprotect'||action==='create'&&!password?{id}:await access(id,password,action!=='move')
+  try{
+   transaction(()=>{
+    documents()
+    if(creating)create(id,label,kind)
+    if(action!=='create')transfer(active,next,{page,file})
+    if(action!=='move')saveKey(next)
+    if(action==='move'&&current.kind!=='folder'){
+     const {meta,blobs}=tables(active.id)
+     if(!db.prepare(`SELECT 1 FROM ${meta}`).get()){
+      db.exec(`DROP TABLE ${meta}; DROP TABLE ${blobs}`)
+      db.prepare('DELETE FROM folders WHERE id=?').run(active.id)
+     }
+    }
+   })
+   select(next)
+   return status()
+  }catch(e){next.key?.fill(0);throw e}
+ }
+ return {status,lock,close,documents,change}
+}
+module.exports={vault,workspace}

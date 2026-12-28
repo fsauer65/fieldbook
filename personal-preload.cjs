@@ -1,8 +1,7 @@
 const {contextBridge,ipcRenderer}=require('electron')
 contextBridge.exposeInMainWorld('personal',{
  status:()=>ipcRenderer.invoke('personal','status'),
- enable:value=>ipcRenderer.invoke('personal','enable',value),
- unlock:value=>ipcRenderer.invoke('personal','unlock',value),
+ folder:value=>ipcRenderer.invoke('personal','folder',value),
  lock:()=>ipcRenderer.invoke('personal','lock'),
  cancelSummary:()=>ipcRenderer.invoke('personal','cancelSummary'),
  summary:async(name,update)=>{

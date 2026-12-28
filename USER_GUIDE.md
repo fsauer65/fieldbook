@@ -20,7 +20,7 @@ You can plan trips without GPS. To see your position on the map or hear spoken d
 
 **When do I need the internet?** You can use what’s already on the drive offline. Connect to get updates, download aerial photos or save files from websites. Some guides open on the publisher’s website. Save what you need before leaving home.
 
-**Before unplugging the drive**, save your notes, [lock Personal](#backups-and-privacy), and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
+**Before unplugging the drive**, save your notes, [lock any protected folder or item](#backups-and-privacy), and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
 
 Open **Help** in Fieldbook to read this walkthrough offline. Search for a topic such as “voice guidance” or “aerial imagery”, or open **Contents** to jump to a section.
 
@@ -149,7 +149,7 @@ Click **MSF field guides** to open the publisher’s website. To read a guide of
 
 ## Personal
 
-Keep notes and files together on your drive. For example, you can make a page for a hike, link it to a packing list and attach a trail guide. Use **Search** in **Personal** to find your own pages and files. They stay out of **Ask** and **Library**.
+Keep notes and files together on your drive. For example, you can make a page for a hike, link it to a packing list and attach a trail guide. Use **Search** to find pages and files in the selected folder. They stay out of **Ask** and **Library**.
 
 ![Saturday hike page linking to a packing list with a text attachment and Summarize button](docs/screenshots/personal.png)
 
@@ -158,6 +158,16 @@ Keep notes and files together on your drive. For example, you can make a page fo
 1. Click **New page**, name it **Saturday hike** and write a note. Press **Command–S** to save.
 2. Type `[[Packing list]]` in the note and save again. If the link has a dashed underline, click it to create that page.
 3. Open **Packing list**. Under **Linked from**, click **Saturday hike** to return to the first note. Links still work if you rename a page.
+
+Choose **Link page** while editing to link across folders. Choose the destination folder and unlock it if prompted. For private destinations, enter a neutral label such as `Private record` before clicking the page. Anyone reading this note can see the label. Opening a locked destination asks for its password.
+
+Use **＋ Folder** to organize notes. Drag a page from the sidebar onto another folder or choose **Move** on the page. Links follow the page in both directions. The text you already wrote in other notes stays visible, even if you protect the destination later. **Linked from** shows backlinks in the current folder.
+
+Attached files move with a page. If a file belongs to several pages, detach it from the other pages first. Fieldbook stops the move if a name is already in use at the destination.
+
+### Add information from a photo
+
+Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. Save before quitting to keep the photo. The original can include location metadata.
 
 Choose **Archive** to hide a page. Open **Archived** to restore it.
 
@@ -384,15 +394,17 @@ You can choose one drive per user account. Choosing another replaces the previou
 
 ### Protect your notes and files
 
-1. Open **Personal** and set a unique password of at least 12 characters. Keep the password somewhere safe. **There is no password recovery.**
-2. Import files and preview them inside Fieldbook. To save a readable copy elsewhere, select the file and choose **Export unencrypted copy**. Choose a new filename.
-3. Choose **Lock Personal** when finished. Switching tabs leaves Personal unlocked inside Fieldbook.
+**My notes** and ordinary folders are unencrypted. Anyone with the drive can read them. For sensitive material, create a protected folder before adding content.
 
-Originals, exported copies and data outside Personal are separate from the encrypted vault. Keep them private.
+1. Check **Protect with a password** when creating a folder, or choose **Protect folder** in an existing folder. To protect a single page or file, open it and choose **Protect**. Pick a public label for its separate entry in the sidebar. Folder names and labels remain visible.
+2. Set a unique password of at least 12 characters. **There is no password recovery.** An older encrypted notebook appears as **Original notebook** and uses its existing password.
+3. Select **Lock** when finished. Opening another folder or quitting also locks the previous one. Switching tabs leaves it open.
+
+Moving content into an ordinary folder or removing its password makes it readable on the drive. Backups, earlier copies, originals and exported files may remain readable. Choose **Export unencrypted copy** to save a readable file elsewhere.
 
 ### Make a backup
 
-Lock **Personal**, quit Fieldbook and copy these items to a separate drive. Copy whole folders so you don’t miss hidden notes or unfinished downloads.
+Lock any open protected item, quit Fieldbook and copy these items to a separate drive. Copy whole folders so you don’t miss hidden notes or unfinished downloads.
 
 | What to keep | What to copy |
 | --- | --- |
