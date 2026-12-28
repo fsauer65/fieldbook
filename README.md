@@ -4,11 +4,25 @@
 
 Fieldbook is designed for days in the backcountry, extended power outages and even a total infrastructure collapse. As long as you can power your computer, you can use the information and maps you saved ahead of time.
 
-## Guides
+## Build a universal USB drive
 
-- **[Universal USB preview](docs/portable-preview.md)** — Run `python3 init.py` from a checkout with a published runtime release, or provide the matching local archives. Every drive includes macOS, Windows and Linux.
+Prepare one drive on **macOS, Windows or Linux**. Every drive includes apps for all three systems on x64 and ARM64, with one shared offline library. See [supported systems and limitations](docs/portable-preview.md) for the preview.
 
-- **[Build Guide](BUILD.md)** — Start with an empty drive. Check storage and time requirements, download the collections and prepare your USB drive.
+Start with Git, Python 3.9 or newer, curl, a reliable internet connection and an empty **exFAT** drive. We recommend a 1 TB or larger external SSD. Allow about 10 GB on the computer for the runtime cache, hundreds of GB on the drive and several days for a nationwide build.
+
+```sh
+git clone https://github.com/fsauer65/fieldbook.git
+cd fieldbook
+python3 init.py
+```
+
+On Windows, run `py -3 init.py` for the last step. Setup downloads and verifies the [universal runtime](https://github.com/fsauer65/fieldbook/releases) automatically.
+
+Choose **B** for the full build, enter the drive path and type **BUILD**. Setup downloads the models, maps and collections and builds the offline indexes. **S** is an optional test with miniature data. Skip it for a full drive.
+
+**Preview status** — Small test builds passed on all six platforms. The full nationwide build remains experimental and has not been verified end to end with this installer.
+
+- **[Build Guide](BUILD.md)** — Find your drive path, resume an interrupted build and check the finished USB.
 - **[User Guide](USER_GUIDE.md)** — Already have a Fieldbook drive? Follow the illustrated walkthrough from first launch to planning a route. You can also open **Help** in the app while offline.
 
 ## What’s inside
@@ -26,7 +40,7 @@ Fieldbook is designed for days in the backcountry, extended power outages and ev
 
 ## What you need
 
-See [Portable preview](docs/portable-preview.md) for the Mac, Windows, and Linux test matrix and USB preparation steps. You’ll need internet access to build the drive, update its collections or download extra books and imagery. Once saved, they travel with the drive.
+Open the [launcher for your system](BUILD.md#install-and-verify) from the drive. You’ll need internet access to update collections or download extra books and imagery. Once saved, they travel with the drive.
 
 For live navigation, connect the [Adafruit USB GPS receiver](USER_GUIDE.md#live-gps-and-voice) where it can receive satellite signals. You can browse maps and plan routes without a receiver.
 
