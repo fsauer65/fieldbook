@@ -20,7 +20,7 @@ def practical_page(name,path):
     return True
 
 def sources(root):
-    for folder in [Path('runtime/library'),root/'Indexed',root/'Reference']:
+    for folder in [root/'Data/library' if (root/'Data/library').is_dir() else Path('runtime/library'),root/'Indexed',root/'Reference']:
         for p in sorted(folder.glob('*.sqlite')):
             if p.name.startswith('wikipedia_'):continue
             sections=root/'Sections'/(p.name+'.sections')

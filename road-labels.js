@@ -1,3 +1,4 @@
+import {routerPath} from './runtime-paths.js'
 import {execFile} from 'node:child_process'
 import {promisify} from 'node:util'
 import {join,resolve} from 'node:path'
@@ -45,7 +46,7 @@ export async function roadNames(roads,box){
   for(let i=0;i<entries.length;i+=32){
    const batch=entries.slice(i,i+32)
    const request={locations:batch.map(([,p])=>p),costing:'auto',verbose:true}
-   const {stdout}=await execute(resolve('runtime/roads/router'),['config.json','locate',JSON.stringify(request)],{cwd:join(mapsRoot,'roads'),timeout:3500,maxBuffer:12*1024*1024})
+   const {stdout}=await execute(resolve(routerPath),['config.json','locate',JSON.stringify(request)],{cwd:join(mapsRoot,'roads'),timeout:3500,maxBuffer:12*1024*1024})
    for(const location of JSON.parse(stdout)){
     for(const {edge_info:edge} of location.edges||[]){
      if(edge&&pending.has(edge.way_id)&&Array.isArray(edge.names))remember(edge.way_id,edge.names)

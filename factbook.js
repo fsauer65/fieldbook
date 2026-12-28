@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {DatabaseSync} from 'node:sqlite'
 import {statSync} from 'node:fs'
 import {join} from 'node:path'
@@ -30,7 +31,7 @@ function mentioned(names,q){
  return found.slice(0,4)
 }
 async function semantic(root,q){
- const task=promisify(execFile)('runtime/reader/bin/python3',['-IB','factbook.py',root,'search'],{timeout:25000})
+ const task=promisify(execFile)(readerPath,['-IB','factbook.py',root,'search'],{timeout:25000})
  task.child.stdin.on('error',()=>{})
  task.child.stdin.end(q)
  return JSON.parse((await task).stdout)

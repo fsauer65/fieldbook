@@ -25,7 +25,8 @@ def build(folder):
     raw=np.empty((len(picks),384),'i1')
     with (folder/'vectors').open('rb') as src:
         for i in np.argsort(picks):
-            raw[i]=np.frombuffer(os.pread(src.fileno(),384,int(picks[i])*384),'i1')
+            src.seek(int(picks[i])*384)
+            raw[i]=np.frombuffer(src.read(384),'i1')
     sample=unit(raw)
     del raw
     centers=sample[:k].copy()

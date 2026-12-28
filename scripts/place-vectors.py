@@ -78,7 +78,11 @@ def build(root,source,key,encode):
                 db.executemany('insert into poi values(?,?,?,?,?,?,?,?,?,?)',
                     ((r[0],math.floor(r[5]*10)*10000+math.floor(r[6]*10),*r[1:],vectors[t]) for r,t in zip(rows,texts)))
                 db.execute('update status set cursor=?,processed=?',(cursor,count))
-            print(key,count,'of',total,round((count-initial)/(time.monotonic()-start),1),'records/s',flush=True)
+            elapsed=time.monotonic()-start
+            if elapsed>0:
+                print(key,count,'of',total,round((count-initial)/elapsed,1),'records/s',flush=True)
+            else:
+                print(key,count,'of',total,flush=True)
         if db.execute('select count(*) from poi').fetchone()[0]!=total:raise ValueError('Incomplete place index')
         db.execute('update status set done=1')
         db.commit()

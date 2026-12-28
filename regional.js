@@ -1,3 +1,4 @@
+import {routerPath} from './runtime-paths.js'
 import {area,mapsRoot} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
@@ -111,6 +112,19 @@ export function incrementalMaps(base,archives,regional,now=Date.now){
  }}
 }
 
+// The overview is already simplified. A row limit cuts off entire states
+// because the importer appends each state's highway segments together.
+export function nationalView(db,[w,s,e,n]){
+ const roads=[]
+ const segments=db.prepare('select level,name,path from roads where maxx>=? and minx<=? and maxy>=? and miny<=?')
+ for(const r of segments.iterate(w,e,s,n))roads.push([r.level,r.name,JSON.parse(r.path)])
+ const labels=db.prepare(`select name,lat,lon from (
+   select name,lat,lon,level,row_number() over (partition by region order by level,rowid) as position
+   from cities where lon between ? and ? and lat between ? and ?
+ ) order by level,position limit 200`).all(w,e,s,n)
+ return {roads,labels,limited:false}
+}
+
 export function maps(path=join(mapsRoot,'map.sqlite')){
  if(arguments.length===0&&!area?.nationwide){
   const base=singleMap(path)
@@ -155,9 +169,7 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
    if(!existsSync(file))return null
    const db=new DatabaseSync(file,{readOnly:true})
    national={places(q){return db.prepare('select * from cities where name like ? order by level,length(name) limit 12').all(q.trim().replace(/[%_]/g,'')+'%')},draw([w,s,e,n]){
-    const rows=db.prepare('select level,name,path from roads where maxx>=? and minx<=? and maxy>=? and miny<=? limit 45000').all(w,e,s,n)
-    const labels=db.prepare('select name,lat,lon from cities where lon between ? and ? and lat between ? and ? limit 200').all(w,e,s,n)
-    return {roads:rows.map(r=>[r.level,r.name,JSON.parse(r.path)]),labels,limited:rows.length===45000}
+    return nationalView(db,[w,s,e,n])
    }}
    return national
   }
@@ -214,7 +226,7 @@ async function traceArrival(folder,path){
  const request={shape:tail.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',
   filters:{action:'include',attributes:['edge.names','edge.use','edge.begin_shape_index','edge.end_shape_index','shape']}}
  try{
-  const {stdout}=await run(resolve('runtime/roads/router'),['config.json','trace_attributes',JSON.stringify(request)],
+  const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
    {cwd:folder,timeout:3000,maxBuffer:1024*1024})
   const trace=JSON.parse(stdout)
   if(!trace.shape||!trace.edges)return
@@ -276,11 +288,11 @@ export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],b
  const cautious=mode==='auto'&&avoid4wd===true
  if(cautious)req.costing_options={auto:{use_tracks:0,exclude_unpaved:true}}
  if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
- if(!existsSync(folder+'/config.json')||!existsSync('runtime/roads/router'))throw Error('Routing data is not installed.')
+ if(!existsSync(folder+'/config.json')||!existsSync(routerPath))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  routing=true
  try{
-  const calculate=input=>landRoute(input,landPin,request=>run(resolve('runtime/roads/router'),
+  const calculate=input=>landRoute(input,landPin,request=>run(resolve(routerPath),
    ['config.json','route',JSON.stringify(request)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024}))
   const {stdout}=await (cautious?driveRoute(req,calculate):calculate(req))
   const {trip,error,error_code}=JSON.parse(stdout)

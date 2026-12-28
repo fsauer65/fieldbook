@@ -5,13 +5,7 @@ cache,archives=map(Path,sys.argv[1:])
 dest=archives/'Satellite'
 if (dest/'ready').exists():sys.exit()
 cache.mkdir(parents=True,exist_ok=True)
-tools=cache/'tools'
-if not (tools/'pyvips').exists():
-    subprocess.run([sys.executable,'-m','pip','install','--target',str(tools),'pyvips==3.2.0','pyvips-binary==8.18.8','cffi==2.1.1'],check=True)
-sys.path.insert(0,str(tools.resolve()))
-os.environ['VIPS_CONCURRENCY']='1'
-import pyvips
-pyvips.cache_set_max(0)
+from pyramid import build
 prefix='https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography-bathymetry/july/world.topo.bathy.200407.3x'
 dest.mkdir(exist_ok=True)
 for key,checksum in [('5400x2700','4f4240673a3a1b173d61b92ca4b07bac5fd17059ea5f725ba6da5a9c5386b7ba'),
@@ -31,8 +25,7 @@ for key,checksum in [('5400x2700','4f4240673a3a1b173d61b92ca4b07bac5fd17059ea5f7
     if target.exists():continue
     with tempfile.TemporaryDirectory(dir=dest) as staging:
         out=Path(staging)/'tiles'
-        im=pyvips.Image.new_from_file(str(file),access='sequential')
-        im.dzsave(str(out),layout='google',tile_size=675,overlap=0,suffix='.jpg[Q=88]',skip_blanks=-1)
+        build(file,out)
         if not (out/'5/31/31.jpg').is_file():raise ValueError('Incomplete satellite tiles')
         out.rename(target)
 (dest/'ready').touch()

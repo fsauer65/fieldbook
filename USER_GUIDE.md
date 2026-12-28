@@ -4,12 +4,14 @@
 
 ## Get started
 
-You’ll need a USB drive with Fieldbook on it and a Mac with an Apple M-series chip running macOS 15 or later. To check, open **Apple menu → About This Mac** and look for **Chip** and **macOS**. Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).
+This portable preview targets Apple silicon Macs running macOS 15 or later, Intel Macs running macOS 13.5 or later, Windows 10/11 x64, and Windows 11 on Arm. Start Fieldbook.cmd selects the native Windows app automatically. On Arm, Python and Valhalla still run under x64 emulation. Use a separate exFAT drive for the preview.
+
+**Linux preview** — From a terminal in the drive folder, run `sh "Start Fieldbook.sh"`. It chooses x64 or ARM64 automatically. The USB must allow execution. If the desktop sandbox or libraries are unavailable, the launcher can open the offline site in your browser. Personal requires the desktop app. On Ubuntu 24.04, see **Prepare Fieldbook → Ubuntu.txt** for optional one-time desktop installation. Repeat it when the kit changes. In browser mode, press Ctrl+C in that terminal before ejecting. Start manually each time on Linux.
 
 **How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **271 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
 
-1. Plug in the drive. In **Finder**, click its name under **Locations**.
-2. Double-click **Fieldbook**. It may appear as **Fieldbook.app**. Leave the **Archives** folder beside it. That’s where your books and maps are.
+1. Plug in the drive and open it in your file manager.
+2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** in place.
 3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
 
 **Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. You can also try **Settings → Navigation tests → Load example**. Test each Mac you plan to use. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
@@ -18,7 +20,7 @@ You can plan trips without GPS. To see your position on the map or hear spoken d
 
 **When do I need the internet?** You can use what’s already on the drive offline. Connect to get updates, download aerial photos or save files from websites. Some guides open on the publisher’s website. Save what you need before leaving home.
 
-**Before unplugging the drive**, save your notes, [lock Personal](#backups-and-privacy) if you use a password, and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
+**Before unplugging the drive**, save your notes, [lock Personal](#backups-and-privacy), and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
 
 Open **Help** in Fieldbook to read this walkthrough offline. Search for a topic such as “voice guidance” or “aerial imagery”, or open **Contents** to jump to a section.
 
@@ -64,7 +66,7 @@ For a more complex trip, try “I’m heading to Denver from Home and want to st
 
 ## Library
 
-**Mark up a manual.** Choose **Open PDF & annotate** or click a contents entry. Add a note, highlight text or draw. Click outside a text box to finish editing. Wait for **Saved on drive** before closing the window or ejecting the drive. Reopen the same manual on another Mac to see your notes. **View unmarked original** opens the untouched source. Changes in that separate viewer are not saved automatically.
+**Mark up a manual.** Choose **Open PDF & annotate** or click a contents entry. Add a note, highlight text or draw. Click outside a text box to finish editing. Wait for **Saved on drive** before closing the window or ejecting the drive. Reopen the same manual on another computer to see your notes. **View unmarked original** opens the untouched source. Changes in that separate viewer are not saved automatically.
 
 Anyone with the USB can read annotated copies in **Archives → PDF Annotations**. Each copy uses space for the whole PDF. If an update replaces a manual with a different edition, your old annotated PDF stays in that folder. Marks do not move to different pages automatically.
 
@@ -147,11 +149,11 @@ Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
 
-- Click **Import files** to copy files from your Mac. If a name is already in use, **Keep Both** preserves both copies. **Replace** overwrites the copy on the drive.
+- Click **Import files** to copy files from your computer. If a name is already in use, **Keep Both** preserves both copies. **Replace** overwrites the copy on the drive.
 - To save a file from a website, click **From URL** and paste a direct link to the file. Use a public link starting with `https://`. Files can be up to about 2 GB.
 - **Already on the drive?** Open the page, click **Edit → Attach file** and choose the file. Save the page to keep the link.
 
-Removing an attachment from a page leaves the file on the drive. Moving or renaming it in Finder can break the link.
+Removing an attachment from a page leaves the file on the drive.
 
 ### Find and summarize files
 
@@ -237,8 +239,8 @@ Fieldbook may find an address even when the drive lacks roads for part of the tr
 - For a bike ride, choose **Direct**, **Quiet** or **Shortest**. **Quiet** favors quieter roads and bike paths, which may add distance.
 - To add a stop, fill in **From** and **To**, then click **Add stop**. Search or click **Choose on map**. Add up to eight stops. Use **Earlier** and **Later** to change their order.
 - Drag the three-line handle on the right of a location. The blue line shows where it will go. Drag **From** below **To** to swap a two-stop route, or move any intermediate stop. Fieldbook recalculates a planned route automatically.
-- Click the bookmark beside any location, just left of its drag handle. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible Mac with this drive.
-- Choose **Save trip**, give it a name, then choose **Open trip** on any compatible Mac to load its stops and blocked areas. **Import JSON** opens older trip files. **Export JSON** makes a separate copy. Saved danger zones depend on which drive you’re using.
+- Click the bookmark beside any location, just left of its drag handle. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible computer with this drive.
+- Choose **Save trip**, give it a name, then choose **Open trip** on any compatible computer to load its stops and blocked areas. **Import JSON** opens older trip files. **Export JSON** makes a separate copy. Saved danger zones depend on which drive you’re using.
 - Choose **Print** or press **Command–P**. You’ll get an overview, close-up street maps at both ends and step-by-step directions.
 - To start another trip, scroll to the top of the left panel and click **Clear**.
 
@@ -291,10 +293,10 @@ An unfinished download can resume when you reopen Fieldbook. **Stop** keeps it p
 Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafruit.com/product/4279). You’ll need room to plug in both the drive and the receiver. Use a cable that carries data as well as power.
 
 1. Plug in the receiver. In **Settings → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
-2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another Mac, select it again.
+2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another computer, select it again.
 3. Wait outside with a clear view of the sky. Look for a blue dot in **Routes**. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
-4. Before leaving, try **Settings → Navigation tests → Test voice** with Wi-Fi off. Check your Mac’s volume if you hear nothing.
-5. Return to **Routes** and click **Start guidance**. Keep Fieldbook open and the Mac awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
+4. Before leaving, try **Settings → Navigation tests → Test voice** with Wi-Fi off. Check your computer’s volume if you hear nothing.
+5. Return to **Routes** and click **Start guidance**. Keep Fieldbook open and the computer awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
 
 If the location is more than ten seconds old, wait for a fresh reading before planning. Spoken instructions pause if the receiver goes five seconds without a new position.
 
@@ -321,14 +323,14 @@ Choose **Horizon**. Under **Find an object**, select **Polaris** and click **Cen
 - **Horizon** shows the direction to face along the bottom and how high to look along the side. Drag or use the arrow keys to look around. Click a named star to see its direction and height.
 - **Overhead** shows the whole sky. The center is directly above you. The horizon is the outer edge. Point the top of the chart toward true north. East appears on the left.
 - **Now** follows the clock. Change the date or step forward or back an hour to preview the sky at another time. Click **Now** to return to live viewing.
-- **Mac time** follows your Mac’s time zone, even for a distant address. **UTC** uses the same clock worldwide.
+- **Local time** follows your computer’s time zone, even for a distant address. **UTC** uses the same clock worldwide.
 - **Red light** dims the whole Sky page. You can also show or hide names and constellation lines.
 
 Check the location and time if the sky looks wrong. Hills, clouds and daylight can hide objects. The chart helps you find directions from a known place. It can’t tell you where you are from a star sighting.
 
-## Continue on another Mac
+## Continue on another computer
 
-Quit Fieldbook and eject the drive before moving it. Open Fieldbook on the next Mac to pick up your last tab, reading position, map view, unfinished route or Sky chart. Recheck conditions and start voice guidance again yourself. The last known GPS position is a reference only. Wait for a live fix before navigating.
+Quit Fieldbook and eject the drive before moving it. Open Fieldbook on the next computer to pick up your last tab, reading position, map view, unfinished route or Sky chart. Recheck conditions and start voice guidance again yourself. The last known GPS position is a reference only. Wait for a live fix before navigating.
 
 Open **Ask → History** to revisit questions, AI answers, searches and articles. **Settings → Clear history & session** removes this activity and the current session. Named trips, bookmarks, Personal drafts and preferences remain. Drafts stay inside Personal. Unlock it to continue editing if you use password protection.
 
@@ -336,7 +338,7 @@ Open **Ask → History** to revisit questions, AI answers, searches and articles
 
 ## Settings
 
-Your appearance and unit preferences travel with the drive. Under **Appearance**, choose **Auto** to follow your Mac’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
+Your appearance and unit preferences travel with the drive. Under **Appearance**, choose **Auto** to follow your computer’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
 
 ![GPS receiver settings and the four data updates available on a prepared drive](docs/screenshots/settings.png)
 
@@ -354,25 +356,25 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 
 **Example — refresh Arizona before a trip.** Under **Businesses & landmarks**, select **AZ**, then click **Update businesses**. Fieldbook downloads the state’s OpenStreetMap data and updates its search automatically. Keep at least 10 GiB free. Nationwide updates download every state and DC, one at a time, so allow more time and space.
 
-You can keep searching while the update runs. Each area switches to its new listings after they pass checks. Search again to see changes. If you quit, Fieldbook resumes the unfinished update when you reopen it. After a connection failure, reconnect and choose **Resume update**. Progress and a time estimate appear as work completes.
+You can keep searching while the update runs. Each area switches to its new listings after they pass checks. Search again to see changes. If you quit, Fieldbook resumes on this computer. On another computer or if the previous computer is unknown, Fieldbook asks before continuing. After a connection failure, reconnect and choose **Resume update**. Progress and a time estimate appear as work completes.
 
 Updating a business address doesn’t change the street address directory, roads or routing. These buttons also leave general Wikipedia articles unchanged.
 
-### Open automatically on this Mac
+### Open automatically on this computer
 
 Keep **Fieldbook.app** on the drive beside **Archives**, outside any other folder. Under **Settings → Startup**, turn on **Open Fieldbook when this USB connects**. If the drive is already connected when you sign in, Fieldbook opens then too.
 
-You can choose one drive per Mac account. Choosing another replaces the previous one. If you replace the app, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
+You can choose one drive per user account. Choosing another replaces the previous one. If you replace the app, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
 
 ## Backups and privacy
 
 ### Protect your notes and files
 
-1. Make a backup first. Close any personal files you have open.
-2. Choose **Personal → Password protection**. Pick a unique password of at least 12 characters and keep it somewhere safe, separate from the drive. **Fieldbook can’t recover a forgotten password.**
-3. Leave the drive connected while Fieldbook protects your files. When you’re done using them, choose **Lock Personal**. Switching tabs leaves the files open to other apps. If locking fails, close any open files and try again.
+1. Open **Personal** and set a unique password of at least 12 characters. Keep the password somewhere safe. **There is no password recovery.**
+2. Import files and preview them inside Fieldbook. To save a readable copy elsewhere, select the file and choose **Export unencrypted copy**. Choose a new filename.
+3. Choose **Lock Personal** when finished. Switching tabs leaves Personal unlocked inside Fieldbook.
 
-The password protects only **Personal**. Original files on your Mac, earlier copies, previews, trips, saved places, photos and danger zones may still be readable. Keep backups private.
+Originals, exported copies and data outside Personal are separate from the encrypted vault. Keep them private.
 
 ### Make a backup
 
@@ -380,8 +382,8 @@ Lock **Personal**, quit Fieldbook and copy these items to a separate drive. Copy
 
 | What to keep | What to copy |
 | --- | --- |
-| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | **Fieldbook.app** and the entire **Archives** folder. Keep them side by side. |
-| Notes and attachments | The entire **Personal Documents** folder. If you use password protection, copy **Fieldbook Personal.sparsebundle** while Personal is locked. |
+| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | Both apps, **Runtime**, **Start Fieldbook.cmd**, **Prepare Fieldbook**, **Archives** and **Phone Library** if present. |
+| Notes and attachments | **Personal.sqlite** after quitting Fieldbook. |
 | Trips, preferences and history | Included in **Archives**. Copy any separately exported files too. |
 
 Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note and plan a route. Before sharing a drive, remember that saved places, photos and danger zones can reveal locations.

@@ -1005,6 +1005,12 @@ poll();setInterval(()=>poll(),2000)
 const updateButtons=[...document.querySelectorAll('[data-update]')]
 const scope=$('businessScope')
 scope.onchange=()=>showUpdates()
+api('updates').then(async({active,data})=>{
+ const job=data.business
+ if(active||!job?.confirmResume||!confirm('Resume the unfinished business update for '+job.pending+' on this computer? You can also resume later in Settings.'))return
+ await showUpdates()
+ if(scope.value===job.pending)await showUpdates('business')
+}).catch(()=>{})
 let updateTimer,updating=false
 async function showUpdates(dataset){
  if(updating)return
@@ -1054,12 +1060,12 @@ async function showStartup(action='status'){
   remove.hidden=!installed||enabled
   remove.disabled=false
   note.textContent=!available?'Open Fieldbook from the USB to enable this option.':
-   enabled?'Enabled on this Mac. You can still quit while connected.':
-   installed?'Helper inactive or app changed. Turn on to register this copy.':'Open manually on this Mac.'
+   enabled?'Enabled on this computer. You can still quit while connected.':
+   installed?'Helper inactive or app changed. Turn on to register this copy.':'Open manually on this computer.'
   toggle.onclick=()=>showStartup(enabled?'disable':'enable')
   remove.onclick=()=>showStartup('disable')
  }catch(e){
-  note.textContent='Could not change startup. Check Login Items & Extensions in System Settings and reopen Settings to retry.'
+  note.textContent='Could not change startup. Check startup permissions and reopen Settings to retry.'
  }
 }
 

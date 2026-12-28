@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {layers} from '../public/layers.js'
+import {layers,terrainSampler} from '../public/layers.js'
 
 function fixture(){
  const requests=[],drawn=[],pending=[]
@@ -52,4 +52,25 @@ test('overview fills visible previews in bounded batches and reuses them on pan'
  await flush()
  assert.equal(requests.length,10)
  assert.equal(drawn.length,19)
+})
+
+test('terrain shading interpolates at cell centers across elevation tile seams',()=>{
+ const grid=new Map()
+ for(let tile=0;tile<2;tile++){
+  const data=new Int16Array(256*256)
+  for(let i=0;i<data.length;i++)data[i]=tile*256+(i%256)+2*(i>>8)
+  grid.set(tile*512,data)
+ }
+ const sample=terrainSampler(grid)
+ assert.deepEqual(sample.interpolate(255.5,10.5),{h:275,slope:-3})
+ assert.deepEqual(sample.interpolate(256,11),{h:276.5,slope:-3})
+ assert.deepEqual(sample.interpolate(256.5,11.5),{h:278,slope:-3})
+ assert.equal(sample.height(256,11),278)
+})
+
+test('missing elevation tiles remain transparent and do not darken available edges',()=>{
+ const sample=terrainSampler(new Map([[0,new Int16Array(65536).fill(-20)]]))
+ assert.deepEqual(sample.interpolate(255.9,255.9),{h:-20,slope:0})
+ assert.equal(sample.interpolate(256.1,255.9),null)
+ assert.equal(sample.interpolate(255.9,256.1),null)
 })

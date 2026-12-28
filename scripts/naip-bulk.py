@@ -1,6 +1,6 @@
 """Fieldbook's NAIP worker. Publish complete JPEGs and transparent edges outside the requested area."""
 import hashlib, zipfile, io
-import resource, json, math, os, sys, subprocess, tempfile, time, shutil, re, signal
+import json, math, os, sys, subprocess, tempfile, time, shutil, re, signal
 from datetime import date
 from threading import Lock,get_ident,Thread,Event
 from pathlib import Path
@@ -40,7 +40,7 @@ def catalog(cells):
                    datetime=f'{latest-1}-01-01/{latest}-12-31')
         while True:
             url='https://planetarycomputer.microsoft.com/api/stac/v1/search?'+urlencode(query)
-            data=json.loads(subprocess.check_output(['/usr/bin/curl','-fsS','--retry','2','--max-time','60',url]))
+            data=json.loads(subprocess.check_output([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-fsS','--retry','2','--max-time','60',url]))
             for item in data['features']:
                 href=item['assets']['image']['href']
                 if not re.fullmatch(r'https://[a-z0-9]+\.blob\.core\.windows\.net/naip/[A-Za-z0-9_./-]+\.tif',href) or '..' in href:continue
@@ -67,6 +67,14 @@ def catalog(cells):
                   key=lambda v:(v[2][0][1],v[2][0][0]))
 
 def peak_mib():
+    if os.name=='nt':
+        import ctypes
+        counters=(ctypes.c_size_t*12)()
+        size=ctypes.sizeof(counters)
+        if not ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.c_void_p(-1),counters,size):
+            raise ctypes.WinError()
+        return round(counters[1]/2**20,1)
+    import resource
     return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/(2**20 if sys.platform=='darwin' else 1024),1)
 
 def resident_mib():
@@ -108,7 +116,7 @@ def guard(folder):
 def fetch(url,path):
     guard(path.parent)
     started=time.monotonic()
-    subprocess.run(['/usr/bin/curl','-fsS','--connect-timeout','20','--speed-limit','10000','--speed-time','90',
+    subprocess.run([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-fsS','--connect-timeout','20','--speed-limit','10000','--speed-time','90',
                     '--max-time','1200','--retry','2','--max-filesize','3000000000','-o',str(path),url],check=True)
     report(metric={'stage':'transfer','bytes':path.stat().st_size,'seconds':time.monotonic()-started})
     return path
@@ -320,7 +328,7 @@ def build(root,cells,selection=None):
 
 if __name__=='__main__':
     signal.signal(signal.SIGTERM,lambda *_:sys.exit(0))
-    os.nice(12)
+    if hasattr(os,'nice'):os.nice(12)
     request=json.load(sys.stdin)
     if isinstance(request,list):request={'cells':request}
     build(Path(sys.argv[1]),[tuple(p) for p in request['cells']],request.get('selection'))

@@ -21,7 +21,7 @@
 <article>
 <form id="skyForm"><input type="search" id="skyPlace" placeholder="Address, town or coordinates" aria-label="Sky location"><button class="primary">Find</button><button type="button" id="skyGPS">Use GPS</button></form>
 <div id="skyMatches"></div><time id="skyClock" aria-live="off"></time><p id="skyStatus" role="status">Leave location blank for live GPS, or enter a place.</p>
-<div class="skyTools"><input type="datetime-local" id="skyTime" aria-label="Observation time"><select id="skyZone" aria-label="Time zone"><option value="local">Mac time</option><option value="utc">UTC</option></select>
+<div class="skyTools"><input type="datetime-local" id="skyTime" aria-label="Observation time"><select id="skyZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
 <button id="skyEarlier" aria-label="One hour earlier">−1h</button><button id="skyNow">Now</button><button id="skyLater" aria-label="One hour later">+1h</button></div>
 </article>
 <article id="skyReading" hidden>
@@ -37,7 +37,7 @@
 <details open><summary>Orient the chart</summary><p>In Horizon view, face the compass direction at the bottom center. Elevation runs from 0° at the horizon to 90° directly overhead. Drag or use the arrow keys to look around.</p><p>In Overhead view, hold the chart overhead with N toward true north. East is on the left. The rim is the horizon and the center is directly overhead. The rings mark 30° and 60° altitude.</p><p>Choose a star you recognize. Face it and match its true bearing. Bearings run clockwise from north through east (90°), south (180°) and west (270°). A magnetic compass needs a local declination correction.</p></details>
 <details><summary>Find north with Polaris</summary><p>In the Northern Hemisphere, find the Big Dipper. Follow the outer bowl stars from Merak through Dubhe about five times their separation to Polaris. Select Polaris to check its position. Look down toward the horizon beneath it for approximate true north. Its altitude roughly matches your northern latitude.</p></details>
 <details><summary>Use a daytime shadow</summary><p>Never look directly at the Sun. Stand a straight stick upright on level ground. Its shadow points about 180° opposite the displayed Sun bearing. Avoid short shadows near noon and check against another landmark.</p></details>
-<details><summary>Check your assumptions</summary><p>Verify the clock, date and location. Mac time stays in this computer’s time zone even for distant places. Use UTC if unsure. Bearings near the zenith are unstable. Terrain, weather, daylight and atmospheric refraction can hide objects. Use this for orientation, not a precise position fix.</p></details>
+<details><summary>Check your assumptions</summary><p>Verify the clock, date and location. Local time stays in this computer’s time zone even for distant places. Use UTC if unsure. Bearings near the zenith are unstable. Terrain, weather, daylight and atmospheric refraction can hide objects. Use this for orientation, not a precise position fix.</p></details>
 </article>
 </aside>
 <div id="skyChart" hidden>
@@ -54,7 +54,7 @@
 <div class="nbTabs"><button id="nbPages">Pages</button><button id="nbFiles">Files</button><button id="nbArchive">Archived</button></div>
 <div id="personalList"></div>
 <button id="nbSecurity" hidden></button>
-<div class="nbTools"><button id="personalAdd">Import files</button><button id="webImport">From URL</button><button id="personalFolder">Finder</button></div>
+<div class="nbTools"><button id="personalAdd">Import files</button><button id="webImport">From URL</button></div>
 </aside>
 <div id="nbPane"><div id="personalStatus" role="status"></div><div id="nbMain"></div></div>
 <dialog id="nbDialog"><form method="dialog"><div class="nbRow"><h2 id="nbHeading"></h2><button value="cancel" aria-label="Close">✕</button></div><div id="nbOptions"></div></form></dialog>
@@ -66,7 +66,7 @@
 <h2>Appearance</h2>
 <article><div class="setting">
 <div><strong><label for="appearance">Theme</label></strong>
-<p id="appearanceHint" role="status">Auto follows this Mac. For sunset switching, choose Auto in System Settings → Appearance.</p></div>
+<p id="appearanceHint" role="status">Auto follows this computer. For sunset switching, choose Auto in System Settings → Appearance.</p></div>
 <select id="appearance" disabled aria-describedby="appearanceHint"><option value="system">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
 </div></article>
 </div>
@@ -79,10 +79,10 @@
 <h2>Startup</h2>
 <article><div class="setting">
 <div><strong>Open Fieldbook when this USB connects</strong>
-<p id="startupStatus" role="status">Checking this Mac…</p></div>
+<p id="startupStatus" role="status">Checking this computer…</p></div>
 <button id="autoLaunch" role="switch" aria-label="Open Fieldbook when this USB connects" aria-checked="false" disabled>Off</button>
 </div><button id="removeLaunch" hidden>Remove previous helper</button></article>
-<p><small>Installs a background helper for your Mac account. It checks this drive and app signature before opening. Turn it off to remove the helper.</small></p>
+<p><small>Installs a background helper for your account. It checks this drive and app files before opening. Turn it off to remove the helper.</small></p>
 <h2>GPS receiver</h2>
 <article id="receiver">
 <div class="setting"><div><strong id="status" role="status">Disconnected</strong><p id="fix"></p></div>
@@ -92,7 +92,7 @@
 </article>
 <p><small>Connect only a GPS receiver that sends NMEA RMC or GGA. Fieldbook remembers the selected port and speed on this drive. If the port name changes, select it again. Disconnect forgets it. Starting a route from GPS requires a fix no older than 10 seconds. Use a physical compass for stationary bearings.</small></p>
 <h2>History &amp; resume</h2>
-<article class="setting"><div><strong>Continue on another Mac</strong>
+<article class="setting"><div><strong>Continue on another computer</strong>
 <p>Fieldbook remembers your last view, route, searches, reading history and AI answers on this drive. Anyone with the drive can read them. Personal drafts stay inside Personal.</p>
 <small id="sessionStatus" role="status"></small></div><button id="clearActivity">Clear history &amp; session</button></article>
 <h2>Data updates</h2>

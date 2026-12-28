@@ -16,7 +16,11 @@ export function parse(line){
  if(Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon}
  return null
 }
-export function devices(){return readdirSync('/dev').filter(x=>/^cu\.(usb|SLAB_USB|wchusb)/i.test(x))}
+import {readerPath} from './runtime-paths.js'
+const useSerial=process.platform!=='darwin'
+export function devices(){
+ if(useSerial)return JSON.parse(execFileSync(readerPath,['-IB','scripts/serial-port.py'],{windowsHide:true,timeout:5000}))
+ return readdirSync('/dev').filter(x=>/^cu\.(usb|SLAB_USB|wchusb)/i.test(x))}
 export function receiver(){
  let child,fix,port='',error=''
  function connect(name,baud){
@@ -24,9 +28,9 @@ export function receiver(){
   child?.kill();child=null;fix=null;port='';error=''
   if(!name)return
   const path='/dev/'+name
-  execFileSync('/bin/stty',['-f',path,baud,'raw','-echo'],{timeout:2500})
+  if(!useSerial)execFileSync('/bin/stty',['-f',path,baud,'raw','-echo'],{timeout:2500})
   port=name
-  const c=child=spawn('/bin/cat',[path]);let buf=''
+  const c=child=useSerial?spawn(readerPath,['-IBu','scripts/serial-port.py',name,baud],{windowsHide:true}):spawn('/bin/cat',[path]);let buf=''
   c.stdout.on('data',data=>{
    if(c!==child)return
    const lines=(buf+data).split('\n');buf=lines.pop().slice(-256)

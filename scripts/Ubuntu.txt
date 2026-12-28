@@ -1,0 +1,21 @@
+Ubuntu 24.04 desktop setup
+
+Only use a trusted kit. The installer runs as administrator. Checksums detect
+copy errors and cannot authenticate a drive supplied by someone else.
+
+Close Fieldbook. In a terminal at the root of the USB drive, run once per
+computer and again when the kit changes
+
+sudo /usr/bin/python3 -I "Prepare Fieldbook/ubuntu-desktop.py"
+
+This installs the matching runtime under /opt/fieldbook/runtime and gives
+that specific executable permission to create sandbox user namespaces via
+/etc/apparmor.d/fieldbook-usb-desktop. The computer needs the usual desktop
+libraries including GTK 3, NSS, ALSA, GBM and libgomp. Archives and Personal
+stay on the USB. Open the app without sudo from the drive
+
+sh "Start Fieldbook.sh"
+
+Quit before ejecting. To remove the desktop and its AppArmor profile
+
+sudo /usr/bin/python3 -I "Prepare Fieldbook/ubuntu-desktop.py" --remove

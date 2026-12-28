@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync} from 'node:fs'
 import {join} from 'node:path'
@@ -12,7 +13,7 @@ export function bookAsset(id,path){
 }
 async function related(root,q){
  if(!existsSync(join(root,'BookVectors.sqlite')))return []
- const proc=promisify(execFile)('runtime/reader/bin/python3',['-IB','book_vectors.py','search',root],{timeout:30000})
+ const proc=promisify(execFile)(readerPath,['-IB','book_vectors.py','search',root],{timeout:30000})
  proc.child.stdin.on('error',()=>{})
  proc.child.stdin.end(q)
  return JSON.parse((await proc).stdout)
@@ -135,7 +136,7 @@ export async function books({action='list',format='html',discover=false,topic=''
   mkdirSync(dir,{recursive:true})
   if(html){
    writeFileSync(tmp+'.zip',data,{flag:'wx'})
-   await promisify(execFile)('runtime/reader/bin/python3',['-IB','book_html.py',tmp+'.zip',tmp],{timeout:60000})
+   await promisify(execFile)(readerPath,['-IB','book_html.py',tmp+'.zip',tmp],{timeout:60000})
   }else writeFileSync(tmp,data,{flag:'wx'})
   renameSync(tmp,file)
   return {saved:true}

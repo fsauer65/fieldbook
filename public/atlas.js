@@ -85,6 +85,25 @@ export function areaLabels(labels,span,width){
  return span*1200/width >= .03 ? labels : []
 }
 
+// Both ordinary routes and public land crossings share one Valhalla worker.
+export function routeRequests(send,current,update){
+ let active,latest
+ return {
+  busy:()=>latest?.id===current(),
+  async request(id,body){
+   const task=latest={id}
+   update()
+   try{
+    if(active)await active.catch(()=>{}) // The original caller handles its error.
+    if(task!==latest||id!==current())return
+    active=send(body)
+    try{return await active}finally{active=null}
+   }finally{
+    if(task===latest){latest=null;update()}
+   }
+  }
+ }
+}
 export function atlas(api,installed,area,units='imperial',record=()=>{}){
  const appearance=window.matchMedia('(prefers-color-scheme: dark)')
  appearance.addEventListener('change',()=>{
@@ -212,6 +231,8 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
  }
  let center=area.center,span=area.span,stops=[],avoid=[],boxes=[],preview=null,strokePoints=[],blocking=false,trip=null,stamp=0,rev=0
  let savedZones=[],zoneBusy=false,zonesReady=false
+ const routes=routeRequests(body=>api('trip',body),()=>rev,updatePlan)
+ function updatePlan(){$('go').disabled=zoneBusy||!zonesReady||routes.busy()}
  const activeZones=()=>savedZones.filter(z=>z.enabled)
  const allAreas=()=>[...boxes,...activeZones().map(z=>z.area)]
  let position=null,muted=false,expiry,firstFix=true
@@ -502,7 +523,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
      notice('Checking access by route · '+(road||'Unnamed road'))
      let result
      try{
-      result=await api('trip',{points:[start,...via,point],mode,bikePreference,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
+      result=await routes.request(id,{points:[start,...via,point],mode,bikePreference,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
      }catch(e){
       if(/No connected route|avoiding 4WD/.test(e.message))continue
       throw e
@@ -758,11 +779,11 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
    }else paint()
   }catch(e){
    msg.textContent=zonesReady?'Could not save. '+e.message:'Cannot load danger zones. Check the drive and reopen Fieldbook.'
-  }finally{zoneBusy=false;$('go').disabled=!zonesReady}
+  }finally{zoneBusy=false;updatePlan()}
  }
  function change(){
   $('tripSaved').textContent=''
-  cancelVoice();rev++;trip=null;showVoice();$('terrain').replaceChildren();$('directions').replaceChildren();notice('');renderStops();paint()
+  cancelVoice();rev++;updatePlan();trip=null;showVoice();$('terrain').replaceChildren();$('directions').replaceChildren();notice('');renderStops();paint()
  }
  function businessDetails(parent,item){
   if(!item?.info)return
@@ -866,6 +887,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   }
  }
  async function go(){
+  if(routes.busy())return
   if(!zonesReady||zoneBusy)return notice('Wait for danger zones to load.')
   if(blocking==='blockArea')return notice('Finish or cancel the blocked area before routing.')
   toggle(false)
@@ -883,7 +905,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
   cancelVoice();trip=null;showVoice();$('terrain').replaceChildren();paint();$('directions').replaceChildren();notice('Calculating offline…')
   try{
    if(mode==='direct'&&(avoid.length||allAreas().length))throw Error('Turn off saved zones and clear trip exclusions before using compass legs.')
-   const result=await api('trip',{points:stops,landPin:landPins.has(stops.at(-1)),mode,bikePreference,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
+   const result=await routes.request(id,{points:stops,landPin:landPins.has(stops.at(-1)),mode,bikePreference,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
    if(id!==rev)return
    trip=result;directions();showVoice();drawProfile(trip.terrain,units);fit()
   }catch(e){if(id===rev)notice(e.message)}
@@ -1215,7 +1237,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{}){
    updateActions()
    const street=$('street'+i)
    street.hidden=!street.textContent||input.value!==selected[i]
-   if(trip||pendingEntries.has(endpoint(1)))change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false,version),260)}
+   if(trip||routes.busy()||pendingEntries.has(endpoint(1)))change();clearTimeout(timer);el.replaceChildren();timer=setTimeout(()=>search(false,version),260)}
   input.onkeydown=e=>{if(e.key==='Enter'){dismissChoices();search(true,lookupVersion)}}
 
  }

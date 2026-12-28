@@ -25,6 +25,7 @@ def device(stage):return _device(stage,os.getenv("FIELD_GPU","auto"))
 @functools.lru_cache(None)
 def _device(stage,mode):
 
+    if sys.platform!='darwin' or os.uname().machine!='arm64':return
     if mode not in ('auto','all',stage):return
     try:
         if mode=='auto' and stage=='search':return

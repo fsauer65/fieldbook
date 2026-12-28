@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {existsSync,statSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
 import {spawn} from 'node:child_process'
@@ -6,12 +7,15 @@ import {createInterface} from 'node:readline'
 const states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 import {outdoorDirectory} from './outdoors.js'
 const names=['outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
-export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn){
+export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn,device=process.env.FIELD_DEVICE_ID){
  let worker,active='',message=''
  const job=join(root,'Updates','business-job.json')
  function pending(){
   if(!existsSync(job))return ''
   try{return JSON.parse(readFileSync(job,'utf8')).scope}catch{return ''}
+ }
+ function localJob(){
+  try{return !!device&&JSON.parse(readFileSync(job,'utf8')).device===device}catch{return false}
  }
  function status(){
   const data={}
@@ -46,7 +50,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
       const date=statSync(file,{throwIfNoEntry:false})?.mtimeMs
       if(date)dates[key]=date
      }
-     data.business={states,dates,pending:pending()}
+     data.business={states,dates,pending:pending(),confirmResume:!!pending()&&!localJob()}
     }
     continue
    }
@@ -69,8 +73,9 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
   }
   if(name==='ifixit'&&status().data.ifixit.ready)return status()
-  const args=name==='outdoors'?['-IB','scripts/outdoor_release.py',root]:name==='ifixit'?['scripts/install-ifixit.sh',root]:name==='factbook'?['-IB','factbook.py',root]:name==='business'?['-IB','scripts/update_business.py',root,scope]:name==='wikimed'?['-IB','medications.py',root,'--update-wiki']:name==='dailymed'?['-IB','scripts/dailymed.py',root]:['-IB','scripts/update-data.py',root,name]
-  const child=launch(name==='ifixit'?'/bin/bash':'runtime/reader/bin/python3',args,{stdio:['ignore','pipe','ignore']})
+  const args=['-IB','scripts/importers.py',name,root]
+  if(name==='business')args.push(scope)
+  const child=launch(readerPath,args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
   message='Downloading… Keep the drive connected.'
@@ -138,7 +143,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   })
   return status()
  }
- if(pending()&&status().data.business){
+ if(localJob()&&pending()&&status().data.business){
   try{start('business',pending())}catch{message='Could not resume the business update.'}
  }
  return {start,status,stop(){worker?.kill()}}

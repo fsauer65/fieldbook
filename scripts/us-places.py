@@ -2,7 +2,7 @@
 import sqlite3,sys,os,zipfile,json,re,unicodedata
 from pathlib import Path
 from regions import CODES,SLUGS
-os.nice(15)
+if hasattr(os,'nice'):os.nice(15)
 root,out=map(Path,sys.argv[1:3])
 out.mkdir(exist_ok=True,parents=True)
 temp=out/'places.building'

@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 
@@ -23,7 +24,7 @@ export function score(q,hits){
   clearTimeout(idle)
   const cold=!worker
   if(cold){
-   worker=spawn('runtime/reader/bin/python3',['-IB','rerank.py'],{stdio:['pipe','pipe','ignore']})
+   worker=spawn(readerPath,['-IB','rerank.py'],{stdio:['pipe','pipe','ignore']})
    const child=worker
    child.on('error',()=>stop(child))
    child.stdin.on('error',()=>stop(child))

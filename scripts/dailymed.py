@@ -4,7 +4,7 @@ from pathlib import Path
 BASE='https://dailymed-data.nlm.nih.gov/public-release-files/'
 INDEX='https://dailymed.nlm.nih.gov/dailymed/spl-resources-all-drug-labels.cfm'
 def curl(url,path):
-    subprocess.run(['/usr/bin/curl','-q','--proto','=https','-fsSL','--connect-timeout','20','--retry','4','--max-time','3600','--max-filesize','4294967296','-o',str(path),url],check=True)
+    subprocess.run([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-q','--proto','=https','-fsSL','--connect-timeout','20','--retry','4','--max-time','3600','--max-filesize','4294967296','-o',str(path),url],check=True)
 def release(folder):
     curl(INDEX,folder/'release.html')
     text=(folder/'release.html').read_text()
@@ -137,7 +137,7 @@ def upgrade(target,stage,rows):
             db.commit()
         finally:db.close()
         label_vectors(path,rows)
-        with path.open('rb') as f:os.fsync(f.fileno())
+        with path.open('r+b') as f:os.fsync(f.fileno())
         path.replace(target)
 
 def build(root,offline=False):
@@ -171,8 +171,8 @@ def build(root,offline=False):
         print('indexing',flush=True)
         label_vectors(path,rows)
         print('checking',flush=True)
-        with path.open('rb') as f:os.fsync(f.fileno())
+        with path.open('r+b') as f:os.fsync(f.fileno())
         path.replace(target)
 if __name__=='__main__':
-    os.nice(16)
+    if hasattr(os,'nice'):os.nice(16)
     build(Path(sys.argv[1]),'--reindex-local' in sys.argv[2:])

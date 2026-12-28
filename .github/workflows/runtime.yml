@@ -1,0 +1,54 @@
+name: Universal runtime checks
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      test_release:
+        description: Download and test the published runtime on each host
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  preparation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: linux-x64, arch: x64}
+          - {os: ubuntu-24.04-arm, target: linux-arm64, arch: arm64}
+          - {os: macos-15, target: mac-arm64, arch: arm64}
+          - {os: macos-15-intel, target: mac-x64, arch: x64}
+          - {os: windows-2025, target: win-x64, arch: x64}
+          - {os: windows-11-arm, target: win-arm64, arch: arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.arch }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          architecture: ${{ matrix.arch }}
+          package-manager-cache: false
+      - name: Run portable app regressions from the checkout
+        run: node --test tests/portable-regression.mjs
+        env:
+          FIELD_TEST_SOURCE: '1'
+      - run: python init.py --help
+      - run: python tests/runtime_release_test.py
+      - run: python tests/prepare_drive.py
+      - run: python tests/initialization_test.py
+      - name: Test published runtime with synthetic data
+        if: github.event_name == 'workflow_dispatch' && inputs.test_release
+        run: python tests/released_runtime.py --expect ${{ matrix.target }}

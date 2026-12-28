@@ -15,6 +15,12 @@ root=Path(os.environ.get('FIELD_INDEX','runtime/library'))
 root.mkdir(exist_ok=True,parents=True)
 
 def recognize(page):
+    if os.getenv('FIELD_IMPORT_WORKER'):
+        import subprocess
+        with io.BytesIO() as data:
+            page.render(scale=min(2,2000/max(page.get_size()))).to_pil().save(data,format='PNG')
+            return subprocess.check_output([os.environ['FIELD_ROUTING_NODE'],Path(__file__).with_name('ocr.cjs')],
+                                           input=data.getvalue(),timeout=90).decode('utf8')
     import Vision, Foundation, objc
     with objc.autorelease_pool():
         bitmap=page.render(scale=min(2,2000/max(page.get_size())))

@@ -1,3 +1,4 @@
+import {readerPath} from './runtime-paths.js'
 import {outdoors,outdoorDirectory} from './outdoors.js'
 import {pdfNotes} from './pdf-notes.js'
 import {factbook} from './factbook.js'
@@ -20,6 +21,7 @@ import {join} from 'node:path'
 import {activity} from './activity.js'
 import {trips} from './trips.js'
 import {readdirSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
+const checking=process.argv.includes('--fieldbook-check')
 const geo=geocoder()
 let finding=false
 async function nearby(q,origin){
@@ -28,7 +30,7 @@ async function nearby(q,origin){
  finding=true
  try{
   return await new Promise((resolve,reject)=>{
-   const child=spawn('runtime/reader/bin/python3',['-IB','nearby.py'],{stdio:['pipe','pipe','ignore'],timeout:30000})
+   const child=spawn(readerPath,['-IB','nearby.py'],{stdio:['pipe','pipe','ignore'],timeout:30000})
    const failed=()=>reject(Error('Nearby search unavailable. Check that the drive is connected.'))
    let output=''
    child.stdout.on('data',chunk=>output+=chunk)
@@ -260,7 +262,11 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/near'&&valid(body.point))return send(geo?.near(body.point)||null)
   if(req.url==='/zones')return send(zones(body))
-  if(req.url==='/activity')return send(activity(body))
+  if(req.url==='/activity'){
+   // The sample route must neither load nor replace a real session.
+   if(checking)return send(body.action==='list'?[]:{})
+   return send(activity(body))
+  }
   if(req.url==='/trips')return send(trips(body))
   if(req.url==='/favorites')return send(favorites(body))
   if(req.url==='/roads'||req.url==='/road-names'){
@@ -305,5 +311,9 @@ server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http:/
 process.on('exit',()=>{refresh.stop();voice.stop();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
- if(process.env.LAUNCH_FIELD==='1')spawn('/usr/bin/open',['http://127.0.0.1:'+server.address().port])
+ if(process.env.LAUNCH_FIELD==='1'){
+  const url='http://127.0.0.1:'+server.address().port
+  const opener=spawn(process.platform==='linux'?'/usr/bin/xdg-open':'/usr/bin/open',[url])
+  opener.on('error',()=>console.error('Open '+url+' in a local browser.'))
+ }
 })

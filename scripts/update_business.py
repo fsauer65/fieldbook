@@ -75,7 +75,7 @@ def refresh(root,key,stage,encode):
 
 def save(path,scope,remaining):
     tmp=path.with_suffix('.tmp')
-    tmp.write_text(json.dumps(dict(scope=scope,remaining=remaining)))
+    tmp.write_text(json.dumps(dict(scope=scope,remaining=remaining,device=os.getenv('FIELD_DEVICE_ID',''))))
     tmp.replace(path)
 
 def run(root,scope):

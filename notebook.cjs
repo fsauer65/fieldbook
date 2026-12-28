@@ -34,6 +34,7 @@ function notebook(docs){
   return dir
  }
  async function pages(){
+  if(docs.pages)return docs.pages()
   const dir=await folder(),items=[]
   for(const file of await fs.readdir(dir,{withFileTypes:true})){
    if(!file.isFile()||!/^[a-f0-9-]{36}\.json$/.test(file.name))continue
@@ -54,6 +55,7 @@ function notebook(docs){
   for(const file of files)if(!old?.files.includes(file))await docs.resolve(file)
   const aliases=[...new Set(old?[...old.aliases,old.title]:[])].filter(t=>normalize(t)!==normalize(title))
   const page={id:old?.id||randomUUID(),revision:randomUUID(),title,body:input.body,aliases,files,modified:Date.now(),archived:!!input.archived}
+  if(docs.savePage){docs.savePage(page);return {page}}
   const dir=await folder(),tmp=join(dir,'.'+randomUUID())
   try{
    await fs.writeFile(tmp,JSON.stringify(page),{mode:0o600,flag:'wx',flush:true})
@@ -62,7 +64,7 @@ function notebook(docs){
   return {page}
  }
  async function download(raw){
-  const root=await docs.folder()
+  const root=docs.base||await docs.folder()
   const {res,url}=await fetchFile(new URL(raw))
   const temp=join(root,'.'+randomUUID())
   try{
@@ -76,6 +78,7 @@ function notebook(docs){
    const max=Math.min(2**31,disk.bavail*disk.bsize-1024**3)
    let bytes=0
    if(Number(res.headers['content-length'])>max)throw Error('Too large')
+   if(docs.importStream)return await docs.importStream(stem+'.'+ext,res,undefined,max)
    await pipeline(res,new Transform({transform(chunk,_,done){
     bytes+=chunk.length
     done(bytes>max?Error('Too large'):null,chunk)
@@ -90,10 +93,12 @@ function notebook(docs){
  }
  async function media(name){
   const file=await docs.resolve(name),type=formats[extname(name).slice(1).toLowerCase()]
+  if(docs.bytes)return /^(image|video|audio)\//.test(type)&&file.size<=32*1024**2?{type,bytes:docs.bytes(name,32*1024**2)}:null
   if(!/^(image|video|audio)\//.test(type)||(await fs.stat(file)).size>32*1024**2)return null
   return {type,bytes:await fs.readFile(file)}
  }
  async function session(value){
+  if(docs.session)return docs.session(value)
   const dir=await folder(),file=join(dir,'session.json')
   if(value===undefined){
    try{

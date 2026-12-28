@@ -1,12 +1,12 @@
-"""One local indexing worker per macOS account. Check before importing ML libraries."""
+"""One indexing worker per local account. Check before importing ML libraries."""
 import fcntl, os, subprocess, sys, time, tempfile, stat
 from pathlib import Path
 
 def lock(directory=None):
-    folder=Path(directory or tempfile.gettempdir())/('fieldbook-index-'+str(os.getuid()))
+    folder=Path(directory or tempfile.gettempdir())/('fieldbook-index-'+str(os.getuid() if os.name!='nt' else 'local'))
     folder.mkdir(mode=0o700,exist_ok=True)
     s=folder.lstat()
-    if not stat.S_ISDIR(s.st_mode) or s.st_uid!=os.getuid() or s.st_mode&0o077:
+    if not stat.S_ISDIR(s.st_mode) or (os.name!='nt' and (s.st_uid!=os.getuid() or s.st_mode&0o077)):
         raise RuntimeError('Unsafe worker directory')
     file=(folder/'lock').open('a')
     try:fcntl.flock(file,fcntl.LOCK_EX|fcntl.LOCK_NB)
@@ -86,12 +86,19 @@ def supervise(cmd,fd,seconds=None,probe=check):
                 child.wait()
 
 def enter(kind):
+    if sys.platform!='darwin':
+        # Keep the exclusive lock for the lifetime of this interpreter.
+        global worker_lock
+        worker_lock=lock()
+        for key in ('OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','MKL_NUM_THREADS'):
+            os.environ[key]='1'
+        return
     # Only the re-executed child inherits this open lock.
     directory=Path('/private/tmp') if sys.platform=='darwin' else Path(tempfile.gettempdir())
     marker=os.environ.pop('FIELD_WORKER_FD',None)
     if marker:
         fd=int(marker)
-        path=directory/('fieldbook-index-'+str(os.getuid()))/'lock'
+        path=directory/('fieldbook-index-'+str(os.getuid() if os.name!='nt' else 'local'))/'lock'
         if not os.path.samestat(path.stat(),os.fstat(fd)):raise SystemExit('Invalid worker lock')
         fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
         os.nice(10)
@@ -101,12 +108,14 @@ def enter(kind):
         for key in ['OMP_NUM_THREADS','OPENBLAS_NUM_THREADS','VECLIB_MAXIMUM_THREADS','MKL_NUM_THREADS']:
             os.environ[key]='1'
         cmd=[sys.executable,'-B']+(['-I'] if sys.flags.isolated else [])+sys.argv
+        if os.environ.get('FIELD_IMPORT_WORKER'):
+            cmd.insert(-len(sys.argv),os.environ['FIELD_IMPORT_WORKER'])
         run_guarded(kind,cmd,file.fileno())
 
 def run_guarded(kind,cmd,fd):
     # Keep the supervisor and lock alive while the worker releases its memory.
     indexing=kind in ('vectors','clusters')
-    probe=(lambda pid=None:check(pid,pressure_only=True)) if indexing else check
+    probe=(lambda pid=None:check(pid,pressure_only=True)) if indexing or os.getenv('FIELD_TINY_FIXTURE')=='1' else check
     while True:
         why=supervise(cmd,fd,{'bench':45,'batch-benchmark':180}.get(kind),probe=probe)
         if not why:raise SystemExit(0)

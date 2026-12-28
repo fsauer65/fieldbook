@@ -1,14 +1,14 @@
 """Stream US DOT NAD release 24, validate the ZIP CRC, index usable street points by state."""
 import sys,os,struct,zipfile,zlib,csv,sqlite3,collections,io
 from pathlib import Path
-os.nice(16)
+if hasattr(os,'nice'):os.nice(16)
 root,out=map(Path,sys.argv[1:3])
 sys.path.insert(0,str(root/'tools'))
 import subprocess
 from regions import CODES
 size=8477543836
-import ctypes,time,resource
-lib=ctypes.CDLL(None)
+import ctypes,time
+if sys.platform=='darwin':lib=ctypes.CDLL(None)
 def wait_for_memory():
     if sys.platform!='darwin':return
     level=ctypes.c_int()
@@ -18,6 +18,10 @@ def wait_for_memory():
         time.sleep(10)
 def lines(path):
     if path.stat().st_size!=size:raise ValueError('Incomplete NAD download')
+    if os.getenv('FIELD_IMPORT_WORKER'):
+        from nad_zip import stream_lines
+        yield from stream_lines(path,'TXT/NAD_r24.txt')
+        return
     # A pipe bounds queued output. 7-Zip checks CRC and exits nonzero on damage.
     with subprocess.Popen([str(root/'7zz'),'x','-mmt=1','-so',str(path),'TXT/NAD_r24.txt'],
                           stdout=subprocess.PIPE,encoding='utf-8',bufsize=65536) as proc:
@@ -54,7 +58,7 @@ def ingest():
         if i%4000==0:
             flush()
             wait_for_memory()
-        if i%400000==0:print(i,sum(counts.values()),'peak RSS',resource.getrusage(resource.RUSAGE_SELF).ru_maxrss//1048576,flush=True)
+        if i%400000==0:print(i,sum(counts.values()),flush=True)
         if len(r)!=len(fields):raise ValueError('Invalid record '+str(i))
         st=r[33]
         if st not in valid or not r[4].isdigit() or not r[13] or not r[34].isdigit() or len(r[34])>5:continue

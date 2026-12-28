@@ -1,5 +1,7 @@
 # Fieldbook build guide
 
+For the cross-platform exFAT preview, follow [Portable preview](docs/portable-preview.md). The instructions below describe the original Mac data build.
+
 [Fieldbook overview](README.md) · [User guide](USER_GUIDE.md) · [Data and software credits](NOTICE.md)
 
 Use this guide to turn a source checkout into a portable copy of Fieldbook. The repository contains the application and build tools. The build downloads the models, reference collections and map inputs, then builds local indexes.
