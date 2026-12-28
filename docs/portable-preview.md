@@ -55,6 +55,8 @@ Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attac
 
 ## Developer packaging
 
+The release workflow builds whisper.cpp on Windows and Linux for each CPU. For a manual six-runtime build, run `python scripts/build-whisper.py TARGET` with CMake and a native C++ toolchain on each matching host. Copy each output directory to `.build/whisper/TARGET` on the packaging Mac. Targets are `win-x64`, `win-arm64`, `linux-x64` and `linux-arm64`. The Mac build compiles both Mac targets automatically.
+
 Use an Intel or Apple silicon Mac with command line tools, CMake, Ninja and Python 3.9+. Prepare a trusted Apple silicon template with the existing data moved outside its application, then make it link-free with `scripts/prepare-exfat-mac.py`. Follow the [Intel routing probe](intel-valhalla-probe.md) to put the relocated binaries in `.build/intel-valhalla-probe/standalone`. Use a new output directory.
 
 ```sh

@@ -20,6 +20,8 @@ Back up any files you want to keep before formatting a drive. Setup does not for
 
 ### Photo recognition
 
+Offline dictation adds the multilingual Whisper base model (148 MB) in `Archives/Data/models/ggml-base.bin`. Setup checks the model digest in `scripts/models.json`. The matching whisper.cpp executable ships with each desktop runtime.
+
 The [vision models](docs/vision.md) add about 5.26 GB to a full build. Setup verifies the four files in `scripts/models.json` and places them in `Archives/Data/models`. Use a runtime built from this revision with the matching importer. A previously published runtime uses its own bundled code and manifest. Changing the checkout alone does not upgrade an existing drive.
 
 ## Run the build

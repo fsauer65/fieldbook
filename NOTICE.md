@@ -12,6 +12,10 @@ PDF guides from USDA (Complete Guide to Home Canning, guides 1–7), EPA (Emerge
 
 Runtime licenses accompany this local build. llama.cpp (MIT), Qwen2.5 and Qwen3 Instruct quantizations (Apache 2.0), Node.js, Electron / Chromium, Valhalla (MIT). See README and preparation scripts for sources.
 
+## Offline dictation
+
+[whisper.cpp v1.9.6](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6) and [OpenAI Whisper](https://github.com/openai/whisper) use the MIT License. Fieldbook uses the [multilingual base model converted for whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp). The license texts accompany the executable in `runtime/bin/whisper-LICENSE`.
+
 ## Offline library and search
 
 Map extracts are selected in fieldbook.json. Data credits and terms apply to every region. Additional Kiwix sources include Wikipedia Medicine, Stack Exchange (see original authors and applicable CC BY-SA revision), [Appropedia](https://www.appropedia.org/) and [energypedia](https://energypedia.info/) via Kiwix. See article histories and media credits for authors and licensing. Optional [iFixit](https://www.ifixit.com/Info/Licensing) guides are for noncommercial use under the applicable iFixit terms. Archive texts and indexes are for local use. Review each source's redistribution terms before sharing data.

@@ -145,4 +145,7 @@ main dialog.bookReader button.bookClose{
 .bookClose:hover::before{background:#ff8179}
 .bookClose:active::before{background:#ec5049}
 main dialog.bookReader button.bookClose:focus-visible{outline:2px solid var(--action,#075ab9);outline-offset:1px}
-\nmain .bookProgress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--action,#075ab9)}\n
+\nmain .bookProgress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--action,#075ab9)}\n#query #askMic:not([hidden]){display:grid;place-items:center;padding:9px;border-radius:50%;color:var(--action,#0067da);background:var(--field,#eff4fa);border-color:transparent}
+#query #askMic[aria-pressed=true]{background:#b42536;color:white;box-shadow:0 0 0 4px #b4253622}
+#micBar:not([hidden]){display:flex;gap:12px;align-items:center;margin:0 0 14px;font-size:14px;color:var(--secondary,#425065)}
+#micCancel{padding:5px 12px}

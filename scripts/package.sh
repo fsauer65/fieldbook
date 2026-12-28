@@ -8,6 +8,8 @@ test -x runtime/roads/router
 test -f runtime/overview.sqlite || test -f "$(dirname "$dest")/Archives/Maps/ready"
 test -f runtime/models/qwen3-4b.gguf
 test -x runtime/bin/llama-mtmd-cli
+test -x runtime/bin/whisper-cli
+test -f runtime/models/ggml-base.bin
 for size in 2 4; do
  test -f "runtime/models/Qwen3VL-${size}B-Instruct-Q4_K_M.gguf"
  test -f "runtime/models/mmproj-Qwen3VL-${size}B-Instruct-F16.gguf"
@@ -20,13 +22,14 @@ core="$app/core"
 mkdir -p "$core/runtime" "$app/licenses"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string Fieldbook "$contents/Info.plist"; done
 plutil -replace CFBundleIdentifier -string org.fieldbook.offline.pilot "$contents/Info.plist"
+plutil -replace NSMicrophoneUsageDescription -string "Dictate questions offline in Fieldbook." "$contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 15.0 "$contents/Info.plist"
 mkdir -p "$core/scripts"
 cp scripts/download.sh scripts/install-ifixit.sh "$core/scripts/"
 cp scripts/outdoor-guides.json "$core/scripts/"
 cp scripts/{install-ifixit,serial-port,thumbnail,document-text,outdoors,wildlife_ranges,outdoor_release,reference_records,release-search,vectors,read_ahead,regions,guard,build_pressure,businesses,business_vectors,update_business,place-vectors,us-places,us-stores,update-data,dailymed,naip-bulk}.py "$core/scripts/"
 bash scripts/package-business.sh "$core" "$build/modules"
-cp desktop.cjs notebook.cjs vault.cjs personal.cjs personal-preload.cjs "$app/"
+cp desktop.cjs dictation.cjs notebook.cjs vault.cjs personal.cjs personal-preload.cjs "$app/"
 echo '{"name":"fieldbook","productName":"Fieldbook","version":"0.2.0","main":"desktop.cjs"}' > "$app/package.json"
 mkdir -p "$core/docs"
 cp -R docs/screenshots "$core/docs/"

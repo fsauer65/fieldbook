@@ -36,6 +36,12 @@ Type a question, a place or a few words, then choose what you want to do.
 
 ![Ask AI answering a question about a bowline, with matching passages underneath](docs/screenshots/answer.png)
 
+### Dictate a question
+
+In the desktop app, click the microphone beside the question box and allow microphone access when prompted. Speak, then click the microphone again to finish. Recording stops after 60 seconds. **Cancel** or **Escape** discards it. Switching tabs also cancels dictation.
+
+Whisper transcribes speech offline and appends it to any text in the box. Check names and numbers before asking or searching. Fieldbook keeps the recording in memory during transcription. The resulting text follows the same session and history rules as a typed question.
+
 ### Ask about a photo
 
 1. Choose **＋ Photo** in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.
@@ -176,6 +182,8 @@ Review the ranked matches. Manual searches rank direct PDFs first. A single PDF 
 Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
+
+Click an image attachment to enlarge it. Pinch or use the wheel to zoom around a detail and drag to pan. Double-click or double-tap to zoom in or return to fit. The **−**, **+**, **Fit** controls and the arrow keys also work.
 
 Click a PDF attachment to open it in the same viewer as Library PDFs. You can zoom, search, highlight and draw. Annotations save with the attachment in Personal and share its password protection. Switching folders or locking closes the viewer. **Export unencrypted copy** under **Files** exports the original. For text attachments, drag the lower-right corner to resize the preview.
 

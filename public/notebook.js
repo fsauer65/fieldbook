@@ -1,3 +1,4 @@
+import {imageViewer} from './image-viewer.js'
 import {photoSession} from './vision.js'
 const $=id=>document.getElementById(id)
 const fold=s=>s.trim().normalize('NFC').toLowerCase()
@@ -27,7 +28,7 @@ export function photoTitle(subject,find){
  return title
 }
 export function mountNotebook(tab,api,read){
- let pendingPhoto,disposePhoto,draftPhoto,drag
+ let pendingPhoto,disposePhoto,draftPhoto,drag,disposeImage
  const nav=document.querySelector('[data-tab="personal"]')
  const main=$('nbMain'),list=$('personalList'),status=$('personalStatus'),query=$('personalQuery')
  const dialog=$('nbDialog'),options=$('nbOptions')
@@ -157,6 +158,16 @@ export function mountNotebook(tab,api,read){
   const el=add(where,media.type.startsWith('image')?'img':media.type.split('/')[0])
   el.controls=true;el.alt=name;el.src=url
   el.onerror=()=>el.remove()
+  if(el.tagName==='IMG'){
+   if(where===options){
+    const disconnect=imageViewer(where,el)
+    disposeImage=()=>{
+     disconnect()
+     URL.revokeObjectURL(url)
+     urls=urls.filter(u=>u!==url)
+    }
+   }else el.onclick=()=>preview(name)
+  }
  }
  function backlinks(items,label='Linked from'){
   if(!items.length)return
@@ -825,6 +836,7 @@ export function mountNotebook(tab,api,read){
   dialog.classList.remove('nbVision','nbPreview')
   dialog.style.removeProperty('width')
   dialog.style.removeProperty('height')
+  disposeImage?.();disposeImage=null
   disposePhoto?.();disposePhoto=null
   if(!dialog.open)options.replaceChildren()
  })

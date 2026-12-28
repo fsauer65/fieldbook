@@ -16,7 +16,7 @@ EXTRA = {
     'scripts/Start Fieldbook.sh', 'scripts/Ubuntu.txt', 'scripts/windows/start.cmd',
     'scripts/windows/startup.go', 'scripts/aliases.js', 'scripts/check-us-routing.mjs',
     'scripts/ocr.cjs', 'scripts/install-ifixit.sh', 'scripts/download.sh',
-    'scripts/build-portable.sh', '.github/release/bootstrap.py',
+    'scripts/build-portable.sh', 'scripts/whisper-model-LICENSE', '.github/release/bootstrap.py',
 }
 
 

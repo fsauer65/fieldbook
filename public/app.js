@@ -1,3 +1,4 @@
+import {mountDictation} from './dictation.js'
 import {outdoorIntent} from './outdoor-map.js'
 import {encyclopedia} from './wiki.js'
 import {atlas} from './atlas.js'
@@ -755,6 +756,7 @@ function setQuestion(value){
 }
 $('q').addEventListener('input',syncQueryButtons)
 syncQueryButtons()
+mountDictation(window.dictation,$('q'))
 for(const b of $('prompts').children)b.onclick=()=>{setQuestion(b.textContent);$('query').requestSubmit()}
 async function routeQuestion(intent,token,q){
  const r=$('results'),card=add(r,'article','')

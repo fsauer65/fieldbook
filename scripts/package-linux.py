@@ -35,7 +35,7 @@ def assemble(dest, source):
         shutil.copy2(repo / 'scripts' / name, tools)
     shutil.copy2(repo / 'scripts/prepare-linux.sh', tools / 'Prepare.sh')
     shutil.copy2(repo / 'scripts/Start Fieldbook.sh', dest)
-    refresh = runpy.run_path(str(repo / 'scripts/package-portable.py'))['refresh']
+    portable = runpy.run_path(str(repo / 'scripts/package-portable.py'))
     for arch, cpu in [('arm64', 'aarch64'), ('x64', 'x86_64')]:
         parent = dest / 'Runtime' / ('linux-' + arch)
         parent.mkdir(parents=True)
@@ -47,7 +47,7 @@ def assemble(dest, source):
         app = parent / 'resources/app'
         shutil.copytree(source, app, ignore=shutil.ignore_patterns(
             'node', 'runtime', '__pycache__', 'x64', 'universal.cjs'))
-        refresh(app)
+        portable['refresh'](app)
         meta = json.loads((app / 'package.json').read_text())
         meta['main'] = 'desktop.cjs'
         (app / 'package.json').write_text(json.dumps(meta) + '\n')
@@ -73,6 +73,7 @@ def assemble(dest, source):
             for f in (tmp / 'llama-b13669').iterdir():
                 if '.so' in f.name or f.name.startswith(('LICENSE', 'llama-completion', 'llama-mtmd-cli')):
                     shutil.copy2(f, binaries)
+        portable['install_whisper'](core, 'linux-'+arch)
         packages = reader / 'lib/python3.12/site-packages'
         for name in json.loads((repo / 'scripts/portable-inputs.json').read_text()):
             if name.startswith(f'linux_{cpu}/'):

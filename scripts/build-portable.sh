@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 test -x .build/intel-valhalla-probe/standalone/valhalla_service
 python3 scripts/fetch-portable.py
+python3 scripts/build-whisper.py mac-arm64
+python3 scripts/build-whisper.py mac-x64
 build="$PWD/.build/portable"
 mkdir -p "$build/llama-src"
 tar xf "$build/b13669.tar.gz" -C "$build/llama-src" --strip-components=1

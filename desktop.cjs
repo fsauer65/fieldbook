@@ -124,6 +124,17 @@ async function closePDFs(){
   if(!win.isDestroyed())win.destroy()
  }
 }
+const speech=require('./dictation.cjs').dictation(
+ path.join(root,'runtime','bin',windows?'whisper-cli.exe':'whisper-cli'),
+ path.join(volume,'Archives','Data','models','ggml-base.bin'))
+ipcMain.handle('dictation',(event,action,samples)=>{
+ if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+    event.senderFrame.url!==origin+'/')throw Error('Dictation unavailable')
+ if(action==='ready')return speech.available()
+ if(action==='cancel')return speech.cancel()
+ if(action==='transcribe')return speech.transcribe(samples)
+ throw Error('Unknown dictation action')
+})
 let documentsBusy=false
 ipcMain.handle('personal',async(event,action,arg)=>{
  if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
@@ -236,7 +247,11 @@ function windowFor(parent,personalPDF=false){
 app.commandLine.appendSwitch('disable-background-networking')
 app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
- ses.setPermissionRequestHandler((wc,perm,cb)=>cb(false))
+ const localMic=(wc,perm)=>perm==='media'&&main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
+ ses.setPermissionCheckHandler((wc,perm,url,details)=>!!localMic(wc,perm)&&details.mediaType==='audio'&&details.isMainFrame!==false)
+ ses.setPermissionRequestHandler((wc,perm,cb,details)=>{
+  cb(!!localMic(wc,perm)&&details.isMainFrame&&details.mediaTypes?.length===1&&details.mediaTypes[0]==='audio')
+ })
  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(origin+'/')&&!/^(blob:|chrome-extension:|chrome:|data:|about:)/.test(d.url)}))
  let device=''
  try{
@@ -272,7 +287,7 @@ app.whenReady().then(()=>{
      return
     }
     })
-   main.on('closed',()=>{main=null;app.quit()})
+   main.on('closed',()=>{speech.cancel();main=null;app.quit()})
    await main.loadURL(origin+'/')
    if(test){
     const filesReady=await main.webContents.executeJavaScript("window.personal.status().then(v=>typeof v.locked==='boolean')")

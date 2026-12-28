@@ -114,3 +114,12 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal .nbPreview pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.65 system-ui;margin:8px 0;padding:0 12px 12px 0;user-select:text}
 #personal .nbPreview :is(img,video){margin:auto;max-height:100%}
 #personal #nbOptions progress{display:block;width:100%;height:14px;accent-color:var(--nbBlue)}
+#personal .nbPreview #nbOptions:has(.imageStage){display:flex;flex-direction:column;overflow:hidden;gap:8px}
+#personal .imageControls{display:flex;align-items:center;justify-content:center;gap:8px}
+#personal .imageControls output{text-align:center;min-width:60px;font-variant-numeric:tabular-nums}
+#personal #nbOptions .imageControls button{background:var(--nbField);min-width:40px;text-align:center;font-size:17px;margin:0}
+#personal .imageStage{position:relative;min-height:0;flex:1;overflow:hidden;touch-action:none;user-select:none;background:var(--nbField);border-radius:12px;cursor:zoom-in;outline-offset:-3px}
+#personal .imageStage.zoomed{cursor:grab}
+#personal .imageStage.zoomed:active{cursor:grabbing}
+#personal .nbPreview .imageStage img{position:absolute;left:50%;top:50%;max-height:none;max-width:none;margin:0;border-radius:0;pointer-events:none}
+#personal #nbMain img{cursor:zoom-in}

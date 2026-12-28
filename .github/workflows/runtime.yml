@@ -51,7 +51,7 @@ jobs:
         run: node --test tests/portable-regression.mjs
         env:
           FIELD_TEST_SOURCE: '1'
-      - run: node --test tests/vision.test.js tests/workspace.test.js
+      - run: node --test tests/vision.test.js tests/workspace.test.js tests/dictation.test.js
       - run: python init.py --help
       - run: python tests/runtime_release_test.py
       - run: python tests/release_automation.py
@@ -106,8 +106,32 @@ jobs:
       - id: inputs
         run: python3 .github/release/changes.py >> "$GITHUB_OUTPUT"
 
-  build:
+  whisper:
     needs: detect
+    if: needs.detect.outputs.changed == 'true' || inputs.rehearse
+    strategy:
+      matrix:
+        include:
+          - {os: ubuntu-24.04, target: linux-x64}
+          - {os: ubuntu-24.04-arm, target: linux-arm64}
+          - {os: windows-2025, target: win-x64}
+          - {os: windows-11-arm, target: win-arm64}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python scripts/build-whisper.py ${{ matrix.target }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: whisper-${{ matrix.target }}
+          path: .build/whisper/${{ matrix.target }}/
+          if-no-files-found: error
+          retention-days: 3
+
+  build:
+    needs: [detect, whisper]
     if: needs.detect.outputs.changed == 'true' || inputs.rehearse
     runs-on: macos-15-intel
     timeout-minutes: 90
@@ -123,10 +147,18 @@ jobs:
           python-version: '3.12'
       - name: Restore verified native prerequisites
         run: python3 .github/release/bootstrap.py
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: whisper-*
+          path: .build/native
       - name: Build the six runtimes without collections
         env:
           GIT_CEILING_DIRECTORIES: ${{ github.workspace }}/.build
         run: |
+          mkdir -p .build/whisper
+          for target in linux-x64 linux-arm64 win-x64 win-arm64; do
+            mv ".build/native/whisper-$target" ".build/whisper/$target"
+          done
           python3 -m pip install cmake==3.31.6 ninja==1.11.1.4
           bash scripts/build-portable.sh .build/Fieldbook.app .build/kit
       - id: package

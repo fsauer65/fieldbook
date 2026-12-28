@@ -17,6 +17,17 @@ def unpack(archive, dest):
         z.extractall(dest)
 
 
+def install_whisper(core, target):
+    source = repo / '.build/whisper' / target
+    name = 'whisper-cli.exe' if target.startswith('win-') else 'whisper-cli'
+    dest = core / 'runtime/bin'
+    if not (source/name).exists():
+        raise FileNotFoundError(f'Run scripts/build-whisper.py {target} on its build host and stage {source}')
+    shutil.copy2(source/name, dest/name)
+    (dest/name).chmod(0o755)
+    shutil.copy2(source/'whisper-LICENSE', dest)
+
+
 def windows_libraries(core):
     # Each process needs app-local C++ runtimes on a clean Windows machine.
     runtime = core / 'runtime'
@@ -44,7 +55,7 @@ def arm_builder(core):
 def refresh(app):
     core = app / 'core'
     shutil.copy2(repo / 'USER_GUIDE.md', core)
-    for name in ('desktop', 'notebook', 'personal-preload', 'vault'):
+    for name in ('desktop', 'dictation', 'notebook', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
@@ -62,7 +73,7 @@ def verify_windows(dest):
         core = parent / 'resources/app/core'
         for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
                      core / 'runtime/bin/llama-completion.exe', core / 'runtime/bin/llama-mtmd-cli.exe',
-                     core / 'runtime/bin/mtmd.dll']:
+                     core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/mtmd.dll']:
             with file.open('rb') as stream:
                 stream.seek(60)
                 stream.seek(int.from_bytes(stream.read(4), 'little'))
@@ -96,6 +107,7 @@ def windows_arm64(dest):
                 (bin_dir / Path(name).name).write_bytes(z.read(name))
             if name.endswith('/licenses/LICENSE'):
                 (bin_dir / 'LICENSE-msvc-runtime').write_bytes(z.read(name))
+    install_whisper(core, 'win-arm64')
     launcher = (repo / 'scripts/windows/start.cmd').read_text()
     (dest / 'Start Fieldbook.cmd').write_bytes(launcher.replace('\n', '\r\n').encode('ascii'))
 
@@ -113,6 +125,9 @@ def assemble(template, dest):
     source = arm / 'Contents/Resources/app'
     refresh(source)
     arm_builder(source / "core")
+    install_whisper(source/'core', 'mac-arm64')
+    subprocess.run(['plutil', '-replace', 'NSMicrophoneUsageDescription', '-string',
+                    'Dictate questions offline in Fieldbook.', arm/'Contents/Info.plist'], check=True)
     # Keep the runtime interpreter intact. Import workers load third-party wheels.
     reader = source / 'core/runtime/reader/bin'
     shutil.copy2(reader/'python3', reader/'python-import')
@@ -163,6 +178,7 @@ def assemble(template, dest):
                 shutil.copytree(build.parent / 'intel-valhalla-probe/standalone', runtime / 'roads')
                 (runtime / 'roads/valhalla_service').rename(runtime / 'roads/router')
                 shutil.copytree(build / 'llama-build/bin', runtime / 'bin')
+            install_whisper(core, 'win-x64' if win else 'mac-x64')
             for wheel in (build / platform).glob('*.whl'):
                 unpack(wheel, packages)
             if win:
