@@ -54,36 +54,48 @@ export function sourceIntent(q){
  if(!/\b(search|look up|find|attach|download|fetch|get|online|web)\b/i.test(q))return ''
  if(/\bmanuals?\b/i.test(q)&&!/\b(guides?|info|information|pages?)\b/i.test(q))return 'manual'
  if(/\b(guides?|tutorials?|instructions?)\b/i.test(q))return 'guide'
- return /\b(web|online|internet|articles?|sources?|info|information|resources?|references?|documentation|specs|specifications)\b/i.test(q)?'info':''
+ return /\b(search|look up|web|online|internet|articles?|sources?|info|information|resources?|references?|documentation|specs|specifications)\b/i.test(q)?'info':''
 }
 export function rankSources(topic,kind,items){
  const terms=s=>s.toLowerCase().match(/[\p{L}\p{N}]+/gu)||[]
  const words=terms(topic),unique=new Map()
  for(const item of items){
-  const title=terms(item.title+' '+(item.snippet||'')),matches=words.filter(w=>title.includes(w))
+  const title=terms([item.title,item.snippet,item.url&&new URL(item.url).pathname].filter(Boolean).join(' '))
+  const matches=words.filter(w=>title.includes(w))
   if(!matches.length||words.some(w=>/\d/.test(w)&&!title.includes(w)))continue
-  if(matches.length<words.length/2)continue
+  if(item.local&&matches.length<words.length/2)continue
   const type=kind==='manual'?/manual/i:kind==='guide'?/guide|tutorial|repair/i:/./
-  const score=matches.length*10+(type.test(item.title)?5:0)+(item.exact?3:0)+(item.local?2:0)
-  unique.set(item.url||item.local,{...item,score})
+  const brand=words[0]
+  const exact=!!item.url&&kind==='manual'&&words.length>=2&&brand.length>=3&&words.some(w=>/\d/.test(w))&&
+   new URL(item.url).hostname.split('.').at(-2)===brand&&
+   words.every(w=>terms(item.title).includes(w))&&/manual/i.test(item.title)
+  const score=matches.length*10+(type.test(item.title)?5:0)+(exact?3:0)+(item.local?2:0)
+  unique.set(item.url||item.local,{...item,exact,score})
  }
  return [...unique.values()].sort((a,b)=>b.score-a.score)
 }
-function sourcePicker(root,topic,kind,lookup,local,saveButton){
+function sourcePicker(root,topic,kind,lookup,local,saveButton,text){
  const box=add(root,'div','','visionSources')
- add(box,'strong','Choose a source')
+ add(box,'strong','Web search')
  const row=add(box,'div','','visionRow')
  const query=input(row,'Product or topic',100)
  query.value=topic
- const go=button(row,'Search again',search)
+ const go=button(row,'Search web',search)
+ if(text)button(row,'Use recognized text',()=>{
+  const selection=text.value.slice(text.selectionStart,text.selectionEnd)
+  query.value=(selection||text.value).replace(/\s+/g,' ').trim().slice(0,100)
+  query.oninput();query.focus()
+ })
  const summary=add(box,'small')
  const list=add(box,'div')
+ summary.textContent='Review the search terms before sending them to Firecrawl.'
  let selected,serial=0
  function option(label,item,checked){
   const line=add(list,'label','','nbChoice')
   const radio=add(line,'input')
   radio.type='radio';radio.name='photoSource';radio.checked=checked
   line.append(label)
+  if(item?.snippet)add(line,'small',item.snippet)
   if(checked)selected=item
   radio.onchange=()=>{selected=item}
  }
@@ -92,15 +104,15 @@ function sourcePicker(root,topic,kind,lookup,local,saveButton){
   const topic=query.value.trim()
   selected=null;list.replaceChildren()
   if(!topic){summary.textContent='Enter the subject or model to search.';return}
-  go.disabled=true;saveButton.disabled=true
-  summary.textContent='Checking online sources and this folder…'
+  go.textContent='Search again';go.disabled=true;saveButton.disabled=true
+  summary.textContent='Searching the web and this folder…'
   const response=await lookup({topic,kind}).catch(()=>({unavailable:true,results:[]}))
   if(current!==serial||!box.isConnected)return
   go.disabled=false;saveButton.disabled=false
   const matches=rankSources(topic,kind,[...local,...response.results])
   const auto=matches.length===1&&matches[0].exact&&/\d/.test(topic)&&kind==='manual'
-  const status=response.unavailable?'Online lookup unavailable. ':response.invalid?'Check the search terms. ':response.partial?'Some online sources were unavailable. ':''
-  summary.textContent=status+(auto?'One exact manufacturer match. Review before saving.':matches.length?'Ranked by match. Choose one or skip.':'No matching sources. Try a shorter name or use From URL in the editor.')
+  const status=response.limited?'Web search limit reached. Try later. ':response.unavailable?'Web search unavailable. ':response.invalid?'Check the search terms. ':''
+  summary.textContent=status+(!matches.length&&status?'':auto?'One matching manual. Review before saving.':matches.length?'Ranked by match. Choose one or skip.':'No matching sources. Try a shorter name or use From URL in the editor.')
   matches.slice(0,8).forEach((item,index)=>{
    const source=item.local?'This folder':new URL(item.url).hostname+' · '+(item.web?'Page text':'PDF')
    option((index+1)+'. '+item.title+' · '+source,item,auto)
@@ -109,7 +121,7 @@ function sourcePicker(root,topic,kind,lookup,local,saveButton){
  }
  query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search()}}
  query.oninput=()=>{serial++;list.replaceChildren();selected=null;go.disabled=false;saveButton.disabled=false;summary.textContent='Search again to update the matches.'}
- search()
+ if(kind&&topic)search()
  return ()=>selected
 }
 
@@ -131,7 +143,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  button(quick,'Identify',()=>run(true)).title='Analyze with Detailed'
  for(const [label,hint] of [['Read text','Transcribe the visible text exactly. Mark uncertain characters.'],['Troubleshoot','What visible faults can you see? What information would help confirm them?']])
   button(quick,label,()=>run(false,hint))
- if(privatePage)add(card,'small','Detailed runs offline. Requests for online sources send the identified topic to public catalogs. Add “offline” to keep the request local.')
+ if(privatePage)add(card,'small','Detailed runs offline. Requests for online sources send the identified topic to Firecrawl for web search. Add “offline” to keep the request local.')
  const note=add(card,'p','Preparing photo…')
  note.setAttribute('role','status')
  const cancel=button(card,'Cancel',()=>controller?.abort())
@@ -179,9 +191,9 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    file,source:chosen?.(),ext:types[file.type],answer:draft?.value??result.answer,
    text:privatePage&&!includeText?.checked?'':text?.value||'',sources,attachOriginal:includePhoto?.checked
   }),'primary')
-  if(privatePage&&result.kind){
+  if(privatePage){
    actions.before(refs)
-   chosen=sourcePicker(refs,result.search,result.kind,lookup,local,saveButton)
+   chosen=sourcePicker(refs,result.search,result.kind,lookup,local,saveButton,text)
   }
   if(!privatePage){
    const terms=input(actions,'Library search terms',100)
@@ -227,7 +239,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
  }
  async function run(detailed=false,hint){
   if(!image||controller||disposed)return
-  const q=hint||task.value.trim()
+  const q=hint&&privatePage?[hint,task.value.trim()].filter(Boolean).join(' '):hint||task.value.trim()
   const kind=privatePage&&sourceIntent(q)
   detailed=privatePage||detailed
   controller=new AbortController()
@@ -235,7 +247,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
   quick.hidden=true
   note.textContent=detailed?'Analyzing with Detailed…':'Analyzing on this computer…'
   try{
-   const request=kind?'Identify the subject in ANSWER and summarize visible identifying features. In SEARCH give only brand and product name with model number, or a specific subject for non-products. Exclude serial numbers and personal information. The application independently handles the following source request. Do not discuss availability or search results. Request: '+q:
+   const request=kind?'Identify the subject in ANSWER and summarize visible identifying features. In TEXT transcribe the visible label exactly for the note. In SEARCH give only brand and product name with model number, or a specific subject for non-products. Exclude serial numbers and personal information. The application independently handles the following source request. Do not discuss availability or search results. Request: '+q:
     q&&previous&&!privatePage&&!detailed?'Previous observation: '+previous.slice(0,850)+'\nFollow-up: '+q:q
    const result=await analyze(image,request,controller.signal,detailed,privatePage)
    if(disposed)return
@@ -244,7 +256,7 @@ export function photoSession(root,file,{close,save,api,read,question='',privateP
    note.textContent=result.tier+(kind?' · Photo analyzed locally':' · Offline')+(result.fallback?' · Preferred model unavailable. Used an available tier.':'')
    if(privatePage)submit.textContent='Analyze again'
    else{task.value='';task.placeholder='Ask a follow-up';submit.textContent='Ask AI'}
-   show({...result,kind,readText:q.startsWith('Transcribe the visible text')})
+   show({...result,kind,readText:/\b(ocr|transcribe|read (?:the )?text|extract (?:the )?text)\b/i.test(q)})
    if(privatePage)output.scrollIntoView({block:'nearest'})
   }catch(e){note.textContent=controller.signal.aborted?'Analysis canceled.':e.message}
   finally{cancel.hidden=true;controller=null;submit.disabled=false;task.disabled=false;quick.hidden=false}

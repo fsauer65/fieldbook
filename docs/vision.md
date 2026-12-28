@@ -40,4 +40,4 @@ The renderer rotates and resizes the image and removes EXIF metadata from the an
 
 ## Personal photo sources
 
-Personal always runs the Detailed model locally and preserves the instruction for retries. Explicit source requests can send the inferred topic to Internet Archive, Wikipedia, iFixit and Jackery. These are targeted lookups. Availability and coverage vary. The photo itself stays local. Use “offline” to suppress network lookup. A source chosen in a draft downloads when the page is saved. The existing From URL flow also accepts public HTTPS pages and extracts static text without running scripts.
+Personal always runs the Detailed model locally and preserves the instruction for retries. Explicit source requests use Firecrawl’s keyless web search. Only the query is sent for search. Service limits apply. The selected page or PDF downloads directly from its publisher. The photo itself stays local. Use “offline” to suppress network lookup. A source chosen in a draft downloads when the page is saved. The existing From URL flow also accepts public HTTPS pages and extracts static text without running scripts.

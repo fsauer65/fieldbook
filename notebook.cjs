@@ -25,92 +25,55 @@ async function fetchFile(url,hops=0,signal){
  if(res.statusCode!==200){res.destroy();throw Error('File unavailable')}
  return {res,url}
 }
-// Search fixed public catalogs. A successful response is the connectivity
-// check, so a failed lookup never depends on an unrelated ping service.
-async function catalog(url,limit=5*1024**2,timeout=9000){
- const {res}=await fetchFile(new URL(url),0,AbortSignal.timeout(timeout))
- const parts=[]
+function sourceURL(raw){
+ if(typeof raw!=='string'||raw.length>4096)return
+ try{
+  const url=new URL(raw)
+  if(url.protocol!=='https:'||url.username||url.password||url.port||url.hostname.includes(':')||
+     url.hostname==='localhost'||url.hostname.endsWith('.local')||isIP(url.hostname)&&blocked.check(url.hostname))return
+  url.hash=''
+  return url
+ }catch{return}
+}
+async function findSources({topic,kind},request=fetch){
+ if(typeof topic!=='string'||!topic.trim()||topic.length>100||/[\x00-\x1f]/.test(topic))return {results:[],invalid:true}
+ const suffix=kind==='manual'?' user manual PDF':kind==='guide'?' guide':''
+ const query=topic.trim()+suffix
+ try{
+  const res=await request('https://api.firecrawl.dev/v2/search',{
+   method:'POST',headers:{'Content-Type':'application/json'},redirect:'error',
+   body:JSON.stringify({query,limit:5}),signal:AbortSignal.timeout(15000)
+  })
+  if(res.status===429)return {limited:true,results:[]}
+  if(!res.ok)throw Error('Search unavailable')
+  const {data}=await res.json()
+  if(!Array.isArray(data?.web))throw Error('Missing web results')
+  const results=new Map()
+  for(const hit of data.web){
+   const url=sourceURL(hit?.url)
+   if(!url||results.has(url.href)||typeof hit.title!=='string'||!hit.title.trim())continue
+   const title=hit.title.trim().slice(0,240)
+   const snippet=typeof hit.description==='string'?hit.description.slice(0,300):''
+   const web=!/\.pdf$/i.test(url.pathname)
+   results.set(url.href,{title,url:url.href,snippet,web})
+  }
+  return {results:[...results.values()]}
+ }catch{return {unavailable:true,results:[]}}
+}
+async function readSource(url){
+ // Verify the resolved address again on each redirect, including CDN downloads.
+ const {res,url:final}=await fetchFile(url,0,AbortSignal.timeout(30000))
+ const mime=(res.headers['content-type']||'').split(';')[0].trim().toLowerCase()
+ const limit=mime.includes('html')?8*1024**2:32*1024**2
+ const chunks=[]
  let size=0
  try{
   for await(const part of res){
-   size+=part.length
-   if(size>limit)throw Error('Too large')
-   parts.push(part)
+   if((size+=part.length)>limit)throw Error('Source too large')
+   chunks.push(part)
   }
-  return Buffer.concat(parts)
+  return {bytes:Buffer.concat(chunks),mime,url:final.href}
  }finally{res.destroy()}
-}
-function manualURL(raw){
- const url=new URL(raw)
- if(url.username||url.password||url.search||url.hash||!url.pathname.toLowerCase().endsWith('.pdf'))throw Error('Invalid manual')
- if(url.origin==='https://r.jackery.net'&&url.pathname.startsWith('/productGuide/')||
-    url.origin==='https://archive.org'&&url.pathname.startsWith('/download/'))return url.href
- throw Error('Unknown source')
-}
-const compact=s=>s.toLowerCase().replace(/[^a-z0-9]/g,'')
-// Verified publisher links avoid repeated product-page requests for known models.
-// Keep only metadata on the drive. The user chooses what to download.
-const publisherLinks=[
- {model:'Jackery HomePower 3600 Plus',page:'https://www.jackery.com/products/jackery-homepower-3600-plus',
-  pdf:'https://r.jackery.net/productGuide/Jackery%20HomePower%203600%20Plus%20Portable%20Power%20Station%20User%20Manual.pdf'}
-]
-async function jackeryManuals(product,get,kind){
- const known=publisherLinks.find(entry=>compact(entry.model)===compact(product))
- if(known){
-  const results=[{url:known.pdf,title:known.model+' User Manual',exact:true}]
-  if(kind!=='manual')results.push({url:known.page,title:known.model,web:true})
-  return results
- }
- const model=product.replace(/^jackery\s*/i,'')
- const params=new URLSearchParams({q:model,'resources[type]':'product','resources[limit]':'6'})
- const base='https://www.jackery.com'
- const {products}=JSON.parse(await get(base+'/search/suggest.json?'+params)).resources.results
- const exact=products.find(p=>compact(p.title)===compact(product))||products.find(p=>compact(p.title).includes(compact(model)))
- if(!exact)return []
- const path=new URL(exact.url,base).pathname
- if(!path.startsWith('/products/'))return []
- const html=(await get(base+path)).toString().replaceAll('\\/','/')
- const results=new Map()
- for(const match of html.matchAll(/https:\/\/r\.jackery\.net\/productGuide\/[^"<>\\?\n]{1,240}?\.pdf/gi)){
-  const url=manualURL(match[0])
-  const title=decodeURIComponent(url.split('/').pop()).slice(0,-4)
-  if(compact(title).includes(compact(model))&&/manual|guide/i.test(title))results.set(url,{url,title,exact:compact(exact.title)===compact(product)&&/user manual/i.test(title)})
- }
- if(kind!=='manual')results.set(path,{title:exact.title,url:base+path,web:true})
- return [...results.values()]
-}
-async function archiveManuals(product,get){
- const words=product.match(/[a-z0-9]+/gi)
- const q='mediatype:texts AND title:('+words.join(' AND ')+') AND (collection:manuals OR title:(manual OR guide))'
- const params=new URLSearchParams({q,'fl[]':'identifier,title',rows:3,output:'json'})
- const {docs}=JSON.parse(await get('https://archive.org/advancedsearch.php?'+params)).response
- const results=[]
- for(const {identifier,title} of docs){
-  if(!/^[\w.-]+$/.test(identifier)||!words.every(w=>compact(title).includes(compact(w))))continue
-  const {files}=JSON.parse(await get('https://archive.org/metadata/'+identifier))
-  const pdf=files.find(f=>!f.private&&/\.pdf$/i.test(f.name)&&Number(f.size)<=32*1024**2)
-  if(pdf)results.push({title,url:manualURL('https://archive.org/download/'+identifier+'/'+encodeURIComponent(pdf.name))})
- }
- return results
-}
-async function encyclopedia(product,get){
- const params=new URLSearchParams({action:'query',list:'search',srsearch:product,srlimit:4,format:'json'})
- const {query}=JSON.parse(await get('https://en.wikipedia.org/w/api.php?'+params))
- return query.search.map(({title,snippet})=>({title,snippet,url:'https://en.wikipedia.org/wiki/'+encodeURIComponent(title.replaceAll(' ','_')),web:true}))
-}
-async function repairGuides(product,get){
- const {results}=JSON.parse(await get('https://www.ifixit.com/api/2.0/search/'+encodeURIComponent(product)+'?limit=5'))
- return results.filter(r=>r.type==='guide'&&r.title&&r.url?.startsWith('https://www.ifixit.com/Guide/')).map(({title,url})=>({title,url,web:true}))
-}
-async function findSources({topic,kind},get=catalog){
- if(typeof topic!=='string'||topic.length>100||!/^[\p{L}\p{N}][\p{L}\p{N} ._()+-]+$/u.test(topic))return {results:[],invalid:true}
- const providers=[archiveManuals]
- if(kind!=='manual')providers.push(encyclopedia,repairGuides)
- if(/^jackery\b/i.test(topic))providers.unshift(jackeryManuals)
- const responses=await Promise.allSettled(providers.map(source=>source(topic,get,kind)))
- const results=responses.flatMap(r=>r.value||[])
- const failed=responses.filter(r=>r.status==='rejected').length
- return {unavailable:failed===responses.length,partial:failed>0,results}
 }
 async function webAttachment(bytes,url,title){
  const root=require('node:fs').existsSync(join(__dirname,'core'))?join(__dirname,'core'):__dirname
@@ -123,19 +86,20 @@ async function webAttachment(bytes,url,title){
  if(!text)throw Error('No readable page text')
  return {ext:'txt',stem:title,bytes:Buffer.from(title+'\n'+url+'\n\n'+text+'\n')}
 }
-async function downloadSources(items,get=catalog){
+async function downloadSources(items,get=readSource){
  if(!Array.isArray(items)||items.length>3)throw Error('Invalid sources')
  const attachments=[]
  for(const item of items){
   const stem=item.title.replace(/[^\p{L}\p{N} _-]/gu,' ').trim().slice(0,96)||'Reference'
-  if(item.web){
-   const url=new URL(item.url)
-   if(!['https://www.jackery.com','https://en.wikipedia.org','https://www.ifixit.com'].includes(url.origin))throw Error('Unknown source')
-   attachments.push(await webAttachment(await get(url.href,8*1024**2,20000),url.href,stem))
+  const source=sourceURL(item.url)
+  if(!source)throw Error('Invalid source')
+  const {bytes,mime,url}=await get(source)
+  if(bytes.subarray(0,5).toString()!=='%PDF-'){
+   if(!['text/html','application/xhtml+xml'].includes(mime)||bytes.length>8*1024**2)throw Error('Unsupported source')
+   attachments.push(await webAttachment(bytes,url,stem))
    continue
   }
-  const bytes=await get(manualURL(item.url),32*1024**2,30000)
-  if(bytes.subarray(0,5).toString()!=='%PDF-'||!bytes.subarray(-2048).includes('%%EOF'))throw Error('Invalid PDF')
+  if(!bytes.subarray(-2048).includes('%%EOF'))throw Error('Invalid PDF')
   attachments.push({bytes,ext:'pdf',stem})
  }
  return attachments

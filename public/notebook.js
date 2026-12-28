@@ -428,7 +428,8 @@ export function mountNotebook(tab,api,read){
     if(photo)draftPhoto=photo
     if(source?.local)attach(source.local)
     if(source?.url){
-     draft.pendingSources=[...(draft.pendingSources||[]).filter(x=>x.url!==source.url),source]
+     const {title,url}=source
+     draft.pendingSources=[...(draft.pendingSources||[]).filter(x=>x.url!==url),{title,url}]
     }
     attachments()
     body.scrollTop=body.scrollHeight

@@ -169,9 +169,9 @@ Attached files move with a page. If a file belongs to several pages, detach it f
 
 Open a page or start a new one. Choose **＋ Photo**, select an image and enter an instruction such as “Extract just the model number and battery capacity.” Choose **Analyze**. Personal always uses Detailed and keeps your instructions for retries. Leave the instruction blank for automatic analysis. Review and edit the result, choose whether to attach the original, then select **Add to page draft** and **Save page**. Save before quitting to keep the photo. The original can include location metadata.
 
-To attach a source, try “Find and attach the user manual” or “Find a guide online.” Recognition runs locally. A source lookup sends the identified search topic to public catalogs. It can include words from the photo. Add “offline” to avoid online lookup. Check the topic, edit it if needed and choose **Search again**.
+To attach a source, try “Find and attach the user manual” or “Find a guide online.” Recognition runs locally. A web search sends the search terms to Firecrawl, which has usage limits. It can include words from the photo. Add “offline” to avoid online lookup. Check the topic, edit it if needed and choose **Search again**. You can also choose **Read text**, correct the transcription and select a few words. **Use recognized text** copies your selection into the search box. Review it before choosing **Search web**.
 
-Review the ranked matches. A single exact manufacturer manual may be preselected. Choose a source or **Skip source**. Fieldbook attaches a matching file from the current folder or downloads the selected source when you save. If the download fails, retry or remove it to save the rest of your page.
+Review the ranked matches. A single manual matching the brand, model and website name may be preselected. Choose a source or **Skip source**. Fieldbook attaches a matching file from the current folder or downloads the selected source when you save. If the download fails, retry or remove it to save the rest of your page.
 
 Choose **Archive** to hide a page. Open **Archived** to restore it.
 

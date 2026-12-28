@@ -101,18 +101,29 @@ test('ranked sources reject other models and keep matching guides distinct',()=>
  const items=[{title:'Brand 7200 guide',local:'wrong'},{title:'Brand 3600 overview',local:'second'},{title:'Brand 3600 guide',local:'first'}]
  assert.deepEqual(rankSources('Brand 3600','guide',items).map(i=>i.local),['first','second'])
 })
-test('catalog resolves the manufacturer PDF and ignores unrelated accessories',async()=>{
- const topic='Jackery Explorer 1000'
- const get=async url=>{
-  if(url.includes('suggest.json'))return JSON.stringify({resources:{results:{products:[{title:topic,url:'/products/example'}]}}})
-  if(url.endsWith('/products/example'))return 'https://r.jackery.net/productGuide/Jackery Explorer 1000 User Manual.pdf https://r.jackery.net/productGuide/Solar User Manual.pdf'
-  throw Error('offline')
- }
- const {results}=await findSources({topic,kind:'manual'},get)
- assert.equal(results.length,1)
- assert.equal(results[0].exact,true)
- assert.equal((await downloadSources(results,async()=>Buffer.from('%PDF-1.7 test %%EOF')))[0].ext,'pdf')
- await assert.rejects(downloadSources(results,async()=>Buffer.from('<html>error</html>')))
- await assert.rejects(downloadSources([{url:'https://example.org/a.pdf',title:'test'}],get))
- assert.equal((await findSources({topic,kind:'guide'},async()=>{throw Error('offline')})).unavailable,true)
+test('general web lookup sends just the query and returns distinct public HTTPS results',async()=>{
+ const topic='Canon EOS R50'
+ const {results}=await findSources({topic,kind:'manual',image:'private',note:'private'},async(url,options)=>{
+  assert.equal(url,'https://api.firecrawl.dev/v2/search')
+  assert.deepEqual(JSON.parse(options.body),{query:topic+' user manual PDF',limit:5})
+  return Response.json({data:{web:[
+   {title:topic+' manual',url:'https://support.canon.com/guide'},
+   {title:topic+' copy',url:'https://support.canon.com/guide#section'},
+   {title:topic+' instructions',url:'https://elsewhere.example/download?id=1'},
+   {title:'private',url:'https://127.0.0.1/a'},
+   {title:'invalid',url:'file:///tmp/test'}
+  ]}})
+ })
+ assert.equal(results.length,2)
+ assert.equal(rankSources(topic,'manual',results)[0].exact,true)
+ const download=async()=>({bytes:Buffer.from('%PDF-1.7 test %%EOF'),mime:'application/pdf'})
+ assert.equal((await downloadSources([results[1]],download))[0].ext,'pdf')
+ await assert.rejects(downloadSources([{title:'invalid',url:'https://192.168.1.1/test'}],download))
+ await assert.rejects(downloadSources([results[0]],async()=>({bytes:Buffer.from('error'),mime:'application/pdf'})))
+})
+test('web search distinguishes a service limit, offline and no matches',async()=>{
+ const input={topic:'cactus',kind:'info'}
+ assert.equal((await findSources(input,async()=>new Response('',{status:429}))).limited,true)
+ assert.equal((await findSources(input,async()=>{throw Error('offline')})).unavailable,true)
+ assert.deepEqual(await findSources(input,async()=>Response.json({data:{web:[]}})),{results:[]})
 })
