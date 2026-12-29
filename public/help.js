@@ -43,7 +43,13 @@ export async function loadHelp(){
    sequence=null
    continue
   }
-  if(!block||!line||line.startsWith('[Get started]'))continue
+  if(!block||!line)continue
+  if(line.startsWith('[Get started]')){
+   const links=node(block,'div')
+   links.className='guideLinks'
+   inline(links,line)
+   continue
+  }
   const photo=line.match(/^!\[(.*?)\]\(docs\/screenshots\/([\w-]+\.png)\)$/)
   if(photo&&sizes[photo[2]]){
    const image=node(block,'img')
@@ -67,6 +73,13 @@ export async function loadHelp(){
    }
   }
  }
+ // Index once. Include illustration captions, but keep navigation labels out of search.
+ for(const t of topics){
+  const content=Array.from(t.block.children)
+   .filter(el=>el.className!=='guideLinks')
+   .map(el=>el.alt||el.textContent)
+  t.search=[t.group,...content].join(' ').toLowerCase()
+ }
  function jump(id){
   const target=topics.find(t=>t.block.id===id)
   if(!target)return
@@ -81,8 +94,7 @@ export async function loadHelp(){
   const words=search.value.toLowerCase().trim().split(/\s+/)
   list.replaceChildren()
   for(const t of topics){
-   const content=(t.group+' '+t.block.textContent).toLowerCase()
-   t.block.hidden=!words.every(w=>content.includes(w))
+   t.block.hidden=!words.every(w=>t.search.includes(w))
    if(t.block.hidden)continue
    const button=node(list,'button',t.title)
    button.className=t.level>=3?'subtopic':''

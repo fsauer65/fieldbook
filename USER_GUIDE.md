@@ -1,20 +1,20 @@
 # Fieldbook User Guide
 
-[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [World Factbook](#world-factbook) · [Project Gutenberg](#project-gutenberg) · [Personal](#personal) · [Routes](#routes) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Switch Macs](#continue-on-another-mac) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
+[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [World Factbook](#world-factbook) · [Project Gutenberg](#project-gutenberg) · [Personal](#personal) · [Inventory](#inventory) · [Routes](#routes) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Tools](#tools) · [Switch computers](#continue-on-another-computer) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
 
 ## Get started
 
 This portable preview targets Apple silicon Macs running macOS 15 or later, Intel Macs running macOS 13.5 or later, Windows 10/11 x64, and Windows 11 on Arm. Start Fieldbook.cmd selects the native Windows app automatically. On Arm, Python and Valhalla still run under x64 emulation. Use a separate exFAT drive for the preview.
 
-**Linux preview** — From a terminal in the drive folder, run `sh "Start Fieldbook.sh"`. It chooses x64 or ARM64 automatically. The USB must allow execution. If the desktop sandbox or libraries are unavailable, the launcher can open the offline site in your browser. Personal requires the desktop app. On Ubuntu 24.04, see **Prepare Fieldbook → Ubuntu.txt** for optional one-time desktop installation. Repeat it when the kit changes. In browser mode, press Ctrl+C in that terminal before ejecting. Start manually each time on Linux.
+**Linux preview** — From a terminal in the drive folder, run `sh "Start Fieldbook.sh"`. It chooses x64 or ARM64 automatically. The USB must allow execution. If the desktop sandbox or libraries are unavailable, the launcher can open the offline site in your browser. Personal and Inventory require the desktop app. On Ubuntu 24.04, see **Prepare Fieldbook → Ubuntu.txt** for optional one-time desktop installation. Repeat it when the kit changes. In browser mode, press Ctrl+C in that terminal before ejecting. Start manually each time on Linux.
 
-**How much space do I need?** A fresh Fieldbook with the full U.S. maps, satellite coverage, library and offline AI takes about **276 GB** before you add your own files. A 512 GB drive can hold a finished copy. If you’re preparing the drive yourself, we recommend a fast **1 TB drive** for the extra space needed during setup.
+**How much space do I need?** For a full build, use a fast **1 TB or larger** drive. Allow room for temporary setup files, updates and your own data. The worldwide product photos alone can take about 75–85 GB. Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).
 
 1. Plug in the drive and open it in your file manager.
-2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** in place.
+2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** beside the app. Intel Macs use components in **Runtime/mac-x64**. Copy the complete kit when moving Fieldbook to another drive.
 3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
 
-**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. You can also try **Settings → Navigation tests → Load example**. Test each Mac you plan to use. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
+**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. You can also try **Settings → Navigation tests → Load example**. Test each computer you plan to use. Check microphone permissions, try **Tools → Translate → Listen** and scan a familiar package in **Inventory**. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
 
 You can plan trips without GPS. To see your position on the map or hear spoken directions, connect a [USB GPS receiver](#live-gps-and-voice).
 
@@ -26,11 +26,13 @@ Open **Help** in Fieldbook to read this walkthrough offline. Search for a topic 
 
 ## Ask
 
-Type a question, a place or a few words, then choose what you want to do.
+Type a question, a place or a few words. The camera adds a photo and the microphone dictates text. **Ask AI** and **Search Library** become available when the box contains text. A suggested question below the box is a shortcut.
+
+![Ask with the camera and microphone next to an empty question field](docs/screenshots/ask.png)
 
 | Choose | What you’ll see |
 | --- | --- |
-| **Ask AI** | An answer based on up to three library passages, or help planning a route if you ask for directions. |
+| **Ask AI** | An answer from library passages, a route, a [supply estimate](#ask-about-stock) or a [unit conversion](#unit-converter), depending on the question. |
 | **Search Library** | The matching passages so you can compare sources yourself. |
 | **Find on map** | Nearby places that match your search, or a route if you enter directions. |
 
@@ -40,38 +42,17 @@ Type a question, a place or a few words, then choose what you want to do.
 
 In the desktop app, click the microphone beside the question box and allow microphone access when prompted. Speak, then click the microphone again to finish. Recording stops after 60 seconds. **Cancel** or **Escape** discards it. Switching tabs also cancels dictation.
 
-Whisper transcribes speech offline and appends it to any text in the box. Check names and numbers before asking or searching. Fieldbook keeps the recording in memory during transcription. The resulting text follows the same session and history rules as a typed question.
-
-### Field tools
-
-Choose **Tools** to browse eight groups or type part of a tool name. Choose **All tools** to return. In Ask, try **Open stopwatch** or **Convert 17 gallons to liters**. Direct conversions run locally without AI. Unqualified gallons mean US gallons. Specify Imperial gallons when needed.
-
-- **Navigation** converts coordinates and calculates initial true bearing, straight-line distance and pace. Separate latitude and longitude with a comma. **Use GPS** copies a live fix once.
-- **Travel** estimates range, fuel needed, consumption and arrival time. **Use planned route** copies distance from Routes. Reapply after changing the route or units.
-- **Outdoors** uses Sky calculations for sunrise, sunset and remaining daylight in your device time zone. Terrain and weather can change actual visibility. Elevation gain sums climbs between samples. Use your own elevations or a route with continuous terrain coverage.
-- **Electrical** covers DC resistive loads, battery runtime and solar charging. Adjust the efficiency and peak sunlight assumptions for your equipment.
-- **Construction** estimates area, volume, pitch and material quantities. Use matching units for measurements and coverage.
-- **Communications** includes a US radio listening reference, NATO spelling and Morse. Choose Encode or Decode and press Play to hear the code at the selected words per minute. Use spaces between letters and / between words. Select **Repeat until stopped** for continuous playback. In Encode mode, insert live GPS coordinates or the center of the Routes map at the cursor. Check the preview first. The map center can be anywhere, including the default map view. Coordinates are a snapshot and stay fixed during repeats. In **Routes**, select **Morse** beside a pin to append its coordinates to the message and open the encoder.
-- **Listen to Morse** switches to Decode and asks for microphone access. Leave **Receive speed** on **Auto** to estimate 5–30 WPM from the opening tones and gaps. Playback speed is independent. Fieldbook detects a single steady pitch around 300–1200 Hz. Early letters can change as timing settles. For short or ambiguous messages, select a receive speed after stopping to reinterpret the last capture before editing or listening again. Only tone durations and gaps are needed for this retry. It works offline without a speech model. Use a clear audio source and check the result, especially with irregular spacing, speech or competing tones. New listening sessions append to the decode field. Clear that field first for a fresh message. **Stop listening** or leave the tool to release the microphone. Fieldbook does not save the audio.
-- **General** includes the unit converter, stopwatch and countdown timer. Timers run across tabs while Fieldbook stays open. The countdown shows an in-app alert.
-
-### Translate offline
-
-Choose **Tools → Translate**. Type, paste, dictate or use **Read photo**. Check the detected language and any recognized text, select a target, then click **Translate**. Choose the source manually for short phrases or when detection is uncertain. Each passage can contain up to 1,200 characters.
-
-**Listen** uses an installed voice on this computer. **Reply** clears the text and reverses the languages for the next speaker. The swap button puts the translation back in the input. **Use in Ask** copies a short translation to the question box without submitting it. **Save to Personal** lets you choose a page for both versions.
-
-Ask detects the language of longer questions automatically. For short questions choose **Settings → Ask language**. Library searches use an English translation when available. Ask AI translates the answer back and keeps the English version available. Original sources stay in their original language. Use **Translate** beside a result or **Translate selection** while reading a library passage.
-
-Translation is approximate. Check technical terms, names and numbers against the source. Basic translation uses the existing Qwen model. The [optional TranslateGemma model](docs/translation.md) improves translation and adds about 2.49 GB.
+Whisper automatically detects the spoken language, transcribes speech offline and appends it to any text in the box. Check names and numbers before asking or searching. Fieldbook keeps the recording in memory during transcription. The resulting text follows the same session and history rules as a typed question.
 
 ### Ask about a photo
 
 1. Choose the camera icon in Ask, drop a photo onto Ask or paste one. Use a JPEG, PNG or WebP up to 32 MB. Crop a close-up if the label is small.
 2. Choose **Analyze** for automatic recognition. You can also type a question or choose **Identify**, **Read text** or **Troubleshoot**. Use **Cancel** to stop. Ask a follow-up while the photo is open.
-
-   **Identify** asks the Detailed model for a likely name, visible clues and a detail to check next. If the larger model cannot run, Fieldbook can fall back to Fast.
 3. Check any extracted text against the photo. Correct mistakes and choose **Use text** to fill the library search box. Shorten the terms if needed, then choose **Search Library**. When a matching illustrated article is available, compare the photos side by side. Open a title to check the source.
+
+![Offline identification of a snack package with an editable transcription and Save to Personal](docs/screenshots/photo-result.png)
+
+**Identify** requests the Detailed model for a likely name, visible clues and a detail to check next. Fieldbook can fall back to Fast if the larger model is unavailable. **Save to Personal** suggests a page name from the identification. Review it and choose whether to include the image, analysis, recognized text and available library links. For quantities, expiration dates and nutrition, [add the item to Inventory](#add-an-item) separately.
 
 Recognition can invent details, including model numbers. Never use a photo identification to decide whether a plant is edible, an animal is safe to touch or equipment is safe to operate.
 
@@ -125,7 +106,7 @@ For illustrated repair instructions, open **Settings → Data updates** and choo
 
 Choose a category to browse or search within it. Click **All categories** to go back. Use **Search the library** to look across collections.
 
-![Field library with seven categories including Outdoor skills and General reference](docs/screenshots/library.png)
+![Field library with nine categories including Outdoor skills and General reference](docs/screenshots/library.png)
 
 To find a Wikipedia article, open **General reference** and type its title. Try **Compass**. If the exact title is available, it appears first.
 
@@ -180,11 +161,15 @@ Click **MSF field guides** to open the publisher’s website. To read a guide of
 
 Keep notes and files together on your drive. For example, you can make a page for a hike, link it to a packing list and attach a trail guide. Use **Search** to find pages and files in the selected folder. They stay out of **Ask** and **Library**.
 
-![Saturday hike page linking to a packing list with a text attachment and Summarize button](docs/screenshots/personal.png)
+![A saved Saturday hike page with headings, a list and a link to the Packing list page](docs/screenshots/personal.png)
 
 ### Format a note
 
 Choose **New page** or **Edit**. The **WYSIWYG** tab lets you select text and format it with the toolbar. Use **¶** for a regular paragraph, **H1–H3** for headings, and the list, quotation, bold, italic and code buttons for other styles. Use **Source** to edit Markdown directly. Both tabs work on the same draft. **Markdown help** shows examples inside the editor.
+
+![Editing Saturday hike with the WYSIWYG toolbar, Source tab and Markdown help](docs/screenshots/note-editor.png)
+
+Choose **Markdown help** for examples you can use in Source. Both tabs edit the same draft. Save before switching pages.
 
 Drop an image file onto the spot where it belongs in **WYSIWYG** or **Source**. To paste an image or screenshot, put the cursor in the note and press **Command–V** or **Ctrl–V**. Fieldbook copies each image into the current Personal folder and embeds it in your draft. Save the page to keep the placement. As with other imports, canceling the draft leaves the copied files in **Files**. JPEG, PNG, GIF, WebP and AVIF images up to 32 MB each are supported.
 
@@ -204,13 +189,13 @@ Use **＋ Folder** to organize notes. Drag a page from the sidebar onto another 
 
 Attached files move with a page. If a file belongs to several pages, detach it from the other pages first. Fieldbook stops the move if a name is already in use at the destination.
 
+Choose **Archive** to hide a page. Open **Archived** to restore it.
+
 ### Read text from an image attachment
 
 Choose **Attach file** in the editor. Beside an attached image, choose **Read text (OCR)**. You can also do this on a saved page. Compare the transcription with the original, correct any mistakes and choose **Add to page draft**. The text is appended to the page. Choose **Save page** to keep the changes. The original stays attached. Recognition runs offline.
 
 For identification or questions about a photo, use the camera icon in Ask. Choose **Save to Personal** to keep the result.
-
-Choose **Archive** to hide a page. Open **Archived** to restore it.
 
 ### Add a file to a page
 
@@ -242,19 +227,112 @@ Summaries work best with English text. If you can’t select words in a scanned 
 
 [Protect your notes and attachments with a password](#backups-and-privacy).
 
+## Inventory
+
+Use **Inventory** to see what you have, where it is and how long it will last. Start with **+ Add item** or **Scan barcode**. Scroll down to **Stock** to change quantities. Choose **Edit plan** to change the goals above the table.
+
+Inventory is stored with Personal on the drive. **Inventory is unprotected** and shared across folders, even when you have a protected note open.
+
+![Household plan with drinking water, food, fuel and four daily nutrition targets](docs/screenshots/inventory.png)
+
+### Add an item
+
+1. Choose **+ Add item**. Leave **Track by** on **Packages** for bags, cans and boxes. Choose **Amount on hand** for loose supplies or tanks.
+2. Enter a product name, category and quantity. For three boxes of oats with 30 servings each, enter **3** packages and **30** servings per package. Enter nutrition for one serving.
+3. Choose or type a location under **Stored in**. Add the expiration date if known. Use separate entries, called lots, for different locations or dates.
+4. Choose **Add to inventory**. Check the row in **Stock** and the totals for your plan.
+
+![Add supply form for three packages of rolled oats, with nutrition per serving and a pantry location](docs/screenshots/item.png)
+
+### Scan a barcode or photograph a label
+
+- **Scan barcode** opens the camera. Allow access, choose the camera and hold the package steady. On compatible Macs, an iPhone set up for Continuity Camera can appear in this list. **Capture label** takes a still image.
+- **From photo** uses a picture you already have. A clear, straight-on view of the barcode or packaging works best. The photo is temporary.
+- **+ Add item** also accepts a typed or scanned barcode. Keep leading zeros. Press Enter or choose **Look up**. The camera recognizes UPC-A, EAN-8 and EAN-13. You can type a GTIN-14.
+
+Fieldbook checks your existing lots, USDA FoodData Central and then the worldwide Open Food Facts catalog. Lookups run offline. If a product is missing, enter it manually. Photos and English label readings depend on the optional **FoodImages.sqlite** archive. A missing picture does not prevent you from saving the item.
+
+![A barcode match showing the package photo, product name and servings per package](docs/screenshots/inventory-add.png)
+
+**Check the outer package.** The catalog may describe one stick even when a bag contains 28. If one stick is one serving, use **1** package and **28** servings per package. Check drained weights, multipacks and regional differences.
+
+For missing nutrition, choose **Nutrition Facts photo** or **Scan Nutrition Facts**. Capture the per-serving column. Check the OCR suggestions before saving. A compatible label can fill gaps in the catalog. Your entries take priority, including zero. Empty fields use matching catalog values where available.
+
+Product data and package photos shown here come from [Open Food Facts contributors](https://world.openfoodfacts.org/) under ODbL 1.0 for the database and [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) for the photos.
+
+### Track servings, cases and bottles
+
+![Stock table with 95 bottles across four cases, a partly used bag, location filters and row actions](docs/screenshots/stock.png)
+
+The upper **−** and **+** change whole packages. Use the lower counter for individual servings or bottles. You can also type a number directly. When you finish a package, the package count drops automatically.
+
+- **Food** — Eat two sticks from a bag of 28 and set **Servings left** to 26. Adding a full bag brings the total to 54. Serving estimates display at most one decimal place. The underlying calculation retains the full amount.
+- **Bottled water** — Choose **+ Bottled water** under Drinking water. Enter **24** bottles per case, **4** cases and the volume of **one** bottle. The lower counter starts at 96. Use one bottle and it reads 95. For single bottles, leave bottles per case at 1.
+
+![Adding four cases of 24 half-liter bottles to the pantry](docs/screenshots/bottles.png)
+
+### Track tanks and water bladders
+
+Choose **+ Add water**. Enter the number of containers, capacity of each and total volume stored. Two 100 US gal bladders have 200 US gal of capacity. If only one is full, enter 100 as the total. Use **Fill all** or **Empty all** for the entire lot. Leave capacity blank for a single source of unknown size.
+
+In the table, adding a container adds its full volume. Removing one subtracts up to its capacity and asks for confirmation if stored water will decrease. Use the lower volume counter to record a withdrawal or refill while keeping the containers.
+
+Only **Drinking water** counts toward drinking days. Direct entries start as **Untreated or unknown**, which counts toward neither goal. Choose **Utility water** for a separate hygiene allowance. Record filters as Equipment. Do not classify pool water as drinking water based on a filter’s pore size. See [CDC emergency water sources](https://www.cdc.gov/water-emergency/about/how-to-find-clean-water-in-an-emergency.html).
+
+### Create a household or travel plan
+
+1. Choose **+ New plan** to compare another scenario, or **Edit plan** to change the selected one. Name the plan and set the number of people and days.
+2. Set daily drinking water, optional hygiene water and nutrition per person. Change **Water unit** to display converted amounts. Fuel use is a daily total for the household. Zero turns off a target.
+3. Under **Storage locations**, keep **All locations, including new ones** or choose **Selected locations only**. For example, select Pantry and Bathroom for Bug In and only Car for Bug Out. You can name a new location before moving anything there.
+4. Choose **Save plan**. Use the **Plan** menu to switch. Deleting a plan leaves the supplies in inventory.
+
+![New Bug Out plan for two people and three days with only Car selected](docs/screenshots/plan.png)
+
+**Plans share one inventory.** A location in two plans counts in both. For independent totals, give the plans different locations. Moving a case to Car reduces the pantry total and increases the car total.
+
+### Understand coverage and shortages
+
+The **Food** card uses the shortest coverage among enabled calorie, protein, carbohydrate and fat targets. If protein covers eight days and fat covers two, food coverage is at most two days. All enabled targets must reach the goal. Servings are useful for counting portions but vary in size.
+
+Check **Nutrition** for missing amounts. Incomplete labels can understate coverage. Past expiration dates are excluded. An item that expires during the plan may still be counted today, so review upcoming dates.
+
+New plans use ½ US gallon per person per day for drinking, an editable [FEMA starting estimate](https://www.fema.gov/pdf/library/f%26web.pdf#page=9) for a normally active person. Heat and exertion can increase needs. Earlier plans keep their previous rate for review. The optional hygiene target uses only utility water. Allow extra potable water for cooking and brushing teeth. Changing units converts existing quantities. The [CDC water guide](https://www.cdc.gov/water-emergency/about/how-to-create-and-store-an-emergency-water-supply.html) recommends extra supplies for heat and special needs. Editable [FDA label references](https://www.fda.gov/food/nutrition-facts-label/daily-value-nutrition-and-supplement-facts-labels) use 2,000 kcal, 50 g protein, 275 g carbohydrate and 78 g fat. Individual needs vary.
+
+### Filter stock and move supplies
+
+Search by the start of a product word or part of a barcode. Select a category or click several location buttons to see their combined stock. Choose **All in plan** or **All locations** to reset the locations. **Clear filters** also clears the category and search. Fieldbook remembers location selections for each plan during the session.
+
+Filters only change the table. To change coverage, select the locations, choose **Use for** followed by the plan name and confirm. **Show stock outside this plan** lets you see other supplies without adding them to the totals.
+
+1. Drag a row onto a location button. Other known destinations appear during the drag. You can also choose **Move** (opposing arrows) and type a new location.
+2. If there are several packages, cases or water containers, enter how many to transfer. Review the destination and which plans will count it.
+3. Choose **Move stock** or **Cancel**. Moving one full case of 24 from 95 bottles leaves 71 at the source. Open packages stay behind until the whole lot moves. Counted water containers move fullest first. Other bulk supplies move as a whole.
+
+![Moving one of four cases from Pantry to Car with three cases staying behind](docs/screenshots/move.png)
+
+Click **Item**, **Category**, **Location** or **Expiration** to sort. Undated items stay last when sorting by date. Expand **Details** for label information, use the pencil to edit or choose the trash can to remove a lot after confirmation.
+
+### Ask about stock
+
+Choose **Ask about stock** or open **Ask** and try “How long will our water last for 4 people?”, “How much protein do we have?”, “Show my inventory” or “What is expiring next?” Fieldbook calculates the answer from the selected plan. Trying a different household size in Ask leaves the saved plan unchanged.
+
+Choose **Shopping list to Personal** to save current shortfalls in a new or existing page. Check incomplete labels before shopping. **Find grocery store** and **Find gas station** search offline listings. They cannot confirm current stock.
+
+![Saving the household nutrition shortfalls as a new shopping list in Personal](docs/screenshots/shopping-list.png)
+
 ## Routes
 
 ### Coordinates and map pins
 
-Paste a coordinate pair into **From**, **To** or **Add a stop** and press Return. The same formats work in **Tools → Coordinate converter**.
+Paste a coordinate pair into **From**, **To** or **Add a stop** and press Return. These formats also work when entering a destination.
 
 - Decimal degrees such as `33.5, -112.083333`, degrees and decimal minutes such as `33° 30′ N, 112° 5′ W`, or degrees, minutes and seconds such as `33° 30′ 0″ N, 112° 5′ 0″ W`.
 - UTM such as `12 N 399371.82 3707244.33`. Use zone, hemisphere (N or S), easting and northing in meters. The S in a UTM hemisphere means south, while the S in the following grid examples is a latitude band.
 - MGRS such as `12SUC9937107244` or USNG such as `12S UC 99371 07244`. Include the zone, band and square letters. Equal-length easting and northing groups specify the grid square. Fieldbook uses its center. A shorter reference covers a larger area.
 
-The converter uses WGS 84. Grid conversions cover 80°S to 84°N. Outside that range use angular coordinates. Verify the map datum and precision before sharing a location.
+Choose **Morse** beside a route pin to append its coordinates to a [Morse message](#morse-code). Check the location before playing it.
 
-Choose **Use map pin** to select a route point, **Use map center** for the center of the view, or **Use GPS** for a fresh fix. Copy any format separately. **Show on map** places a removable C marker without changing the route. **Route to** sets the destination and uses the current start or live GPS if available. **Save location** opens Saved places. **Send to Morse** appends the coordinates to the encoder draft.
+Routes uses WGS 84. Grid conversions cover 80°S to 84°N. Outside that range use angular coordinates. Verify the map datum and precision before sharing a location.
 
 ### Outdoor maps
 
@@ -399,6 +477,12 @@ Open **Sky**, type an address or town, click **Find** and choose a match. To try
 
 ![Sky address search showing 801 Southwest 10th Avenue in Portland](docs/screenshots/sky-find.png)
 
+### Sunrise, sunset and Moon phase
+
+**Sun & Moon** shows rise and set times for the selected date and location, with daylight remaining from the selected time until the end of that day. The Moon’s phase and illuminated percentage also follow the selected time. **No event** means there is no such rise or set on that date. Choose UTC or the device’s time zone. Times assume a level horizon.
+
+![Sun and Moon times, daylight remaining and lunar illumination for Portland alongside the horizon chart](docs/screenshots/almanac.png)
+
 ### Find north using Polaris
 
 Choose **Horizon**. Under **Find an object**, select **Polaris** and click **Center object**. Follow the dashed line down to the direction along the bottom. Polaris is close to true north. In this Portland example, it’s about 46° above the horizon.
@@ -413,19 +497,61 @@ Choose **Horizon**. Under **Find an object**, select **Polaris** and click **Cen
 
 Check the location and time if the sky looks wrong. Hills, clouds and daylight can hide objects. The chart helps you find directions from a known place. It can’t tell you where you are from a star sighting.
 
+## Tools
+
+Choose **Tools** to translate a message, send or receive Morse code, or convert measurements. Choose **All tools** to return. In Ask, you can also type “Open Morse code” or “Open Translate”.
+
+![Tools home with Translate, Morse code and Unit converter](docs/screenshots/tools.png)
+
+### Translate offline
+
+Choose **Tools → Translate**. Type, paste, dictate or use **Read photo**. Check the detected language and any recognized text, select a target, then click **Translate**. Choose the source manually for short phrases or when detection is uncertain. Each passage can contain up to 1,200 characters.
+
+![English to Spanish translation of a question about a campground, with Dictate, Read photo, Listen and Reply](docs/screenshots/translate.png)
+
+**Dictate** uses the microphone. Stop recording and correct the text before translating. **Listen** uses an installed voice on this computer. If playback is unavailable, install a local voice for the target language before leaving home and test it offline. **Reply** clears the text and reverses the languages for the next speaker. The swap button puts the translation back in the input. **Use in Ask** copies a short translation to the question box without submitting it. **Save to Personal** lets you choose a page for both versions.
+
+Ask detects the language of longer questions automatically. For short questions choose **Settings → Ask language**. Library searches use an English translation when available. Ask AI translates the answer back and keeps the English version available. Original sources stay in their original language. Use **Translate** beside a result or **Translate selection** while reading a library passage.
+
+Translation is approximate. Check technical terms, names and numbers against the source. Basic translation uses the existing Qwen model. The [optional TranslateGemma model](docs/translation.md) improves translation and adds about 2.49 GB.
+
+### Morse code
+
+1. Select **Encode** and type a message. The dots and dashes appear below. In **Decode**, enter dots and dashes with spaces between letters and a slash between words.
+2. Choose **Playback (WPM)** and press **Play** to hear the beeps. **Repeat until stopped** loops the message. Press **Stop** to finish.
+3. To share a position, use **Insert live GPS** or **Insert map center** in Encode mode. Check the coordinates shown first. The map center may be far from your actual location. A position stays fixed during repeats.
+
+![Morse encoder with MEET AT CAMP 6, coordinate controls, receive speed and playback options](docs/screenshots/morse.png)
+
+### Listen to Morse
+
+Select **Listen to Morse** and grant microphone access. Fieldbook switches to Decode and appends letters as it hears a steady tone. Clear the message first to start fresh. **Stop listening** or leave the tool to release the microphone. The recording is not saved.
+
+![Decoding the same Morse message with the microphone and receive speed controls available](docs/screenshots/decode.png)
+
+**Receive speed** is independent of playback. **Auto** estimates 5–30 words per minute from the opening tones and gaps. Early letters may change. If a short message looks garbled, stop and select the sender’s speed to reinterpret the last timing pattern before editing or recording again. Use a single clear tone around 300–1,200 Hz. Speech, competing tones and uneven spacing can cause errors.
+
+### Unit converter
+
+Choose a measurement, enter an amount and set **From** and **To**. The result updates immediately. Choose **Swap units** to reverse the direction. Available measurements include length, volume, mass, temperature, area, speed, pressure and energy.
+
+![Converting 17 US gallons to liters in the Unit converter](docs/screenshots/units.png)
+
+In Ask, try “Convert 17 gallons to liters”. Fieldbook runs the conversion locally without loading a language model. Choose **Open unit converter** to change the numbers. Specify Imperial gallons when needed. Plain gallons mean US gallons.
+
 ## Continue on another computer
 
 Quit Fieldbook and eject the drive before moving it. Open Fieldbook on the next computer to pick up your last tab, reading position, map view, unfinished route or Sky chart. Recheck conditions and start voice guidance again yourself. The last known GPS position is a reference only. Wait for a live fix before navigating.
 
 Open **Ask → History** to revisit questions, AI answers, searches and articles. **Settings → Clear history & session** removes this activity and the current session. Named trips, bookmarks, Personal drafts and preferences remain. Drafts stay inside Personal. Unlock it to continue editing if you use password protection.
 
-**Privacy:** Anyone with the drive can read activity, saved places, trips, and the last known GPS position outside Personal. Keep the drive and its backups private.
+**Privacy** — Anyone with the drive can read activity, saved places, trips, and the last known GPS position outside Personal. Keep the drive and its backups private.
 
 ## Settings
 
 Your appearance and unit preferences travel with the drive. Under **Appearance**, choose **Auto** to follow your computer’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
 
-![GPS receiver settings and the four data updates available on a prepared drive](docs/screenshots/settings.png)
+![Settings for Ask language, photo analysis, appearance and navigation units](docs/screenshots/settings.png)
 
 ### Update offline data
 
@@ -438,6 +564,10 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 | **Update places** | Towns, landmarks and ZIP codes. Street addresses and roads stay the same. |
 | **Check WikiMed** | The medical encyclopedia. Allow about 6 GB of free space. |
 | **Check DailyMed** | US medicine labels. An update can download about 50 GB. Allow about 18 GB of free space. |
+| **Browse books** | Browse the book catalog and save selected books. |
+| **Download iFixit** | Install the optional illustrated guide collection. |
+| **Update outdoors** | Refresh wildlife, fishing and other outdoor information. |
+| **Update Factbook** | Refresh country profiles, maps and statistics. |
 
 **Example — refresh Arizona before a trip.** Under **Businesses & landmarks**, select **AZ**, then click **Update businesses**. Fieldbook downloads the state’s OpenStreetMap data and updates its search automatically. Keep at least 10 GiB free. Nationwide updates download every state and DC, one at a time, so allow more time and space.
 
@@ -469,8 +599,8 @@ Lock any open protected item, quit Fieldbook and copy these items to a separate 
 
 | What to keep | What to copy |
 | --- | --- |
-| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | Both apps, **Runtime**, **Start Fieldbook.cmd**, **Prepare Fieldbook**, **Archives** and **Phone Library** if present. |
-| Notes and attachments | **Personal.sqlite** after quitting Fieldbook. |
+| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | **Fieldbook.app**, **Runtime**, **Start Fieldbook.cmd**, **Start Fieldbook.sh**, **Prepare Fieldbook**, **Archives** and **Phone Library** if present. |
+| Notes, attachments, inventory and plans | **Personal.sqlite** after quitting Fieldbook. |
 | Trips, preferences and history | Included in **Archives**. Copy any separately exported files too. |
 
-Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note and plan a route. Before sharing a drive, remember that saved places, photos and danger zones can reveal locations.
+Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note, check your stock and plan a route. Before sharing a drive, remember that saved places, photos and danger zones can reveal locations.

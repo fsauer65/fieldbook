@@ -31,11 +31,14 @@ Choose **B** for the full build, enter the drive path and type **BUILD**. Setup 
 - **[Reference library](USER_GUIDE.md#library)** — Browse English Wikipedia, WikiMed, DailyMed, Appropedia, energypedia, optional illustrated iFixit guides and practical advice on outdoor skills, gardening, home repairs, vehicles and amateur radio.
 - **[World Factbook](USER_GUIDE.md#world-factbook)** — Explore an interactive map, compare countries side by side and see how population, health and other measures have changed over time.
 - **[Project Gutenberg](USER_GUIDE.md#project-gutenberg)** — Search the offline catalog by title, author or topic. Choose which books to download for offline reading.
+- **[Inventory](USER_GUIDE.md#inventory)** — Scan packages offline, track servings and water, and move supplies between locations. Compare plans for staying home and leaving by car.
+- **[Tools](USER_GUIDE.md#tools)** — Translate speech, text or photos, play and decode Morse code, or convert measurements.
+- **[Photos and dictation](USER_GUIDE.md#dictate-a-question)** — Speak a question or ask about a photo. Check recognized text and save the result to a note.
 - **[Offline AI](USER_GUIDE.md#ask)** — Ask questions in your own words and check the answers against the original passages. The AI runs on your computer.
 - **[US routes and nearby places](USER_GUIDE.md#routes)** — Plan driving, walking and cycling trips across all 50 states and DC. Find businesses and landmarks, add stops, avoid blocked roads and print directions.
 - **[Maps and aerial imagery](USER_GUIDE.md#map-layers)** — Explore elevation and nationwide satellite imagery at 10-meter resolution where available. Download detailed aerial photos of selected areas in the lower 48 states before a trip.
 - **[GPS and compass](USER_GUIDE.md#navigation)** — Hear turn-by-turn directions with a USB GPS receiver, or follow compass bearings between waypoints beyond the road.
-- **[Sky](USER_GUIDE.md#sky)** — See the stars for your location and time, find north with Polaris or preview tonight’s sky. Switch to red light to preserve night vision.
+- **[Sky](USER_GUIDE.md#sky)** — See the stars for your location and time, check sunrise, sunset and lunar phase, or find north with Polaris. Switch to red light to preserve night vision.
 - **[Personal fieldbook](USER_GUIDE.md#personal)** — Create a private wiki, attach photos and documents, and summarize files with the offline AI. Use folders to organize notes and add password protection to selected pages, files or folders. Personal starts unencrypted.
 
 ## What you need
