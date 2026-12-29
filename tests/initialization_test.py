@@ -197,5 +197,70 @@ class Preparation(unittest.TestCase):
             self.assertEqual(json.loads((dest/'.fieldbook-init/build.json').read_text())['completed'].count('Archives'),1)
 
 
+class InventoryUpdates(unittest.TestCase):
+    def setUp(self):
+        import runpy
+        self.food = runpy.run_path(str(repo/'scripts/update-food.py'))
+        self.env = self.food['update'].__globals__
+
+    def test_food_dispatch_and_release_selection(self):
+        for name in ['usda','world-foods','food-images']:
+            self.assertEqual(command(name,repo), ('scripts/update-food.py',name,str(repo)))
+        prefix='/fdc-datasets/FoodData_Central_branded_food_csv_'
+        self.assertEqual(self.food['branded_release'](prefix+'2026-10-29.zip '+prefix+'2025-04-24.zip'),'2026-10-29')
+        with self.assertRaises(ValueError):
+            self.food['branded_release']('missing release')
+
+    def test_world_catalog_validation_and_repeat(self):
+        import gzip
+        import runpy
+        import sqlite3
+        from contextlib import closing
+        fields = runpy.run_path(str(repo/'scripts/open-food-facts.py'))['FIELDS']
+        row = ['027000500118','Pasta','House','500 g','Pasta','20','20 g','500','5','60','25','front','','']
+        blob = gzip.compress(('\t'.join(fields)+'\n'+'\t'.join(row)+'\n').encode())
+        with TemporaryDirectory() as tmp, patch.dict(self.env, download=lambda url,p,limit:p.write_bytes(blob),space=lambda *args:None):
+            root=Path(tmp).resolve()
+            catalog=root/'OpenFoodFacts.sqlite'
+            catalog.write_bytes(b'old')
+            with self.assertRaisesRegex(ValueError,'Incomplete'):
+                self.food['update']('world-foods',root)
+            self.assertEqual(catalog.read_bytes(),b'old')
+            with patch.dict(self.env['CATALOGS'],{'world-foods':(catalog.name,'open-food-facts.py',1,3)}):
+                self.assertTrue(self.food['update']('world-foods',root))
+                self.assertFalse(self.food['update']('world-foods',root))
+            with closing(sqlite3.connect(catalog)) as db:
+                self.assertEqual(db.execute('SELECT name FROM products').fetchone(),('Pasta',))
+
+    def test_resuming_photos_reuses_manifest_and_existing_database(self):
+        import sqlite3
+        from contextlib import closing
+        version='a'*64
+        info={'sha':'b'*40,'siblings':[{'rfilename':'food.parquet','lfs':{'sha256':version}}]}
+        def download(url,path,limit):
+            self.assertEqual(path.name,'metadata')
+            path.write_text(json.dumps(info))
+        with TemporaryDirectory() as tmp, patch.dict(self.env, download=download,space=lambda *args:None):
+            root=Path(tmp).resolve()
+            folder=root/'Updates/food'
+            folder.mkdir(parents=True)
+            manifest=folder/(version+'.csv')
+            manifest.write_text('sample')
+            output=root/'FoodImages.sqlite'
+            with closing(sqlite3.connect(output)) as db:
+                db.execute('CREATE TABLE thumbnails(code TEXT)')
+            with patch.object(sys,'argv',[]), patch.object(sys,'path',sys.path.copy()), patch('runpy.run_path') as run:
+                run.side_effect=RuntimeError('interrupted')
+                with self.assertRaises(RuntimeError):
+                    self.food['update']('food-images',root)
+                self.assertTrue(manifest.exists())
+                run.side_effect=None
+                self.assertTrue(self.food['update']('food-images',root))
+                self.assertEqual(sys.argv[1:],[str(manifest),str(output),'--workers','48'])
+                self.assertFalse(manifest.exists())
+                self.assertFalse(self.food['update']('food-images',root))
+                self.assertEqual(run.call_count,2)
+
+
 if __name__=='__main__':
     unittest.main()

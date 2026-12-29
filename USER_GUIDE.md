@@ -661,6 +661,9 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 | Button | What it updates |
 | --- | --- |
 | **Update businesses** | Businesses and landmarks in **Find nearby**, including available addresses, services and hours. Choose one state, DC or the whole country. |
+| **Update USDA foods** | Check the newest USDA branded food release for barcodes, nutrients, ingredients and brand owners. Allow 3 GiB free. |
+| **Update Open Food Facts** | Refresh the worldwide fallback catalog, including ingredient and store information where available. Allow 8 GiB free. |
+| **Update product photos** | Check for new product photos and label readings. Unchanged images are reused. |
 | **Update retailers** | Names and addresses of stores that accept SNAP. Check hours and availability separately. |
 | **Update places** | Towns, landmarks and ZIP codes. Street addresses and roads stay the same. |
 | **Check WikiMed** | The medical encyclopedia. Allow about 6 GB of free space. |
@@ -669,6 +672,16 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 | **Download iFixit** | Install the optional illustrated guide collection. |
 | **Update outdoors** | Refresh wildlife, fishing and other outdoor information. |
 | **Update Factbook** | Refresh country profiles, maps and statistics. |
+
+![Settings showing separate controls for USDA branded foods, the worldwide Open Food Facts catalog, product photos and store locations](docs/screenshots/settings-food.png)
+
+### Refresh Inventory catalogs and product photos
+
+For missing barcodes, try **Update USDA foods**, then **Update Open Food Facts**. **Update retailers** refreshes store locations. You can update either product catalog without downloading photos. Fieldbook checks the new database before replacing the existing one. Reopen the shopping list to use updated suggestions. Look up a barcode again to see the new product details. Existing stock and plans stay as you entered them.
+
+For missing pictures, choose **Update product photos** separately. The first installation can take hours. Allow about 80 GB for the archive plus 25 GiB of working space. Subsequent updates check the worldwide photo list and reuse matching pictures. Follow progress under the button and keep the drive connected. After an interruption, choose the same button again to resume. Some products have no photo or label data.
+
+### Refresh local business listings
 
 **Example — refresh Arizona before a trip.** Under **Businesses & landmarks**, select **AZ**, then click **Update businesses**. Fieldbook downloads the state’s OpenStreetMap data and updates its search automatically. Keep at least 10 GiB free. Nationwide updates download every state and DC, one at a time, so allow more time and space.
 

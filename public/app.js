@@ -1119,6 +1119,10 @@ async function showUpdates(dataset){
   for(const button of updateButtons){
    const name=button.dataset.update,info=data[name]
    button.disabled=!!active||!info
+   if(['usda','world-foods','food-images'].includes(name)){
+    $(name+'Date').textContent=active===name?message:info?.updated?'Saved '+new Date(info.date).toLocaleString():'Not installed'
+    continue
+   }
    if(name==='ifixit'&&info){
     button.disabled=!!active||info.ready
     button.textContent=active===name?'Installing…':info.ready?'Downloaded':info.present?'Finish indexing':'Download iFixit'
@@ -1143,7 +1147,11 @@ async function showUpdates(dataset){
  finally{updating=false}
 }
 document.querySelector('[data-tab="settings"]').onclick=()=>{tab('settings');showUpdates();showStartup()}
-for(const button of updateButtons)button.onclick=()=>showUpdates(button.dataset.update)
+for(const button of updateButtons)button.onclick=()=>{
+ const name=button.dataset.update
+ if(name==='food-images'&&!confirm('Check worldwide product photos and labels? A first download can use about 80 GB plus 25 GiB of working space. Updates reuse existing photos. Keep the drive connected.'))return
+ showUpdates(name)
+}
 
 async function showStartup(action='status'){
  const toggle=$('autoLaunch'),note=$('startupStatus'),remove=$('removeLaunch')

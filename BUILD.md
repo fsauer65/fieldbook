@@ -103,6 +103,8 @@ Run these commands from the checkout. On Windows substitute `py -3` for `python3
 | `python3 init.py copy "SOURCE" "DESTINATION" --dry-run` | Inspect a copy from an existing Fieldbook drive to an empty drive. |
 | `python3 init.py copy "SOURCE" "DESTINATION"` | Copy the library and install the universal runtime. Personal stays on the source drive. |
 
+For new Fieldbooks, use **Copy** with an empty destination. It leaves private developer backups, personal records, activity, settings, saved routes and places, PDF annotations, NAIP tiles, optional iFixit downloads and extra Gutenberg books behind. The six bundled books stay available. Check both shared library folders for files added manually. Whole-drive cloning bypasses these exclusions. See [copying an offline collection](docs/portable-preview.md#copy-an-existing-offline-collection).
+
 For local runtime archives or developer packaging, see the [portable preview guide](docs/portable-preview.md). The [historical build notes](https://github.com/fsauer65/fieldbook/blob/c9d8c69ec3d1fda1c2d22b55adbc673befeae555/BUILD.md) preserve the original performance measurements and tuning experiments. Those commands predate the universal installer.
 
 ## Map coverage

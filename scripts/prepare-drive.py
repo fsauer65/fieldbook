@@ -14,6 +14,26 @@ DATA = ('Archives', 'Phone Library')
 RESERVED = re.compile(r'^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)', re.I)
 BLOCK = 4 * 1024**2
 
+# Only the editions installed by scripts/reference.py belong on a new drive.
+REFERENCE_BOOKS = {f'{i}.sqlite' for i in (28255, 32950, 39791, 7123, 13510, 70874)}
+USER_FOLDERS = {'naip', 'settings', 'pdf annotations', 'updates', 'personal documents',
+                'fieldbook personal.sparsebundle'}
+USER_DATABASES = ('activity.sqlite', 'savedplaces.sqlite', 'trips.sqlite',
+                  'dangerzones.sqlite', 'personal.sqlite')
+
+
+def shared_archive(relative):
+    parts = [part.casefold() for part in relative.parts]
+    first = parts[0]
+    # Include SQLite journals and sidecars in the exclusion.
+    if first in USER_FOLDERS or first.startswith(USER_DATABASES) or first.endswith(('.bak', '.lock')):
+        return False
+    if any(part.lstrip('.').startswith(('ifixit_', 'ifixit.')) for part in parts):
+        return False
+    if first == 'books' and len(parts) > 1:
+        return len(parts) == 2 and parts[1] in REFERENCE_BOOKS
+    return True
+
 
 def digest(path):
     with path.open('rb') as f:
@@ -31,7 +51,7 @@ def check(path):
         raise ValueError(f'Unsupported entry: {path}')
 
 
-def inventory(source, target, *, mount=None):
+def inventory(source, target, *, mount=None, archive_root=None):
     check(source)
     # A Mac or Linux mount prefix becomes a drive letter on Windows.
     windows_path = str(target) if mount is None or os.name=='nt' else 'X:/' + target.relative_to(mount).as_posix()
@@ -45,11 +65,13 @@ def inventory(source, target, *, mount=None):
         name = item.name
         if name == '.DS_Store' or name.startswith('._'):
             continue
+        if archive_root is not None and not shared_archive(item.relative_to(archive_root)):
+            continue
         folded = unicodedata.normalize('NFC', name).casefold()
         if folded in seen or RESERVED.match(name) or name.endswith((' ', '.')) or re.search(r'[<>:"/\\|?*\x00-\x1f]', name):
             raise ValueError(f'Incompatible name or collision: {item}')
         seen.add(folded)
-        yield from inventory(item, target / name, mount=mount)
+        yield from inventory(item, target / name, mount=mount, archive_root=archive_root)
     yield source, target
 
 
@@ -78,10 +100,22 @@ def prepare(kit, library, target, dry=False, *, kit_only=False):
         for name in names:
             if name == 'Phone Library' and not (root / name).exists():
                 continue
-            entries.extend(inventory(root / name, target / name, mount=target))
+            entries.extend(inventory(root / name, target / name, mount=target,
+                                     archive_root=root / name if name == 'Archives' else None))
     for name in ('Personal Documents', 'Personal.sqlite', 'Fieldbook Personal.sparsebundle'):
         if os.path.lexists(target / name):
             raise ValueError('Personal already exists at destination')
+    archive = target / 'Archives'
+    if not kit_only and archive.exists():
+        check(archive)
+        for entry in archive.iterdir():
+            if not shared_archive(entry.relative_to(archive)):
+                raise ValueError('Destination contains user data. Use an empty drive.')
+            if entry.name.casefold() in ('books', 'vectors'):
+                check(entry)
+                if any(not shared_archive(child.relative_to(archive)) for child in entry.iterdir()
+                       if not child.name.startswith('._') and child.name != '.DS_Store'):
+                    raise ValueError('Destination contains user data. Use an empty drive.')
     required = 0
     for src, dest in reversed(entries):
         if os.path.lexists(dest):

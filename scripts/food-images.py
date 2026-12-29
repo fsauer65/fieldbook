@@ -145,6 +145,12 @@ async def build(args):
                 label=previous[3]
             else:
                 label=await fetch(base+str(nutrition)+'.json.gz',label_data,pool) if nutrition else None
+        # The mirror can lag a new upload. Keep working data until its replacement arrives.
+        if previous and front and image is None and previous[2]:
+            front = previous[0]
+            image = db.execute('SELECT image FROM thumbnails WHERE code=?', (key,)).fetchone()[0]
+        if previous and nutrition and label is None and previous[3]:
+            nutrition, label = previous[1], previous[3]
         return key,front,image,nutrition,label
 
     # Keep two batches in flight so a slow request does not idle all other workers.
@@ -173,11 +179,13 @@ async def build(args):
                     raise errors[0]
                 if rows:
                     if shutil.disk_usage(args.output.parent).free<15*1024**3 or args.output.stat().st_size>256*1024**3:
-                        raise RuntimeError('Image archive size or free disk threshold reached')
+                        raise OSError(28, 'Image archive size or free disk threshold reached')
                     with db:
                         db.executemany('INSERT OR REPLACE INTO thumbnails VALUES(?,?,?,?,?)',rows)
                     print(offset+len(batch),'processed;',sum(bool(r[2]) for r in rows),'photos,',
                           sum(bool(r[4]) for r in rows),'labels this batch',flush=True)
+                if not rows and (not following or offset % 8192 == 0):
+                    print(offset+len(batch),'processed; checking existing photos',flush=True)
                 offset+=len(batch)
                 batch=following
         if incomplete:

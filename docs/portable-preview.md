@@ -45,11 +45,11 @@ On Mac, open the single **Fieldbook.app**. macOS selects the native Electron bin
 
 ## Copy an existing offline collection
 
-Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
+Use **Prepare Fieldbook → Copy** for distribution. A whole-drive clone also copies private developer backups and can include deleted data. Review the shared library and Phone Library for any files added by hand. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
 
 1. Format the destination separately. Use a new, empty exFAT partition. Never select the backup or source partition as the destination.
 2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Choose C and enter the destination path, check the space estimate and type COPY. Copy mode uses local files and does not format the drive.
-3. For a separate legacy library and preview kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only Archives and Phone Library come from the library. Existing Personal content stays on the source. Ordinary history, settings, public PDF annotations and saved trips in Archives will travel.
+3. For a separate legacy library and preview kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only the shared Archives content and Phone Library come from the library. Copy skips Personal, Inventory, activity, settings, saved places, trips, danger zones, PDF annotations, update overlays, NAIP imagery, optional iFixit files and user-added Gutenberg editions. It keeps the six bundled reference books and the searchable catalog.
 4. Keep the source unchanged during the copy. On interruption, rerun with the same paths. Each completed file is compared with the source. A different destination file stops the copy. Temporary files use space on the destination. The space estimate excludes filesystem allocation overhead.
 5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment. After changing runtime versions or architecture, re-enable startup to register the new checksum.
 

@@ -66,7 +66,11 @@ const unitsFile=join(settingsDir,'units.txt')
 let units='imperial'
 try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
 const voice=guidance(undefined,()=>units)
-const refresh=updates(name=>['dailymed','wikimed'].includes(name)?clearResults():geo.reload())
+const refresh=updates(name=>{
+ if(['usda','world-foods','food-images'].includes(name))pantry=null
+ else if(['dailymed','wikimed'].includes(name))clearResults()
+ else geo.reload()
+})
 setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
 import {languages} from './public/languages.js'
 import {translate,translator,stopTranslation} from './translate.js'

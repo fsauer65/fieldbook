@@ -107,7 +107,9 @@ def main(argv):
                 return 0
             args.paths = [Path(value)]
     if args.action=='copy':
-        sys.argv = [str(tools/'prepare-drive.py'),*map(str,args.paths),'--kit',str(kit)]
+        # A pinned runtime may predate the checkout's copy exclusions.
+        copier = tools/'prepare-drive.py' if packaged else home/'scripts/prepare-drive.py'
+        sys.argv = [str(copier),*map(str,args.paths),'--kit',str(kit)]
         if args.dry_run:
             sys.argv.append('--dry-run')
         runpy.run_path(sys.argv[0],run_name='__main__')

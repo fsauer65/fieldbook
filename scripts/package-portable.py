@@ -55,6 +55,7 @@ def arm_builder(core):
 def refresh(app):
     core = app / 'core'
     shutil.copy2(repo / 'USER_GUIDE.md', core)
+    shutil.copy2(repo / 'OpenFoodFacts-NOTICE.txt', core)
     shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
     for name in ('desktop', 'food-catalog', 'speech', 'dictation', 'notebook', 'personal', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
@@ -62,6 +63,7 @@ def refresh(app):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
             if out.exists() or src.name in ('pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
+                                            'update-food.py', 'food-catalog.py', 'open-food-facts.py', 'food-images.py', 'food-wheels.json',
                                             'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)

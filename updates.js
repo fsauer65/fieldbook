@@ -6,7 +6,12 @@ import {createInterface} from 'node:readline'
 
 const states='AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(' ')
 import {outdoorDirectory} from './outdoors.js'
-const names=['outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
+const foods={
+ usda:['BrandedFoods.sqlite','USDA branded foods'],
+ 'world-foods':['OpenFoodFacts.sqlite','Open Food Facts'],
+ 'food-images':['FoodImages.sqlite','Product photos']
+}
+const names=[...Object.keys(foods),'outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn,device=process.env.FIELD_DEVICE_ID){
  let worker,active='',message=''
  const job=join(root,'Updates','business-job.json')
@@ -20,6 +25,11 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
  function status(){
   const data={}
   for(const name of names){
+   if(foods[name]){
+    const stat=statSync(join(root,foods[name][0]),{throwIfNoEntry:false})
+    data[name]={updated:!!stat?.size,date:stat?.mtimeMs||0}
+    continue
+   }
    if(name==='ifixit'){
     const file='ifixit_en_all_2026-12.zim'
     const present=!!statSync(join(root,file),{throwIfNoEntry:false})?.size
@@ -75,7 +85,9 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   if(name==='ifixit'&&status().data.ifixit.ready)return status()
   const args=['-IB','scripts/importers.py',name,root]
   if(name==='business')args.push(scope)
-  const child=launch(readerPath,args,{stdio:['ignore','pipe','ignore']})
+  const importPython=join(resolve('runtime/reader/bin'),'python-import')
+  const exe=name==='food-images'&&process.platform==='darwin'&&existsSync(importPython)?importPython:readerPath
+  const child=launch(exe,args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
   message='Downloading… Keep the drive connected.'
@@ -105,6 +117,8 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
      message=prefix+count.toLocaleString()+' listings indexed'+(eta||(minutes>0?' · about '+minutes+' min left in state':''))
     }
    }
+   if(foods[name]&&line.startsWith('Food '))message=line.slice(5)
+   if(name==='food-images'&&/^\d+ processed;/.test(line))message=Number(line.split(' ')[0]).toLocaleString()+' product photo records checked…'
    if(name==='ifixit'&&/^(iFixit |ifixit_)/.test(line))message=line.replace(/^ifixit_\S+/, 'Indexing iFixit')
    if(name==='outdoors'&&line.startsWith('Outdoor maps'))message=line
    if(name==='factbook'&&line.startsWith('Factbook '))message=line
@@ -124,6 +138,16 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    active=''
    if(name==='ifixit'){
     message=code===0&&status().data.ifixit.ready?'iFixit is ready. Reopen Fieldbook to refresh the library.':'iFixit setup incomplete. Check your connection and drive space, then retry to resume.'
+    return
+   }
+   if(foods[name]&&!busy){
+    const label=foods[name][1]
+    if(code!==0){
+     message=(space?'Insufficient free space. ':label+' update interrupted. ')+(name==='food-images'?'Completed batches are saved. Retry to resume.':'Existing catalog preserved. Check your connection and free space, then retry.')
+    }else{
+     if(!current)reload(name)
+     message=label+(current?' already up to date.':' updated. Reopen the shopping list to see changes.')
+    }
     return
    }
    if(code!==0){
