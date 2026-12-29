@@ -14,6 +14,14 @@ Use **plate 2** of the [combined print project](../Fieldbook-Cases.3mf). The fou
 
 Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
 
+## LED tunnels
+
+![Underside of the lid showing three cylindrical LED tunnels and four divider tips](LEDTunnels.png)
+
+Each opening stays 3.1 mm in diameter through the lid and down to the round rim, 1.8 mm above the PCB. Four tapered fins extend between and beside the LEDs to reduce light bleed. Their tips stop 0.6 mm above the PCB to clear the surrounding components.
+
+Print the lid face down without supports. Before tightening the screws, check that the lid rests on the posts without pressing on any components.
+
 ## Hardware
 
 Use the matching screw-on base and lid together. The earlier snap-fit parts are incompatible. Each case takes **eight M2 × 6 mm Phillips pan-head thread-forming screws for plastic** (6 mm measured under the head). Four secure the PCB and four secure the lid. Check the head size against the tested CAD envelope of 4.2 mm diameter × 1.8 mm high.
@@ -31,7 +39,7 @@ Under **Objects → Round GPS - Base → Carry loop and shoulders**, check for s
 
 The modifier covers the full 6.4 mm thickness of the eye and extends into the base wall. The reinforcement has no tested load rating.
 
-Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (4.9 mm capitals), and 28.9 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed. Three open LED ports have 1.2 mm internal dividers to reduce light bleed.
+Print the lid face down. The curved FIELDBOOK lettering (5.8 mm capitals on a 21.9 mm radius), curved GPS lettering (4.9 mm capitals), and 28.9 mm wide logo are recessed 0.60 mm (three layers at 0.20 mm). The lid remains 1.60 mm thick beneath the recesses. No inlay, filament change or AMS is needed.
 
 - Start with Bambu PETG HF, a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, and 10% gyroid infill. Supports off. Preview the sliced screw holes and head recesses. A smooth plate gives the emblem a clean surface.
 - Avoid metal or carbon filled filament over the GPS antenna. Use an opaque shell material for light isolation.

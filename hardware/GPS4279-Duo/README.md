@@ -70,7 +70,15 @@ The 1.6 mm covers sit 0.4 mm below the drive support surface in CAD. The rails a
 - The rounded body is 98 × 68 × 21.6 mm. Including the 10 mm carry eye the length is about 114.1 mm.
 - The storage bay measures 86.6 × 24.5 mm with 2 mm corner radii and 9.8 mm of vertical clearance above the shelves. The design was checked against an 83 × 21 × 9 mm rectangular envelope, based on [published YSUYVP-1TSN dimensions](https://item.rakuten.co.jp/vaps/6974095176480/). Measure the capped drive including its widest and thickest features. Allow for print tolerances and remove loose key rings before storing it.
 - The USB-C socket sits about 2.5 mm inside the 18 × 10.6 mm opening. Use the revised base and lid together. The two left lid screws and LED holes have moved. A straight plug with a 14 × 9 mm housing was modeled. Test the plug before fitting the lid. Keep the drive disconnected while stored.
-- The PCB uses the [Adafruit USB-C layout](https://github.com/adafruit/Adafruit-Ultimate-GPS/blob/master/Adafruit%20Ultimate%20GPS%20USB-C.brd) with four holes on a 34.29 × 20.32 mm pattern. The three open LED ports have internal dividers.
+- The PCB uses the [Adafruit USB-C layout](https://github.com/adafruit/Adafruit-Ultimate-GPS/blob/master/Adafruit%20Ultimate%20GPS%20USB-C.brd) with four holes on a 34.29 × 20.32 mm pattern.
+
+## LED tunnels
+
+![Underside of the lid showing three cylindrical LED tunnels and four divider tips](LEDTunnels.png)
+
+Each opening stays 3.1 mm in diameter through the lid and down to the round rim, 1.8 mm above the PCB. Four tapered fins extend between and beside the LEDs to reduce light bleed. Their tips stop 0.6 mm above the PCB to clear the surrounding components.
+
+Print the lid face down without supports. Before tightening the screws, check that the lid rests on the posts without pressing on any components.
 
 ## Hardware
 

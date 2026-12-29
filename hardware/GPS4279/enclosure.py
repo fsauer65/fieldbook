@@ -145,13 +145,36 @@ print('GPS spacing, screw gaps, logo gap:',gaps,clearances,gps.distToShape(targe
 assert min(gaps)>.55 and min(clearances)>1 and gps.distToShape(target)[0]>1.5
 accents=[word,target,gps]
 leds=[(18.439,2.667),(23.622,2.54),(28.194,2.54)]
-for x,(px,py) in zip((led_x-pitch,led_x,led_x+pitch),leds):
-    assert math.hypot(px-19.812+shift-x,12.7-py-10.1)<.18
-    lid=lid.cut(hole(x,10.1,-1,1.55,5))
-# Dark comb, open toward module. Tips stop 1.8 mm above the nominal PCB.
-lid=lid.fuse(box(led_x-1.5*pitch-.6,12.4,2.1,3*pitch+1.2,1.2,8.5))
-for x in (-1.5*pitch,-pitch/2,pitch/2,1.5*pitch):
-    lid=lid.fuse(box(led_x+x-.6,8.3,2.1,1.2,4.3,8.5))
+# Three continuous circular light tunnels. Print face down so the bores
+# grow vertically. Trim only the module-facing exterior for antenna clearance.
+pcb_x=shift-19.812
+pcb_y=-12.7
+row_y=-pcb_y-2.6
+axes=(led_x-pitch,led_x,led_x+pitch)
+tube_z=10.6                          # 1.8 mm above the PCB
+tip_z=21.6-9.2-.6                    # 0.6 mm above the PCB
+for x,(px,py) in zip(axes,leds):
+    assert math.hypot(pcb_x+px-x,pcb_y+py+row_y)<.18
+    tube=hole(x,row_y,2.1,2.7,tube_z-2.1)
+    tube=tube.cut(box(x-3,row_y-3,2,6,.75,9))
+    lid=lid.fuse(tube)
+# Below the round rims only extend between components. The outer fins
+# start inside the tube walls and flare gradually to clear the resistors.
+for start,end,width in [(16.55,15.63,.9),(20.8,20.65,.9),
+                        (25.65,25.435,.81),(30.25,30.55,.9)]:
+    a,b=pcb_x+start,pcb_x+end
+    r=width/2
+    profile=[(a-r,8.6),(a+r,8.6),(b+r,10.2),(b+r,tip_z),
+             (b-r,tip_z),(b-r,10.2)]
+    pts=[V(x,row_y-1.7,z) for x,z in profile]
+    fin=Part.Face(Part.makePolygon(pts+pts[:1])).extrude(V(0,3.4,0))
+    # Start within the curved wall to avoid a horizontal ledge.
+    sweep=[(-.7,8.6),(.7,8.6),(1.7,10.2),(1.7,tip_z),(-1.7,tip_z),(-1.7,10.2)]
+    q=[V(a-3,row_y+y,z) for y,z in sweep]
+    fin=fin.common(Part.Face(Part.makePolygon(q+q[:1])).extrude(V(6,0,0)))
+    lid=lid.fuse(fin)
+for x in axes:
+    lid=lid.cut(hole(x,row_y,-1,1.55,14))
 for x in (led_x-pitch,led_x,led_x+pitch):
     assert word.distToShape(hole(x,10.1,-1,1.55,5))[0]>1
 engraving=Part.makeCompound(accents)
@@ -169,6 +192,17 @@ closed.translate(V(0,0,21.6))
 assert base.common(closed).Volume<.0001
 board=box(-19.812+shift,-12.7,7.6,39.624,25.4,1.6)
 cable=box(-40,-7,6.4,19+shift,14,9)
+# Check actual component locations in place of the continuous keep-out
+# across the LED row. Include solder lands and 1.4 mm of component height.
+for px,py in leds+[(16.915,2.667),(22.098,2.54),(26.67,2.54)]:
+    w,h=(1.3,3.3) if (px,py) in leds else (1.0,2.8)
+    package=box(pcb_x+px-w/2,pcb_y+py-h/2,9.2,w,h,1.4)
+    for part in (base,closed):
+        assert part.distToShape(package)[0]>.30,(px,py,part.distToShape(package)[0])
+for i in (-1,0,1):
+    light=hole(led_x+i*pitch,pcb_y+2.6,9.2,1.549,13)
+    assert closed.common(light).Volume<.0001
+assert abs(closed.distToShape(board)[0]-.6)<.001
 # Insert from above with the lid off. Check the board corners, connector
 # and driver access at all four fasteners over the entire insertion path.
 yc=0
@@ -180,7 +214,7 @@ for x,y in posts:
     assert closed.common(hole(x,y,9.2,2.1,1.8)).Volume<.0001
 print('USB-C setback',R+shift-21,'mm')
 for part in (closed,base):
-    for env in (board,cable,box(-4.952+shift,-7.492,9.2,16,16,9.6),box(-4.8+shift,-12.2,9.2,16.6,4.1,1.4),box(5.87+shift,-6.7,3.2,13.4,13.4,4.39),box(10.77+shift,-10.2,3.2,3.6,20.4,4.39)):
+    for env in (board,cable,box(-4.952+shift,-7.492,9.2,16,16,9.6),box(5.87+shift,-6.7,3.2,13.4,13.4,4.39),box(10.77+shift,-10.2,3.2,3.6,20.4,4.39)):
         assert part.common(env).Volume<.0001
 # Check screw head, clearance, bearing face, blind pilot and engraving.
 for x,y in mounts:
