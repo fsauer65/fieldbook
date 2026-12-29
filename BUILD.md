@@ -22,7 +22,7 @@ Back up any files you want to keep before formatting a drive. Setup does not for
 
 After checking dependencies and preparing the destination, setup starts the worldwide product photos, Sentinel imagery, maps and Kiwix archives first. The full Wikipedia archive goes first within Kiwix. Freed slots take the next ready tasks. Large index builders run one at a time. The installer records completed stages independently and waits for all required work before publishing.
 
-The default is four concurrent stages. Use `python3 init.py build "/Volumes/FIELDBOOK" --jobs 2` for slower drives or `--jobs 1` to run stages sequentially. The limit applies to stages. Some importers also use small internal worker pools. Use the same destination with `--resume` to retry after a failure. You can change the job count on resume.
+The default is four concurrent stages. Use `python3 init.py build "/Volumes/FIELDBOOK" --jobs 2` for slower drives or `--jobs 1` to run stages sequentially. The `--jobs` limit applies to stages. Within the product photo stage, `init.py` uses 48 concurrent download workers for both fresh and resumed builds. Use the same destination with `--resume` to retry after a failure. You can change the job count on resume.
 
 Allow roughly 75–85 GB for the photo archive plus about 10 GB of food source files and additional indexing space. Estimates vary with photo coverage. The build downloads a hash-verified DuckDB wheel for the bundled interpreter to read the photo metadata. This step requires no system installation.
 
@@ -188,6 +188,6 @@ python3 -m venv .build/supplies/env
 .build/supplies/env/bin/python scripts/food-images.py .build/supplies/photos.csv .build/supplies/FoodImages.sqlite --source .build/supplies/food.parquet
 ```
 
-For a standalone photo import, use `--workers 48` to try more concurrent requests on a fast connection. The default is 16 and the range is 1–64. This setting is independent of the installer’s `--jobs` option. Reduce it if requests time out. Keep a single writer per database.
+The standalone photo importer defaults to 16 workers and accepts 1–64. Use `--workers 48` to match `init.py`. This setting is independent of the installer’s `--jobs` option. Reduce it if requests time out. Keep a single writer per database.
 
 For an interrupted build, run the same command without the `--source` argument to reuse the CSV. The importer skips completed barcode and upload ID pairs. The mirror can lag the product metadata. Missing photos are allowed. It stores the original 400 px JPEG front photo and selected English OCR fields. Allow roughly 85 GB for the worldwide archive and at least 15 GiB of additional free space. When upgrading a previous archive the importer replaces small WebP images and reuses unchanged OCR results. Check coverage with `SELECT count(image),count(label) FROM thumbnails`. Finish the build before packaging or take a consistent SQLite backup.

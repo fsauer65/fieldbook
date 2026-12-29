@@ -69,6 +69,20 @@ class Preparation(unittest.TestCase):
         self.assertEqual(done,['models','world-download','world-foods'])
         self.assertEqual(started.count('models'),1)
 
+    def test_fresh_photo_import_uses_48_workers(self):
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            build = Build(repo,{},work,work)
+            build.cache.mkdir()
+            build.root.mkdir()
+            with patch.dict(os.environ,FIELD_PYTHON_TARGET='mac-arm64'), \
+                    patch('initialize.download') as download, patch.object(build,'run') as run:
+                build.food_images()
+                wheel = download.call_args.args[1]
+                run.assert_called_once_with('scripts/food-images.py',build.cache/'food-photos.csv',
+                                            build.root/'FoodImages.sqlite','--workers','48',
+                                            '--source',build.cache/'food.parquet','--wheel',wheel)
+
     def test_resume_photos_reuses_manifest(self):
         with TemporaryDirectory() as tmp:
             work = Path(tmp)
@@ -80,7 +94,7 @@ class Preparation(unittest.TestCase):
             with patch('initialize.download') as download,patch.object(build,'run') as run:
                 build.food_images()
                 download.assert_not_called()
-                run.assert_called_once_with('scripts/food-images.py',manifest,build.root/'FoodImages.sqlite')
+                run.assert_called_once_with('scripts/food-images.py',manifest,build.root/'FoodImages.sqlite','--workers','48')
                 self.assertTrue((build.root/'OpenFoodFacts-NOTICE.txt').exists())
 
     def test_mac_runtime_layout(self):

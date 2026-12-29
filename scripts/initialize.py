@@ -97,7 +97,7 @@ class Build:
             wheel = self.cache/Path(spec['url']).name
             download(spec['url'],wheel,checksum=spec['sha256'])
             options = ['--source',source,'--wheel',wheel]
-        self.run('scripts/food-images.py',manifest,self.root/'FoodImages.sqlite',*options)
+        self.run('scripts/food-images.py',manifest,self.root/'FoodImages.sqlite','--workers','48',*options)
 
     def world_download(self):
         download('https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz',
