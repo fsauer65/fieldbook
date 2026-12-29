@@ -157,14 +157,20 @@ The updater checks coverage, series identifiers and database integrity, then ato
 
 ### Optional offline grocery catalog
 
-Download the USDA FoodData Central [Branded CSV archive](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip) and run the following before packaging.
+A full build with the current checkout’s `init.py` downloads the USDA archive and runs `scripts/food-catalog.py` automatically. The version 4 catalog includes brand ownership and ingredient text where USDA supplies them. Shopping suggestions use these fields to identify store brands and screen dietary exclusions.
+
+**Copy** transfers the existing catalog unchanged. **Build from sources** on a packaged drive uses that kit’s importer. If an older kit produces a catalog without these fields, rebuild it with the current checkout. Updating the database on a drive leaves its bundled importer unchanged.
+
+For a standalone rebuild, download the USDA FoodData Central [Branded CSV archive](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip) and run the following before packaging.
 
 ```sh
 mkdir -p .build/supplies
 python3 scripts/food-catalog.py FoodData_Central_branded_food_csv_2026-10-29.zip .build/supplies/BrandedFoods.sqlite
 ```
 
-The shared data location is Archives/BrandedFoods.sqlite. The catalog is optional and can be replaced while Fieldbook is closed. Personal supply records stay in Personal.sqlite.
+To verify the result, open the database in SQLite. `PRAGMA user_version;` should return `4` for this importer. Run `SELECT count(*), count(nullif(owner,'')), count(nullif(ingredients,'')) FROM products;` to check the total barcode count and coverage of each field.
+
+The shared data location is `Archives/BrandedFoods.sqlite`. The catalog is optional and can be replaced while Fieldbook is closed. Personal supply records stay in Personal.sqlite.
 
 ### Worldwide barcode fallback
 
@@ -176,7 +182,7 @@ curl -fL https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv
 python3 scripts/open-food-facts.py .build/supplies/off.tsv.gz .build/supplies/OpenFoodFacts.sqlite
 ```
 
-Package Archives/OpenFoodFacts.sqlite with OpenFoodFacts-NOTICE.txt alongside it. Fieldbook checks USDA first, so the two archives can be replaced independently when the app is closed. The index stores product data and image availability flags only. No network or API keys are required at runtime.
+Package Archives/OpenFoodFacts.sqlite with OpenFoodFacts-NOTICE.txt alongside it. Fieldbook checks USDA first, so the two archives can be replaced independently when the app is closed. The index includes reported stores, English ingredient text, allergen and trace warnings where available, and image availability flags. The photos live in a separate archive. No network or API keys are required at runtime.
 
 ### Offline inventory photos
 

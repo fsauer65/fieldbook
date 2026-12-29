@@ -151,16 +151,23 @@ export function almanac(point,date,utc=false){
  const start=new Date(date)
  if(utc)start.setUTCHours(0,0,0,0)
  else start.setHours(0,0,0,0)
- const end=new Date(start)
- if(utc)end.setUTCDate(end.getUTCDate()+1)
- else end.setDate(end.getDate()+1)
+ function nextMidnight(day){
+  const next=new Date(day)
+  if(utc)next.setUTCDate(next.getUTCDate()+1)
+  else next.setDate(next.getDate()+1)
+  return next
+ }
+ const end=nextMidnight(start)
  const observer=new Observer(...point,0)
- function event(body,sign){
-  const t=SearchRiseSet(body,observer,sign,start,1.1)?.date
-  return t&&t<end?t:null
+ function event(body,sign,from=start,until=end){
+  const t=SearchRiseSet(body,observer,sign,from,1.1)?.date
+  return t&&t<until?t:null
  }
  const sunrise=event('Sun',1),sunset=event('Sun',-1)
  const moonrise=event('Moon',1),moonset=event('Moon',-1)
+ const tomorrow={}
+ if(!moonrise)tomorrow.moonrise=event('Moon',1,end,nextMidnight(end))
+ if(!moonset)tomorrow.moonset=event('Moon',-1,end,nextMidnight(end))
  // A UTC day can start in daylight, with sunset preceding sunrise.
  let lit=sunset&&(!sunrise||sunset<sunrise)
  if(!sunrise&&!sunset){
@@ -178,14 +185,20 @@ export function almanac(point,date,utc=false){
  }
  const percent=Math.round(100*Illumination('Moon',date).phase_fraction)
  const phase=phaseName(MoonPhase(date),percent)
- return {sunrise,sunset,moonrise,moonset,total,remaining,phase,percent}
+ return {sunrise,sunset,moonrise,moonset,tomorrow,total,remaining,phase,percent}
+}
+
+export function eventLabel(info,key,clock){
+ if(info[key])return clock.format(info[key])
+ const next=info.tomorrow[key]
+ return next?'Tomorrow, '+clock.format(next):'No event'
 }
 
 function showAlmanac(point,date,utc){
  const info=almanac(point,date,utc)
  const clock=new Intl.DateTimeFormat([],{hour:'2-digit',minute:'2-digit',timeZone:utc?'UTC':undefined})
  for(const key of ['sunrise','sunset','moonrise','moonset']){
-  $(key[0].toUpperCase()+key.slice(1)).textContent=info[key]?clock.format(info[key]):'No event'
+  $(key[0].toUpperCase()+key.slice(1)).textContent=eventLabel(info,key,clock)
  }
  const minutes=Math.round(info.remaining/60000)
  $('Daylight').textContent=!info.total?'No daylight this day':

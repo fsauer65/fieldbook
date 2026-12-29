@@ -1176,6 +1176,10 @@ let inventoryLoad
 function openInventory(){
  tab('ftSupplies')
  inventoryLoad??=mountSupplies($('ftSupplies'),{
+  storeOrigin:mode=>mode==='map'?showVoice.mapCenter():showVoice.livePoint(),
+  groceryStores:(origin,miles)=>api('grocery-stores',{origin,miles}),
+  shoppingTrip:(rows,leaving)=>showVoice.planRequest('auto',rows,()=>{leaving();tab('atlas')}),
+  foodGuides:()=>api('library',{q:'Food Safety - '}),
   save:flushPersonal?.savePhoto,
   ask:q=>{tab('ask');setQuestion(q);ask(true)},
   nearby:q=>{tab('atlas');showVoice.findNearby(q)}

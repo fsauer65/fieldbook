@@ -7,8 +7,6 @@ if __name__=='__main__':
 """Preparation only. Build one immutable SQLite index per local collection."""
 import ast, hashlib, io, json, os, re, sqlite3, sys
 from pathlib import Path
-from bs4 import BeautifulSoup
-import libzim
 import pypdfium2 as pdf
 
 root=Path(os.environ.get('FIELD_INDEX','runtime/library'))
@@ -96,6 +94,8 @@ def build(path):
     if path.suffix.lower()=='.pdf':
         add_pdf(path.name,path.read_bytes(),path.stem.split(' - ',1)[-1] if path.name.startswith('field-') else path.stem)
     else:
+        from bs4 import BeautifulSoup
+        import libzim
         archive=libzim.Archive(str(path))
         if not archive.check():raise RuntimeError('ZIM checksum failed')
         names={}

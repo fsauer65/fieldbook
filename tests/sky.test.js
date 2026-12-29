@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {almanac,skyAt,livePoint,project} from '../public/sky.js'
+import {almanac,eventLabel,skyAt,livePoint,project} from '../public/sky.js'
 const catalog=JSON.parse(readFileSync(new URL('../sky/catalog.json',import.meta.url)))
 test('GPS needs a fresh valid fix',()=>{
  const gps={live:true,fix:{lat:33,lon:-112,time:1000}}
@@ -67,10 +67,39 @@ test('local polar day and night have no rise or set and account for remaining ho
   assert.equal(a.remaining,lat>0?12*3600000:0)
  }
 })
-test('a missing lunar event is not borrowed from tomorrow',()=>{
+test('no moonrise on either day keeps the No event label',()=>{
+ const a=almanac([89,0],new Date('2026-06-21T12:00Z'),true)
+ assert.equal(eventLabel(a,'moonrise',new Intl.DateTimeFormat()),'No event')
+})
+test('Phoenix shows the next moonrise after midnight and keeps earlier events',()=>{
+ const previous=process.env.TZ
+ try{
+  process.env.TZ='America/Phoenix'
+  const date=new Date(2026,11,29,14)
+  const a=almanac([33.45,-112.07],date)
+  const clock=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'})
+  assert.equal(a.moonrise,null)
+  assert.equal(a.tomorrow.moonrise.getDate(),30)
+  assert.equal(eventLabel(a,'moonrise',clock).replace(/\s/g,' '),'Tomorrow, 12:09 AM')
+  for(const key of ['sunrise','moonset']){
+   assert(a[key]&&a[key]<date)
+   assert.equal(eventLabel(a,key,clock),clock.format(a[key]))
+  }
+ }finally{
+  if(previous===undefined)delete process.env.TZ
+  else process.env.TZ=previous
+ }
+})
+test('missing lunar events are labeled separately for the following UTC day',()=>{
  const days=Array.from({length:31},(_,i)=>almanac([35,0],new Date(Date.UTC(2026,0,i+1,12)),true))
- assert(days.some(d=>!d.moonrise&&d.moonset))
- assert(days.some(d=>d.moonrise&&!d.moonset))
+ for(const key of ['moonrise','moonset']){
+  const i=days.findIndex(d=>!d[key])
+  assert(i>=0)
+  const next=days[i].tomorrow[key]
+  assert.equal(next.toISOString().slice(0,10),new Date(Date.UTC(2026,0,i+2)).toISOString().slice(0,10))
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',timeStyle:'short'})
+  assert.equal(eventLabel(days[i],key,clock),'Tomorrow, '+clock.format(next))
+ }
  assert(days.some(d=>d.phase==='New moon'&&d.percent<4))
 })
 

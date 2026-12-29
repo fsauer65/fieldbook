@@ -1,4 +1,4 @@
-import {markdownEditor,renderNote,noteMedia,guide,isPicture} from './markdown.js'
+import {markdownEditor,renderNote,noteSource,noteMedia,guide,isPicture} from './markdown.js'
 import {imageViewer} from './image-viewer.js'
 import {readImageText} from './vision.js'
 const $=id=>document.getElementById(id)
@@ -602,12 +602,13 @@ export function mountNotebook(tab,api,read){
   dialog.classList.add('nbDestination')
   picker('Save to Personal')
   let saved=false
-  dialog.addEventListener('close',()=>{if(!saved)tab(data.file?'ask':'tools')},{once:true})
+  dialog.addEventListener('close',()=>{if(!saved)tab(data.shopping?'ftSupplies':data.file?'ask':'tools')},{once:true})
   add(options,'p',currentFolder().label+(security.protected?' · Password protected':' · Unencrypted'))
   const panel=add(options,'div','','visionSave')
   if(data.shopping){
    add(panel,'strong','Shopping list')
-   add(panel,'div',data.answer,'nbShoppingPreview')
+   const preview=add(panel,'div','','nbBody nbShoppingPreview')
+   renderNote(preview,noteSource(data.answer))
   }
   const select=add(add(panel,'label','Destination'),'select')
   select.setAttribute('aria-label','Destination page')
@@ -639,7 +640,7 @@ export function mountNotebook(tab,api,read){
    if(!page.title){message.textContent='Enter a page title.';return}
    const note=[(data.shopping||analysis.checked)&&data.answer,ocr?.checked&&data.text].filter(Boolean).join('\n\n')
    if(!note&&!photo?.checked&&!refs?.checked){message.textContent='Select something to save.';return}
-   if(note)page.body=[page.body,note.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
+   if(note)page.body=[page.body,noteSource(note)].filter(Boolean).join('\n\n')
    if(refs?.checked)page.references=[...(page.references||[]),...data.sources]
    const controls=dialog.querySelectorAll('button,input,select')
    controls.forEach(el=>el.disabled=true)

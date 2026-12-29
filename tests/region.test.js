@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {area,data,mapsRoot} from '../data-paths.js'
-import {maps,plan,valid,bikeOptions} from '../regional.js'
+import {maps,plan,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
@@ -110,4 +110,39 @@ test('bicycle preferences are restricted to the three offered profiles',()=>{
  assert.deepEqual(bikeOptions('quiet'),{})
  assert.deepEqual(bikeOptions('shortest'),{shortest:true})
  assert.throws(()=>bikeOptions('unknown'))
+})
+
+test('highway preferences compose with rough road avoidance',async()=>{
+ assert.deepEqual(driveOptions(),{})
+ assert.deepEqual(driveOptions('least',true),{use_highways:0,use_tracks:0,exclude_unpaved:true})
+ assert.deepEqual(driveOptions('most'),{use_highways:1})
+ assert.throws(()=>driveOptions('other'))
+ await assert.rejects(plan({points:[phoenix,flagstaff],mode:'pedestrian',walkPreference:'other'}),/walking preference/)
+})
+
+test('walk ascent sums uphill sections and never counts missing terrain as flat',async()=>{
+ assert.equal(ascent([100,80,105,104,110]),31)
+ assert.equal(ascent([3,3,2]),0)
+ assert.equal(ascent([3,null,5]),null)
+ const trip={legs:[{}]}
+ assert.deepEqual(await walkingRoute(trip,{},true,assert.fail,[],()=>null),{gainStatus:'missing'})
+})
+
+test('least climb compares each leg, retains exclusions and uses the selected directions and totals',async()=>{
+ const segment=(shape,gain,length)=>({shape,gain,summary:{length,time:length*600},maneuvers:[shape]})
+ const base=segment('??C?',30,1),flat=segment('??A?A?',10,2)
+ const trip={legs:[base,base],summary:{}}
+ const req={locations:[1,2,3],exclude_locations:[4],exclude_polygons:[5]}
+ const calculate=async(input,final)=>{
+  assert.deepEqual(input.locations,final?[2,3]:[1,2])
+  assert.deepEqual(input.exclude_locations,[4])
+  assert.deepEqual(input.exclude_polygons,[5])
+  assert.equal(input.costing_options.pedestrian.use_hills,0)
+  assert.equal(input.alternates,2)
+  return {stdout:JSON.stringify({trip:{legs:[base]},alternates:[{trip:{legs:[final?{...flat,gain:40}:flat]}}]})}
+ }
+ const result=await walkingRoute(trip,req,true,calculate,[],s=>s.gain)
+ assert.deepEqual(result,{gainMeters:40,gainStatus:'compared'})
+ assert.deepEqual(trip.legs,[flat,base])
+ assert.deepEqual(trip.summary,{length:3,time:1800})
 })

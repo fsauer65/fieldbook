@@ -184,10 +184,22 @@ export function filterStock(items,{query='',location='',locations=location?[loca
  })
 }
 
+export function stockDate(item){
+ const review=item.category==='Food'&&item.review?.date
+ return review&&(!item.expires||review<item.expires)?review:item.expires||''
+}
+export function datedLabel(item){
+ const date=stockDate(item)
+ return date&&date!==item.expires?date+' (estimated review)':date
+}
 export function sortStock(items,key,descending=false){
  if(!key)return items
  return [...items].sort((a,b)=>{
-  if(key==='expires'&&!!a.expires!==!!b.expires)return a.expires?-1:1
+  if(key==='expires'){
+   const x=stockDate(a),y=stockDate(b)
+   if(!!x!==!!y)return x?-1:1
+   return descending?y.localeCompare(x):x.localeCompare(y)
+  }
   const compare=String(a[key]||'').localeCompare(String(b[key]||''),undefined,{numeric:true,sensitivity:'base'})
   return descending?-compare:compare
  })
@@ -276,7 +288,7 @@ export function stockAmount(item){
 
 export function overview(data,plan=data.plans[data.active],today=day()){
  const items=data.items.filter(i=>!plan.locations.length||plan.locations.includes(i.location))
- const eligible=items.filter(i=>i.count>0&&(!i.expires||i.expires>=today))
+ const eligible=items.filter(i=>i.count>0&&(!stockDate(i)||stockDate(i)>=today))
  const food=eligible.filter(i=>i.category==='Food')
  const nutrition=nutritionCoverage(food,plan)
  const active=nutrition.filter(c=>c.daily>0)
@@ -310,7 +322,7 @@ export function overview(data,plan=data.plans[data.active],today=day()){
  const shortages=[...coverage.filter(c=>c.category!=='Food'),...active].filter(c=>c.missing>1e-7)
  const water=coverage[0]
  if(water.hygieneGoal>water.utility+1e-7)shortages.push({category:'Hygiene water',unit:water.unit,missing:water.hygieneGoal-water.utility})
- const dated=items.filter(i=>i.expires&&i.count>0).sort((a,b)=>a.expires.localeCompare(b.expires))
+ const dated=items.filter(i=>stockDate(i)&&i.count>0).sort((a,b)=>stockDate(a).localeCompare(stockDate(b)))
  return {items,coverage,dated,nutrition,shortages}
 }
 export function foodStatus(c){
@@ -349,7 +361,7 @@ export function answerInventory(q,data){
  if(+days?.[1])plan.days=+days[1]
  const {items,coverage,dated,nutrition}=overview(data,plan)
  const heading=plan.name+' · '+plan.people+' people · '+plan.days+'-day goal'
- if(/expir|best before|use by/i.test(q))return heading+'\n'+(dated.map(i=>i.expires+' · '+i.name+' · '+i.location).join('\n')||'No expiration dates on stocked items.')
+ if(/expir|best before|use by/i.test(q))return heading+'\n'+(dated.map(i=>datedLabel(i)+' · '+i.name+' · '+i.location).join('\n')||'No expiration dates on stocked items.')
  const query=q.toLowerCase().replace(/\b(my|our|the|inventory|in|check|where|is|do|we|have|how|much|many|show|me|of|supplies|are|i|stock|and|any)\b/g,' ').match(/[a-z0-9]{3,}/g)||[]
  const matches=items.filter(i=>query.length&&query.every(w=>(i.name+' '+i.location+' '+i.code).toLowerCase().includes(w)))
  const topic=q.toLowerCase().replace(/\b(?:carb|carbohydrates?)\b/g,'carbs')
@@ -357,5 +369,5 @@ export function answerInventory(q,data){
  const rows=specific.length&&!topic.includes('food')?specific:[...(specific.length?coverage.filter(c=>specific.includes(c)):coverage),...nutrition.filter(c=>c.daily||specific.includes(c))]
  const stock=matches.length?matches:!specific.length&&/list|show|where|what do|how many/i.test(q)?items:[]
  return [heading,...rows.map(coverageText),...(rows.some(c=>c.unknown)?['Partial totals omit food with missing data.']:[]),'Past dates excluded. Estimates use current stock and your daily rates.',
-  ...stock.map(i=>i.name+' · '+stockAmount(i)+(i.category==='Water'?' · '+waterTypes[waterType(i)]:'')+' · '+i.location+(i.expires?' · '+i.expires:''))].join('\n')
+  ...stock.map(i=>i.name+' · '+stockAmount(i)+(i.category==='Water'?' · '+waterTypes[waterType(i)]:'')+' · '+i.location+(stockDate(i)?' · '+datedLabel(i):''))].join('\n')
 }

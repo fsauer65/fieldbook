@@ -16,7 +16,8 @@ import {updates} from './updates.js'
 import {guidance} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
-import {businessResults} from './business.js'
+import {businessResults,groceryStores} from './business.js'
+import {Worker} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
 import {activity} from './activity.js'
@@ -72,7 +73,7 @@ import {translate,translator,stopTranslation} from './translate.js'
 const gridModules=['mgrs','utm','dms','vector3d','latlon-ellipsoidal','latlon-ellipsoidal-datum']
 const files={
  ...Object.fromEntries(gridModules.map(name=>['/vendor/geodesy/'+name+'.js','vendor/geodesy/'+name+'.js'])),
- '/supplies.js':'supplies.js','/stock.js':'stock.js','/barcode.js':'barcode.js','/vendor/zxing.js':'vendor/zxing.js',
+ '/supplies.js':'supplies.js','/shopping.js':'shopping.js','/stores.js':'stores.js','/stock.js':'stock.js','/food-storage.js':'food-storage.js','/barcode.js':'barcode.js','/vendor/zxing.js':'vendor/zxing.js',
  '/coordinates.js':'coordinates.js',
  '/morse-listener.js':'morse-listener.js','/field-tools.js':'field-tools.js','/field-math.js':'field-math.js','/markdown.js':'markdown.js','/vendor/prosemirror.js':'vendor/prosemirror.js','/vendor/prosemirror.css':'vendor/prosemirror.css','/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
@@ -82,6 +83,18 @@ if(process.env.FIELD_AUTO_NAIP==='1'){
 }
 const pages=new Map()
 let lastRoadView
+// Run the catalog scan off the server thread, shared by concurrent requests.
+let pantry
+function pantryProducts(){
+ return pantry??=new Promise((resolve,reject)=>{
+  const worker=new Worker(new URL('./pantry-catalog.js',import.meta.url),{
+   workerData:{archives:process.env.FIELD_ARCHIVES||'runtime/archives'}
+  })
+  worker.once('message',resolve)
+  worker.once('error',reject)
+  worker.once('exit',()=>reject(Error('Catalog scan stopped')))
+ }).catch(err=>{pantry=null;throw err})
+}
 const server=http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+server.address().port
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'")
@@ -176,6 +189,10 @@ const server=http.createServer(async(req,res)=>{
    if(!existsSync(f)){res.statusCode=404;return res.end()}
    res.setHeader('Content-Type',heights?'application/octet-stream':'image/jpeg')
    const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);return
+  }
+  if(req.url==='/pantry-products'&&req.method==='GET'){
+   res.setHeader('Content-Type','application/json')
+   return res.end(JSON.stringify(await pantryProducts()))
   }
   const foodImage=req.url.match(/^\/food-image\/(\d{14})$/)
   if(foodImage&&req.method==='GET'){
@@ -319,6 +336,7 @@ const server=http.createServer(async(req,res)=>{
    return send({...article,url})
   }
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
+  if(req.url==='/grocery-stores')return send(groceryStores(body.origin,body.miles))
   if(req.url==='/nearby'){
    const data=await nearby(q,body.origin)
    return send({...data,results:businessResults(data.results,geo)})

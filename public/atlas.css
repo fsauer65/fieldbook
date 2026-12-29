@@ -90,8 +90,8 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
  #atlas #routePanel small,#atlas .maparea small{font-size:12px;color:#626d7d;line-height:1.45}
  #atlas .modeStrip{display:flex;gap:2px;background:#eef0f4;border-radius:13px;padding:3px;margin-bottom:15px}
  #atlas .modeStrip button{flex:1;padding:6px 3px;font-size:12px;background:none;color:#475468}
- #atlas #bikeOptions .modeStrip{margin-bottom:5px}
- #atlas #bikeHint{display:block;color:#526070;margin:0 4px 14px;line-height:1.35}
+ #atlas #bikeOptions .modeStrip,#atlas #walkOptions .modeStrip{margin-bottom:5px}
+ #atlas .routeHint{display:block;color:#526070;margin:0 4px 14px;line-height:1.35}
  #atlas .modeStrip svg{display:block;margin:0 auto 3px}
  #atlas .modeStrip [aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 5px #1b243629}
  #atlas .endpoints,#atlas #waypoint{background:#f2f4f8;border-radius:13px;position:relative}
@@ -248,7 +248,7 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 #atlas #outdoorTarget{position:absolute;transform:translate(-50%,-50%);border:2px solid white;background:#006ce0;border-radius:50%;width:13px;height:13px;box-shadow:0 0 0 1px #17325380;pointer-events:none}
 #atlas #driveOptions label{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;width:auto;margin:0 0 10px}
 #atlas #driveOptions input{width:auto;min-width:0;margin:0;padding:0;accent-color:var(--blue)}
-#atlas #driveOptions [hidden],#atlas #driveOptions[hidden],#atlas #mapLegend[hidden]{display:none}
+#atlas .routeHint[hidden],#atlas #walkOptions[hidden],#atlas #driveOptions [hidden],#atlas #driveOptions[hidden],#atlas #mapLegend[hidden]{display:none}
 #atlas #mapLegend summary{cursor:pointer;font-size:13px;padding:4px 12px;color:var(--blue)}
 #atlas .layerbar{gap:8px 11px;flex-wrap:wrap}
 #atlas #outdoorTip button+button{margin-top:6px}
@@ -273,3 +273,23 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
  #speedSign span:last-child{font-size:12px}
 }
 @media print{#speedSign{display:none}}
+
+#atlas #mapHint{
+ position:absolute;pointer-events:none;max-width:calc(100% - 16px);width:max-content;
+ padding:7px 11px;border-radius:9px;background:#102a2ef5;color:white;
+ box-shadow:0 2px 8px #0003;font:500 13px/1.6 system-ui,sans-serif;text-align:center
+}
+#atlas #mapHint kbd{
+ font:600 12px system-ui,sans-serif;padding:1px 5px;border:1px solid #ffffff70;
+ border-radius:4px;background:#ffffff21;color:inherit
+}
+@media print{#atlas #mapHint{display:none}}
+#atlas #loadingLayers{display:none}
+@media screen{
+ #atlas #layerInfo[aria-busy=true] + .frame #loadingLayers{
+  display:block;position:absolute;pointer-events:none;left:12px;top:12px;
+  padding:5px 9px;border-radius:8px;background:#102a2ef5;color:white;font-size:12px;
+  animation:mapLoading 0s .4s backwards
+ }
+ @keyframes mapLoading{from{visibility:hidden}to{visibility:visible}}
+}

@@ -27,7 +27,7 @@ def product_rows(archive):
         yield (code.zfill(14), name[:160], row['brand_name'][:80], row['package_weight'][:100],
                row['branded_food_category'][:100], row['modified_date'], int(row['fdc_id']),
                float(row['serving_size'] or 0) or None, row['serving_size_unit'].lower(),
-               row['household_serving_fulltext'][:120])
+               row['household_serving_fulltext'][:120],row.get('brand_owner','')[:120], row.get('ingredients') or None)
 
 
 def add_nutrition(db, archive):
@@ -47,7 +47,7 @@ def add_nutrition(db, archive):
     db.executemany('UPDATE products SET calories=?,protein=?,carbs=?,fat=? WHERE fdc=?',
                    ((*values, fdc) for fdc, values in data.items()))
     db.execute('DROP INDEX by_fdc')
-    db.execute('PRAGMA user_version=2')
+    db.execute('PRAGMA user_version=4')
 
 
 def build(source, dest):
@@ -57,14 +57,14 @@ def build(source, dest):
         try:
             db.executescript('''PRAGMA cache_size=-180000;
                 CREATE TABLE products(code TEXT PRIMARY KEY, name TEXT, brand TEXT, package TEXT,
-                  category TEXT, modified TEXT, fdc INTEGER, serving REAL, servingUnit TEXT, household TEXT,
+                  category TEXT, modified TEXT, fdc INTEGER, serving REAL, servingUnit TEXT, household TEXT, owner TEXT, ingredients TEXT,
                   calories REAL, protein REAL, carbs REAL, fat REAL) WITHOUT ROWID;''')
             with zipfile.ZipFile(source) as archive:
-                db.executemany('''INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)
+                db.executemany('''INSERT INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,NULL,NULL)
                     ON CONFLICT(code) DO UPDATE SET name=excluded.name, brand=excluded.brand,
                     package=excluded.package, category=excluded.category, modified=excluded.modified,
                     fdc=excluded.fdc, serving=excluded.serving, servingUnit=excluded.servingUnit,
-                    household=excluded.household WHERE (excluded.modified,excluded.fdc)>(modified,fdc)''', product_rows(archive))
+                    household=excluded.household,owner=excluded.owner,ingredients=excluded.ingredients WHERE (excluded.modified,excluded.fdc)>(modified,fdc)''', product_rows(archive))
                 add_nutrition(db, archive)
             count = db.execute('SELECT count(*) FROM products').fetchone()[0]
             if not count:

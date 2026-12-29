@@ -61,7 +61,7 @@ def refresh(app):
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
-            if out.exists() or src.name in ('runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
+            if out.exists() or src.name in ('pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
                                             'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)

@@ -28,3 +28,38 @@ export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runti
   })
  }finally{for(const db of opened.values())db.close()}
 }
+
+// Unlike Find Nearby, shopping needs every chain in range, including those
+// beyond the top eight. Group all branches by chain, nearest first.
+import {chainFor,branchKey} from './public/stores.js'
+import {leg} from './public/route.js'
+export function groceryStores(origin,miles,root=process.env.FIELD_ARCHIVES||'runtime/archives'){
+ if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite)||Math.abs(origin[0])>90||Math.abs(origin[1])>180||
+    !Number.isFinite(miles)||miles<=0)throw Error('Choose a position and a positive radius in miles.')
+ const updated=join(root,'Updates','stores.sqlite')
+ const path=existsSync(updated)?updated:join(root,'US','stores.sqlite')
+ if(!existsSync(path))return {installed:false,results:[]}
+ const db=new DatabaseSync(path,{readOnly:true,allowExtension:false})
+ const groups=new Map()
+ try{
+  db.exec('PRAGMA trusted_schema=OFF')
+  const dy=Math.min(180,miles*1609.344/110000)
+  const query=db.prepare('SELECT name,address,city,state,lat,lon FROM stores WHERE lat BETWEEN ? AND ?')
+  for(const row of query.iterate(origin[0]-dy,origin[0]+dy)){
+   if(!Number.isFinite(row.lon))continue
+   const distance=leg(origin,[row.lat,row.lon]).meters/1609.344
+   if(distance>miles)continue
+   const chain=chainFor(row.name)
+   if(!chain)continue
+   if(!groups.has(chain))groups.set(chain,new Map())
+   const locations=groups.get(chain),key=branchKey(row)
+   if(!locations.has(key)||locations.get(key).distance>distance)locations.set(key,{...row,chain,distance,key})
+  }
+  const byDistance=(a,b)=>a.distance-b.distance
+  const results=Array.from(groups.values(),group=>{
+   const locations=[...group.values()].sort(byDistance)
+   return {...locations[0],locations}
+  })
+  return {installed:true,results:results.sort(byDistance)}
+ }finally{db.close()}
+}

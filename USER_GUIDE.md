@@ -1,6 +1,6 @@
 # Fieldbook User Guide
 
-[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [World Factbook](#world-factbook) · [Project Gutenberg](#project-gutenberg) · [Personal](#personal) · [Inventory](#inventory) · [Routes](#routes) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Tools](#tools) · [Switch computers](#continue-on-another-computer) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
+[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [World Factbook](#world-factbook) · [Project Gutenberg](#project-gutenberg) · [Personal](#personal) · [Inventory](#inventory) · [Shopping list](#build-a-shopping-list) · [Routes](#routes) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Tools](#tools) · [Switch computers](#continue-on-another-computer) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
 
 ## Get started
 
@@ -231,6 +231,8 @@ Summaries work best with English text. If you can’t select words in a scanned 
 
 Use **Inventory** to see what you have, where it is and how long it will last. Start with **+ Add item** or **Scan barcode**. Scroll down to **Stock** to change quantities. Choose **Edit plan** to change the goals above the table.
 
+To restock, [build a shopping list](#build-a-shopping-list), [choose stores and plan a route](#choose-stores-and-plan-a-shopping-route), or [print or save your list](#print-or-save-a-shopping-list).
+
 Inventory is stored with Personal on the drive. **Inventory is unprotected** and shared across folders, even when you have a protected note open.
 
 ![Household plan with drinking water, food, fuel and four daily nutrition targets](docs/screenshots/inventory.png)
@@ -243,6 +245,18 @@ Inventory is stored with Personal on the drive. **Inventory is unprotected** and
 4. Choose **Add to inventory**. Check the row in **Stock** and the totals for your plan.
 
 ![Add supply form for three packages of rolled oats, with nutrition per serving and a pantry location](docs/screenshots/item.png)
+
+### Estimate a food review date
+
+In **Add supply** or **Edit supply**, enter any printed **Package date**. Open **Suggest a date from storage guidelines**. Check the suggested food and condition, or choose one yourself. Select how the food has been stored. A location name alone cannot tell Fieldbook the storage temperature.
+
+Enter the actual date the food was packed, purchased, opened, cooked or frozen, as requested. Choose **Use estimate** to accept the earlier end of the displayed range. Leave it blank if the food, date or storage history is uncertain. For canned goods this assumes intact, unopened commercial cans and the original pack date. Freezer estimates concern quality. Follow the package instructions.
+
+A review date is a reminder, not a guarantee of safety. The printed date stays separate. Stock sorting, reminders, Ask and plan totals use the earlier date. To change an estimate, reopen the item and select **Use estimate** again or **Remove estimate**.
+
+![Canned green beans with a printed package date and an earlier suggested review date based on the pack date](docs/screenshots/food-review.png)
+
+Open the source PDFs directly in the storage panel or search **Library → Food & water** for **Food Safety**. The FDA guides cover safe handling, cooking temperatures, refrigeration, freezing and food waste. USDA’s **Kitchen Companion** covers pantry storage, including canned foods on PDF page 16.
 
 ### Scan a barcode or photograph a label
 
@@ -310,15 +324,89 @@ Filters only change the table. To change coverage, select the locations, choose 
 
 ![Moving one of four cases from Pantry to Car with three cases staying behind](docs/screenshots/move.png)
 
-Click **Item**, **Category**, **Location** or **Expiration** to sort. Undated items stay last when sorting by date. Expand **Details** for label information, use the pencil to edit or choose the trash can to remove a lot after confirmation.
+Click **Item**, **Category**, **Location** or **Expiration / review** to sort. Undated items stay last when sorting by date. Expand **Details** for label information, use the pencil to edit or choose the trash can to remove a lot after confirmation.
 
 ### Ask about stock
 
 Choose **Ask about stock** or open **Ask** and try “How long will our water last for 4 people?”, “How much protein do we have?”, “Show my inventory” or “What is expiring next?” Fieldbook calculates the answer from the selected plan. Trying a different household size in Ask leaves the saved plan unchanged.
 
-Choose **Shopping list to Personal** to save current shortfalls in a new or existing page. Check incomplete labels before shopping. **Find grocery store** and **Find gas station** search offline listings. They cannot confirm current stock.
+### Build a shopping list
 
-![Saving the household nutrition shortfalls as a new shopping list in Personal](docs/screenshots/shopping-list.png)
+In **Inventory**, select a plan and look below **Nutrition**. **Shopping list** appears when the plan has a shortfall. If the totals look low, check the plan’s locations and fill in missing nutrition labels before shopping. Filtering the stock table only changes which rows you see.
+
+Fieldbook subtracts usable stock at the plan’s locations and suggests whole packages of varied foods that keep well unopened. It uses the offline USDA catalog and tries Open Food Facts if the USDA catalog yields no usable pantry products. Suggestions cover a selection of pantry foods. A barcode can work in Inventory even if the product never appears in suggestions.
+
+- **Need** shows what the household still needs before shopping. **Buy** on each nutrition card shows what the entire list would add.
+- **Buy** in the table is the number of packages. Each row’s calories, protein, carbs and fat include all those packages. For example, the first row below calls for three 794 g bags of rice.
+- **Still short** shows the gap after shopping. Check all four cards. A list can cover calories and still fall short on fat.
+- **Pantry life** estimates unopened storage time by food type using Nebraska Extension’s **Home Food Storage**. **Check label** means no range was assigned. Check the package date and storage conditions when you [add the item](#estimate-a-food-review-date).
+
+![Household shopping list with package counts, pantry life and the projected contribution to each nutrition goal](docs/screenshots/shopping-list.png)
+
+### Filter shopping suggestions by diet and allergies
+
+Select one or more food groups to limit the suggestions. **All foods** clears the group selection. Choose **Vegetarian** to screen out meat, fish and shellfish, or **Vegan** to also exclude dairy, eggs, honey and other recognized animal ingredients. **No pork** works independently. Enter other words separated by commas in **Exclude words**.
+
+Open **Allergies & intolerances** to select multiple exclusions. Fish and shellfish are separate, as are peanuts and tree nuts. Shellfish includes crustaceans and mollusks. **Gluten** screens for wheat, barley, rye and related grains. **Wheat** alone leaves other grains eligible. These choices apply to shopping suggestions, replacements and **Fill gaps**. They stay selected until you close the app. They do not change which existing supplies count toward the plan.
+
+**Gluten** includes plain staples such as white rice, canned tuna, beans and olive oil. **Plain staple** means there is no explicit gluten-free claim in the product name. Select **Require explicit gluten-free claim** to omit those staples.
+
+With a diet, **No pork** or an allergy selected, open **Ingredients** below a product name to review the catalog entry. Allergy filters exclude products without ingredient text by default. Older catalogs may have no ingredient lists. If you enable **Include products with missing ingredients**, those products are marked and screened using the available information only. This override resets when you close the shopping list. Catalog entries can be incomplete or outdated. Always check the actual package, including warnings about cross-contact.
+
+![Vegan shopping suggestions with gluten, peanuts and shellfish excluded](docs/screenshots/shopping-diet.png)
+
+### Replace foods and fill gaps
+
+Change **Buy** to adjust a quantity. Enter zero to keep the row available but skip the purchase. **Remove** drops the row and keeps that variety out of automatic suggestions.
+
+To trade the rice for black beans and spaghetti, try this example.
+
+1. Choose **Replace** beside the rice. Search for **black beans** and enter **2** in the desired row.
+2. Search for **spaghetti** in the same window and enter **3**. The two selections stay above the results. Choose **×** beside a selection to undo it.
+3. Check the projected totals. In this example, protein and fat are covered, but calories and carbs still fall short. Adjust the counts or choose **Replace item** to accept the swap. **Cancel** keeps the rice.
+
+![Replacing three bags of rice with two packages of black beans and three of spaghetti, with the remaining calorie and carbohydrate gaps shown](docs/screenshots/shopping-replace.png)
+
+**Add foods** opens the same search without removing a row. Use **Add to list** to confirm. The picker shows nutrients per package, while the main table shows totals for the selected quantities.
+
+**Fill gaps** searches eligible products and can increase automatic quantities. It keeps manual quantities and skips varieties you removed or replaced. If a gap remains, read the message beside the buttons. Try **All foods**, check your store radius or use **Add foods** to select a suitable product. Changing filters rebuilds the list and keeps manual choices that still qualify. **Start over** discards edits and restores eligible varieties under the current filters.
+
+### Print or save a shopping list
+
+Choose **Print** to print the current list directly from Inventory. Check off each purchase on paper. Store sections group recognized brands. **Any store** collects unassigned foods when the list also has store sections. Look for other supplies and any remaining shortfalls below the food items.
+
+![Printed shopping checklist with package sizes, boxes to tick, store headings and drinking water under Other supplies](docs/screenshots/shopping-print.png)
+
+Choose **Save to Personal** to review a formatted copy. Scroll inside the preview to see the rest of the list. Check the destination folder and its protection status before saving.
+
+- For a separate note, leave **Destination** on **New page**, enter a unique title and choose **Create page**.
+- To add the list to a trip plan, select the existing page and choose **Append to page**. The list goes below the existing text.
+
+![Save to Personal preview showing the Any store heading and a bulleted list for a new page named Weekend supplies](docs/screenshots/shopping-save.png)
+
+The note is an editable snapshot. Use [WYSIWYG or Source](#format-a-note) to change it. Later edits to the shopping list and the note stay separate. Printing or saving leaves stock unchanged. After shopping, [scan the packages](#scan-a-barcode-or-photograph-a-label) or enter them manually.
+
+### Choose stores and plan a shopping route
+
+Open **Shopping list → Store preferences**. Choose **GPS** or **Map center**. For a different starting point, center the map in Routes before opening the list. Choose **5**, **10**, **15** or **25** miles or enter any positive distance, including decimals. The radius is measured in a straight line.
+
+- **Skip known store brands** is the default. **All brands** allows suggestions even if the chain is far away.
+- **Any nearby chain** includes recognized house brands with a branch in range. **Nearby favorites** limits those brands to checked chains in range. Checking a chain switches to **Nearby favorites**. To use all nearby chains again, change **Include** after making your selections. Favorites are saved with household inventory. Products without a recognized chain remain eligible.
+- Store names, brand ownership and reported purchases are clues. The offline US retailer directory only covers some chains and locations. Check the branch address and availability before leaving. For a barcoded food, you can record **Purchased at** when editing the item.
+
+Choose a specific address under a chain to make it a favorite and use that branch by default. **Nearest in range** clears the branch preference. If a preferred branch falls outside your radius, the nearest listed branch in range is used until your preferred branch is back in range.
+
+Choose **Save preferences** to rebuild the shopping list. In this example the saved Costco on Beardsley Road is outside the 10-mile radius, so Fieldbook suggests the branch on 33rd Avenue. Increase the radius to include the saved branch again.
+
+![Store preferences showing a saved Costco outside the radius and the closer alternative](docs/screenshots/shopping-preferences.png)
+
+Choose **Plan shopping route**. Each matched chain is included once. Choose another branch from the address menu for a single trip. The visit order updates automatically and your saved preference stays the same. Assign unassigned purchases to a stop, add optional stores and choose whether to return to the start. Fuel stops are separate. Change store preferences if a required chain is outside the search.
+
+![Shopping route from the map center to Costco and Albertsons, with five extra purchases at Costco and a return to the start](docs/screenshots/shopping-trip.png)
+
+The suggested visit order uses straight-line distances. Choose **Open in Routes** to calculate driving directions on the offline road map. Drag stops in Routes to change their order. For trips over ten points, choose **Open part 1**, then return to Inventory for each subsequent part. Return to Inventory to resume the list during the same session. [Save a copy in Personal](#print-or-save-a-shopping-list) before closing the list if you want to keep it.
+
+For a single stop, use **Find grocery store** or **Find gas station** below Nutrition when the corresponding shortage appears. These search offline listings. Call ahead if you need to confirm stock.
 
 ## Routes
 
@@ -397,12 +485,25 @@ Distances are straight lines within about 25 miles (40 km). The trip by road may
 
 Fieldbook may find an address even when the drive lacks roads for part of the trip. Offline maps can’t tell you about current closures. Check access before leaving and carry a paper map and compass.
 
+### Route preferences
+
+- In **Drive**, choose **Balanced**, **Least highways** or **Most highways**. These preferences can change the distance and travel time. A highway may still be necessary. **Avoid 4WD roads** works with all three.
+- In **Walk**, choose **Standard** or **Least elevation gain**. Fieldbook compares the total uphill climb of available paths between each pair of stops. A flatter walk can be longer. Elevation is a coarse estimate, so short climbs may be missed. If terrain data is missing or there is only one route, Fieldbook keeps the standard walk and shows a message.
+- For a bike ride, choose **Direct**, **Quiet** or **Shortest**. **Quiet** favors quieter roads and bike paths, which may add distance.
+
+Changing a preference recalculates the displayed route. Saved trips remember your choices.
+
+![A San Francisco walk with Least elevation gain selected and an estimated 351 feet of climbing](docs/screenshots/walk-gain.png)
+
 ### Add stops, save and print
 
-- For a bike ride, choose **Direct**, **Quiet** or **Shortest**. **Quiet** favors quieter roads and bike paths, which may add distance.
+![Dragging the route toward a new stop in Flagstaff. Dashed lines connect the proposed stop to the original endpoints.](docs/screenshots/route-drag.png)
+
+- Drag the blue route line to add a stop between the two pins on that leg. The dashed lines preview where the stop will go. Release to recalculate, or press **Escape** to cancel. Click **×** beside a **Via** stop to remove it and recalculate.
+- Drag a numbered map pin to move the start, destination or any stop. Release to recalculate a planned route at the current zoom. Press **Escape** to cancel. Moving a GPS start or a named place turns it into a fixed coordinate for this trip. Hold **Space** while dragging to pan from a pin.
 - To add a stop, fill in **From** and **To**, then click **Add stop**. Search or click **Choose on map**. Add up to eight stops. Use **Earlier** and **Later** to change their order.
 - Drag the three-line handle on the right of a location. The blue line shows where it will go. Drag **From** below **To** to swap a two-stop route, or move any intermediate stop. Fieldbook recalculates a planned route automatically.
-- Click the bookmark beside any location, just left of its drag handle. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible computer with this drive.
+- Click the bookmark beside any location. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible computer with this drive.
 - Choose **Save trip**, give it a name, then choose **Open trip** on any compatible computer to load its stops and blocked areas. **Import JSON** opens older trip files. **Export JSON** makes a separate copy. Saved danger zones depend on which drive you’re using.
 - Choose **Print** or press **Command–P**. You’ll get an overview, close-up street maps at both ends and step-by-step directions.
 - To start another trip, scroll to the top of the left panel and click **Clear**.
@@ -479,7 +580,7 @@ Open **Sky**, type an address or town, click **Find** and choose a match. To try
 
 ### Sunrise, sunset and Moon phase
 
-**Sun & Moon** shows rise and set times for the selected date and location, with daylight remaining from the selected time until the end of that day. The Moon’s phase and illuminated percentage also follow the selected time. **No event** means there is no such rise or set on that date. Choose UTC or the device’s time zone. Times assume a level horizon.
+**Sun & Moon** shows rise and set times for the selected date and location, with daylight remaining from the selected time until the end of that day. The Moon’s phase and illuminated percentage also follow the selected time. If the Moon doesn’t rise or set on the selected date, **Tomorrow** shows the time on the following day. **No event** means the Moon skips that event on both days, or the Sun skips it on the selected date. Choose UTC or the device’s time zone. Times assume a level horizon.
 
 ![Sun and Moon times, daylight remaining and lunar illumination for Portland alongside the horizon chart](docs/screenshots/almanac.png)
 

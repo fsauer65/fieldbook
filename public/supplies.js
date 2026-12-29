@@ -1,5 +1,9 @@
+import {renderNote,noteSource} from './markdown.js'
+import {storeProducts,chains,shoppingStops,tripParts,branchFor,effectiveStores} from './stores.js'
+import {allergyLabels,glutenLabel,pantryGroups,gaps,shoppingNote,alternatives,fillGaps,completeBasket,allowed} from './shopping.js'
+import {storageGuide,storageMatch,storageFoods,storageTypes,reviewDate} from './food-storage.js'
 import {convert} from './field-math.js'
-import {moveCount,moveStock,bottlesLeft,setBottlesLeft,gallon,waterUnits,waterAmount,waterUnit,reference,nutrients,productNutrition,readInventory,packageFields,servingCount,remainingServings,setRemainingServings,roundServings,servingLabel,setWaterLeft,parseNutritionLabel,packageSize,categories,defaults,day,format,gtin,labelSuggestions,overview,filterStock,sortStock,capacityEach,setStockCount,bulkFields,stockAmount,waterType,waterTypes,reserves,foodStatus,shoppingText} from './stock.js'
+import {stockDate,datedLabel,moveCount,moveStock,bottlesLeft,setBottlesLeft,gallon,waterUnits,waterAmount,waterUnit,reference,nutrients,productNutrition,readInventory,packageFields,servingCount,remainingServings,setRemainingServings,roundServings,servingLabel,setWaterLeft,parseNutritionLabel,packageSize,categories,defaults,day,format,gtin,labelSuggestions,overview,filterStock,sortStock,capacityEach,setStockCount,bulkFields,stockAmount,waterType,waterTypes,reserves,foodStatus} from './stock.js'
 import {decodeBarcode} from './barcode.js'
 import {normalize,readImageText} from './vision.js'
 
@@ -62,7 +66,8 @@ function productPhoto(parent,detail=false){
 export function mountSupplies(root,context){
  const api=window.personal
  const tableLocations=new Map()
- let sortKey,descending=false
+ let dietary={}
+ let sortKey,descending=false,resumeShopping=false
  let data,revision,busy=false,filters={},dispose=()=>{}
  const dialog=add(root,'dialog')
  const panel=add(root,'div')
@@ -85,6 +90,13 @@ export function mountSupplies(root,context){
   busy=true
   try{
    const result=await readInventory(api)
+   if(resumeShopping){
+    resumeShopping=false
+    if(revision===result.revision&&dialog.querySelector('.shopping')){
+     dialog.showModal()
+     return
+    }
+   }
    revision=result.revision
    data=result.data??defaults()
    render()
@@ -319,6 +331,82 @@ export function mountSupplies(root,context){
   expires.required=false
   const notes=field(fields,'Package details (optional)',item?.notes||'')
   notes.required=false
+  const purchased=field(fields,'Purchased at (optional)',item?.purchasedAt||'','select',['',...chains.slice().sort()])
+  purchased.required=false
+  const guide=add(form,'details','','storageGuide')
+  const summary=add(guide,'summary')
+  const storageFields=grid(guide)
+  const kind=field(storageFields,'Food and condition','','select')
+  const storage=field(storageFields,'Storage conditions','','select')
+  const start=field(storageFields,'Start date',item?.review?.start||'','date')
+  for(const el of [kind,storage,start])el.required=false
+  start.max=day()
+  kind.add(new Option('Choose a food',''))
+  for(const [key,f] of Object.entries(storageFoods))kind.add(new Option(f.label,key))
+  const range=add(guide,'small')
+  const guideActions=row(guide)
+  const todayButton=button(guideActions,'Today',()=>{start.value=day();refreshGuide()})
+  const use=button(guideActions,'Use estimate',()=>{
+   review={food:kind.value,storage:storage.value,start:start.value,date:estimate()}
+   refreshGuide()
+  })
+  const clearReview=button(guideActions,'Remove estimate',()=>{review=null;start.value='';refreshGuide()})
+  const advice=add(guide,'small')
+  const sources=add(guide,'div','','supplyRow')
+  let review=item?.review,requested=false
+  function estimate(){return reviewDate(kind.value,storage.value,start.value)}
+  function refreshGuide(){
+   const rule=storageGuide(kind.value,storage.value)
+   const candidate=estimate()
+   const saved=review&&storageGuide(review.food,review.storage)
+   summary.textContent=saved?'Estimated review · '+review.date:
+    'Suggest a date from storage guidelines'+(kind.value?' · '+storageFoods[kind.value].label:'')
+   start.parentElement.firstChild.nodeValue=rule?rule.event+' on':'Start date'
+   todayButton.hidden=!rule||storage.value==='pantry'
+   start.disabled=!rule
+   range.textContent=rule?storageTypes[storage.value]+'. '+rule.source+' · '+rule.duration+' from the date '+rule.event.toLowerCase()+'. '+
+    (storage.value==='freezer'?'Frozen storage times describe quality only. ':storage.value==='pantry'?'Use the original pack date. Excludes home-canned, damaged or refrigerated cans. ':'')+
+    'Confirm continuous proper storage. Follow the label. Leave blank if unsure.':
+    'Choose the matching food and storage conditions. If neither fits, use the package date.'
+   const unchanged=review&&candidate===review.date&&review.food===kind.value&&review.storage===storage.value&&review.start===start.value
+   use.disabled=!candidate||!start.validity.valid||!!unchanged
+   use.textContent=candidate?'Use estimate · '+candidate:'Use estimate'
+   clearReview.hidden=!saved
+   advice.textContent=(saved?'Selected · '+storageFoods[review.food].label+' · '+storageTypes[review.storage]+' · '+saved.event+' '+review.start+'. ':'')+
+    'A review date uses the short end of the range. It cannot guarantee safety. Planning excludes this lot after the earlier date.'
+  }
+  function options(preferred){
+   storage.replaceChildren(new Option('Choose storage',''))
+   for(const [key,label] of Object.entries(storageTypes))if(storageGuide(kind.value,key))storage.add(new Option(label.split(' · ')[0],key))
+   storage.value=preferred|| (storage.options.length===2?storage.options[1].value:'')
+   refreshGuide()
+  }
+  function matchFood(){
+   review=null;start.value=''
+   kind.value=storageMatch(clean(name))
+   options()
+  }
+  kind.onchange=()=>{start.value='';options()}
+  storage.onchange=()=>{start.value='';refreshGuide()}
+  start.oninput=refreshGuide
+  name.addEventListener('input',()=>{
+   if(!review)matchFood()
+  })
+  kind.value=review?.food||storageMatch(clean(name))
+  options(review?.storage)
+  guide.ontoggle=async()=>{
+   if(!guide.open||requested)return
+   requested=true
+   try{
+    const {docs}=await context.foodGuides()
+    for(const doc of docs.filter(d=>d.original&&d.title.startsWith('Food Safety - '))){
+     const link=add(sources,'a',doc.title.slice(14))
+     link.href='/original/pdfjs/web/viewer.html?doc='+doc.id
+     link.target='_blank';link.rel='noopener'
+    }
+   }catch{requested=false}
+   if(!sources.children.length)add(sources,'small','Find FDA and USDA guides in Library → Food & water when installed.')
+  }
   const photoHint=add(form,'small','Photos are processed locally and discarded. Verify suggested amounts before saving.')
   const nutrition=add(form,'div')
   add(nutrition,'h3','Nutrition per serving')
@@ -378,7 +466,9 @@ export function mountSupplies(root,context){
     if(size.value!=='')hint.textContent+=+size.value>max?' · Over capacity':' · '+displayAmount(100*size.value/max)+'% full'
    }
    override.parentElement.firstChild.nodeValue=direct?'Total servings':'Servings per package'
-   nutrition.hidden=category.value!=='Food'
+   purchased.parentElement.hidden=nutrition.hidden=guide.hidden=category.value!=='Food'
+   expires.parentElement.firstChild.nodeValue=guide.hidden?'Expiration (optional)':'Package date (optional)'
+   start.disabled=guide.hidden||!storageGuide(kind.value,storage.value)
    for(const [,el] of inputs)el.disabled=nutrition.hidden
    const servings=servingCount({unit:unit.value,size:+size.value,facts})
    override.disabled=nutrition.hidden||unit.value==='servings'
@@ -483,7 +573,8 @@ export function mountSupplies(root,context){
    previousUnit=unit.value
    if(info.size)size.value=info.size
    if(info.notes!==undefined)notes.value=info.notes.slice(0,160)
-   if(info.expires)expires.value=info.expires
+   if(info.name&&(!item||item.name!==clean(name)))matchFood()
+   if(info.expires&&!expires.value)expires.value=info.expires
    updateFacts()
   }
   async function lookup(signal){
@@ -617,7 +708,14 @@ export function mountSupplies(root,context){
    e.preventDefault()
    if(!bulk()&&clean(code)&&!gtin(code.value)){notice.textContent='Invalid barcode. Correct it or clear the field.';code.focus();return}
    if(!clean(name)||!clean(location))return alert('Enter a supply name and storage location.')
+   if(!guide.hidden&&!use.disabled){
+    guide.open=true
+    use.focus()
+    return alert('Choose Use estimate to include the suggested review date, or clear the start date to skip it.')
+   }
    const lot={id:item?.id||crypto.randomUUID(),name:clean(name),category:category.value,code:bulk()?item?.code||'':clean(code),count:+count.value,size:+size.value,unit:unit.value,location:placeName(clean(location)),expires:expires.value,notes:clean(notes)}
+   if(lot.category==='Food'&&purchased.value)lot.purchasedAt=purchased.value
+   if(lot.category==='Food'&&review)lot.review=review
    if(bulk())Object.assign(lot,bulkFields(lot.size,lot.unit,capacity.value===''?undefined:+capacity.value,+containers.value))
    if(lot.category==='Water')lot.waterType=water.value
    if(!bottles.disabled){
@@ -659,6 +757,530 @@ export function mountSupplies(root,context){
   }else if(mode==='photo')photo.click()
   else if(mode==='scan')camera()
   else name.focus()
+ }
+ async function shoppingList(plan,nutrition,shortages){
+  const form=editor(plan.name+' shopping list')
+  form.className='shopping'
+  form.onsubmit=e=>e.preventDefault()
+  const other=shortages.filter(c=>!Object.values(nutrients).includes(c.category))
+  const needsFood=nutrition.some(c=>c.daily&&c.missing>1e-7)
+  const pending=add(form,'p','Checking offline pantry products…')
+  let items=[],source
+  if(needsFood){
+   try{
+    const response=await fetch('/pantry-products')
+    if(response.ok)({items,source}=await response.json())
+   }catch{/* Keep nonfood purchases and unresolved shortfalls available. */}
+   if(!dialog.open||!form.isConnected)return
+  }
+  pending.remove()
+  let rows=[],options={}
+  const catalog=items
+  const modes={avoid:'Skip known store brands',nearby:'Any nearby chain',favorites:'Nearby favorites',all:'All brands'}
+  let prefs=data.shoppingStores?effectiveStores(data.shoppingStores):{mode:'avoid',miles:10,origin:context.storeOrigin('gps')?'gps':'map',favorites:[]}
+  const avoid=new Set()
+  let candidates=[],branches=[],start,storeProblem='',tripDraft
+  const storeBar=row(form)
+  storeBar.classList.add('shoppingStores')
+  const storeLabel=add(storeBar,'small')
+  button(storeBar,'Store preferences',()=>settings())
+  const tripButton=button(storeBar,'Plan shopping route',()=>routeReview())
+  function applyStores(){
+   const purchases=new Map(data.items.filter(i=>i.code&&i.purchasedAt).map(i=>[gtin(i.code),i.purchasedAt]))
+   items=storeProducts(catalog.map(i=>purchases.has(i.code)?{...i,reported:[purchases.get(i.code),...(i.reported||[])]}:i),prefs,branches)
+   candidates=items.filter(i=>i.candidate||i.store)
+   const active=new Map(items.map(i=>[i.code,i]))
+   rows=rows.filter(r=>active.has(r.code)).map(r=>({...active.get(r.code),count:r.count,edited:r.edited}))
+   const scoped=['favorites','nearby'].includes(prefs.mode)
+   const count=eligible().length
+   const scope=prefs.mode==='favorites'?eligible().map(b=>b.chain).join(', '):''
+   storeLabel.textContent=[modes[prefs.mode],scope,prefs.miles+' mi from '+(prefs.origin==='gps'?'GPS':'map center'),
+    storeProblem||(scoped?(count?count+(count===1?' chain in range':' chains in range'):'No matches · unassigned products only'):'')].filter(Boolean).join(' · ')
+  }
+  function eligible(){
+   return branches.filter(b=>prefs.mode!=='favorites'||prefs.favorites.includes(b.chain))
+  }
+  async function locate(choice){
+   const point=context.storeOrigin(choice.origin)
+   if(!point)return {problem:'No GPS fix. Choose map center.',stores:[]}
+   try{
+    const {results,installed}=await context.groceryStores(point,choice.miles)
+    return {point,stores:results,problem:installed?'':'Offline US store directory missing.'}
+   }catch{return {point,stores:[],problem:'Store directory unavailable.'}}
+  }
+  function useLocation(result){
+   branches=result.stores
+   start=result.point
+   storeProblem=result.problem
+   applyStores()
+  }
+  function subdialog(label){
+   const box=add(root,'dialog','','storeDialog')
+   const header=row(box)
+   add(header,'h2',label)
+   button(header,'Cancel',()=>box.close())
+   const close=()=>box.close()
+   dialog.addEventListener('close',close,{once:true})
+   box.onclose=()=>{dialog.removeEventListener('close',close);box.remove()}
+   return box
+  }
+  function branchAddress(b){
+   return [b.address||b.name,b.city,b.state].filter(Boolean).join(', ')
+  }
+  function branchPicker(card,group,preferred,overrides,onchange){
+   const name=group.chain
+   const saved=preferred[name]
+   const select=add(card,'select')
+   select.setAttribute('aria-label',(overrides?'Visit':'Preferred branch for')+' '+name)
+   if(!overrides)select.add(new Option('Nearest in range',''))
+   for(const b of group.locations){
+    const tag=overrides&&saved?.key===b.key?'Preferred · ':''
+    select.add(new Option(tag+b.distance.toFixed(1)+' mi · '+branchAddress(b),b.key))
+   }
+   const detail=add(card,'small')
+   function display(){
+    const current=branchFor(group,preferred,overrides)
+    const unavailable=preferred[name]&&!group.locations.some(b=>b.key===preferred[name].key)
+    select.value=overrides?current.key:unavailable?'saved':preferred[name]?.key||''
+    detail.textContent=(unavailable?'Preferred branch unavailable in range. ':'')+
+     (unavailable||!select.value?'Using '+current.distance.toFixed(1)+' mi · ':'')+branchAddress(current)
+   }
+   if(!overrides&&saved&&!group.locations.some(b=>b.key===saved.key)){
+    const option=new Option('Saved · '+saved.address,'saved')
+    option.disabled=true
+    select.add(option)
+   }
+   select.onchange=()=>{
+    const chosen=group.locations.find(b=>b.key===select.value)
+    if(overrides)overrides[name]=chosen.key
+    else if(chosen)preferred[name]={key:chosen.key,address:branchAddress(chosen)}
+    else delete preferred[name]
+    display();onchange(chosen)
+   }
+   display()
+  }
+  function settings(){
+   const box=subdialog('Store preferences')
+   const fields=grid(box)
+   const mode=field(fields,'Include',modes[prefs.mode],'select',Object.values(modes))
+   const origin=field(fields,'Measure from',prefs.origin==='gps'?'GPS':'Map center','select',['GPS','Map center'])
+   const miles=field(fields,'Radius in miles',prefs.miles,'number')
+   miles.removeAttribute('max')
+   const presets=row(box)
+   for(const n of [5,10,15,25])button(presets,n+' mi',()=>{miles.value=n;scan()})
+   const note=add(box,'small')
+   note.role='status'
+   const list=add(box,'div','','storeChoices')
+   const favorites=new Set(prefs.favorites)
+   const preferred={...prefs.preferred}
+   const message=add(box,'small')
+   let id=0,found,timer
+   function choice(){
+    return {mode:Object.keys(modes)[mode.selectedIndex],miles:+miles.value,origin:origin.selectedIndex?'map':'gps',favorites:[...favorites],preferred}
+   }
+   function update(){
+    const selected=choice()
+    const favorite=selected.mode==='favorites'
+    const inRange=found?.stores.filter(s=>favorites.has(s.chain)).map(s=>s.chain)||[]
+    const scope=favorite?(!favorites.size?'Check at least one chain.':inRange.length?'Using '+inRange.join(', ')+'.':'No favorites in range. Only unassigned products will appear.'):
+     favorites.size?'Favorites are saved but inactive. '+modes[selected.mode]+' applies.':modes[selected.mode]+'.'
+    message.textContent=scope+' Products without a known chain stay eligible. Stock is unverified.'
+    apply.disabled=!found||favorite&&!favorites.size
+   }
+   async function scan(){
+    const token=++id
+    clearTimeout(timer)
+    found=null;list.replaceChildren();update()
+    if(!Number.isFinite(+miles.value)||+miles.value<=0){note.textContent='Enter a positive number of miles.';return}
+    note.textContent='Looking up stores offline…'
+    timer=setTimeout(async()=>{
+     const result=await locate(choice())
+     if(token!==id||!box.open)return
+     found=result
+     const nearby=new Map(found.stores.map(b=>[b.chain,b]))
+     note.textContent=found.problem||nearby.size+(nearby.size===1?' recognized chain':' recognized chains')+' · straight-line distances from '+found.point.map(n=>n.toFixed(4)).join(', ')+'. Choosing a preferred branch also checks the chain as a favorite.'
+     for(const name of new Set([...nearby.keys(),...favorites,...chains.slice().sort()])){
+      const b=nearby.get(name)
+      const card=add(list,'div')
+      const label=add(card,'label')
+      const check=add(label,'input')
+      check.type='checkbox';check.checked=favorites.has(name)
+      label.append(' '+name+(b?' · '+b.locations.length+(b.locations.length===1?' branch':' branches'):''))
+      check.onchange=()=>{
+       if(check.checked)favorites.add(name)
+       else favorites.delete(name)
+       mode.value=modes.favorites
+       update()
+      }
+      if(b)branchPicker(card,b,preferred,null,chosen=>{
+       if(chosen){check.checked=true;check.onchange()}
+      })
+      else{
+       add(card,'small',found.problem?'Distance unavailable':'No match in range')
+       if(preferred[name]){
+        const saved=add(card,'small','Saved · '+preferred[name].address)
+        const clear=button(card,'Forget branch',()=>{delete preferred[name];saved.remove();clear.remove()})
+       }
+      }
+     }
+     update()
+    },180)
+   }
+   const apply=button(box,'Save preferences',async()=>{
+    const selected=choice(),result=found
+    if(!result||busy)return
+    busy=true
+    const next={...data,shoppingStores:selected}
+    const controls=box.querySelectorAll('input,select,button')
+    controls.forEach(el=>el.disabled=true)
+    try{
+     const saved=await api.inventory({revision,data:next})
+     if(saved.conflict){message.textContent='Inventory changed. Reopen Inventory before saving.';return}
+     revision=saved.revision;data=next;prefs=selected
+     tripDraft=null;useLocation(result);box.close();build()
+    }catch{message.textContent='Could not save preferences.'}
+    finally{busy=false;controls.forEach(el=>el.disabled=false)}
+   },'primary')
+   miles.oninput=origin.onchange=scan
+   mode.onchange=update
+   box.showModal()
+   scan()
+  }
+  function routeReview(){
+   const box=subdialog('Plan shopping route')
+   const visits=eligible()
+   if(!start||!visits.length){
+    add(box,'p',storeProblem||'No matching stores in range. Change the radius, favorites or starting point.')
+    button(box,'Store preferences',()=>{box.close();settings()})
+    box.showModal()
+    return
+   }
+   const active=rows.filter(r=>r.count)
+   const required=new Set(active.map(r=>r.store).filter(Boolean))
+   const missing=[...required].filter(name=>!visits.some(s=>s.chain===name))
+   const free=active.filter(r=>!r.store)
+   add(box,'small','From '+(prefs.origin==='gps'?'GPS':'map center')+' · '+start.map(n=>n.toFixed(4)).join(', ')+' · '+prefs.miles+' mi radius. Verify stock before going.')
+   if(missing.length)add(box,'p','Outside this search · '+missing.join(', ')+'. Adjust store preferences to include these stops.')
+   const choices=add(box,'div','','storeChoices')
+   const selected=new Set([...required,...(tripDraft?.optional||[])])
+   const extras=free.length+other.filter(c=>c.category!=='Fuel').length
+   const firstShop=visits.find(s=>s.chain===tripDraft?.assign)||visits.find(s=>selected.has(s.chain))||visits[0]
+   if(other.some(c=>c.category==='Fuel'))add(box,'small','Fuel is separate. Use Find gas station in Inventory.')
+   const assign=extras?field(box,'Shop for '+extras+' unassigned items at',firstShop.chain,'select',visits.map(s=>s.chain)):null
+   const back=field(box,'Return to start','yes','checkbox')
+   back.required=false;back.checked=tripDraft?.roundTrip??true
+   const plan=add(box,'div')
+   const notice=add(box,'small')
+   const checks=new Map(),overrides={...tripDraft?.overrides}
+   add(box,'small','Branch changes apply to this trip only.')
+   for(const b of [...visits].sort((a,b)=>Number(required.has(b.chain))-Number(required.has(a.chain)))){
+    const card=add(choices,'div')
+    const label=add(card,'label')
+    const check=add(label,'input')
+    check.type='checkbox';checks.set(b.chain,check)
+    label.append(' '+b.chain)
+    branchPicker(card,b,prefs.preferred||{},overrides,()=>{
+     if(!check.checked)selected.add(b.chain)
+     review()
+    })
+    const count=active.filter(r=>r.store===b.chain).length
+    if(count)add(label,'small',count+(count===1?' listed product':' listed products'))
+    check.onchange=()=>{if(check.checked)selected.add(b.chain);else selected.delete(b.chain);review()}
+   }
+   function review(){
+    plan.replaceChildren()
+    tripDraft={overrides,optional:[...selected].filter(name=>!required.has(name)),assign:assign?.value,roundTrip:back.checked}
+    const stops=visits.filter(s=>selected.has(s.chain)||s.chain===assign?.value).map(s=>branchFor(s,prefs.preferred,overrides))
+    for(const [name,check] of checks){
+     check.checked=selected.has(name)||name===assign?.value
+     check.disabled=required.has(name)||name===assign?.value
+    }
+    const first={lat:start[0],lon:start[1],live:prefs.origin==='gps',name:prefs.origin==='gps'?'My location':'Map center'}
+    const order=shoppingStops(first,stops.map(s=>({...s,business:s.chain,name:s.chain+' · '+s.address,streetLine:s.address+', '+s.city})),back.checked)
+    add(plan,'p',order.map(s=>s.chain||s.name).join(' → '))
+    const parts=tripParts(order)
+    if(parts.length>1)add(plan,'small','Routes supports ten points. Open the parts in order, returning to Inventory between parts.')
+    for(const [i,part] of parts.entries()){
+     const go=button(plan,parts.length>1?'Open part '+(i+1):'Open in Routes',async()=>{
+      go.disabled=true
+      try{await context.shoppingTrip(part,()=>{resumeShopping=true;box.close();dialog.close()})}
+      catch(e){notice.textContent=e.message||'Could not open Routes.'}
+      finally{go.disabled=false}
+     },'primary')
+     go.disabled=!!missing.length
+    }
+    if(!parts.length)add(plan,'small','Select at least one store.')
+   }
+   back.onchange=review
+   if(assign)assign.onchange=review
+   review()
+   box.showModal()
+  }
+  let initializeFilters=build
+  useLocation(await locate(prefs))
+  if(!form.isConnected||!dialog.open)return
+  if(catalog.length){
+   const filters=row(form)
+   filters.classList.add('shoppingFilters')
+   const diet=field(filters,'Diet',dietary.diet==='vegan'?'Vegan':dietary.diet==='vegetarian'?'Vegetarian':'Any','select',['Any','Vegetarian','Vegan'])
+   const choice=(label,parent=filters)=>{
+    const wrap=add(parent,'label')
+    const box=add(wrap,'input')
+    box.type='checkbox'
+    wrap.append(' '+label)
+    return box
+   }
+   const pork=choice('No pork')
+   pork.checked=!!dietary.noPork
+   const exclude=field(filters,'Exclude words',dietary.exclude||'')
+   exclude.required=false
+   exclude.placeholder='e.g. tuna, peanut'
+   const allergyPanel=add(form,'details','','allergyPanel')
+   const heading=add(allergyPanel,'summary')
+   const boxes=add(allergyPanel,'div','','allergyChoices')
+   const checks=Object.entries(allergyLabels).map(([key,label])=>{
+    const box=choice(label,boxes)
+    box.checked=!!dietary.allergies?.includes(key)
+    box.onchange=refresh
+    return [key,box]
+   })
+   const strict=choice('Require explicit gluten-free claim',allergyPanel)
+   strict.checked=!!dietary.claimOnly
+   const unknown=choice('Include products with missing ingredients',allergyPanel)
+   add(allergyPanel,'small','Shellfish includes crustaceans and mollusks. Fish and shellfish are separate exclusions.')
+   const groups=add(form,'div','','stockPlaces')
+   const choices=[]
+   function refresh(){
+    const allergies=checks.filter(([,box])=>box.checked).map(([key])=>key)
+    const noGluten=allergies.includes('gluten')
+    strict.parentElement.hidden=!noGluten
+    unknown.parentElement.hidden=!allergies.length
+    if(!allergies.length)unknown.checked=false
+    heading.textContent='Allergies & intolerances'+(allergies.length?' · Avoid '+allergies.map(k=>allergyLabels[k]).join(', '):'')
+    dietary={diet:['','vegetarian','vegan'][diet.selectedIndex],noPork:pork.checked,noGluten,allergies,claimOnly:strict.checked,exclude:exclude.value}
+    options={...dietary,allowUnknown:unknown.checked,groups:choices.filter(b=>b.ariaPressed==='true').map(b=>b.value)}
+    const missing=items.filter(item=>!item.ingredients).length
+    const coverage=allergies.length&&missing?(unknown.checked?'Products without ingredients included. ':missing.toLocaleString()+' products without ingredients excluded. '):''
+    guidance.textContent=coverage+(allergies.length?'Catalog screening cannot confirm allergy safety. Check package ingredients and cross-contact warnings.':'Filters use names and available ingredients. Check package labels before buying.')
+    all.ariaPressed=String(!options.groups.length)
+    build()
+   }
+   const all=button(groups,'All foods',()=>{
+    for(const b of choices)b.ariaPressed='false'
+    refresh()
+   })
+   all.ariaPressed='true'
+   for(const [id,[label]] of Object.entries(pantryGroups)){
+    if(!catalog.some(i=>i.group===id))continue
+    const b=button(groups,label,()=>{b.ariaPressed=String(b.ariaPressed!=='true');refresh()})
+    b.value=id;b.ariaPressed='false';choices.push(b)
+   }
+   diet.onchange=pork.onchange=strict.onchange=unknown.onchange=exclude.oninput=refresh
+   const guidance=add(form,'small')
+   initializeFilters=refresh
+  }
+  if(nutrition.some(c=>c.daily&&c.unknown))add(form,'small','Incomplete stock labels may overstate what you need.')
+  const summary=add(form,'div','','supplyCards')
+  summary.setAttribute('aria-live','polite')
+  const results=add(form,'div','','basket')
+  if(other.length){
+   const supplies=add(form,'div','','supplyRow')
+   for(const c of other)add(supplies,'b',(c.category==='Water'?'Drinking water':c.category)+' · '+displayAmount(Math.ceil(c.missing*100)/100,2)+' '+c.unit)
+  }
+  if(catalog.length)add(form,'small',source+' · Unopened pantry estimates by food type from Nebraska Extension. Photos where available.')
+  const actions=row(form)
+  if(catalog.length){
+   button(actions,'Add foods',()=>choose())
+   button(actions,'Fill gaps',()=>{
+    if(!form.reportValidity())return
+    const result=completeBasket(items,nutrition,rows,options,avoid)
+    rows=result.rows
+    renderBasket()
+    feedback.textContent=result.message
+   })
+   button(actions,'Start over',()=>{avoid.clear();rows=[];build()})
+  }
+  const feedback=add(actions,'small')
+  feedback.role='status'
+  const subject=plan.name+' shopping list'
+  const listSource=()=>shoppingNote(rows,nutrition,other,options)
+  const printList=button(actions,'Print',()=>{
+   const sheet=add(document.body,'article','','printGuide printShopping')
+   try{
+    add(sheet,'h1',subject)
+    renderNote(sheet,noteSource(listSource()))
+    window.print()
+   }finally{sheet.remove()}
+  })
+  const save=button(actions,'Save to Personal',()=>{
+   const answer=listSource()
+   dialog.close()
+   context.save({shopping:true,subject,sources:[],answer})
+  },'primary')
+  function totals(){
+   summary.replaceChildren()
+   for(const c of needsFood?gaps(nutrition,rows):[]){
+    const card=add(summary,'div')
+    add(card,'b',c.category)
+    const amount=n=>displayAmount(n,c.unit==='g'?1:0)+' '+c.unit
+    add(card,'small','Need '+amount(c.missing))
+    add(card,'span','Buy '+amount(c.added))
+    const bar=add(card,'progress')
+    bar.max=c.missing||1;bar.value=c.missing?Math.min(c.added,c.missing):1
+    bar.setAttribute('aria-label',c.category+' shortfall covered')
+    add(card,'small',c.remaining>1e-7?'Still short '+amount(c.remaining):
+     c.added-c.missing>1e-7?'Covered · '+amount(c.added-c.missing)+' extra':'Covered')
+   }
+   tripButton.disabled=!form.checkValidity()||(!rows.some(r=>r.count)&&!other.some(c=>c.category!=='Fuel'))
+   printList.disabled=save.disabled=!other.length&&!rows.some(r=>r.count)||!form.checkValidity()
+  }
+  function showScreening(parent,item){
+   if(options.noGluten)add(parent,'small',glutenLabel(item))
+   if(!options.allergies?.length&&!options.diet&&!options.noPork)return
+   if(!item.ingredients){add(parent,'small','Ingredients unavailable');return}
+   const info=add(parent,'details')
+   add(info,'summary','Ingredients')
+   add(info,'small',item.ingredients)
+  }
+  function choose(original){
+   const picker=add(root,'dialog','','swap')
+   const selected=new Map()
+   const header=row(picker)
+   add(header,'h2',original?'Replace item':'Add foods')
+   button(header,'Cancel',()=>picker.close())
+   if(original)add(picker,'b',original.count+' × '+original.pack+' · '+original.name)
+   add(picker,'small','Choose one or more products. Amounts are whole packages. Your filters still apply.')
+   const search=field(picker,'Search pantry products')
+   search.type='search';search.required=false;search.placeholder='Try green beans or a brand'
+   const picked=row(picker)
+   const changes=add(picker,'div','','swapTotals')
+   changes.setAttribute('aria-live','polite')
+   const list=add(picker,'div','','basket')
+   const footer=row(picker)
+   const status=add(footer,'small')
+   const apply=button(footer,original?'Replace item':'Add to list',()=>{
+    if(original)avoid.add(original.variety)
+    rows.splice(original?rows.indexOf(original):rows.length,original?1:0,...selected.values())
+    picker.close()
+    renderBasket()
+   },'primary')
+   function preview(){
+    picked.replaceChildren()
+    for(const r of selected.values()){
+     const remove=button(picked,r.count+' × '+r.variety+' ✕',()=>{
+      selected.delete(r.code);renderOptions();preview()
+     })
+     remove.title='Remove '+r.name
+    }
+    const next=rows.filter(r=>r!==original).concat([...selected.values()])
+    changes.replaceChildren()
+    for(const c of gaps(nutrition,next)){
+     const text=c.remaining>1e-7?displayAmount(c.remaining)+' '+c.unit+' short':'Covered'
+     add(changes,'span',c.category+' · '+text)
+    }
+    apply.disabled=!selected.size||!!list.querySelector(':invalid')
+   }
+   function renderOptions(){
+    const matches=alternatives(items,rows,original,options,search.value)
+    list.replaceChildren()
+    list.scrollTop=0
+    status.textContent=matches.length.toLocaleString()+' matches'
+    if(!matches.length){add(list,'p','No matches. Try a different search or change the list filters.');return}
+    const table=add(list,'table')
+    const head=add(add(table,'thead'),'tr')
+    for(const label of ['Item','Package','Buy','Pantry life','kcal / pack','Protein','Carbs','Fat'])add(head,'th',label)
+    const body=add(table,'tbody')
+    let shown=0
+    function more(){
+     const page=matches.slice(shown,shown+20)
+     for(const item of page){
+      const tr=add(body,'tr')
+      const identity=add(add(tr,'td'),'div','','stockIdentity')
+      productPhoto(identity)(item.code)
+      const label=add(identity,'div')
+      add(label,'b',item.name)
+      if(item.store)add(label,'small',item.store)
+      showScreening(label,item)
+      add(tr,'td',item.pack)
+      const quantity=add(tr,'td')
+      const count=add(quantity,'input')
+      count.type='number';count.min=0;count.max=99999;count.required=true
+      count.value=selected.get(item.code)?.count||0
+      count.setAttribute('aria-label','Choose packages of '+item.name)
+      add(tr,'td',pantryGroups[item.group][1])
+      for(const [key,value] of Object.entries(item.values))add(tr,'td',displayAmount(value)+(key==='calories'?'':' g'))
+      const toggle=button(quantity,'',()=>{count.value=+count.value?0:1;count.oninput()})
+      function mark(){
+       toggle.textContent=+count.value?'Remove':'Select'
+       tr.classList.toggle('chosen',+count.value>0)
+      }
+      count.oninput=()=>{
+       if(count.validity.valid&&+count.value)selected.set(item.code,{...item,count:+count.value,edited:true})
+       else selected.delete(item.code)
+       mark();preview()
+      }
+      mark()
+     }
+     shown+=page.length
+     loadMore.hidden=shown>=matches.length
+    }
+    const loadMore=button(list,'Show more',more)
+    more()
+   }
+   search.oninput=()=>{renderOptions();preview()}
+   const close=()=>picker.close()
+   dialog.addEventListener('close',close,{once:true})
+   picker.onclose=()=>{dialog.removeEventListener('close',close);picker.remove()}
+   renderOptions();preview()
+   picker.showModal();search.focus()
+  }
+  function build(){
+   const kept=rows.filter(r=>r.edited&&allowed(r,options))
+   const pool=options.allergies?.length||options.diet?items:candidates
+   rows=[...kept,...fillGaps(pool,nutrition,kept,options,avoid)]
+   renderBasket()
+  }
+  function renderBasket(){
+   feedback.textContent=''
+   results.replaceChildren()
+   results.scrollTop=0
+   if(rows.length){
+    const table=add(results,'table')
+    const head=add(add(table,'thead'),'tr')
+    for(const label of ['Item','Package','Buy','Pantry life','Calories','Protein','Carbs','Fat','Edit'])add(head,'th',label)
+    const body=add(table,'tbody')
+    for(const r of rows){
+     const tr=add(body,'tr')
+     const identity=add(add(tr,'td'),'div','','stockIdentity')
+     productPhoto(identity)(r.code)
+     const detail=add(identity,'div')
+     add(detail,'b',r.name)
+     add(detail,'small',[pantryGroups[r.group][0],r.store].filter(Boolean).join(' · '))
+     showScreening(detail,r)
+     add(tr,'td',r.pack)
+     const count=add(add(tr,'td'),'input')
+     count.type='number';count.value=r.count;count.min=0;count.max=99999;count.required=true
+     count.setAttribute('aria-label','Packages of '+r.name)
+     add(tr,'td',pantryGroups[r.group][1])
+     const cells=Object.keys(nutrients).map(k=>[k,add(tr,'td')])
+     const edit=add(tr,'td')
+     button(edit,'Replace',()=>choose(r)).setAttribute('aria-label','Replace '+r.name)
+     button(edit,'Remove',()=>{
+      avoid.add(r.variety)
+      rows.splice(rows.indexOf(r),1)
+      renderBasket()
+     }).setAttribute('aria-label','Remove '+r.name)
+     function update(){
+      r.count=count.validity.valid?Number(count.value):0
+      for(const [k,cell] of cells)cell.textContent=displayAmount(r.count*r.values[k],k==='calories'?0:1)+(k==='calories'?'':' g')
+     }
+     count.oninput=()=>{feedback.textContent='';r.edited=true;update();totals()}
+     update()
+    }
+   }else if(needsFood)add(results,'p',catalog.length?'No matching products cover these gaps. Try widening your filters.':'No usable pantry catalog found. Check the food archives.')
+   totals()
+  }
+  initializeFilters()
  }
  function render(){
   panel.replaceChildren();status.textContent=''
@@ -737,16 +1359,16 @@ export function mountSupplies(root,context){
   const links=row(plans)
   button(links,'Ask about stock',()=>context.ask('How long will our supplies last?'))
   if(short.length){
-   if(context.save)button(links,'Shopping list to Personal',()=>context.save({shopping:true,subject:selected.name+' shopping list',sources:[],answer:shoppingText(short)}))
+   if(context.save)button(links,'Shopping list',()=>shoppingList(selected,nutrition,short))
    for(const place of new Set(short.map(c=>c.category==='Fuel'?'gas station':'grocery store')))button(links,'Find '+place,()=>context.nearby(place))
   }
   const until=new Date()
   until.setDate(until.getDate()+30)
-  const soon=dated.filter(i=>i.expires<=day(until))
+  const soon=dated.filter(i=>stockDate(i)<=day(until))
   if(soon.length){
    const alerts=add(panel,'article')
    add(alerts,'h2','Past date or due within 30 days')
-   for(const i of soon)button(alerts,i.expires+' · '+i.name+' · '+i.location,()=>itemEditor(i))
+   for(const i of soon)button(alerts,datedLabel(i)+' · '+i.name+' · '+i.location,()=>itemEditor(i))
   }
   const inventory=add(panel,'article')
   const heading=row(inventory)
@@ -852,7 +1474,7 @@ export function mountSupplies(root,context){
    const table=add(list,'table')
    table.setAttribute('aria-label','Stock')
    const head=add(add(table,'thead'),'tr')
-   for(const [label,key] of [['Item','name'],['Category','category'],['Quantity'],['Location','location'],['Expiration','expires'],['Actions']]){
+   for(const [label,key] of [['Item','name'],['Category','category'],['Quantity'],['Location','location'],['Expiration / review','expires'],['Actions']]){
     const th=add(head,'th')
     th.scope='col'
     if(!key){th.textContent=label;continue}
@@ -897,6 +1519,7 @@ export function mountSupplies(root,context){
      if(servings)add(detail,'small','≈ '+(i.bulk?displayAmount(servings)+' servings':portions(servings))+(i.facts?.household?' · '+(i.facts.labelCount?'Label OCR':i.facts.source||'USDA')+' serving '+i.facts.household:''))
      if(Object.keys(nutrients).some(k=>(i.perServing?.[k]??i.facts?.[k])==null))add(detail,'small','Nutrition incomplete · Edit to scan the label')
     }
+    if(i.purchasedAt)add(detail,'small','Purchased at '+i.purchasedAt)
     if(i.notes||i.code)add(detail,'small',[i.notes,i.code,i.facts?.household&&servingCount(i)?'':i.catalogSource].filter(Boolean).join(' · '))
     if(detail.childElementCount===1)detail.remove()
     const each=i.category==='Water'?capacityEach(i):undefined
@@ -979,8 +1602,12 @@ export function mountSupplies(root,context){
     }
     const placeCell=add(item,'td',i.location)
     if(selected.locations.length&&!selected.locations.includes(i.location))add(placeCell,'small','Outside plan')
-    const expiry=add(item,'td',i.expires||'—')
-    if(i.expires&&i.expires<=cutoff)add(expiry,'small',i.expires<today?'Past date':i.expires===today?'Today':'Due soon','stockDue')
+    const date=stockDate(i)
+    const expiry=add(item,'td',date||'—')
+    if(date&&date!==i.expires)add(expiry,'small','Estimated review')
+    if(i.expires&&date!==i.expires)add(expiry,'small','Package · '+i.expires)
+    if(i.review&&date===i.expires)add(expiry,'small','Estimated review · '+i.review.date)
+    if(date&&date<=cutoff)add(expiry,'small',date<today?'Past date':date===today?'Today':'Due soon','stockDue')
     const actions=add(add(item,'td'),'div','','stockActions')
     stockAction(actions,i,'Move','M3 8h18l-5-5M21 16H3l5 5',()=>moveItem(i))
     stockAction(actions,i,'Edit','M15 5l4 4M3 21l5-1L21 7a2.83 2.83 0 0 0-4-4L4 16z',()=>itemEditor(i))

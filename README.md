@@ -32,6 +32,7 @@ Choose **B** for the full build, enter the drive path and type **BUILD**. Setup 
 - **[World Factbook](USER_GUIDE.md#world-factbook)** — Explore an interactive map, compare countries side by side and see how population, health and other measures have changed over time.
 - **[Project Gutenberg](USER_GUIDE.md#project-gutenberg)** — Search the offline catalog by title, author or topic. Choose which books to download for offline reading.
 - **[Inventory](USER_GUIDE.md#inventory)** — Scan packages offline, track servings and water, and move supplies between locations. Compare plans for staying home and leaving by car.
+- **[Shopping lists](USER_GUIDE.md#build-a-shopping-list)** — Turn nutrition gaps into package counts, screen ingredients, swap foods and plan a trip to favorite stores. Print a checklist or save a formatted note in Personal.
 - **[Tools](USER_GUIDE.md#tools)** — Translate speech, text or photos, play and decode Morse code, or convert measurements.
 - **[Photos and dictation](USER_GUIDE.md#dictate-a-question)** — Speak a question or ask about a photo. Check recognized text and save the result to a note.
 - **[Offline AI](USER_GUIDE.md#ask)** — Ask questions in your own words and check the answers against the original passages. The AI runs on your computer.

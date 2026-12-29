@@ -75,3 +75,30 @@ test('offline label counts require a matching serving and keep user overrides',a
  assert.equal(productNutrition({...product,package:'140 g'}).labelCount,undefined)
  assert.equal(servingCount({size:140,unit:'g',facts}),10)
 })
+
+test('offline food imports preserve store reports and brand owners',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fb-retail-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ const code='00027000500118'
+ const header='code product_name brands quantity main_category_en serving_quantity serving_size energy-kcal_100g proteins_100g carbohydrates_100g fat_100g image_url image_ingredients_url image_nutrition_url stores lang ingredients_text allergens_en traces_en'.split(' ')
+ const fields=[code,'Rice','Test','500 g','Rice','50','50 g','350','7','80','0','','','','Walmart,Target','en','Rice, sesame','Sesame','Milk']
+ const source=join(dir,'test.gz')
+ writeFileSync(source,gzipSync([header,fields].map(row=>row.join('\t')).join('\n')))
+ execFileSync('python3',['scripts/open-food-facts.py',source,join(dir,'OpenFoodFacts.sqlite')])
+ assert.equal(lookupProduct(dir,code).product.stores,'Walmart,Target')
+ assert.equal(lookupProduct(dir,code).product.ingredients,'Rice, sesame')
+ assert.equal(lookupProduct(dir,code).product.warnings,'Sesame Milk')
+ const usda=join(dir,'branded.zip')
+ execFileSync('python3',['-c',`
+import sys,zipfile
+with zipfile.ZipFile(sys.argv[1],'w') as z:
+ z.writestr('food.csv','fdc_id,description\\n1,Rice')
+ z.writestr('branded_food.csv','fdc_id,gtin_upc,brand_name,brand_owner,package_weight,branded_food_category,modified_date,serving_size,serving_size_unit,household_serving_fulltext,ingredients\\n1,00027000500118,Test,Whole Foods Market,500 g,Rice,2026-01-01,50,g,50 g,White rice')
+ z.writestr('food_nutrient.csv','fdc_id,nutrient_id,amount\\n1,1008,350')
+`,usda])
+ execFileSync('python3',['scripts/food-catalog.py',usda,join(dir,'BrandedFoods.sqlite')])
+ const {product}=lookupProduct(dir,code)
+ assert.equal(product.owner,'Whole Foods Market')
+ assert.equal(product.ingredients,'White rice')
+ assert.equal(product.calories,350)
+})

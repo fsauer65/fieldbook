@@ -4,9 +4,10 @@ import {layers,terrainSampler} from '../public/layers.js'
 
 function fixture(){
  const requests=[],drawn=[],pending=[]
+ const info={textContent:'',setAttribute(name,value){this[name]=value}}
  let peak=0,active=0
  globalThis.document={
-  getElementById:id=>({checked:id==='aerial',value:100}),
+  getElementById:id=>id==='layerInfo'?info:({checked:id==='aerial',value:100}),
   createElement:()=>({getContext:()=>({drawImage:b=>drawn.push(b.url)})})
  }
  globalThis.requestAnimationFrame=()=>1
@@ -26,8 +27,20 @@ function fixture(){
    await new Promise(resolve=>setImmediate(resolve))
   }while(pending.length)
  }
- return {map,requests,drawn,flush,peak:()=>peak}
+ return {map,info,requests,drawn,flush,peak:()=>peak}
 }
+
+test('loading imagery keeps the layer caption stable until the new view is ready',async()=>{
+ const {map,info,flush}=fixture()
+ info.textContent='Previous view'
+ const loading=map.load([0,0,.03,.03])
+ assert.equal(info['aria-busy'],'true')
+ assert.equal(info.textContent,'Previous view')
+ await flush()
+ await loading
+ assert.equal(info['aria-busy'],'false')
+ assert.notEqual(info.textContent,'Previous view')
+})
 
 test('street imagery prioritizes center, skips previews and discards superseded views',async()=>{
  const {map,requests,drawn,flush,peak}=fixture()

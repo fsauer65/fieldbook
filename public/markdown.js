@@ -139,9 +139,12 @@ export function noteMedia(page,api,preview){
   cache.clear()
  }}
 }
+// Imported text must not create links to private pages.
+export const noteSource=text=>text.replaceAll('[[','［［')
+
 export function renderNote(root,body,media,pageLink){
  const dom=DOMSerializer.fromSchema(schema)
- const safe=new DOMSerializer({...dom.nodes,image:node=>media.image(node),page:node=>pageLink(node.attrs.title)},dom.marks)
+ const safe=media&&pageLink?new DOMSerializer({...dom.nodes,image:node=>media.image(node),page:node=>pageLink(node.attrs.title)},dom.marks):dom
  try{root.append(safe.serializeFragment(parseNote(body).content))}
  catch{tag(root,'pre',body)}
 }

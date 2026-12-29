@@ -14,7 +14,7 @@
  main,#atlas{--blue:var(--action);--muted:var(--secondary);--border:var(--line);--surface:0 1px 5px #0003}
  main>section,#atlas{color:var(--text)}
  main p,main small,main footer,#atlas .offlineNote,#atlas #routePanel small,#atlas .maparea small,
- #atlas #bikeHint,#atlas #clearTrip,#atlas .endpoint label,#atlas #zoneCount{color:var(--secondary)}
+ #atlas .routeHint,#atlas #clearTrip,#atlas .endpoint label,#atlas #zoneCount{color:var(--secondary)}
  main a,article a,.drugLabel>div>small,#skyGuide summary,#sky #skyAngles{color:var(--action)}
  main>section article p,#reader p{color:#e0e4ec}
  main>section :is(form,article),main #settings article,main #library #filter,

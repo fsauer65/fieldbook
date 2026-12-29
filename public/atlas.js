@@ -84,6 +84,50 @@ export function areaLabels(labels,span,width){
 }
 
 // Both ordinary routes and public land crossings share one Valhalla worker.
+// Hit-test in canvas pixels, picking the topmost marker on an exact tie.
+export function routePinAt(stops,xy,[x,y],radius=26){
+ let hit=null
+ stops.forEach((point,index)=>{
+  const [u,v]=xy(point),distance=Math.hypot(u-x,v-y)
+  if(distance<=radius){
+   radius=distance
+   hit={index,point,dx:u-x,dy:v-y}
+  }
+ })
+ return hit
+}
+// Project once per view. Each routed leg has its own start vertex, even
+// when two legs meet at the same coordinate. Compass legs share vertices.
+export function routeLinePicker(trip,xy,width,height,radius=14){
+ const segments=[]
+ const starts=trip.direct?[]:trip.steps.filter(s=>s.departure).map(s=>s.shape)
+ let index=1,prev=xy(trip.path[0])
+ for(let i=1;i<trip.path.length;i++){
+  const [x,y]=prev
+  prev=xy(trip.path[i])
+  if(trip.direct)index=i
+  else if(i===starts[index]){index++;continue}
+  const [u,v]=prev
+  if(Math.max(x,u)<-radius||Math.max(y,v)<-radius||Math.min(x,u)>width+radius||Math.min(y,v)>height+radius)continue
+  const dx=u-x,dy=v-y,length2=dx*dx+dy*dy
+  if(length2)segments.push({x,y,dx,dy,length2,index})
+ }
+ return ([px,py])=>{
+  let nearest=radius*radius,hit=null
+  for(const {x,y,dx,dy,length2,index} of segments){
+   const t=Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/length2))
+   const distance=(x+t*dx-px)**2+(y+t*dy-py)**2
+   if(distance<=nearest){nearest=distance;hit=index}
+  }
+  return hit
+ }
+}
+export function mapHintText(target,count,dragging=false){
+ if(target==='map')return count>=10?'Drag to pan':'Click to drop a pin · Drag to pan'
+ if(target==='line'&&count>=10)return 'Remove a stop before adding another'
+ const action=target==='line'?'add a stop':'move this pin'
+ return dragging?'Release to '+action+' · Esc to cancel':'Drag to '+action+' · Space + drag to pan'
+}
 export function routeRequests(send,current,update){
  let active,latest
  return {
@@ -140,6 +184,17 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  const icon=id=>'<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[id]+'"/></svg>'
  const field=(v,i)=>'<div class="endpoint"><label for="place'+i+'">'+v+'</label><div class="stopField"><input autocomplete="off" id="place'+i+'" placeholder="'+(i===2?'Add a stop':'Address or place')+'" aria-describedby="street'+i+'"><small id="street'+i+'" hidden></small></div>'+(i<2?'<button class="savePin" id="savePin'+i+'" title="Save '+v+' location" aria-label="Save '+v+' location" hidden>'+icon('bookmark')+'</button>':'')+'</div><div class="suggest" id="options'+i+'"></div>'
  const modes={auto:'Drive',pedestrian:'Walk',bicycle:'Bike',direct:'Compass'}
+ const preferences={
+  drive:{mode:'auto',label:'Driving',choices:{balanced:'Balanced',least:'Least highways',most:'Most highways'}},
+  walk:{mode:'pedestrian',label:'Walking',choices:{standard:'Standard',gain:'Least elevation gain'}},
+  bike:{mode:'bicycle',label:'Bicycle',choices:{direct:'Direct',quiet:'Quiet',shortest:'Shortest'}}
+ }
+ const selectedPrefs={drivePreference:'balanced',walkPreference:'standard',bikePreference:'direct'}
+ const preferenceStrip=key=>{
+  const {label,choices}=preferences[key]
+  return '<div class="modeStrip" role="group" aria-label="'+label+' route preference">'+
+   Object.entries(choices).map(([value,text])=>'<button data-'+key+'="'+value+'">'+text+'</button>').join('')+'</div>'
+ }
  $('atlas').innerHTML=`
   <div class="routeHead">
    <button id="controlsToggle" aria-controls="routePanel" aria-expanded="true" aria-label="Hide controls" title="Hide controls">${icon('panel')}</button>
@@ -154,15 +209,9 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     <div class="suggest" id="nearResults"></div>
    </details>
    <div class="modeStrip" role="group" aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<button data-mode="'+k+'" aria-pressed="'+(k==='auto')+'">'+icon(k)+v+'</button>').join('')}</div>
-   <div id="driveOptions"><label><input type="checkbox" id="avoid4wd"> Avoid 4WD roads</label><small hidden id="driveNote">Also avoids unpaved roads where possible. Road data may be incomplete.</small></div>
-   <div id="bikeOptions" hidden>
-    <div class="modeStrip" role="group" aria-label="Bicycle route preference">
-     <button data-bike="direct" aria-pressed="true">Direct</button>
-     <button data-bike="quiet" aria-pressed="false">Quiet</button>
-     <button data-bike="shortest" aria-pressed="false">Shortest</button>
-    </div>
-    <small id="bikeHint"></small>
-   </div>
+   <div id="driveOptions">${preferenceStrip('drive')}<label><input type="checkbox" id="avoid4wd"> Avoid 4WD roads</label><small hidden id="driveNote">Also avoids unpaved roads where possible. Road data may be incomplete.</small></div>
+   <div id="walkOptions" hidden>${preferenceStrip('walk')}<small class="routeHint" id="walkHint" hidden>Compares estimated uphill gain on available routes. May add distance.</small></div>
+   <div id="bikeOptions" hidden>${preferenceStrip('bike')}<small class="routeHint" id="bikeHint"></small></div>
    <select id="travel" hidden aria-label="Travel mode">${Object.entries(modes).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select>
    <div class="endpoints" id="stopList">${field('From',0)}<div id="viaRows"></div>${field('To',1)}</div>
    <div class="routeExtras"><button id="addStop" aria-expanded="false" aria-controls="waypoint">${icon('plus')}Add stop</button><button id="clearTrip">Clear</button></div>
@@ -204,7 +253,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    <div id="directions"></div>
    <details id="routeHelp"><summary>Route help</summary><small>Search by address, town, landmark, intersection or coordinates. Paste decimal degrees, DDM, DMS, UTM (N/S hemisphere), MGRS or USNG into From, To or a stop. Choose a result or press Return. Grid references use the square center. Check estimated pins. A blank From uses a fresh GPS fix when you plan. Connect a receiver in Settings.</small></details>
   </aside>`+
- '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label title="Experimental grayscale near-infrared reflectance, not thermal imagery"><input type="checkbox" id="nir"> Near infrared</label><label><input type="checkbox" id="relief"> Elevation</label><label><input type="checkbox" id="publicLand"> Public land</label><label><input type="checkbox" id="wildlife"> Wildlife</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
+ '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label title="Experimental grayscale near-infrared reflectance, not thermal imagery"><input type="checkbox" id="nir"> Near infrared</label><label><input type="checkbox" id="relief"> Elevation</label><label><input type="checkbox" id="publicLand"> Public land</label><label><input type="checkbox" id="wildlife"> Wildlife</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map" aria-describedby="scale"></canvas><div id="mapHint" role="tooltip" hidden></div><span id="loadingLayers">Loading local layers…</span>'+
  '<div id="speedSign" hidden role="img"><span>SPEED<br>LIMIT</span><b id="limitNumber"></b><span id="limitUnits"></span></div>'+
  '<div id="routeEta" hidden><strong id="etaClock"></strong><span id="etaLeft"></span></div><div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
  '<small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
@@ -212,6 +261,39 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  '<div id="terrain"></div><label>Override declination ° <input id="decl" type="number" min="-180" max="180" step="0.1" placeholder="East +"></label>'+
  '<small>Compass legs show true and WMM2025 magnetic bearings where available. Apply correction only once. West is negative. Terrain from Mapzen / AWS Terrain Tiles.</small></div></div>'
  const c=$('regional'),cx=c.getContext('2d')
+ const hint=$('mapHint')
+ let hintDelay,hintExpiry
+ const shownHints=new Set()
+ function hideHint(){
+  clearTimeout(hintDelay);clearTimeout(hintExpiry)
+  hint.hidden=true
+ }
+ function showHint(text,x,y){
+  if($('atlas').hidden||$('outdoorTip')?.hasChildNodes())return
+  hint.replaceChildren()
+  for(const part of text.split(/(Space|Esc)/)){
+   if(part==='Space'||part==='Esc'){
+    const key=document.createElement('kbd')
+    key.textContent=part
+    hint.append(key)
+   }else hint.append(part)
+  }
+  hint.hidden=false
+  const left=x*c.clientWidth/W,top=y*c.clientHeight/H
+  hint.style.left=Math.max(8,Math.min(left-hint.offsetWidth/2,c.clientWidth-hint.offsetWidth-8))+'px'
+  hint.style.top=(top>hint.offsetHeight+32?top-hint.offsetHeight-26:top+26)+'px'
+  hintExpiry=setTimeout(hideHint,2000)
+ }
+ function hoverHint(hit,[x,y]){
+  hideHint()
+  const target=hit?.route?'line':hit?'pin':'map'
+  if(shownHints.has(target)||addressPins.length||space)return
+  hintDelay=setTimeout(()=>{
+   if(drag||blocking||!c.matches(':hover'))return
+   showHint(mapHintText(target,stops.length),x,y)
+   if(!hint.hidden)shownHints.add(target)
+  },hit?350:700)
+ }
  let W=c.width,H=c.height
  const layout=$('routePanel').parentElement,controls=$('controlsToggle')
  controls.onclick=()=>{
@@ -229,7 +311,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   if(addressPins.length){addressPins=[];paint()}
  }
  let center=area.center,span=area.span,stops=[],avoid=[],boxes=[],preview=null,strokePoints=[],blocking=false,trip=null,stamp=0,rev=0
- let savedZones=[],zoneBusy=false,zonesReady=false
+ let savedZones=[],zoneBusy=false,zonesReady=false,pinDrag=null,lineView
  const routes=routeRequests(body=>api('trip',body),()=>rev,updatePlan)
  function updatePlan(){$('go').disabled=zoneBusy||!zonesReady||routes.busy()}
  const activeZones=()=>savedZones.filter(z=>z.enabled)
@@ -550,7 +632,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
      notice('Checking access by route · '+(road||'Unnamed road'))
      let result
      try{
-      result=await routes.request(id,{points:[start,...via,point],mode,bikePreference,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
+      result=await routes.request(id,{points:[start,...via,point],mode,...selectedPrefs,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
      }catch(e){
       if(/No connected route|avoiding 4WD/.test(e.message))continue
       throw e
@@ -721,7 +803,21 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    if(box===preview&&ring.length)dot(ring[0],'#b42332','•')
   }
   if(!addressPins.length&&$('nearPanel').open)nearPins.forEach((p,i)=>dot(p,'#7943bf',String.fromCharCode(65+i)))
-  stops.forEach((p,i)=>dot(p,appearance.matches?'#166455':'#103e36',String(i+1)))
+  const inserting=pinDrag?.route&&pinDrag.preview
+  if(inserting){
+   cx.save()
+   cx.beginPath()
+   for(const point of [stops[pinDrag.index-1],pinDrag.preview,stops[pinDrag.index]])cx.lineTo(...xy(point))
+   cx.setLineDash([10,8]);cx.strokeStyle='#0065ce';cx.lineWidth=4;cx.stroke()
+   cx.restore()
+  }
+  stops.forEach((p,i)=>{
+   if(inserting||!pinDrag?.preview||i!==pinDrag.index){
+    const number=inserting&&i>=pinDrag.index?i+2:i+1
+    dot(p,appearance.matches?'#166455':'#103e36',String(number))
+   }
+  })
+  if(pinDrag?.preview)dot(pinDrag.preview,'#0065ce',String(pinDrag.index+1))
   drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
   for(const pin of addressPins)dot(pin.point,'#7943bf',pin.letter)
@@ -729,7 +825,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   cx.fillStyle=appearance.matches?'#deedff':'#153f34';cx.fillRect(35,H-42,200,6)
   label(measure(m),35,H-53,22)
   label('↑ N',30,50,28)
-  $('scale').textContent=(!installed?'No map files loaded. ':limited?'Some detail hidden. Zoom in. ':'')+'Center '+coords(center)+' · Scroll or pinch to zoom · Drag to pan · Right-drag or Space + drag to pan while drawing.'
+  $('scale').textContent=(!installed?'No map files loaded. ':limited?'Some detail hidden. Zoom in. ':'')+'Center '+coords(center)+' · Scroll or pinch to zoom · Space + drag to pan · Esc to cancel a pin or route drag.'
  }
  function fit(){
   const p=[...(trip?.path||[]),...stops,...boxes.flat()]
@@ -743,6 +839,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   refresh()
  }
  function toggle(value){
+  hideHint()
   blocking=value;preview=null;strokePoints=[]
   if(!photoBusy)forgetPhoto();photoButtons()
   $('blockArea').textContent=value==='blockArea'?'Cancel':'Block area'
@@ -810,6 +907,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  }
  function change(){
   $('tripSaved').textContent=''
+  lineView=null
   cancelVoice();rev++;updatePlan();trip=null;showVoice();$('terrain').replaceChildren();$('directions').replaceChildren();notice('');renderStops();paint()
  }
  function businessDetails(parent,item){
@@ -888,7 +986,11 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   }else{
    const minutes=Math.ceil(trip.seconds/60)
    const duration=minutes<60?minutes+' min':Math.floor(minutes/60)+' h '+minutes%60+' min'
-   notice(measure(trip.km*1000)+' · '+duration+' estimated'+(avoid.length?' · Verify excluded roads manually.':''))
+   const climb=Number.isFinite(trip.gainMeters)?' · ~'+(units==='imperial'?Math.round(trip.gainMeters/.3048)+' ft':trip.gainMeters+' m')+' gain':''
+   const comparison=trip.gainStatus==='missing'?' · Terrain incomplete. Using standard walk.':
+    trip.gainStatus==='incomplete'?' · Could not compare all walks.':
+    trip.gainStatus==='single'?' · No alternate walk found.':''
+   notice(measure(trip.km*1000)+' · '+duration+' estimated'+climb+comparison+(avoid.length?' · Verify excluded roads manually.':''))
    for(const {text,large,pin,road} of gaps()){
     const warning=document.createElement('button')
     warning.textContent=large?'Check access. '+text+' Show gap':text
@@ -918,7 +1020,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    for(const step of trip.steps)button(el,step.instruction+' · '+measure(step.km*1000),()=>{center=step.point;span=.014;refresh()})
   }
  }
- async function go(){
+ async function go({keepView=false}={}){
   if(routes.busy())return
   if(!zonesReady||zoneBusy)return notice('Wait for danger zones to load.')
   if(blocking==='blockArea')return notice('Finish or cancel the blocked area before routing.')
@@ -937,37 +1039,41 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   cancelVoice();trip=null;showVoice();$('terrain').replaceChildren();paint();$('directions').replaceChildren();notice('Calculating offline…')
   try{
    if(mode==='direct'&&(avoid.length||allAreas().length))throw Error('Turn off saved zones and clear trip exclusions before using compass legs.')
-   const result=await routes.request(id,{points:stops,landPin:landPins.has(stops.at(-1)),mode,bikePreference,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
+   const result=await routes.request(id,{points:stops,landPin:landPins.has(stops.at(-1)),mode,...selectedPrefs,avoid4wd:$('avoid4wd').checked,avoid,boxes,zoneIds:activeZones().map(z=>z.id)})
    if(id!==rev)return
-   trip=result;directions();showVoice();drawProfile(trip.terrain,units);fit()
+   trip=result;directions();showVoice();drawProfile(trip.terrain,units)
+   if(keepView||pinDrag)paint()
+   else fit()
   }catch(e){if(id===rev)notice(e.message)}
  }
- let bikePreference='direct'
  const bikeHints={
   direct:'Favors a direct ride, including busier roads.',
   quiet:'Favors quieter streets and bike paths, even with detours.',
   shortest:'Minimizes distance. May include busy roads.'
  }
- for(const b of document.querySelectorAll('[data-bike]'))b.onclick=()=>{
-  if(bikePreference===b.dataset.bike)return
-  const replan=!!trip
-  bikePreference=b.dataset.bike
-  syncMode()
-  change()
-  if(replan)go()
- }
- $('avoid4wd').onchange=()=>{
+ function replanIfNeeded(){
   const replan=!!trip
   syncMode()
   change()
   if(replan)go()
  }
+ for(const key of Object.keys(preferences)){
+  for(const b of $(key+'Options').querySelectorAll('button'))b.onclick=()=>{
+   if(selectedPrefs[key+'Preference']===b.dataset[key])return
+   selectedPrefs[key+'Preference']=b.dataset[key]
+   replanIfNeeded()
+  }
+ }
+ $('avoid4wd').onchange=replanIfNeeded
  function syncMode(){
-  $('driveOptions').hidden=$('travel').value!=='auto'
+  for(const [key,{mode}] of Object.entries(preferences)){
+   const group=$(key+'Options')
+   group.hidden=$('travel').value!==mode
+   for(const b of group.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset[key]===selectedPrefs[key+'Preference']))
+  }
   $('driveNote').hidden=!$('avoid4wd').checked
-  $('bikeOptions').hidden=$('travel').value!=='bicycle'
-  $('bikeHint').textContent=bikeHints[bikePreference]
-  for(const b of document.querySelectorAll('[data-bike]'))b.setAttribute('aria-pressed',String(b.dataset.bike===bikePreference))
+  $('walkHint').hidden=selectedPrefs.walkPreference!=='gain'
+  $('bikeHint').textContent=bikeHints[selectedPrefs.bikePreference]
   for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',String(b.dataset.mode===$('travel').value))
  }
  for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{$('travel').value=b.dataset.mode;syncMode();change()}
@@ -1092,6 +1198,19 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    save.title='Save '+role+' location'
    save.setAttribute('aria-label',save.title)
    save.onclick=()=>savePlace(point,role)
+   const remove=document.createElement('button')
+   remove.className='savePin'
+   remove.textContent='×'
+   remove.title='Remove '+role
+   remove.setAttribute('aria-label',remove.title)
+   remove.onclick=()=>{
+    if(selected.some((s,i)=>$('place'+i).value!==s))return notice('Finish editing the route first.')
+    const planned=!!trip||routes.busy()
+    stops.splice(index+1,1)
+    change();sync();resetNearby()
+    if(planned)go({keepView:true})
+   }
+   row.append(remove)
    addGrip(row,role)
    list.append(row)
   })
@@ -1287,9 +1406,12 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  }
  let drag,panStart,moved=false,forced=false,space=false,pointer,frame,timerId
  const screen=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height]}
+ function queuePaint(){
+  if(!frame)frame=requestAnimationFrame(()=>{frame=null;paint()})
+ }
  function queue(){
   stamp++
-  if(!frame)frame=requestAnimationFrame(()=>{frame=null;paint()})
+  queuePaint()
   clearTimeout(timerId);timerId=setTimeout(refresh,130)
  }
  function anchor(p,x,y){
@@ -1301,6 +1423,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  }
  function zoom(factor,x=W/2,y=H/2){
   if(drag)return
+  hideHint()
   const p=unproject(x,y)
   span=Math.min(150,Math.max(.004,span*factor))
   anchor(p,x,y)
@@ -1316,7 +1439,8 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  const arrows={ArrowLeft:[.25,0],ArrowRight:[-.25,0],ArrowUp:[0,.25],ArrowDown:[0,-.25]}
  window.addEventListener('keydown',e=>{
   if($('atlas').hidden||e.target.closest('input,textarea,select')||e.target.closest('button')&&!c.matches(':hover')||e.metaKey||e.ctrlKey)return
-  if(e.code==='Space'){space=true;e.preventDefault();c.style.cursor='grab';return}
+  if(e.key==='Escape'){hideHint();cancelPin();return}
+  if(e.code==='Space'){e.preventDefault();if(!drag){hideHint();space=true;c.style.cursor='grab'}return}
   if(e.target!==c||drag)return
   if(arrows[e.key]){
    const [dx,dy]=arrows[e.key];anchor(center,W*(.5+dx),H*(.5+dy))
@@ -1324,9 +1448,9 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   else return
   e.preventDefault()
  })
- function cursor(){c.style.cursor=space?'grab':blocking?'crosshair':'grab'}
+ function cursor(){hideHint();c.style.cursor=space?'grab':blocking?'crosshair':'grab'}
  window.addEventListener('keyup',e=>{if(e.code==='Space'){space=false;cursor()}})
- window.addEventListener('blur',()=>{space=false;cursor()})
+ window.addEventListener('blur',()=>{space=false;cancelPin();cursor()})
  const shape=()=>$('shape').value
  $('shape').onchange=()=>{if(blocking==='blockArea')toggle('blockArea')}
  function commitArea(points){
@@ -1337,20 +1461,79 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   boxes.push(points);toggle(false);change()
  }
  $('finishArea').onclick=()=>commitArea(preview||[])
+ function cancelPin(){
+  if(!pinDrag)return
+  drag=pinDrag=null
+  cursor();paint()
+ }
+ function pinAt(point){
+  if(blocking||space||addressPins.length||selected.some((s,i)=>$('place'+i).value!==s))return null
+  const pin=routePinAt(stops,xy,point)
+  if(pin||!trip)return pin
+  if(lineView?.route!==trip||lineView.center!==center||lineView.span!==span||lineView.W!==W||lineView.H!==H){
+   lineView={route:trip,center,span,W,H,pick:routeLinePicker(trip,xy,W,H)}
+  }
+  const index=lineView.pick(point)
+  return index===null?null:{index,route:trip,dx:0,dy:0}
+ }
+ function dropPin(x,y,dx,dy){
+  const pin=pinDrag
+  pinDrag=null
+  const point=unproject(x+pin.dx,y+pin.dy)
+  const stale=pin.route?pin.route!==trip:stops[pin.index]!==pin.point
+  if(Math.hypot(dx,dy)<6||stale||blocking||
+     x<0||x>W||y<0||y>H||!parsePoint(coords(point))){
+   paint();return
+  }
+  // A moved GPS fix, business or land entry becomes an independent coordinate.
+  const planned=!!trip||routes.busy()
+  if(pin.route){
+   if(stops.length>=10){paint();return notice('Maximum eight intermediate stops. Remove a stop to add another.')}
+   stops.splice(pin.index,0,point)
+  }else stops[pin.index]=point
+  $('picknote').textContent=''
+  change();sync();resetNearby()
+  if(planned&&stops.length>=2)go({keepView:true})
+ }
+ c.onpointerleave=()=>{hideHint();shownHints.clear()}
  c.onpointerdown=e=>{
   if(drag)return
+  hideHint()
   c.focus({preventScroll:true})
   pointer=e.pointerId
   drag=screen(e);moved=false
   forced=space||e.button===2||e.button===1||e.ctrlKey||e.shiftKey
   panStart=unproject(...drag)
-  if(forced)c.style.cursor='grabbing'
+  pinDrag=forced?null:pinAt(drag)
+  if(pinDrag&&e.pointerType!=='touch'){
+   // Keep the brief cancellation reminder away from the drop point.
+   showHint(mapHintText(pinDrag.route?'line':'pin',stops.length,true),W/2,drag[1]>H*.75?0:H)
+  }
+  if(forced||pinDrag)c.style.cursor='grabbing'
   if(!forced&&blocking==='blockArea'&&shape()==='pen')strokePoints=[drag]
   if(c.isConnected&&e.isTrusted)c.setPointerCapture(e.pointerId)
  }
  c.onpointermove=e=>{
-  if(!drag||pointer!==e.pointerId)return
+  if(!drag){
+   if(!blocking){
+    const point=screen(e),hit=pinAt(point)
+    if(e.pointerType!=='touch'&&!e.buttons)hoverHint(hit,point)
+    c.style.cursor=hit?.route?(stops.length>=10?'not-allowed':'copy'):hit?'move':'grab'
+   }
+   return
+  }
+  if(pointer!==e.pointerId)return
   const point=screen(e)
+  if(pinDrag){
+   if(pinDrag.route&&stops.length>=10)return
+   if(!hint.hidden){
+    const r=hint.getBoundingClientRect()
+    if(e.clientX>=r.left-18&&e.clientX<=r.right+18&&e.clientY>=r.top-18&&e.clientY<=r.bottom+18)hideHint()
+   }
+   if(!pinDrag.preview&&Math.hypot(point[0]-drag[0],point[1]-drag[1])<6)return
+   pinDrag.preview=unproject(point[0]+pinDrag.dx,point[1]+pinDrag.dy)
+   queuePaint();return
+  }
   if(!forced&&blocking==='photo'){
    const a=panStart,b=unproject(...point)
    const cells=(p,q)=>Math.ceil(Math.max(p,q)*100-1e-8)-Math.floor(Math.min(p,q)*100+1e-8)
@@ -1371,8 +1554,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   }else preview=[unproject(...drag),unproject(...point)]
   paint()
  }
+ c.onlostpointercapture=e=>{if(pointer===e.pointerId)cancelPin()}
  c.onpointercancel=e=>{
   if(e.pointerId!==pointer)return
+  if(pinDrag)return cancelPin()
   if(blocking==="photo")forgetPhoto()
   if(!forced&&shape()!=='polygon')preview=null
   drag=null;cursor();paint()
@@ -1380,6 +1565,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  c.onpointerup=e=>{
   if(!drag||pointer!==e.pointerId)return
   const [x,y]=screen(e),dx=drag[0]-x,dy=drag[1]-y;drag=null;cursor()
+  if(pinDrag)return dropPin(x,y,dx,dy)
   if(!forced&&blocking==='photo'){
    toggle(false)
    if(Math.abs(dx)<6||Math.abs(dy)<6){$('photoEstimate').textContent='Select area again and drag a larger rectangle.';return}
@@ -1420,7 +1606,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  }
  const tripDialog=$('tripDialog')
  function snapshot(){
-  return {version:3,stops,avoid,boxes,bikePreference,avoid4wd:$('avoid4wd').checked,mode:$('travel').value,
+  return {version:3,stops,avoid,boxes,...selectedPrefs,avoid4wd:$('avoid4wd').checked,mode:$('travel').value,
    places:stops.map(p=>({landPin:landPins.has(p)||undefined,label:gpsStarts.has(p)?'GPS pin · '+coords(p):labels.get(p),
     business:businesses.get(p)?.business,streetLine:addresses.get(p)}))}
  }
@@ -1493,7 +1679,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    const areas=d.version===1?[]:d.boxes
    checkAreas([...areas,...activeZones().map(z=>z.area)])
    if(![1,2,3].includes(d.version)||![...$('travel').options].some(o=>o.value===d.mode)||![d.stops,d.avoid].every(g=>Array.isArray(g)&&g.length<=10&&g.every(p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&parsePoint(coords(p)))))throw Error()
-   if(d.bikePreference!==undefined&&!Object.keys(bikeHints).includes(d.bikePreference))throw Error()
+   for(const [key,{choices}] of Object.entries(preferences)){
+    const value=d[key+'Preference']
+    if(value!==undefined&&!Object.keys(choices).includes(value))throw Error()
+   }
    d.stops.forEach((p,i)=>{
     const item=d.places?.[i]
     if(typeof item?.label==='string'){
@@ -1505,7 +1694,9 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     if(typeof item?.streetLine==='string')addresses.set(p,item.streetLine)
    })
    if(d.avoid4wd!==undefined)$('avoid4wd').checked=d.avoid4wd===true
-   bikePreference=d.bikePreference??(d.mode==='bicycle'?'quiet':'direct')
+   selectedPrefs.drivePreference=d.drivePreference??'balanced'
+   selectedPrefs.walkPreference=d.walkPreference??'standard'
+   selectedPrefs.bikePreference=d.bikePreference??(d.mode==='bicycle'?'quiet':'direct')
    stops=d.stops;avoid=d.avoid;boxes=areas;$('travel').value=d.mode;toOnly=false;change();toggle(false);sync();fit()
    resetNearby()
  }
@@ -1589,7 +1780,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   if(width===W&&rows===H)return
   if(drag){
    if(!forced&&blocking==='blockArea'&&shape()!=='polygon')preview=null
-   drag=null;cursor()
+   drag=pinDrag=null;cursor()
   }
   const prior=W
   W=c.width=width;H=c.height=rows

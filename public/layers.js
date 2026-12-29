@@ -128,8 +128,10 @@ export function layers(cx,xy,paint){
   const prefix=$('nir').checked?'nir/':''
   const note=prefix?'Near infrared · experimental · brighter means higher reflectance · gaps where unavailable':''
   setOverview(w,s,e,n,$('aerial').checked&&!aerial,prefix)
+  // Changing the layer caption while loading resizes the map and triggers
+  // another load. Keep the caption in place until the final result arrives.
+  info.setAttribute('aria-busy',String(sat||relief||aerial))
   if(!sat&&!relief&&!aerial){info.textContent=note;paint();return}
-  info.textContent='Loading local layers…'
   const image=document.createElement('canvas')
   const width=image.width=cx.canvas.width,height=image.height=cx.canvas.height
   const g=image.getContext('2d')
@@ -250,6 +252,7 @@ export function layers(cx,xy,paint){
   if(id!==generation)return
   overlay={image,w,s,e,n,aerial}
   if(note)notes.unshift(note)
+  info.setAttribute('aria-busy','false')
   info.textContent=notes.join(' · ')
   paint()
  }

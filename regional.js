@@ -1,3 +1,4 @@
+import {profile} from './terrain.js'
 import {routerPath} from './runtime-paths.js'
 import {area,mapsRoot} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
@@ -325,22 +326,79 @@ export async function driveRoute(req,calculate){
  }
  throw Error(noDrive)
 }
-export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],boxes=[],landPin=false},folder=join(mapsRoot,'roads')){
+export function driveOptions(preference='balanced',cautious=false){
+ const options=cautious?{use_tracks:0,exclude_unpaved:true}:{}
+ if(preference==='least')options.use_highways=0
+ else if(preference==='most')options.use_highways=1
+ else if(preference!=='balanced')throw Error('Invalid driving preference.')
+ return options
+}
+export function ascent(samples){
+ if(!samples.length||!samples.every(Number.isFinite))return null
+ let gain=0
+ for(let i=1;i<samples.length;i++)gain+=Math.max(0,samples[i]-samples[i-1])
+ return gain
+}
+function walkGain(segment){
+ // Use comparable sampling density on detours and the standard walk.
+ return ascent(profile(decode(segment.shape),Math.min(5000,Math.max(1,Math.ceil(segment.summary.length*10)))))
+}
+export async function walkingRoute(trip,req,compare,calculate,boxes,measure=walkGain){
+ const gains=trip.legs.map(measure)
+ if(gains.includes(null))return compare?{gainStatus:'missing'}:{}
+ const legs=trip.legs.slice()
+ let compared=false,unavailable=false
+ // Valhalla returns alternates for two stops. Keep the original leg as a
+ // candidate and match the same snapped endpoints at every intermediate stop.
+ if(compare)for(const [i,base] of trip.legs.entries()){
+  const path=decode(base.shape)
+  const locations=req.locations.slice(i,i+2)
+  let response
+  try{
+   const result=await calculate({...req,locations,alternates:2,costing_options:{pedestrian:{use_hills:0}}},i===legs.length-1)
+   response=JSON.parse(result.stdout)
+  }catch{unavailable=true;continue}
+  for(const candidate of [response,...(response.alternates??[])]){
+   const alt=candidate.trip?.legs?.[0]
+   if(!alt||alt.shape===base.shape)continue
+   const points=decode(alt.shape)
+   if(points.length<2||leg(path[0],points[0]).meters>1||leg(path.at(-1),points.at(-1)).meters>1)continue
+   if(points.some((p,j)=>j&&boxes.some(box=>hitsArea(points[j-1],p,box))))continue
+   const gain=measure(alt)
+   if(gain===null){unavailable=true;continue}
+   compared=true
+   if(gain<gains[i]||gain===gains[i]&&alt.summary.time<legs[i].summary.time){
+    legs[i]=alt
+    gains[i]=gain
+   }
+  }
+ }
+ if(compared){
+  trip.legs=legs
+  for(const key of ['length','time'])trip.summary[key]=legs.reduce((sum,l)=>sum+l.summary[key],0)
+ }
+ const result={gainMeters:gains.reduce((a,b)=>a+b,0)}
+ if(compare)result.gainStatus=unavailable?'incomplete':compared?'compared':'single'
+ return result
+}
+export async function plan({points,mode,bikePreference,drivePreference,walkPreference='standard',avoid4wd=false,avoid=[],boxes=[],landPin=false},folder=join(mapsRoot,'roads')){
  if(!['auto','pedestrian','bicycle'].includes(mode)||!Array.isArray(points)||points.length<2||points.length>10||!points.every(valid)||!Array.isArray(avoid)||avoid.length>12||!avoid.every(valid))throw Error('Check coordinates and mode.')
  const loc=([lat,lon])=>({lat,lon,search_cutoff:500})
  const req={exclude_polygons:exclusions(boxes,points),locations:points.map(loc),costing:mode,units:'kilometers',exclude_locations:avoid.map(loc),shape_format:'polyline6'}
  const cautious=mode==='auto'&&avoid4wd===true
- if(cautious)req.costing_options={auto:{use_tracks:0,exclude_unpaved:true}}
+ if(mode==='auto')req.costing_options={auto:driveOptions(drivePreference,cautious)}
+ if(mode==='pedestrian'&&!['standard','gain'].includes(walkPreference))throw Error('Invalid walking preference.')
  if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
  if(!existsSync(folder+'/config.json')||!existsSync(routerPath))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  routing=true
  try{
-  const calculate=input=>landRoute(input,landPin,request=>run(resolve(routerPath),
+  const calculate=(input,final=true)=>landRoute(input,final&&landPin,request=>run(resolve(routerPath),
    ['config.json','route',JSON.stringify(request)],{cwd:folder,timeout:90000,maxBuffer:24*1024*1024}))
   const {stdout}=await (cautious?driveRoute(req,calculate):calculate(req))
   const {trip,error,error_code}=JSON.parse(stdout)
   if(!trip?.legs?.length)throw Error(error ? `Valhalla ${error_code??''} ${error}` : 'No route legs returned')
+  const walking=mode==='pedestrian'?await walkingRoute(trip,req,walkPreference==='gain',calculate,boxes):{}
   const paths=trip.legs.map(l=>decode(l.shape))
   if(paths.length!==points.length-1||paths.some(path=>path.length<2))throw Error()
   if(boxes.length){
@@ -362,7 +420,7 @@ export async function plan({points,mode,bikePreference,avoid4wd=false,avoid=[],b
   const remote=landPin===true&&snaps.at(-1)>=46
   if(remote&&steps.length)steps.at(-1).instruction='End of mapped route. The selected land pin is farther away.'
   const attributes=mode==='auto'?await roadAttributes(folder,paths,!remote):{}
-  return {...attributes,path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
+  return {...attributes,...walking,path:paths.flat(),snaps,matchedStops,km:trip.summary.length,seconds:trip.summary.time,steps}
  }catch(err){
   const timedOut=err.killed && err.signal==='SIGTERM'
   if(err.message===noDrive)throw err
