@@ -60,7 +60,7 @@ async function identity(){
  const app=join(root,'Fieldbook.app')
  const resources=join(app,'Contents/Resources/app')
  const universal=existsSync(join(resources,'universal.cjs'))
- const core=universal&&process.arch==='x64'?join(resources,'x64/core'):join(resources,'core')
+ const core=universal&&process.arch==='x64'?join(root,'Runtime/mac-x64/resources/app/core'):join(resources,'core')
  if(process.platform!=='darwin'||process.execPath!==join(core,'node'))return null
  const data=await run('/usr/sbin/diskutil',['info','-plist',root])
  const disk=JSON.parse(await new Promise((ok,fail)=>{

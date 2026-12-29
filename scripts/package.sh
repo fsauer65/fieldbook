@@ -22,6 +22,10 @@ core="$app/core"
 mkdir -p "$core/runtime" "$app/licenses"
 for key in CFBundleName CFBundleDisplayName; do plutil -replace "$key" -string Fieldbook "$contents/Info.plist"; done
 plutil -replace CFBundleIdentifier -string org.fieldbook.offline.pilot "$contents/Info.plist"
+for plist in "$contents"/Info.plist "$contents"/Frameworks/*.app/Contents/Info.plist; do
+ plutil -replace NSCameraUseContinuityCameraDeviceType -bool true "$plist"
+done
+plutil -replace NSCameraUsageDescription -string "Scan supply barcodes and photograph product labels offline." "$contents/Info.plist"
 plutil -replace NSMicrophoneUsageDescription -string "Fieldbook uses the microphone for offline dictation and live Morse decoding." "$contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 15.0 "$contents/Info.plist"
 mkdir -p "$core/scripts"
@@ -29,7 +33,7 @@ cp scripts/download.sh scripts/install-ifixit.sh "$core/scripts/"
 cp scripts/outdoor-guides.json "$core/scripts/"
 cp scripts/{install-ifixit,serial-port,thumbnail,document-text,outdoors,wildlife_ranges,outdoor_release,reference_records,release-search,vectors,read_ahead,regions,guard,build_pressure,businesses,business_vectors,update_business,place-vectors,us-places,us-stores,update-data,dailymed,naip-bulk}.py "$core/scripts/"
 bash scripts/package-business.sh "$core" "$build/modules"
-cp desktop.cjs speech.cjs dictation.cjs notebook.cjs vault.cjs personal.cjs personal-preload.cjs "$app/"
+cp desktop.cjs food-catalog.cjs speech.cjs dictation.cjs notebook.cjs vault.cjs personal.cjs personal-preload.cjs "$app/"
 echo '{"name":"fieldbook","productName":"Fieldbook","version":"0.2.0","main":"desktop.cjs"}' > "$app/package.json"
 mkdir -p "$core/docs"
 cp -R docs/screenshots "$core/docs/"
@@ -40,6 +44,14 @@ cp -cR runtime/{rerank,embed,embedders,reader,bulk,models,bin,.dylibs,library,ma
 if ! test -L "$core/runtime/library"; then rm -f "$core"/runtime/library/wikipedia_en_100_*.zim.sqlite; fi
 archives="$(dirname "$dest")/Archives"
 mkdir -p "$archives/NAIP" "$archives/sky"
+for catalog in BrandedFoods OpenFoodFacts FoodImages; do
+ if test -f ".build/supplies/$catalog.sqlite"; then
+  cp ".build/supplies/$catalog.sqlite" "$archives/"
+ fi
+done
+if test -f .build/supplies/OpenFoodFacts.sqlite || test -f .build/supplies/FoodImages.sqlite; then
+ cp OpenFoodFacts-NOTICE.txt "$archives/"
+fi
 cp sky/catalog.json "$archives/sky/catalog.json"
 test -f "$core/naip.js"
 if test -f "$archives/Maps/ready"; then

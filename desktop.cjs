@@ -154,6 +154,8 @@ ipcMain.handle('personal',async(event,action,arg)=>{
    if(arg==='clinical')return await shell.openExternal('https://medicalguidelines.msf.org/sites/default/files/pdf/guideline-170-en.pdf')
    throw Error('Unknown reference')
   }
+  if(action==='inventory')return vault.inventory(arg)
+  if(action==='product')return require('./food-catalog.cjs').lookupProduct(path.join(volume,'Archives'),arg)
   if(action==='status')return await vault.status()
   if(action==='lock'||action==='folder'&&!['locate','targets'].includes(arg.action)){
    try{await closePDFs()}catch{return {error:'Save or close the open Personal PDF first, then try again.'}}
@@ -258,10 +260,10 @@ function windowFor(parent,personalPDF=false){
 app.commandLine.appendSwitch('disable-background-networking')
 app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
- const localMic=(wc,perm)=>perm==='media'&&main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
- ses.setPermissionCheckHandler((wc,perm,url,details)=>!!localMic(wc,perm)&&details.mediaType==='audio'&&details.isMainFrame!==false)
+ const localMedia=(wc,perm)=>perm==='media'&&main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
+ ses.setPermissionCheckHandler((wc,perm,url,details)=>!!localMedia(wc,perm)&&['audio','video'].includes(details.mediaType)&&details.isMainFrame!==false)
  ses.setPermissionRequestHandler((wc,perm,cb,details)=>{
-  cb(!!localMic(wc,perm)&&details.isMainFrame&&details.mediaTypes?.length===1&&details.mediaTypes[0]==='audio')
+  cb(!!localMedia(wc,perm)&&details.isMainFrame&&details.mediaTypes?.length===1&&['audio','video'].includes(details.mediaTypes[0]))
  })
  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(origin+'/')&&!/^(blob:|chrome-extension:|chrome:|data:|about:)/.test(d.url)}))
  let device=''

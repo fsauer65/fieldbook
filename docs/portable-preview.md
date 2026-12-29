@@ -41,7 +41,7 @@ The synthetic tile build and 1.181 km route passed with ARM64 and emulated x64. 
 
 Run `sh "Prepare Fieldbook/Prepare.sh"` to copy a prepared kit. Test the small synthetic fixture with `sh "Start Fieldbook.sh" --fieldbook-check` on a disposable drive. This check requires the desktop and never switches to browser mode. Use a Linux filesystem for test scratch space when running the source suite because its symlink tests cannot create links on exFAT.
 
-On Mac, open the single **Fieldbook.app**. macOS selects the native Electron binary. Fieldbook then uses the matching Node, Python, routing and AI executables inside the bundle. Intel support targets macOS 13.5 and later on compatible Intel hardware. Apple silicon support targets macOS 15 and later.
+On Mac, open the single **Fieldbook.app**. macOS selects the native Electron binary. Apple silicon uses the helpers inside the app. Intel Macs use the matching helpers in **Runtime/mac-x64** beside the app. Keep the app and Runtime folder together. Older kits have both sets inside the bundle. Intel support targets macOS 13.5 and later on compatible Intel hardware. Apple silicon support targets macOS 15 and later.
 
 ## Copy an existing offline collection
 

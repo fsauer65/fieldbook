@@ -14,7 +14,7 @@ def bundle(tools):
     scripts = src / 'scripts'
     scripts.mkdir(parents=True)
     shutil.copy2(repo/'init.py', tools)
-    for pattern in ('*.py', '*.js', 'package.json', 'fieldbook.json', 'scripts/*.py',
+    for pattern in ('*.py', '*.js', 'OpenFoodFacts-NOTICE.txt', 'package.json', 'fieldbook.json', 'scripts/*.py',
                     'scripts/*.json', 'scripts/aliases.js', 'scripts/check-us-routing.mjs',
                     'scripts/ocr.cjs', 'public/route.js'):
         for f in repo.glob(pattern):

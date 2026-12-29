@@ -72,6 +72,7 @@ import {translate,translator,stopTranslation} from './translate.js'
 const gridModules=['mgrs','utm','dms','vector3d','latlon-ellipsoidal','latlon-ellipsoidal-datum']
 const files={
  ...Object.fromEntries(gridModules.map(name=>['/vendor/geodesy/'+name+'.js','vendor/geodesy/'+name+'.js'])),
+ '/supplies.js':'supplies.js','/stock.js':'stock.js','/barcode.js':'barcode.js','/vendor/zxing.js':'vendor/zxing.js',
  '/coordinates.js':'coordinates.js',
  '/morse-listener.js':'morse-listener.js','/field-tools.js':'field-tools.js','/field-math.js':'field-math.js','/markdown.js':'markdown.js','/vendor/prosemirror.js':'vendor/prosemirror.js','/vendor/prosemirror.css':'vendor/prosemirror.css','/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
@@ -175,6 +176,30 @@ const server=http.createServer(async(req,res)=>{
    if(!existsSync(f)){res.statusCode=404;return res.end()}
    res.setHeader('Content-Type',heights?'application/octet-stream':'image/jpeg')
    const stream=createReadStream(f);stream.on('error',()=>res.destroy());stream.pipe(res);return
+  }
+  const foodImage=req.url.match(/^\/food-image\/(\d{14})$/)
+  if(foodImage&&req.method==='GET'){
+   const file=join(process.env.FIELD_ARCHIVES||'runtime/archives','FoodImages.sqlite')
+   let db
+   try{
+    if(existsSync(file)){
+     db=new DatabaseSync(file,{readOnly:true,allowExtension:false})
+     db.exec('PRAGMA trusted_schema=OFF')
+     const row=db.prepare('SELECT image FROM thumbnails WHERE code=? AND length(image) BETWEEN 1 AND 1000000').get(foodImage[1])
+     if(row?.image instanceof Uint8Array){
+      const image=Buffer.from(row.image)
+      const jpeg=image[0]===255&&image[1]===216&&image[2]===255
+      const webp=image.toString('latin1',0,4)==='RIFF'&&image.toString('latin1',8,12)==='WEBP'
+      if(!jpeg&&!webp){res.statusCode=204;return res.end()}
+      res.setHeader('Content-Type',jpeg?'image/jpeg':'image/webp')
+      res.setHeader('X-Content-Type-Options','nosniff')
+      return res.end(row.image)
+     }
+    }
+   }catch{/* The optional image archive may be offline or updating. */}
+   finally{db?.close()}
+   res.statusCode=204
+   return res.end()
   }
   const spl=req.url.match(/^\/spl\/(\d+)-([0-9a-f]{32})\.xml$/)
   if(spl&&req.method==='GET'){

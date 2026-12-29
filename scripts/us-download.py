@@ -26,7 +26,7 @@ def county(code):
         return code
 if __name__=='__main__':
     failures=[]
-    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(2 if os.getenv("FIELD_SHARED_USB")=="1" else 4) as pool:
         for i,failed in enumerate(pool.map(county,codes),1):
             if failed:failures.append(failed)
             if i%50==0:print(i,'/',len(codes),flush=True)

@@ -207,7 +207,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  '<div class="maparea"><div class="line layerbar"><strong>'+icon('layers')+' Layers</strong><label><input type="checkbox" id="satellite"> Satellite</label><label><input type="checkbox" id="aerial" checked> NAIP</label><label title="Experimental grayscale near-infrared reflectance, not thermal imagery"><input type="checkbox" id="nir"> Near infrared</label><label><input type="checkbox" id="relief"> Elevation</label><label><input type="checkbox" id="publicLand"> Public land</label><label><input type="checkbox" id="wildlife"> Wildlife</label><label>Opacity <input type="range" min="10" max="100" value="65" id="opacity"></label></div><small id="layerInfo"></small><div class="frame"><canvas tabindex="0" id="regional" width="1200" height="1050" aria-label="Regional road map"></canvas>'+
  '<div id="speedSign" hidden role="img"><span>SPEED<br>LIMIT</span><b id="limitNumber"></b><span id="limitUnits"></span></div>'+
  '<div id="routeEta" hidden><strong id="etaClock"></strong><span id="etaLeft"></span></div><div id="gpsDot" role="img" aria-label="Current location" hidden></div><div class="zoom"><button id="recenter" aria-label="Center on current location" title="Center on current location" hidden>'+icon('location')+'</button><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button id="fit">Fit</button></div></div>'+
- '<div id="coordinateMarker" hidden><strong id="coordinateText"></strong> <button id="dismissCoordinate">Remove marker</button></div><small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
+ '<small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
  '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button><small id="tripSaved" role="status"></small></div>'+
  '<div id="terrain"></div><label>Override declination ° <input id="decl" type="number" min="-180" max="180" step="0.1" placeholder="East +"></label>'+
  '<small>Compass legs show true and WMM2025 magnetic bearings where available. Apply correction only once. West is negative. Terrain from Mapzen / AWS Terrain Tiles.</small></div></div>'
@@ -228,7 +228,6 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   for(let i=0;i<3;i++)$('options'+i).replaceChildren()
   if(addressPins.length){addressPins=[];paint()}
  }
- let coordinatePin
  let center=area.center,span=area.span,stops=[],avoid=[],boxes=[],preview=null,strokePoints=[],blocking=false,trip=null,stamp=0,rev=0
  let savedZones=[],zoneBusy=false,zonesReady=false
  const routes=routeRequests(body=>api('trip',body),()=>rev,updatePlan)
@@ -725,7 +724,6 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   stops.forEach((p,i)=>dot(p,appearance.matches?'#166455':'#103e36',String(i+1)))
   drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
-  if(coordinatePin)dot(coordinatePin,'#1259bb','C')
   for(const pin of addressPins)dot(pin.point,'#7943bf',pin.letter)
   const m=leg(unproject(0,H/2),unproject(200,H/2)).meters
   cx.fillStyle=appearance.matches?'#deedff':'#153f34';cx.fillRect(35,H-42,200,6)
@@ -1687,36 +1685,6 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  }
  showVoice.livePoint=()=>position?.slice()
  showVoice.mapCenter=()=>center.slice()
- showVoice.coordinatePins=()=>[
-  ...stops.map((p,i)=>({p,label:(i+1)+' · '+(labels.get(p)||coords(p))})),
-  ...avoid.map(p=>({p,label:'Avoid · '+coords(p)})),
-  ...(coordinatePin?[{p:coordinatePin,label:'Converter · '+coords(coordinatePin)}]:[])
- ]
- showVoice.coordinateAction=(action,p,open)=>{
-  if(action==='route'){
-   if(blocking||routes.busy())throw Error('Finish the active map operation before routing.')
-   if(selected.some((s,i)=>$('place'+i).value!==s))throw Error('Finish editing the route fields in Routes first.')
-   if(endpoint(1)&&!confirm('Replace the current destination? Your starting point and intermediate stops will stay in place.'))return
-  }
-  open()
-  if(action==='map'){
-   coordinatePin=p
-   firstFix=false
-   center=p.slice();span=.025;refresh()
-   $('coordinateMarker').hidden=false
-   $('coordinateText').textContent='C · '+coords(p)
-   return
-  }
-  if(layout.classList.contains('collapsed'))controls.click()
-  if(action==='save')return savePlace(p,'Coordinate')
-  selectNearby(p,coords(p))
-  if(toOnly&&!position){
-   notice('Enter a starting point or wait for GPS.')
-   $('place0').focus()
-  }else go()
- }
- $('dismissCoordinate').onclick=()=>{coordinatePin=null;$('coordinateMarker').hidden=true;paint()}
- showVoice.currentTrip=()=>trip
  showVoice.distance=m=>measure(m)
  showVoice.planRequest=async(mode,rows,open)=>{
   await zonesLoaded

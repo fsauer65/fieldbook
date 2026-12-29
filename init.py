@@ -25,7 +25,11 @@ def host(system, cpu, env):
 def runtime(kit, system, arch):
     if system == 'mac':
         app = kit/'Fieldbook.app/Contents/Resources/app'
-        core = (app/'x64' if arch=='x64' else app)/'core'
+        if arch == 'x64':
+            # Pinned older releases bundled the Intel core inside the app.
+            legacy = app/'x64'
+            app = legacy if legacy.is_dir() and not (app/'mac-x64.json').exists() else kit/'Runtime/mac-x64/resources/app'
+        core = app/'core'
     else:
         core = kit/'Runtime'/f'{system}-{arch}'/'resources/app/core'
     win = system == 'win'
@@ -48,6 +52,8 @@ def main(argv):
 
     parser.add_argument('action',nargs='?',choices=['copy','plan','check','build','smoke'])
     parser.add_argument('paths',nargs='*',type=Path,metavar='PATH')
+    parser.add_argument('--jobs',type=int,choices=range(1,7),default=4,
+                        help='Maximum concurrent full-build stages (default 4, use 1 for serial)')
     parser.add_argument('--data-only',action='store_true',help='Smoke-test data generation without copying binaries')
     parser.add_argument('--resume',action='store_true',help='Resume this kit’s unfinished data build')
     parser.add_argument('--dry-run',action='store_true',help='Inspect a copy without writing it')
@@ -75,13 +81,16 @@ def main(argv):
     kit = args.kit.resolve(strict=True)
     tools = kit/'Prepare Fieldbook'
     binaries = runtime(kit,system,arch)
-    if not packaged or Path(sys.executable).resolve() != binaries['python'].resolve():
+    if Path(sys.executable).resolve() != binaries['python'].resolve():
         forwarded = [args.action] if args.action else []
         forwarded.extend(map(str,args.paths))
         for flag in ('data_only','resume','dry_run'):
             if getattr(args,flag):
                 forwarded.append('--'+flag.replace('_','-'))
-        return subprocess.call([binaries['python'],'-IB',tools/'init.py',*forwarded])
+        # Use the checkout's scheduler even when the pinned desktop release predates it.
+        if not packaged:
+            forwarded.extend(['--kit',str(kit)])
+        return subprocess.call([binaries['python'],'-IB',home/'init.py','--jobs',str(args.jobs),*forwarded])
     print(f'Fieldbook · {system} {arch}',flush=True)
     if not args.action:
         has_library = (kit/'Archives').is_dir()
@@ -103,7 +112,7 @@ def main(argv):
             sys.argv.append('--dry-run')
         runpy.run_path(sys.argv[0],run_name='__main__')
         return 0
-    src = tools/'source'
+    src = tools/'source' if packaged else home
     sys.path.insert(0,str(src/'scripts'))
     from initialize import initialize
     initialize(kit, binaries, 'win-x64' if system=='win' else f'{system}-{arch}', args)

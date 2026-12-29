@@ -2,9 +2,32 @@
 from pathlib import Path
 import filecmp
 import json
+import runpy
 import plistlib
 import shutil
 import subprocess
+
+
+def seal_runtime(bundle):
+    app = bundle / 'Contents/Resources/app'
+    intel = bundle.parent / 'Runtime/mac-x64/resources/app'
+    prep = runpy.run_path(str(Path(__file__).with_name('prepare-drive.py')))
+    hashes = {rel.as_posix(): prep['digest'](src).hex()
+              for src, rel in prep['inventory'](intel, Path()) if src.is_file()}
+    if 'desktop.cjs' not in hashes or 'core/node' not in hashes:
+        raise ValueError('Incomplete Intel runtime')
+    (app / 'mac-x64.json').write_text(json.dumps(hashes, sort_keys=True) + '\n')
+
+
+def install_runtime(bundle, source):
+    app = bundle / 'Contents/Resources/app'
+    shutil.copytree(source, bundle.parent / 'Runtime/mac-x64/resources/app')
+    package = app / 'package.json'
+    meta = json.loads(package.read_text())
+    meta['main'] = 'universal.cjs'
+    package.write_text(json.dumps(meta) + '\n')
+    shutil.copy2(Path(__file__).with_name('universal.cjs'), app)
+    seal_runtime(bundle)
 
 
 def merge(arm, intel):
@@ -26,15 +49,7 @@ def merge(arm, intel):
                 subprocess.run(['lipo', tmp, '-verify_arch', 'arm64', 'x86_64'], check=True)
                 tmp.replace(dst)
 
-    app = contents / 'Resources/app'
-    # Keep each core at the same relative path from its desktop and vault code.
-    shutil.copytree(other / 'Resources/app', app / 'x64')
-    package = app / 'package.json'
-    meta = json.loads(package.read_text())
-    meta['main'] = 'universal.cjs'
-    package.write_text(json.dumps(meta) + '\n')
-    (app / 'universal.cjs').write_text(
-        "require(process.arch==='x64'?'./x64/desktop.cjs':'./desktop.cjs')\n")
+    install_runtime(arm, other / 'Resources/app')
     plist = contents / 'Info.plist'
     info = plistlib.loads(plist.read_bytes())
     info['LSMinimumSystemVersion'] = '13.5'

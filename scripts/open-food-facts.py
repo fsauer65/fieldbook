@@ -1,0 +1,79 @@
+"""Build a separate offline barcode index from the Open Food Facts TSV gzip.
+Data © Open Food Facts contributors, ODbL 1.0. See NOTICE.md.
+"""
+import argparse
+import gzip
+import math
+import os
+from pathlib import Path
+import re
+import sqlite3
+import tempfile
+
+FIELDS = ('code', 'product_name', 'brands', 'quantity', 'main_category_en',
+          'serving_quantity', 'serving_size', 'energy-kcal_100g', 'proteins_100g',
+          'carbohydrates_100g', 'fat_100g', 'image_url', 'image_ingredients_url',
+          'image_nutrition_url')
+VOLUME = re.compile(r'(?<![a-z])(?:ml|cl|dl|l|millilit(?:er|re)s?|lit(?:er|re)s?)\b', re.I)
+MASS = re.compile(r'(?<![a-z])(?:g|kg|gr|grams?)\b', re.I)
+
+
+def number(value, limit):
+    try:
+        n = float(value)
+        return n if math.isfinite(n) and 0 <= n <= limit else None
+    except ValueError:
+        return None
+
+
+def records(file):
+    header = next(file).rstrip('\r\n').split('\t')
+    indexes = [header.index(field) for field in FIELDS]
+    for line in file:
+        row = line.rstrip('\r\n').split('\t')
+        if len(row) != len(header):
+            continue
+        (code, name, brand, package, category, portion, label, kcal, protein,
+         carbs, fat, front, ingredients, nutrition) = (row[i].strip() for i in indexes)
+        if not name or len(code) not in (8, 12, 13, 14) or not code.isascii() or not code.isdigit():
+            continue
+        if not code.strip('0') or sum(int(v)*(3 if i%2 else 1) for i, v in enumerate(code[::-1])) % 10:
+            continue
+        # Missing or conflicting serving units must not imply grams or a serving count.
+        volume, mass = bool(VOLUME.search(label)), bool(MASS.search(label))
+        unit = '' if volume == mass else ('ml' if volume else 'g')
+        flags = bool(front) + 2*bool(ingredients) + 4*bool(nutrition)
+        yield (code.zfill(14), name[:160], brand[:80], package[:100], category[:100],
+               (number(portion, 100000) or None) if unit else None, unit, label[:120],
+               number(kcal, 1000), number(protein, 100), number(carbs, 100), number(fat, 100), flags)
+
+
+def build(source, output):
+    with tempfile.TemporaryDirectory(dir=output.parent) as folder:
+        temp = Path(folder) / 'catalog.sqlite'
+        db = sqlite3.connect(temp)
+        try:
+            db.executescript('''PRAGMA cache_size=-650000;
+                PRAGMA user_version=1;
+                CREATE TABLE products(code TEXT PRIMARY KEY, name TEXT, brand TEXT, package TEXT,
+                    category TEXT, serving REAL, servingUnit TEXT, household TEXT, calories REAL,
+                    protein REAL, carbs REAL, fat REAL, imageFlags INTEGER) WITHOUT ROWID;''')
+            with gzip.open(source, 'rt', encoding='utf-8-sig', newline='') as file:
+                db.executemany('INSERT OR IGNORE INTO products VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', records(file))
+            count = db.execute('SELECT count(*) FROM products').fetchone()[0]
+            if not count:
+                raise ValueError('No usable barcodes')
+            db.commit()
+            db.execute('VACUUM')
+        finally:
+            db.close()
+        os.replace(temp, output)
+        print(f'{count:,} Open Food Facts barcodes, {output.stat().st_size:,} bytes')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('tsv_gz')
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    build(args.tsv_gz, args.output)

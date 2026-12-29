@@ -599,34 +599,45 @@ export function mountNotebook(tab,api,read){
   pendingPhoto=null
   if(draft){status.textContent='Save or cancel your draft, then choose Save to Personal again.';return}
   if(currentFolder().kind==='file'){status.textContent='Select a folder and try Save to Personal again.';return}
+  dialog.classList.add('nbDestination')
   picker('Save to Personal')
+  let saved=false
+  dialog.addEventListener('close',()=>{if(!saved)tab(data.file?'ask':'tools')},{once:true})
   add(options,'p',currentFolder().label+(security.protected?' · Password protected':' · Unencrypted'))
   const panel=add(options,'div','','visionSave')
-  const select=add(panel,'select')
+  if(data.shopping){
+   add(panel,'strong','Shopping list')
+   add(panel,'div',data.answer,'nbShoppingPreview')
+  }
+  const select=add(add(panel,'label','Destination'),'select')
   select.setAttribute('aria-label','Destination page')
   if(!singleItem())add(select,'option','New page').value=''
   for(const p of pages.filter(p=>singleItem()||!p.archived))add(select,'option',p.title).value=p.id
-  const title=add(panel,'input')
+  const titleLabel=add(panel,'label','Page title')
+  const title=add(titleLabel,'input')
   title.placeholder='New page title';title.maxLength=160
   title.value=photoTitle(data.subject,find)
   title.setAttribute('aria-label',title.placeholder)
-  select.onchange=()=>{title.hidden=!!select.value}
-  select.onchange()
+  const destination=add(panel,'small')
+  destination.setAttribute('role','status')
   function check(label){
    const row=add(panel,'label'),box=add(row,'input')
    box.type='checkbox';box.checked=true;row.append(label)
    return box
   }
   const photo=data.file&&check('Original photo, including its metadata')
-  const analysis=check(data.file?'Analysis':'Original and translation')
+  const analysis=data.shopping?null:check(data.file?'Analysis':'Original and translation')
   const ocr=data.text&&check('Recognized text')
   const refs=data.sources.length>0&&check('Library links')
   const message=add(panel,'p')
-  button(panel,'Save',()=>run(async()=>{
+  message.setAttribute('role','alert')
+  const actions=add(panel,'div','','nbSaveActions')
+  button(actions,'Cancel',()=>dialog.close())
+  const confirmSave=button(actions,'Create page',()=>run(async()=>{
    const old=pages.find(p=>p.id===select.value)
    const page=old?{...old}:{title:title.value.trim(),files:[],body:''}
    if(!page.title){message.textContent='Enter a page title.';return}
-   const note=[analysis.checked&&data.answer,ocr?.checked&&data.text].filter(Boolean).join('\n\n')
+   const note=[(data.shopping||analysis.checked)&&data.answer,ocr?.checked&&data.text].filter(Boolean).join('\n\n')
    if(!note&&!photo?.checked&&!refs?.checked){message.textContent='Select something to save.';return}
    if(note)page.body=[page.body,note.replaceAll('[[','［［')].filter(Boolean).join('\n\n')
    if(refs?.checked)page.references=[...(page.references||[]),...data.sources]
@@ -637,6 +648,7 @@ export function mountNotebook(tab,api,read){
     const attachment=photo?.checked?{name:data.file.name,ext:data.ext,bytes:new Uint8Array(await data.file.arrayBuffer())}:null
     const result=attachment?await api.savePhoto({page,photo:attachment}):await api.save(page)
     if(result.error){message.textContent=result.error;return}
+    saved=true
     dialog.close()
     pages=[result.page,...pages.filter(p=>p.id!==result.page.id)]
     busy=false;open(result.page)
@@ -645,13 +657,25 @@ export function mountNotebook(tab,api,read){
    }catch{message.textContent='Could not save. Check free space. Your original result is still available.'}
    finally{controls.forEach(el=>el.disabled=false)}
   }),'primary')
-  button(panel,'Cancel',()=>{dialog.close();tab(data.file?'ask':'tools')})
+  select.onchange=()=>{
+   const append=!!select.value
+   titleLabel.hidden=append
+   title.disabled=append
+   confirmSave.textContent=append?'Append to page':'Create page'
+   destination.textContent=append?'Add to the end of “'+select.selectedOptions[0].textContent+'”.':'Create a separate page in “'+currentFolder().label+'”.'
+  }
+  select.onchange()
+  select.focus()
  }
  persist.savePhoto=data=>{
   if(busy)return
+  $('personal').classList.add('nbPreparingSave')
   tab('personal')
   pendingPhoto=data
-  run(async()=>{await start();chooseDestination()})
+  run(async()=>{
+   try{await start();chooseDestination()}
+   finally{$('personal').classList.remove('nbPreparingSave')}
+  })
  }
  function summary(name){
   picker('Summarize attachment')
@@ -914,7 +938,7 @@ export function mountNotebook(tab,api,read){
  }
  $('nbSecurity').onclick=()=>changeFolder({action:'lock'},status)
  dialog.addEventListener('close',()=>{
-  dialog.classList.remove('nbOCR','nbPreview')
+  dialog.classList.remove('nbOCR','nbPreview','nbDestination')
   dialog.style.removeProperty('width')
   dialog.style.removeProperty('height')
   disposeImage?.();disposeImage=null

@@ -104,3 +104,11 @@ The browser language detector in public/vendor/tinyld.js is the normal browser b
 Fieldbook bundles ProseMirror and the Markdown libraries it uses for offline editing. See [the editor dependency notices](public/vendor/prosemirror-LICENSE.txt) for the component licenses.
 
 Coordinate conversion uses Chris Veness’s geodesy 2.4.0 (MIT), bundled in public/vendor/geodesy with angle conversions inlined to avoid changing Number.prototype and northing checks expanded for zone edges at 80°S and 84°N. MGRS uses the supplied latitude for band selection and the band midpoint for row disambiguation. https://github.com/chrisveness/geodesy
+
+### Supply inventory
+
+Barcode decoding uses @zxing/library 0.21.3 (ZXing JS contributors), Apache License 2.0. The bundled browser distribution and license are in public/vendor/zxing.js and public/vendor/zxing-LICENSE.txt.
+
+Optional product catalog derived from USDA FoodData Central, Global Branded Food Products Database, October 2026 release. https://fdc.nal.usda.gov/download-datasets/
+
+The optional OpenFoodFacts.sqlite index is derived from [Open Food Facts](https://world.openfoodfacts.org/data), © Open Food Facts contributors. The index is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and its individual contents under the [Database Contents License 1.0](https://opendatacommons.org/licenses/dbcl/1-0/). See OpenFoodFacts-NOTICE.txt. The optional FoodImages.sqlite contains selected OCR-derived fields and 400 px JPEG front photos from the [Open Food Facts AWS collection](https://registry.opendata.aws/openfoodfacts-images/). Photos © Open Food Facts contributors, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Packaging artwork and trademarks may have separate rights.

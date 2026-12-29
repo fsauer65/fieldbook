@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="ftSupplies" hidden>Inventory</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
-<button id="ftAlert" role="status" hidden>Time’s up! Open timer</button>
+
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
 <h1>Ask the library</h1>
@@ -27,6 +27,20 @@
 <div id="skyMatches"></div><time id="skyClock" aria-live="off"></time><p id="skyStatus" role="status">Leave location blank for live GPS, or enter a place.</p>
 <div class="skyTools"><input type="datetime-local" id="skyTime" aria-label="Observation time"><select id="skyZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
 <button id="skyEarlier" aria-label="One hour earlier">−1h</button><button id="skyNow">Now</button><button id="skyLater" aria-label="One hour later">+1h</button></div>
+</article>
+<article id="skyAlmanac" hidden>
+<h2>Sun &amp; Moon</h2>
+<dl>
+<div><dt>Sunrise</dt><dd id="skySunrise"></dd></div>
+<div><dt>Sunset</dt><dd id="skySunset"></dd></div>
+</dl>
+<div id="skyDaylight"></div>
+<dl>
+<div><dt>Moonrise</dt><dd id="skyMoonrise"></dd></div>
+<div><dt>Moonset</dt><dd id="skyMoonset"></dd></div>
+</dl>
+<div id="skyPhase"></div>
+<small id="skyBasis"></small>
 </article>
 <article id="skyReading" hidden>
 <div class="eyebrow" id="skyLight"></div>
@@ -69,14 +83,19 @@
 <dialog id="nbDialog"><form method="dialog"><div class="nbRow"><h2 id="nbHeading"></h2><button value="cancel" aria-label="Close">✕</button></div><div id="nbOptions"></div></form></dialog>
 </section>
 
+<section id="ftSupplies" hidden></section>
 <section id="tools" hidden>
 <div class="eyebrow">FIELD TOOLS &nbsp; / &nbsp; OFFLINE</div>
 <div id="ftHome">
-<div class="ftHeading"><h1>Field tools</h1><input id="ftFilter" type="search" aria-label="Find a tool" placeholder="Find a tool"></div>
+<h1>Field tools</h1>
 <div id="ftCards"></div>
-<p id="ftEmpty" hidden>No matching tools. Try another name.</p>
 </div>
 <button id="ftBack" hidden>‹ All tools</button>
+<article id="ftUnits" class="ftPanel" hidden><h1>Unit converter</h1></article>
+<article id="ftMorse" class="ftPanel" hidden>
+<h1>Morse code</h1>
+<p>Use spaces between letters and a slash (/) between words. Unknown symbols appear as ?.</p>
+</article>
 <div id="ftTranslate" hidden>
 <h1>Translate</h1>
 <div id="trLanguages">

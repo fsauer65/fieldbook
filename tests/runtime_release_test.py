@@ -69,6 +69,8 @@ class Release(unittest.TestCase):
             return Response((self.out/req.full_url.split('/')[-1]).read_bytes())
         with patch('urllib.request.urlopen',side_effect=respond) as http:
             kit = release.install(self.pin,self.cache)
+            self.assertTrue((kit/'Runtime/mac-x64/resources/app/core/node').is_file())
+            self.assertFalse((kit/'Fieldbook.app/Contents/Resources/app/x64').exists())
             self.assertEqual(http.call_count,6)
             self.assertEqual(kit,release.install(self.pin,self.cache))
             self.assertEqual(http.call_count,6)

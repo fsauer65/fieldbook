@@ -1,4 +1,4 @@
-import {Observer,Equator,Horizon,Rotation_EQJ_HOR,RotateVector,HorizonFromVector,MakeTime} from './astronomy.js'
+import {SearchRiseSet,MoonPhase,Illumination,Observer,Equator,Horizon,Rotation_EQJ_HOR,RotateVector,HorizonFromVector,MakeTime} from './astronomy.js'
 import {parsePoint} from './atlas.js'
 
 const rad=Math.PI/180
@@ -139,11 +139,67 @@ function render(chart,target,view){
  ctx.restore()
 }
 
+function phaseName(angle,percent){
+ if(percent<=1)return 'New moon'
+ if(percent>=99)return 'Full moon'
+ const waxing=angle<180
+ if(Math.abs(percent-50)<=5)return waxing?'First quarter':'Last quarter'
+ return (waxing?'Waxing':'Waning')+(percent<50?' crescent':' gibbous')
+}
+
+export function almanac(point,date,utc=false){
+ const start=new Date(date)
+ if(utc)start.setUTCHours(0,0,0,0)
+ else start.setHours(0,0,0,0)
+ const end=new Date(start)
+ if(utc)end.setUTCDate(end.getUTCDate()+1)
+ else end.setDate(end.getDate()+1)
+ const observer=new Observer(...point,0)
+ function event(body,sign){
+  const t=SearchRiseSet(body,observer,sign,start,1.1)?.date
+  return t&&t<end?t:null
+ }
+ const sunrise=event('Sun',1),sunset=event('Sun',-1)
+ const moonrise=event('Moon',1),moonset=event('Moon',-1)
+ // A UTC day can start in daylight, with sunset preceding sunrise.
+ let lit=sunset&&(!sunrise||sunset<sunrise)
+ if(!sunrise&&!sunset){
+  const eq=Equator('Sun',start,observer,true,true)
+  lit=Horizon(start,observer,eq.ra,eq.dec).altitude>-.833
+ }
+ let previous=start,remaining=0,total=0
+ for(const t of [sunrise,sunset,end].filter(Boolean).sort((a,b)=>a-b)){
+  if(lit){
+   total+=t-previous
+   remaining+=Math.max(0,t-Math.max(previous,date))
+  }
+  lit=!lit
+  previous=t
+ }
+ const percent=Math.round(100*Illumination('Moon',date).phase_fraction)
+ const phase=phaseName(MoonPhase(date),percent)
+ return {sunrise,sunset,moonrise,moonset,total,remaining,phase,percent}
+}
+
+function showAlmanac(point,date,utc){
+ const info=almanac(point,date,utc)
+ const clock=new Intl.DateTimeFormat([],{hour:'2-digit',minute:'2-digit',timeZone:utc?'UTC':undefined})
+ for(const key of ['sunrise','sunset','moonrise','moonset']){
+  $(key[0].toUpperCase()+key.slice(1)).textContent=info[key]?clock.format(info[key]):'No event'
+ }
+ const minutes=Math.round(info.remaining/60000)
+ $('Daylight').textContent=!info.total?'No daylight this day':
+  !info.sunrise&&!info.sunset?'Daylight all day':
+  minutes?Math.floor(minutes/60)+'h '+minutes%60+'m of daylight left':'No daylight left'
+ $('Phase').textContent=info.phase+' · '+info.percent+'% illuminated'
+ $('Basis').textContent=(utc?'UTC':'Device time')+' · Level horizon'
+}
+
 export async function setupSky(api,receiver,saved){
  const response=await fetch('/sky/catalog.json')
  if(!response.ok)throw Error('Catalog unavailable')
  const catalog=await response.json()
- let manual,chart,instant,queryVersion=0,lastKey,problem=''
+ let manual,chart,instant,queryVersion=0,lastKey,almanacKey,problem=''
  const place=$('Place'),time=$('Time'),zone=$('Zone'),target=$('Target')
  zone.options[0].textContent='Mac · '+Intl.DateTimeFormat().resolvedOptions().timeZone
  const named=catalog.stars.filter(p=>p[3]).sort((a,b)=>a[3].localeCompare(b[3]))
@@ -182,8 +238,13 @@ export async function setupSky(api,receiver,saved){
   const status=point?((text?'Selected':'Live GPS')+' · '+point.map(v=>v.toFixed(4)).join(', ')):
    problem||(text?'Choose a match or press Find.':'Waiting for live GPS. Enter a town, address or latitude, longitude to explore manually.')
   if($('Status').textContent!==status)$('Status').textContent=status
-  $('Chart').hidden=$('Reading').hidden=!point
+  $('Almanac').hidden=$('Chart').hidden=$('Reading').hidden=!point
   if(!point){chart=null;return}
+  const minute=[point.map(v=>v.toFixed(4)),Math.floor(+date/60000),zone.value].join('|')
+  if(minute!==almanacKey){
+   showAlmanac(point,date,zone.value==='utc')
+   almanacKey=minute
+  }
   chart=skyAt(catalog,point,date)
   const sun=chart.objects[0]
   $('Light').textContent=sun.alt>=0?'Daylight · stars shown for reference':sun.alt>-18?'Twilight · some stars may be hidden':'Night sky'

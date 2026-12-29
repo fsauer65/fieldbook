@@ -19,10 +19,83 @@ if os.name == 'nt':
     sys.modules['fcntl'] = lock
 from init import host, runtime
 from importers import command
-from initialize import Build, initialize
+from initialize import Build, initialize, schedule, REQUIRES, INDEXERS
+from threading import Barrier, Lock, get_ident
 
 
 class Preparation(unittest.TestCase):
+    def test_parallel_priority_and_dependencies(self):
+        stages = dict(Build(repo,{},repo,repo).stages(False))
+        for name in ('dependencies','foundation','phone-library'):
+            del stages[name]
+        first = ['food-images','sentinel','maps','archives']
+        self.assertEqual(list(stages)[:4],first)
+        gate = Barrier(4,timeout=3)
+        coordinator = get_ident()
+        active,finished = set(),[]
+        lock = Lock()
+
+        def run(name):
+            with lock:
+                active.add(name)
+                self.assertLessEqual(len(active),4)
+                self.assertLessEqual(len(active & INDEXERS),1)
+                self.assertTrue(REQUIRES.get(name,set()) <= set(finished))
+            if name in first:
+                gate.wait()
+            with lock:
+                active.remove(name)
+
+        def finish(name):
+            self.assertEqual(get_ident(),coordinator)
+            with lock:
+                finished.append(name)
+
+        schedule([(n,lambda n=n:run(n)) for n in stages],finished,finish,4)
+        self.assertCountEqual(finished,stages)
+
+    def test_failure_blocks_dependents_and_resume_skips_finished(self):
+        done,started = [],[]
+        def run(name):
+            started.append(name)
+            if name=='world-download' and started.count(name)==1:
+                raise OSError('interrupted')
+        stages = [(n,lambda n=n:run(n)) for n in ('world-download','world-foods','models')]
+        with self.assertRaisesRegex(RuntimeError,'world-download'):
+            schedule(stages,done,done.append,2)
+        self.assertEqual(done,['models'])
+        self.assertNotIn('world-foods',started)
+        schedule(stages,done,done.append,1)
+        self.assertEqual(done,['models','world-download','world-foods'])
+        self.assertEqual(started.count('models'),1)
+
+    def test_resume_photos_reuses_manifest(self):
+        with TemporaryDirectory() as tmp:
+            work = Path(tmp)
+            build = Build(repo,{},work,work)
+            build.cache.mkdir()
+            build.root.mkdir()
+            manifest = build.cache/'food-photos.csv'
+            manifest.write_text('0854837006151,26,25')
+            with patch('initialize.download') as download,patch.object(build,'run') as run:
+                build.food_images()
+                download.assert_not_called()
+                run.assert_called_once_with('scripts/food-images.py',manifest,build.root/'FoodImages.sqlite')
+                self.assertTrue((build.root/'OpenFoodFacts-NOTICE.txt').exists())
+
+    def test_mac_runtime_layout(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            kit = Path(folder)
+            app = kit/'Fieldbook.app/Contents/Resources/app'
+            external = kit/'Runtime/mac-x64/resources/app/core/node'
+            self.assertEqual(runtime(kit,'mac','arm64')['node'], app/'core/node')
+            self.assertEqual(runtime(kit,'mac','x64')['node'], external)
+            (app/'x64').mkdir(parents=True)
+            self.assertEqual(runtime(kit,'mac','x64')['node'], app/'x64/core/node')
+            (app/'mac-x64.json').write_text('{}')
+            self.assertEqual(runtime(kit,'mac','x64')['node'], external)
+
     def test_native_host(self):
         for system, cpu, expected in [
             ('Darwin','arm64',('mac','arm64')), ('Darwin','x86_64',('mac','x64')),

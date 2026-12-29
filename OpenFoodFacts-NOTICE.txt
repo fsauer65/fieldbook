@@ -1,0 +1,19 @@
+This database is derived from Open Food Facts (https://world.openfoodfacts.org/).
+Copyright Open Food Facts contributors.
+
+OpenFoodFacts.sqlite is made available under the Open Database License 1.0
+https://opendatacommons.org/licenses/odbl/1-0/
+Individual database contents are available under the Database Contents License
+https://opendatacommons.org/licenses/dbcl/1-0/
+
+Fieldbook filters the worldwide export to named products with valid GTINs,
+normalizes barcode keys, selects package, serving and nutrition fields and
+records whether selected photos were listed. FoodImages.sqlite is an optional
+companion index under the same database terms. It includes selected OCR fields
+and 400 px JPEG front photos. Images © Open Food Facts contributors,
+CC BY-SA 3.0 https://creativecommons.org/licenses/by-sa/3.0/
+Packaging artwork and trademarks may have separate rights. Original images
+are identified by the barcode and front upload ID in each row.
+https://world.openfoodfacts.org/product/{barcode}
+The SQLite database is independently readable and separate from USDA data.
+Source and updates: https://world.openfoodfacts.org/data

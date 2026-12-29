@@ -495,6 +495,19 @@ function workspace(base){
    return status()
   }catch(e){next.key?.fill(0);throw e}
  }
- return {status,lock,close,documents,change}
+ // Inventory belongs to the unprotected household, independent of the open notes folder.
+ function inventory(update){
+  init()
+  db.exec('CREATE TABLE IF NOT EXISTS supplies(id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER, data TEXT)')
+  const row=db.prepare('SELECT revision,data FROM supplies WHERE id=1').get()
+  if(update===undefined)return {revision:row?.revision||0,data:row?JSON.parse(row.data):null}
+  const {revision,data}=update
+  const json=JSON.stringify(data)
+  if(!Number.isSafeInteger(revision)||revision<0||!Array.isArray(data?.items)||!Array.isArray(data.plans)||!data.plans.length||json.length>4000000)throw Error('Invalid inventory')
+  const write=revision===0?db.prepare('INSERT OR IGNORE INTO supplies VALUES(1,1,?)').run(json):
+   db.prepare('UPDATE supplies SET data=?,revision=revision+1 WHERE id=1 AND revision=?').run(json,revision)
+  return write.changes?{revision:revision+1}:{conflict:true}
+ }
+ return {status,lock,close,documents,change,inventory}
 }
 module.exports={vault,workspace}

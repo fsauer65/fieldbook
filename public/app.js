@@ -1,3 +1,5 @@
+import {mountSupplies} from './supplies.js'
+import {answerInventory,inventoryIntent,readInventory} from './stock.js'
 import {mountFieldTools,toolRequest} from './field-tools.js'
 import {conversionQuery,fmt} from './field-math.js'
 import {mountTools} from './tools.js'
@@ -852,8 +854,28 @@ let turn=0
 async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ if(!mapOnly&&/^open (?:the |my )?(?:supply )?inventory[.!?]?$/i.test(q)&&!inventoryTab.hidden){
+  ++turn
+  openInventory()
+  return
+ }
  const requested=!mapOnly&&toolRequest(q)
  if(requested){++turn;r.replaceChildren();tab('tools');showTool(requested);return}
+ if(!mapOnly&&inventoryIntent(q)){
+  const token=++turn
+  lastAsk=null
+  r.replaceChildren()
+  const card=add(r,'article')
+  add(card,'h2','Supply inventory')
+  const answer=add(card,'p','Checking stock…','supplyAnswer')
+  try{
+   const {data}=await readInventory(window.personal)
+   if(token!==turn)return
+   answer.textContent=answerInventory(q,data)
+  }catch{answer.textContent='Could not read inventory. Check Personal storage.'}
+  if(!inventoryTab.hidden)add(card,'button','Open inventory').onclick=openInventory
+  return
+ }
  const conversion=!mapOnly&&conversionQuery(q)
  if(conversion){
   ++turn
@@ -1147,10 +1169,20 @@ async function showStartup(action='status'){
 import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
 const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
-const showTool=mountFieldTools({tab,imperial:()=>$('units').value==='imperial',gps:()=>gps,mapCenter:()=>showVoice.mapCenter(),route:()=>showVoice.currentTrip(),
- pins:()=>showVoice.coordinatePins(),
- coordinateAction:(action,p)=>showVoice.coordinateAction(action,p,()=>tab('atlas'))
-})
+const showTool=mountFieldTools({gps:()=>gps,mapCenter:()=>showVoice.mapCenter()})
+const inventoryTab=document.querySelector('[data-tab="ftSupplies"]')
+inventoryTab.hidden=typeof window.personal?.inventory!=='function'
+let inventoryLoad
+function openInventory(){
+ tab('ftSupplies')
+ inventoryLoad??=mountSupplies($('ftSupplies'),{
+  save:flushPersonal?.savePhoto,
+  ask:q=>{tab('ask');setQuestion(q);ask(true)},
+  nearby:q=>{tab('atlas');showVoice.findNearby(q)}
+ })
+ return inventoryLoad()
+}
+inventoryTab.onclick=openInventory
 document.querySelector('[data-tab="tools"]').onclick=()=>{tab('tools');showTool()}
 const tools=mountTools({tab,showTool,api,setQuestion,save:flushPersonal?.savePhoto})
 function translateSelection(){
@@ -1240,6 +1272,7 @@ async function resume(){
  $('filter').value=state.filter||''
  const nav=Array.from(document.querySelectorAll('[data-tab]')).find(b=>b.dataset.tab===state.tab&&!b.hidden)
  if(state.tab==='library')tab('library')
+ else if(nav===inventoryTab)await openInventory()
  else nav?.click()
  if(state.route)await showVoice.restore(state.route).catch(unavailable)
  if(state.tab!=='library'&&(current||state.filter))await renderShelf()

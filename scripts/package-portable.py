@@ -55,7 +55,8 @@ def arm_builder(core):
 def refresh(app):
     core = app / 'core'
     shutil.copy2(repo / 'USER_GUIDE.md', core)
-    for name in ('desktop', 'speech', 'dictation', 'notebook', 'personal-preload', 'vault'):
+    shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
+    for name in ('desktop', 'food-catalog', 'speech', 'dictation', 'notebook', 'personal', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
@@ -112,8 +113,27 @@ def windows_arm64(dest):
     (dest / 'Start Fieldbook.cmd').write_bytes(launcher.replace('\n', '\r\n').encode('ascii'))
 
 
+def camera_support(app):
+    contents = app / 'Contents'
+    subprocess.run(['plutil', '-replace', 'NSCameraUsageDescription', '-string',
+                    'Scan supply barcodes and photograph product labels offline.', contents/'Info.plist'], check=True)
+    for target in [app, *(contents/'Frameworks').glob('*.app')]:
+        subprocess.run(['plutil', '-replace', 'NSCameraUseContinuityCameraDeviceType', '-bool', 'true',
+                        target/'Contents/Info.plist'], check=True)
+        if target != app:
+            subprocess.run(['codesign', '--force', '-s', '-', target], check=True)
+
+
 def assemble(template, dest):
     dest.mkdir()
+    for catalog in ('BrandedFoods.sqlite', 'OpenFoodFacts.sqlite', 'FoodImages.sqlite'):
+        src = repo / '.build/supplies' / catalog
+        if src.is_file():
+            archives = dest / 'Archives'
+            archives.mkdir(exist_ok=True)
+            shutil.copy2(src, archives)
+            if catalog != 'BrandedFoods.sqlite':
+                shutil.copy2(repo / 'OpenFoodFacts-NOTICE.txt', archives)
     tools = dest / 'Prepare Fieldbook'
     tools.mkdir()
     shutil.copy2(repo / 'scripts/prepare-drive.py', tools)
@@ -126,6 +146,7 @@ def assemble(template, dest):
     refresh(source)
     arm_builder(source / "core")
     install_whisper(source/'core', 'mac-arm64')
+    camera_support(arm)
     subprocess.run(['plutil', '-replace', 'NSMicrophoneUsageDescription', '-string',
                     'Fieldbook uses the microphone for offline dictation and live Morse decoding.', arm/'Contents/Info.plist'], check=True)
     # Keep the runtime interpreter intact. Import workers load third-party wheels.
@@ -149,6 +170,7 @@ def assemble(template, dest):
             else:
                 subprocess.run(['ditto', '-xk', build / 'electron-v45.8.2-darwin-x64.zip', tmp], check=True)
                 parent = tmp / 'Electron.app'
+                camera_support(parent)
                 plist = parent / 'Contents/Info.plist'
                 for key, value in [('CFBundleIdentifier', 'org.fieldbook.offline.pilot'),
                                    ('CFBundleName', 'Fieldbook'), ('CFBundleDisplayName', 'Fieldbook'),

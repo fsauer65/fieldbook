@@ -150,3 +150,16 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal .nbRich .nbPicture img{cursor:default}
 #personal #nbAttached .nbRow{flex-wrap:wrap}
 #personal .nbRich.nbImageDrop,#personal #nbBody.nbImageDrop{outline:2px dashed var(--nbBlue);outline-offset:-3px}
+
+/* Give the destination picker its own canvas, even while the notebook loads. */
+#personal.nbPreparingSave :is(aside,#nbPane){visibility:hidden}
+#personal #nbDialog.nbDestination::backdrop{background:var(--page,#f3f5f7)}
+#personal #nbDialog.nbDestination{position:fixed;inset:0;margin:auto;width:min(510px,92vw);max-height:90dvh;padding:24px;border:1px solid var(--nbLine);box-shadow:0 12px 44px #09121c36}
+#personal .nbDestination .nbRow{justify-content:space-between}
+#personal .nbDestination #nbOptions{margin-top:6px;max-height:calc(90dvh - 108px)}
+#personal .nbDestination #nbOptions>p{margin:0 0 20px}
+#personal .nbDestination .visionSave label:not([hidden]){display:block;margin:14px 0 6px;font-weight:550}
+#personal .nbDestination .visionSave label[hidden]{display:none}
+#personal .nbDestination .visionSave :is(select,input:not([type=checkbox])){display:block;margin-top:6px;width:100%;font-weight:400}
+#personal .nbShoppingPreview{background:var(--nbField);padding:12px 14px;border-radius:10px;margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+#personal .nbSaveActions{display:flex;gap:10px;justify-content:flex-end;border-top:1px solid var(--nbLine);padding-top:12px;margin-top:18px}

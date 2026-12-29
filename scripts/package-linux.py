@@ -46,7 +46,7 @@ def assemble(dest, source):
             (parent / name).chmod(0o755)
         app = parent / 'resources/app'
         shutil.copytree(source, app, ignore=shutil.ignore_patterns(
-            'node', 'runtime', '__pycache__', 'x64', 'universal.cjs'))
+            'node', 'runtime', '__pycache__', 'x64', 'universal.cjs', 'mac-x64.json'))
         portable['refresh'](app)
         meta = json.loads((app / 'package.json').read_text())
         meta['main'] = 'desktop.cjs'
