@@ -2,8 +2,12 @@ name: Universal runtime checks
 on:
   pull_request:
     branches: [main]
+    paths-ignore:
+      - 'hardware/**'
   push:
     branches: [main]
+    paths-ignore:
+      - 'hardware/**'
   workflow_dispatch:
     inputs:
       rehearse:
