@@ -1,5 +1,6 @@
 """Gate native builds by the inputs since the release pinned in this checkout."""
 import json
+import os
 from pathlib import Path, PurePosixPath
 import subprocess
 import sys
@@ -34,13 +35,28 @@ def git(*args):
     return subprocess.check_output(['git', *args], cwd=ROOT)
 
 
-def changes(base, head):
+def changed_paths(base, head):
     # Include both sides of moves, including moves out of the runtime.
     names = git('diff', '--no-renames', '--name-only', '-z', base, head, '--')
-    return [name for name in names.decode().split('\0') if name and runtime_input(name)]
+    return [name for name in names.decode().split('\0') if name]
+
+
+def changes(base, head):
+    return [name for name in changed_paths(base, head) if runtime_input(name)]
 
 
 def plan():
+    # Check the whole push before looking for older unpublished runtime changes.
+    # Use the full Git diff so large mixed pushes keep their runtime checks.
+    if os.environ.get('GITHUB_EVENT_NAME') == 'push':
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
+        before = event['before']
+        if before != '0' * 40 and all(
+                name.startswith('hardware/') for name in changed_paths(before, 'HEAD')):
+            print('No changes outside hardware in this push.', file=sys.stderr)
+            print('changed=false')
+            return
+
     pin = json.loads((ROOT / 'runtime-release.json').read_text())
     release.validate_manifest(pin)
     base = 'refs/tags/' + pin['tag']

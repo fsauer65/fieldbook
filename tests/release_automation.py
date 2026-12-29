@@ -1,5 +1,6 @@
 """Release gates, including a local Git round trip with a fake GitHub release."""
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -144,6 +145,34 @@ class LocalRelease(unittest.TestCase):
         with patch.object(publish, 'remote_ref', return_value='newer'):
             publish.publish()
         self.assertIsNone(self.remote)
+
+    def test_hardware_only_push_skips_pending_release(self):
+        git = changes.git
+        # Simulate an unpublished app change already on main.
+        (self.work / publish.PIN).write_text(self.pin)
+        git('commit', '-qam', 'pin release')
+        git('tag', self.tag)
+        (self.work / 'server.js').write_text('pending')
+        git('commit', '-qam', 'pending app change')
+        before = git('rev-parse', 'HEAD').decode().strip()
+        event = self.work.parent / 'event.json'
+        folder = self.work / 'hardware' / 'Duo'
+        folder.mkdir(parents=True)
+        for filename in ('case.3mf', 'enclosure.py', 'README.md'):
+            (folder / filename).write_text('model')
+            git('add', 'hardware')
+            git('commit', '-qm', filename)
+
+        def plan_for_push(start):
+            event.write_text(json.dumps({'before': start}))
+            with patch.dict(os.environ, GITHUB_EVENT_PATH=str(event)), \
+                    patch('sys.stdout', new_callable=io.StringIO) as out:
+                changes.plan()
+                return out.getvalue()
+
+        self.assertEqual(plan_for_push(before), 'changed=false\n')
+        # An app edit earlier in the same push counts even if the tip is hardware.
+        self.assertEqual(plan_for_push(git('rev-parse', self.tag).decode().strip()), 'changed=true\n')
 
     def test_rename_out_of_runtime(self):
         changes.git('mv', 'server.js', 'README.md')
