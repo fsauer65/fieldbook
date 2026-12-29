@@ -6,11 +6,11 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 
 ## Receiver and USB-C access
 
-Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the storage bay with both covers removed.
+Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the two spare battery pockets on either side of the USB finger recess.
 
 | AirTag installed | Empty cradle and acoustic grille | Assembled with USB-C |
 |:---:|:---:|:---:|
-| [![Duo with the GPS board and AirTag installed](DuoPushReceiver.png)](DuoPushReceiver.png) | [![Overhead view of the Duo with the 19-hole acoustic grille inside the empty AirTag cradle](DuoPushBase.png)](DuoPushBase.png) | [![Straight USB-C plug in the Duo case](DuoPushCable.png)](DuoPushCable.png) |
+| [![Duo with the GPS board and AirTag installed](DuoPushReceiver.png)](DuoPushReceiver.png) | [![Duo with the AirTag grille and two spare GPS battery pockets under the USB drive](DuoPushBase.png)](DuoPushBase.png) | [![Straight USB-C plug in the Duo case](DuoPushCable.png)](DuoPushCable.png) |
 
 Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
 
@@ -45,6 +45,18 @@ Test **Play Sound** with the lid fitted and the grille clear. A flat surface can
 **To open**, press the three short grooves at the center seam straight down about 1.5 mm. Hold the button down while pulling the slider toward you for the first 6 mm. Release the button and pull the slider off. If the button binds, ease the slider toward the GPS lid to unload the shoulders. Avoid prying the spring.
 
 The GPS lid has two ledges that capture the square shoulders. A stop on the base limits downward travel. The 11.2 mm wide spring is 2.2 mm thick along the beam and tapers to 1.8 mm at the pad before the grip grooves. The slider spans 86.40 mm across the tracks with 0.10 mm nominal clearance per side and 0.11 mm horizontal clearance at each 45° rail face. CAD checks cover engagement and release with the drive installed. The push-release design has been printed successfully in PCTG. Check the latch fit again with PETG HF. Release force and long-term spring life have not been measured.
+
+## Spare GPS batteries
+
+[![Right spare battery pocket with two spring tabs on the left and a fixed lip on the right](DuoBatteryPocket.png)](DuoBatteryPocket.png)
+
+Each shelf holds one spare [CR1220](https://energy.panasonic.com/na/business/products/lithium/coin-cr-standard/models/CR1220) in a 13 mm diameter pocket. The cell sits 1.4 mm below the USB drive. Print the base flat with supports off. Leave the slots behind the spring tabs clear.
+
+1. Remove the drive. Angle the outer edge of the cell under the fixed lip nearest the end of the case.
+2. Press the edge nearest the center recess down past both spring tabs. Check that both tabs return over the rim and the cell stays seated before carrying the case.
+3. To remove the cell, lift it at the center-facing notch with a fingernail and slide it out from under the fixed lip.
+
+The tabs are designed to retain the cells without tape. Physical retention and spring life still need testing. The slider is not child-resistant. [Keep coin cells and the loaded case away from children](https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Button-Cell-Coin-Battery-Information-Center).
 
 ## Check the fit
 

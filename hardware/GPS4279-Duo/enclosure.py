@@ -42,6 +42,61 @@ base=base.cut(rounded(-43.3,-31.25,7,86.6,24.5,12,2))
 base=base.cut(rounded(-19,-31.25,2.4,38,24.5,9,3))
 base=base.cut(box(-43.3,-36,16.4,86.6,32,2))
 base=base.cut(box(-12,-36,6.8,24,10,12))
+# CR1220 spares. A fixed lip faces the outer end of each shelf. Two
+# spring tabs are rooted in the floor, with open slots behind them.
+seat_cell=3.6
+spares=[]
+tabs=[]
+for side in (-1,1):
+    cx,cy=side*31.15,-19
+    def radial(shape,angle):
+        shape.rotate(V(),Z,angle+(180 if side<0 else 0))
+        shape.translate(V(cx,cy,0))
+        return shape
+    pocket=hole(cx,cy,seat_cell,6.5,4)
+    scoop=hole(cx-side*6.6,cy,2.5,2.6,5)
+    base=base.cut(pocket.fuse(scoop))
+    lip=prism([(6.65,5.4),(5.85,6.2),(5.85,6.6),(6.25,7),(6.65,7)],'Y',-1.7,3.4)
+    base=base.fuse(radial(lip,0))
+    for angle in (-120,120):
+        # 0.86 mm beam with an outward travel stop. Both ramps slope 45 degrees.
+        slot=box(5.5,-2.2,1.4,2.7,4.4,6)
+        base=base.cut(radial(slot,angle))
+        tongue_cell=prism([(6.45,1.3),(7.31,1.3),(7.31,6.8),(6.35,6.8),
+                    (5.95,6.4),(5.95,6.1),(6.45,5.6)],'Y',-1.4,2.8)
+        tabs.append(radial(tongue_cell,angle))
+    spares.append(hole(cx,cy,seat_cell,6.25,2))
+# Sample rocking a cell out from under the fixed lip. Approximate the
+# spring deflection as a linear offset reaching 0.48 mm at the catch.
+for side,cell in zip((-1,1),spares):
+    cx,cy=side*31.15,-19
+    pivot=V(cx+side*6.25,cy,5.6)
+    def release(deg,dx=0,dz=0):
+        trial=cell.copy()
+        trial.rotate(pivot,V(0,side,0),deg)
+        trial.translate(V(-side*dx,0,dz))
+        return trial
+    path=[release(d) for d in range(0,31,2)]
+    path.extend(release(30,d/10) for d in range(1,7))
+    path.extend(release(30,.6,d/4) for d in range(1,19))
+    for i,trial in enumerate(path):
+        hit=base.common(trial)
+        assert hit.Volume<.0001,(side,i,hit.BoundBox)
+    lifted=release(0,0,.8)
+    assert base.common(lifted).Volume>.01
+    for angle in (-120,120):
+        tab=tabs[(2 if side>0 else 0)+(angle>0)]
+        assert tab.common(lifted).Volume>.01
+        k=.48/4.7
+        a=side*k*math.cos(math.radians(angle))
+        b=side*k*math.sin(math.radians(angle))
+        flexed=tab.transformGeometry(App.Matrix(1,0,a,-1.4*a,0,1,b,-1.4*b,0,0,1,0,0,0,0,1))
+        assert max(v.Point.z for v in flexed.common(base).Vertexes)<1.401  # only the root is embedded
+        for i,trial in enumerate(path):
+            hit=flexed.common(trial)
+            assert hit.Volume<.0001,(side,i,hit.BoundBox)
+for tab in tabs:
+    base=base.fuse(tab)
 # Full-height track cheeks. V-grooves open toward the front.
 for side in [-1,1]:
     cheek=box(43.3 if side==1 else -49,-28,17.1,5.7,24,4.5)
@@ -320,6 +375,12 @@ for item in (closed,door,base):clear(item,tag)
 clear(base,door)
 clear(closed,door)
 drive=box(-41.5,-29.5,7,83,21,9)
+for cell in spares:
+    clear(base,cell)
+    assert drive.distToShape(cell)[0]>.59
+    c=cell.BoundBox.Center
+
+    assert base.common(hole(c.x,c.y,seat_cell-.1,5,.1)).Volume>7
 board=box(-19.812+shift,2.3,7.6,39.624,25.4,1.6)
 cable=box(-55,8,6.4,34+shift,14,9)
 # Insert from above with the lid off. Check the board corners, connector
