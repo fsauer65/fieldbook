@@ -6,7 +6,7 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 
 ## Receiver and USB-C access
 
-Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the two spare battery pockets on either side of the USB finger recess.
+Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the left battery cover closed and the right cover slid toward the center.
 
 | AirTag installed | Empty cradle and acoustic grille | Assembled with USB-C |
 |:---:|:---:|:---:|
@@ -16,7 +16,7 @@ Select a render for the full-size view. The cable has a 14 × 9 mm housing. The 
 
 ## Optional AirTag
 
-The updated base includes a cradle for a 31.9 × 8 mm AirTag. If you already have the center-release Duo, reprint only the base. Keep the same PCB mounts, lid, slider and screws. The tracker is optional and is excluded from the printable files.
+The updated base includes a cradle for a 31.9 × 8 mm AirTag. If you already have the center-release Duo, reuse the GPS lid and USB slider. Print the new base and both battery covers together. Keep the same PCB mounts, lid, slider and screws. The tracker is optional and is excluded from the printable files.
 
 Two curved pads on opposite walls limit side-to-side movement. Each follows a 16.0 mm radius across a 4 mm width, leaving 0.05 mm nominal clearance per side for the 31.9 mm AirTag. The upper and lower edges taper at 45°. The flexible clip sits 0.15 mm closer to the fixed lip to reduce movement along the length of the case. Check the fit before replacing the lid. If the tag binds, inspect the pads for stray filament and avoid forcing the tag.
 
@@ -48,15 +48,22 @@ The GPS lid has two ledges that capture the square shoulders. A stop on the base
 
 ## Spare GPS batteries
 
-[![Right spare battery pocket with two spring tabs on the left and a fixed lip on the right](DuoBatteryPocket.png)](DuoBatteryPocket.png)
+[![Left battery cover closed and right cover open with a CR1220 in the pocket](DuoBatteryPocket.png)](DuoBatteryPocket.png)
 
-Each shelf holds one spare [CR1220](https://energy.panasonic.com/na/business/products/lithium/coin-cr-standard/models/CR1220) in a 13 mm diameter pocket. The cell sits 1.4 mm below the USB drive. Print the base flat with supports off. Leave the slots behind the spring tabs clear.
+Each shelf holds one [CR1220](https://energy.panasonic.com/na/business/products/lithium/coin-cr-standard/models/CR1220). The sliding covers separate the cells from the USB drive. Each has two spring arms with hooks that engage stops in the rails. The covers are designed to stay captive after installation.
 
-1. Remove the drive. Angle the outer edge of the cell under the fixed lip nearest the end of the case.
-2. Press the edge nearest the center recess down past both spring tabs. Check that both tabs return over the rim and the cell stays seated before carrying the case.
-3. To remove the cell, lift it at the center-facing notch with a fingernail and slide it out from under the fixed lip.
+**Print and assemble**
 
-The tabs are designed to retain the cells without tape. Physical retention and spring life still need testing. The slider is not child-resistant. [Keep coin cells and the loaded case away from children](https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Button-Cell-Coin-Battery-Information-Center).
+1. Print the base and two identical covers separately on the same plate, with supports off. Both 3MF projects include the pair. If printing from STL, use two copies of [BatteryCover.stl](BatteryCover.stl), grooves up. The earlier base with exposed tabs cannot accept these covers.
+2. Remove any strings from the rails and check that both spring slots on each cover are clear. Leave the small hooks intact.
+3. Place one cover in the center recess with its grooves up and nearest the center. Feed the forked end outward into the shelf rails. Push evenly until the hooks pass the stops and the cover slides into its closed position. Rotate the second cover 180° and repeat on the other side.
+4. Test each empty cover. Pull it toward the center until it stops, then slide it back outward until the catch engages. If it binds or pulls free, check the print before adding batteries.
+
+**Change a battery**
+
+Remove the USB slider and drive. Use the grooves to slide the small cover 17.6 mm toward the center. Lift the cell at the outer notch with a fingernail. Seat the replacement flat, slide the cover outward and confirm it stays closed. Close both covers before replacing the drive.
+
+The 1.6 mm covers sit 0.4 mm below the drive support surface in CAD. The rails and stops have been checked in CAD and sliced without supports. Physical retention and spring life still need testing. These covers are not child-resistant. [Keep coin cells and the loaded case away from children](https://www.cpsc.gov/Safety-Education/Safety-Education-Centers/Button-Cell-Coin-Battery-Information-Center).
 
 ## Check the fit
 
@@ -82,7 +89,7 @@ Under **Objects → Duo - Base → Carry loop and shoulders**, check for six wal
 
 Under **Objects → Duo - Slider → Central spring and root**, verify 100% rectilinear infill. Check that both slots are open and the center spring is solid in Preview. The STL files alone omit the reinforcement settings.
 
-Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print both covers **lettering side down**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and spring slots in slice preview. Clear any strings and first-layer flare from sliding surfaces.
+Start with a 0.4 mm nozzle, 0.20 mm layers, four walls, five top layers, three bottom layers, 10% gyroid infill and the matching spool profile. Print the GPS lid and USB slider **lettering side down** and both battery covers **grooves up**. Five 1 mm stencil bridges connect the centers of the D, B and both O letters to the first layer. No supports are intended. Check the V tracks, lid counterbores, finger recess and spring slots in slice preview. Clear any strings and first-layer flare from sliding surfaces.
 
 ### Stencil lid
 
@@ -97,7 +104,7 @@ The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-la
 1. Orient the case with the USB-C port on the left, carry eye on the right and storage bay toward you. Check the rails for debris.
 2. Install the optional CR1220, then mount the receiver antenna up and USB-C facing left. Use four M2 × 6 mm Phillips pan-head screws for plastic in the 1.70 mm pilot holes. Verify the pilot size with your screws and tighten by hand. Check USB-C access.
 3. Align the USB-C key with the port and seat the lid flat. Start four more M2 × 6 mm screws in the tall posts and tighten lightly by hand in a diagonal sequence. To open, unplug the cable, remove all four lid screws and lift straight up. When reinstalling, turn each screw backward until it drops into the existing thread before tightening.
-4. Test the latch with the bay empty. Start the slider in the tracks with the grooved center button pointing toward the GPS lid and follow the [closing and opening instructions](#center-release). Once both shoulders engage and release reliably, lay the drive flat across the shelves and test again. Lift the drive through the central finger recess after removing the slider.
+4. [Install the two battery covers](#spare-gps-batteries) and test the latch with the drive removed. Start the slider in the tracks with the grooved center button pointing toward the GPS lid and follow the [closing and opening instructions](#center-release). Once both shoulders engage and release reliably, lay the drive flat across the shelves and test again. Lift the drive through the central finger recess after removing the slider.
 5. Thread a lanyard or split ring through the eye. Check the screws and drive retention before carrying. The eye has no tested load rating and the case is unsealed.
 
 ## Design files

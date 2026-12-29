@@ -42,61 +42,50 @@ base=base.cut(rounded(-43.3,-31.25,7,86.6,24.5,12,2))
 base=base.cut(rounded(-19,-31.25,2.4,38,24.5,9,3))
 base=base.cut(box(-43.3,-36,16.4,86.6,32,2))
 base=base.cut(box(-12,-36,6.8,24,10,12))
-# CR1220 spares. A fixed lip faces the outer end of each shelf. Two
-# spring tabs are rooted in the floor, with open slots behind them.
-seat_cell=3.6
+# Captive CR1220 covers. Local coordinates on the right shelf, then
+# rotate 180 degrees for the other side. The wide face prints on the bed.
+seat_cell=2.6
+travel=17.6
 spares=[]
-tabs=[]
+def in_bay(part,side,opened=0):
+    p=part.copy()
+    p.translate(V(-opened,0,0))
+    if side<0:p.rotate(V(),Z,180)
+    p.translate(V(0,-19,0))
+    return p
+
+def flanks(edge,inner,top):
+    # Straight lower band, then a 45 degree dovetail. Sliding the profile
+    # inward while extruding preserves the two ramps of the side detent.
+    parts=[]
+    for sign in (-1,1):
+        poly=[(edge[0][0],inner)]+edge+[(edge[-1][0],inner)]
+        pts=[V(x,sign*y,5) for x,y in poly]
+        face=Part.Face(Part.makePolygon(pts+pts[:1]))
+        foot=face.extrude(V(0,0,.4))
+        face.translate(V(0,0,.4))
+        parts.append(foot.fuse(face.extrude(V(0,-sign*(top-5.4),top-5.4))))
+    return parts[0].fuse(parts[1]).removeSplitter()
+
+# Square shoulder at x=22 captures the barbs. A shallow constriction
+# near the closed position lets the cover click shut in either pocket.
+base=base.cut(box(-19,-30.4,5,38,22.8,3))
+channel=flanks([(18,10.4),(22,10.4),(22,11.2),(37.1,11.2),
+                (38.25,10.48),(39.45,11.2),(41.9,11.2)],-2,7.2)
+blank=flanks([(20.2,10.15),(39.6,10.15),(39.6,10.95),
+              (40.2,10.95),(41.6,10.15)],-2,6.6)
+for sign in (-1,1):
+    slit=rounded(24,sign*7.65-.55,4.9,18.4,1.1,2,.54)
+    blank=blank.cut(slit)
+for x in (22.8,25.6,28.4):
+    blank=blank.cut(rounded(x-.75,-4.5,6,1.5,9,1,.74))
+blank=blank.removeSplitter()
 for side in (-1,1):
     cx,cy=side*31.15,-19
-    def radial(shape,angle):
-        shape.rotate(V(),Z,angle+(180 if side<0 else 0))
-        shape.translate(V(cx,cy,0))
-        return shape
-    pocket=hole(cx,cy,seat_cell,6.5,4)
-    scoop=hole(cx-side*6.6,cy,2.5,2.6,5)
-    base=base.cut(pocket.fuse(scoop))
-    lip=prism([(6.65,5.4),(5.85,6.2),(5.85,6.6),(6.25,7),(6.65,7)],'Y',-1.7,3.4)
-    base=base.fuse(radial(lip,0))
-    for angle in (-120,120):
-        # 0.86 mm beam with an outward travel stop. Both ramps slope 45 degrees.
-        slot=box(5.5,-2.2,1.4,2.7,4.4,6)
-        base=base.cut(radial(slot,angle))
-        tongue_cell=prism([(6.45,1.3),(7.31,1.3),(7.31,6.8),(6.35,6.8),
-                    (5.95,6.4),(5.95,6.1),(6.45,5.6)],'Y',-1.4,2.8)
-        tabs.append(radial(tongue_cell,angle))
+    pocket=hole(cx,cy,seat_cell,6.5,3)
+    notch=hole(cx+side*6.65,cy,1.8,2.45,4)
+    base=base.cut(in_bay(channel,side)).cut(pocket.fuse(notch))
     spares.append(hole(cx,cy,seat_cell,6.25,2))
-# Sample rocking a cell out from under the fixed lip. Approximate the
-# spring deflection as a linear offset reaching 0.48 mm at the catch.
-for side,cell in zip((-1,1),spares):
-    cx,cy=side*31.15,-19
-    pivot=V(cx+side*6.25,cy,5.6)
-    def release(deg,dx=0,dz=0):
-        trial=cell.copy()
-        trial.rotate(pivot,V(0,side,0),deg)
-        trial.translate(V(-side*dx,0,dz))
-        return trial
-    path=[release(d) for d in range(0,31,2)]
-    path.extend(release(30,d/10) for d in range(1,7))
-    path.extend(release(30,.6,d/4) for d in range(1,19))
-    for i,trial in enumerate(path):
-        hit=base.common(trial)
-        assert hit.Volume<.0001,(side,i,hit.BoundBox)
-    lifted=release(0,0,.8)
-    assert base.common(lifted).Volume>.01
-    for angle in (-120,120):
-        tab=tabs[(2 if side>0 else 0)+(angle>0)]
-        assert tab.common(lifted).Volume>.01
-        k=.48/4.7
-        a=side*k*math.cos(math.radians(angle))
-        b=side*k*math.sin(math.radians(angle))
-        flexed=tab.transformGeometry(App.Matrix(1,0,a,-1.4*a,0,1,b,-1.4*b,0,0,1,0,0,0,0,1))
-        assert max(v.Point.z for v in flexed.common(base).Vertexes)<1.401  # only the root is embedded
-        for i,trial in enumerate(path):
-            hit=flexed.common(trial)
-            assert hit.Volume<.0001,(side,i,hit.BoundBox)
-for tab in tabs:
-    base=base.fuse(tab)
 # Full-height track cheeks. V-grooves open toward the front.
 for side in [-1,1]:
     cheek=box(43.3 if side==1 else -49,-28,17.1,5.7,24,4.5)
@@ -375,12 +364,36 @@ for item in (closed,door,base):clear(item,tag)
 clear(base,door)
 clear(closed,door)
 drive=box(-41.5,-29.5,7,83,21,9)
-for cell in spares:
+covers=[]
+for side,cell in zip((-1,1),spares):
     clear(base,cell)
-    assert drive.distToShape(cell)[0]>.59
     c=cell.BoundBox.Center
-
-    assert base.common(hole(c.x,c.y,seat_cell-.1,5,.1)).Volume>7
+    clear(base,hole(c.x,c.y,seat_cell,6.25,21))
+    parked=in_bay(blank,side)
+    covers.append(parked)
+    clear(base,parked)
+    clear(drive,parked)
+    assert parked.distToShape(cell)[0]>.39
+    opened=in_bay(blank,side,travel)
+    clear(opened,base)
+    clear(opened,hole(c.x,c.y,seat_cell,6.5,20))
+    for travel_test in (-.5,travel+.25):
+        assert in_bay(blank,side,travel_test).common(base).Volume>.01
+clear(in_bay(blank,1,travel),in_bay(blank,-1,travel))
+# Side clearances are constant through the sloping part of the dovetail.
+# Sample the two identical spring arms at their unloaded and flexed limits.
+# Allow 0.68 mm inward travel at the barb, increasing past the tip.
+for i in range(241):
+    stroke=i/10
+    for j in range(41):
+        u=39.6+j*.05
+        x=u-stroke
+        if x<19:continue
+        wall=10.4 if x<22 else min(11.2,10.48+abs(x-38.25)*.6)
+        reach=10.95-max(0,u-40.2)*.8/1.4
+        flex=.68*(1+1.5*(u-39.6)/(39.6-24.55))
+        assert reach-flex<wall and flex<1.1
+        if 3.2<=stroke<=travel and x>=22:assert reach<=wall+.0001
 board=box(-19.812+shift,2.3,7.6,39.624,25.4,1.6)
 cable=box(-55,8,6.4,34+shift,14,9)
 # Insert from above with the lid off. Check the board corners, connector
@@ -459,23 +472,26 @@ for x,y in mounts:
     for env in (board,cable):
         assert screw.distToShape(env)[0]>1
     assert all(math.hypot(x-a,y-b)>6 for a,b in posts)
-Part.makeCompound([base,closed,door]).exportStep('Assembly.step')
+Part.makeCompound([base,closed,door]+covers).exportStep('Assembly.step')
 # Parameter-only volume spanning the whole eye plus its root inside the wall.
 # Keep it in the base's coordinate frame, outside the STL and STEP exports.
 reinforcement=box(eye-12,-16,0,22,32,height)
 assert lug.cut(reinforcement).Volume<.001
 # Both covers start face down with connected stencil centers.
 assert abs(slider.BoundBox.ZMin)<1e-5
+cover_print=blank.copy()
+cover_print.translate(V(-30.9,0,-5))
 parts=[('Base',base),('Lid',lid),('Slider',slider)]
 xml=['<model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02"><metadata name="Application">BambuStudio-02.07.01.62</metadata><metadata name="BambuStudio:3mfVersion">1</metadata><resources>']
 spring_zone=box(-8.1,-1.65,0,16.2,26.55,4.8)
-for i,(name,part) in enumerate(parts+[('Loop reinforcement',reinforcement),('Spring reinforcement',spring_zone)],1):
+export_parts=parts+[('BatteryCover',cover_print),('BatteryCover',cover_print)]
+for i,(name,part) in zip((1,2,3,12,13,4,5),export_parts+[('Loop reinforcement',reinforcement),('Spring reinforcement',spring_zone)]):
     assert part.isValid() and len(part.Solids)==1
     mesh=MeshPart.meshFromShape(Shape=part,LinearDeflection=.025,AngularDeflection=.10,Relative=False)
     mesh.removeDuplicatedPoints()
     print(name,part.Volume,mesh.CountFacets,mesh.isSolid(),mesh.Volume,flush=True)
     assert mesh.isSolid() and mesh.Volume>0
-    if i<=len(parts):mesh.write(name+'.stl')
+    if i<=len(parts) or i==12:mesh.write(name+'.stl')
     points,faces=mesh.Topology
     from collections import Counter
     edges=Counter(edge for a,b,c in faces for edge in [(a,b),(b,c),(c,a)])
@@ -504,10 +520,11 @@ if project.exists():
 # Preserve the saved material and process settings during regeneration.
 config=['<config>']
 plate=['<plate><metadata key="plater_id" value="1"/><metadata key="locked" value="false"/>']
-for i,px,py in [(1,80,40),(2,80,115),(3,80,125)]:
-    if profile: px,py=120,{1:79.5,2:160.5,3:181.5}[i]
-    obj={1:base_id,2:2,3:slider_id}[i]
-    name=parts[i-1][0]
+for i,px,py in [(1,80,40),(2,80,115),(3,80,125),(12,150,103),(13,150,143)]:
+    if profile and i>=12: px,py=200,148+(i-12)*34
+    elif profile: px,py=120,{1:79.5,2:160.5,3:181.5}[i]
+    obj={1:base_id,2:2,3:slider_id}.get(i,i)
+    name=parts[i-1][0] if i<12 else 'Battery cover '+str(i-11)
     xml.append(f'<item objectid="{obj}" transform="1 0 0 0 1 0 0 0 1 {px} {py} 0"/>')
     config.append(f'<object id="{obj}"><metadata key="name" value="{name}"/>'
                   '<metadata key="wall_loops" value="4"/>'
