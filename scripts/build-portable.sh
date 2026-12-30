@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 test -x .build/intel-valhalla-probe/standalone/valhalla_service
 python3 scripts/fetch-portable.py
+bash scripts/build-router.sh
 python3 scripts/build-whisper.py mac-arm64
 python3 scripts/build-whisper.py mac-x64
 build="$PWD/.build/portable"

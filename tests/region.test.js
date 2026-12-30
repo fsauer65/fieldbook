@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {area,data,mapsRoot} from '../data-paths.js'
-import {maps,plan,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
+import {maps,plan,routerFailure,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
@@ -262,4 +262,18 @@ test('WinCo on Bell Road uses a mapped parking exit instead of a median U-turn',
   assert.ok(trip.steps.some(s=>s.shape===stop.parking.exitShape&&s.type===10&&s.instruction.includes('North 3rd Avenue')))
   assert.ok(!trip.steps.some(s=>[12,13].includes(s.type)))
  }finally{geo.close?.()}
+})
+
+test('a failed router launch is distinct from a disconnected road network',()=>{
+ const stderr='dyld[42]: Symbol not found: __ZNSt3__13pmr19new_delete_resourceEv\nExpected in: /usr/lib/libc++.1.dylib'
+ assert.match(routerFailure({signal:'SIGABRT',stderr}),/required library/)
+ assert.match(routerFailure({stderr:'dyld: Library not loaded: @rpath/libc++.1.dylib'}),/required library/)
+ for(const code of [0xc000007b,0xc0000135,0xc0000138,0xc0000139]){
+  assert.match(routerFailure({code}),/required library/)
+  assert.match(routerFailure({code:code|0}),/required library/)
+ }
+ assert.match(routerFailure({code:'EACCES'}),/permissions/)
+ assert.match(routerFailure({signal:'SIGILL'}),/unexpectedly/)
+ assert.match(routerFailure({signal:'SIGTERM',killed:true}),/timed out/)
+ assert.match(routerFailure({code:1,stdout:'{"error_code":442}'}),/No connected route/)
 })

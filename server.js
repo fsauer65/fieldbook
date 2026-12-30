@@ -56,6 +56,7 @@ import http from 'node:http'
 import {existsSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {collections} from './collections.js'
+import {warmRouter} from './router-runner.js'
 import {maps,plan} from './regional.js'
 import {createReadStream} from 'node:fs'
 import {answer,modelName,inferNavigation} from './library.js'
@@ -391,6 +392,7 @@ const server=http.createServer(async(req,res)=>{
    return send(view)
   }
   if(req.url==='/voice')return send(await voice.command(body.action,body.id,gps.position(),routeLanguage))
+  if(req.url==='/warm-router'){warmRouter(join(mapsRoot,'roads'));return send({})}
   if(req.url==='/trip'){
    const active=zones().filter(z=>z.enabled)
    if(body.zoneIds&&JSON.stringify(body.zoneIds)!==JSON.stringify(active.map(z=>z.id)))throw Error('Saved zones changed. Reopen Fieldbook to reload them.')
@@ -402,14 +404,16 @@ const server=http.createServer(async(req,res)=>{
     return send({path:body.points,direct:true,decl:declination(body.points),terrain:profile(body.points)})
    }
    const options={...body,language:routeLanguage,resolveStore:(pin,place)=>storefrontPoint(pin,place,geo),resolveSide:(path,place)=>storefrontSide(path,place,geo)}
+   const improve=body.mode==='auto'&&body.preferEasyParking===true
+   options.preferEasyParking=false
    const result=await plan(options)
-   const recalculate=async(points,signal)=>{
+   const recalculate=async(points,signal,preferEasyParking=false)=>{
     // Reroutes retain the unvisited suffix and replace the origin with GPS.
     const places=Array.isArray(options.places)?[null,...options.places.slice(1-points.length)]:[]
-    const next=await plan({...options,points,places},undefined,signal)
+    const next=await plan({...options,points,places,preferEasyParking},undefined,signal)
     return {...next,terrain:profile(next.path)}
    }
-   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,body.points)})
+   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,body.points,improve),optimizing:improve})
   }
   if(req.url==='/sample')return send(parse('$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'))
   if(req.url==='/gps'){

@@ -88,9 +88,11 @@ export function layers(cx,xy,paint){
      const cacheKey=base+file
      let bitmap=previews.get(cacheKey)
      if(!bitmap){
-      const response=await fetch('/layers/'+cacheKey)
-      if(!response.ok||!current())return
-      bitmap=await createImageBitmap(await response.blob())
+      try{
+       const response=await fetch('/layers/'+cacheKey)
+       if(!response.ok||!current())return
+       bitmap=await createImageBitmap(await response.blob())
+      }catch{return} // A bad preview must not stop the remaining workers.
       if(id!==previewID||overview!==view){bitmap.close();return}
       while(previews.size>=160||previewBytes+bitmap.width*bitmap.height*4>32*1024*1024){
        if(!previews.size)break
@@ -109,44 +111,68 @@ export function layers(cx,xy,paint){
    }
   }catch{if(overview===view)$('layerInfo').textContent='Aerial previews unavailable. Check the drive.'}
  }
- function setOverview(w,s,e,n,enabled,prefix){
+ function setOverview(w,s,e,n,enabled,prefix,width,height,moving){
   if(!enabled){overview=null;return}
-  if(overview&&overview.prefix===prefix&&overview.w===w&&overview.s===s&&overview.e===e&&overview.n===n&&overview.image.width===cx.canvas.width&&overview.image.height===cx.canvas.height){
+  const prev=overview
+  if(prev&&prev.prefix===prefix&&prev.w===w&&prev.s===s&&prev.e===e&&prev.n===n&&prev.image.width===width&&prev.image.height===height){
    updateOverview();return
   }
   const image=document.createElement('canvas')
-  image.width=cx.canvas.width;image.height=cx.canvas.height
-  overview={w,s,e,n,prefix,image,done:new Map()}
+  image.width=width;image.height=height
+  const done=new Map()
+  // A fullscreen resize changes the geographic footprint even at fixed heading.
+  // Carry over the overlap immediately, then fill the newly exposed edges.
+  const carried=moving&&prev?.prefix===prefix&&(prev.done.size||prev.carried)&&prev.w<e&&prev.e>w&&prev.s<n&&prev.n>s
+  if(carried){
+   const sx=width/(e-w),sy=height/(n-s)
+   image.getContext('2d').drawImage(prev.image,(prev.w-w)*sx,(n-prev.n)*sy,(prev.e-prev.w)*sx,(prev.n-prev.s)*sy)
+   // Repaint at the new resolution on zoom rather than magnifying an old mosaic.
+   const sameScale=Math.abs(sx*(prev.e-prev.w)-prev.image.width)<2&&Math.abs(sy*(prev.n-prev.s)-prev.image.height)<2
+   if(sameScale)for(const [file,level] of prev.done){
+    const [i,j]=file.split('.')[0].split('_').map(Number),size=file.includes('.2x2.')?2:1
+    // Clipped edge tiles need reloading. Never mark the exposed half complete.
+    if(i>=prev.w*100&&i+size<=prev.e*100&&j>=prev.s*100&&j+size<=prev.n*100&&
+       i<e*100&&i+size>w*100&&j<n*100&&j+size>s*100)done.set(file,level)
+   }
+  }
+  overview={w,s,e,n,prefix,image,done,carried}
   updateOverview()
  }
  let buffered
  async function load([w,s,e,n],view){
-  const sat=$('satellite').checked,relief=$('relief').checked
+  const relief=$('relief').checked
   const info=$('layerInfo'),notes=[]
   const viewSpan=(view?.span??(e-w))*1200/cx.canvas.width
   const aerial=$('aerial').checked&&viewSpan<=.04
   const prefix=$('nir').checked?'nir/':''
   // Keep a little extra imagery around a moving map. A rotation does not
   // change street-level detail or cancel an in-flight load of the same area.
-  const buffer=view&&aerial&&!sat&&!relief
+  const wide=$('aerial').checked&&!aerial
+  // Use the offline satellite base under saved photos as fullscreen exposes new edges.
+  const fallback=wide&&view?.fullscreen&&!prefix&&!relief&&viewSpan<=1.6&&
+   (overview?.done.size>0||overview?.carried)
+  const sat=$('satellite').checked||fallback
+  const buffer=view&&$('aerial').checked&&!relief&&(!sat||wide)
   let width=cx.canvas.width,height=cx.canvas.height
   if(buffer){
-   const key=[width,height,view.span,prefix].join('/')
+   const key=[width,height,view.span,prefix,aerial,!!sat].join('/')
    if(buffered?.key===key&&w>=buffered.w&&e<=buffered.e&&s>=buffered.s&&n<=buffered.n)return
    const dx=(e-w)*.12,dy=(n-s)*.12
    w-=dx;e+=dx;s-=dy;n+=dy
    buffered={key,w,s,e,n}
    // Preserve pixel density while bounding the backing store on large displays.
-   const scale=Math.min(1.6,Math.sqrt(6000000/(width*height)))
-   width=Math.ceil(width*Math.min(scale,(e-w)/view.span))
-   height=Math.ceil(height*Math.min(scale,(n-s)/view.latSpan))
+   width*=(e-w)/view.span
+   height*=(n-s)/view.latSpan
+   const scale=Math.min(1,Math.sqrt(6000000/(width*height)),4096/Math.max(width,height))
+   width=Math.ceil(width*scale)
+   height=Math.ceil(height*scale)
   }else buffered=null
   const id=++generation
-  const retain=!!(buffer&&overlay?.buffered&&overlay.prefix===prefix&&
+  const retain=!!(buffer&&overlay?.buffered&&overlay.aerial===aerial&&overlay.prefix===prefix&&
    overlay.w<e&&overlay.e>w&&overlay.s<n&&overlay.n>s)
   if(!retain)overlay=null
   const note=prefix?'Near infrared · experimental · brighter means higher reflectance · gaps where unavailable':''
-  setOverview(w,s,e,n,$('aerial').checked&&!aerial,prefix)
+  setOverview(w,s,e,n,wide,prefix,width,height,view)
   // Changing the layer caption while loading resizes the map and triggers
   // another load. Keep the caption in place until the final result arrives.
   info.setAttribute('aria-busy',String(sat||relief||aerial))
@@ -279,7 +305,7 @@ export function layers(cx,xy,paint){
  }
  function draw(){
   if(overlay)drawImage(overlay)
-  if(overview?.done.size&&!overlay?.aerial)drawImage(overview)
+  if((overview?.done.size||overview?.carried)&&!overlay?.aerial)drawImage(overview)
  }
  function drawImage({image,w,s,e,n}){
   const [x,y]=xy([n,w]),[u,v]=xy([s,e])
