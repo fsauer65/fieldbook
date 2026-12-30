@@ -9,8 +9,6 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 #library details{margin-top:20px}
 .sources span{display:inline-block;padding:4px 10px;margin:4px;background:#e0eadf;border-radius:5px;font-size:14px}
 .voicebox{padding:14px;background:#e3eee7;border-radius:12px;margin:12px 0}
-.voicebox button{font-size:14px;padding:8px 10px}
-.voicebox [hidden]{display:none}
 #voiceText{margin:6px 0;line-height:1.35}
 #directions [aria-current=step]{background:#145349;color:white}
 @media print{.voicebox{display:none}}
@@ -90,8 +88,8 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
  #atlas #routePanel small,#atlas .maparea small{font-size:12px;color:#626d7d;line-height:1.45}
  #atlas .modeStrip{display:flex;gap:2px;background:#eef0f4;border-radius:13px;padding:3px;margin-bottom:15px}
  #atlas .modeStrip button{flex:1;padding:6px 3px;font-size:12px;background:none;color:#475468}
- #atlas #bikeOptions .modeStrip{margin-bottom:5px}
- #atlas #bikeHint{display:block;color:#526070;margin:0 4px 14px;line-height:1.35}
+ #atlas #bikeOptions .modeStrip,#atlas #walkOptions .modeStrip{margin-bottom:5px}
+ #atlas .routeHint{display:block;color:#526070;margin:0 4px 14px;line-height:1.35}
  #atlas .modeStrip svg{display:block;margin:0 auto 3px}
  #atlas .modeStrip [aria-pressed=true]{background:#fff;color:var(--blue);box-shadow:0 1px 5px #1b243629}
  #atlas .endpoints,#atlas #waypoint{background:#f2f4f8;border-radius:13px;position:relative}
@@ -248,7 +246,107 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 #atlas #outdoorTarget{position:absolute;transform:translate(-50%,-50%);border:2px solid white;background:#006ce0;border-radius:50%;width:13px;height:13px;box-shadow:0 0 0 1px #17325380;pointer-events:none}
 #atlas #driveOptions label{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer;width:auto;margin:0 0 10px}
 #atlas #driveOptions input{width:auto;min-width:0;margin:0;padding:0;accent-color:var(--blue)}
-#atlas #driveOptions [hidden],#atlas #driveOptions[hidden],#atlas #mapLegend[hidden]{display:none}
+#atlas .routeHint[hidden],#atlas #walkOptions[hidden],#atlas #driveOptions [hidden],#atlas #driveOptions[hidden],#atlas #mapLegend[hidden]{display:none}
 #atlas #mapLegend summary{cursor:pointer;font-size:13px;padding:4px 12px;color:var(--blue)}
 #atlas .layerbar{gap:8px 11px;flex-wrap:wrap}
 #atlas #outdoorTip button+button{margin-top:6px}
+
+@media screen {
+ #routeEta:not([hidden]){position:absolute;bottom:14px;left:14px;max-width:calc(100% - 130px);width:max-content;display:grid;text-align:left;gap:2px;padding:10px 14px;border-radius:12px;background:#103e36;color:white;box-shadow:0 2px 8px #0003;pointer-events:none;font-variant-numeric:tabular-nums}
+ #routeEta strong{font-size:18px;line-height:1.25}
+ #etaLeft{font-size:13px;color:#d4eee6}
+}
+@media print{#routeEta{display:none}}
+
+@media screen {
+ #atlas #speedSign:not([hidden]){
+  position:absolute;bottom:16px;right:16px;pointer-events:none;
+  display:grid;justify-items:center;align-content:center;gap:3px;
+  width:72px;height:92px;background:#fff;color:#101010;
+  border:3px solid #101010;border-radius:8px;outline:3px solid white;
+  box-shadow:0 3px 12px #0006;text-align:center;font:700 15px/1 Arial,sans-serif;
+  letter-spacing:.04em;font-variant-numeric:tabular-nums
+ }
+ #speedSign b{font:700 39px/.97 Arial,sans-serif;letter-spacing:-.04em}
+ #speedSign span:last-child{font-size:12px}
+}
+@media print{#speedSign{display:none}}
+
+#atlas #mapHint{
+ position:absolute;pointer-events:none;max-width:calc(100% - 16px);width:max-content;
+ padding:7px 11px;border-radius:9px;background:#102a2ef5;color:white;
+ box-shadow:0 2px 8px #0003;font:500 13px/1.6 system-ui,sans-serif;text-align:center
+}
+#atlas #mapHint kbd{
+ font:600 12px system-ui,sans-serif;padding:1px 5px;border:1px solid #ffffff70;
+ border-radius:4px;background:#ffffff21;color:inherit
+}
+@media print{#atlas #mapHint{display:none}}
+#atlas #loadingLayers{display:none}
+@media screen{
+ #atlas #layerInfo[aria-busy=true] + .frame #loadingLayers{
+  display:block;position:absolute;pointer-events:none;left:12px;top:12px;
+  padding:5px 9px;border-radius:8px;background:#102a2ef5;color:white;font-size:12px;
+  animation:mapLoading 0s .4s backwards
+ }
+ @keyframes mapLoading{from{visibility:hidden}to{visibility:visible}}
+}
+
+#atlas .navigationOptions{display:flex;gap:10px;margin:12px 0;flex-wrap:wrap}
+#atlas .navigationOptions label{flex:1 1 120px;min-width:0;font-size:13px;font-weight:600}
+#atlas .navigationOptions select{display:block;width:100%;min-width:0;margin-top:5px;font-size:13px;padding:8px}
+
+#laneGuide:not([hidden]){display:flex;gap:3px;margin:8px 0;max-width:100%}
+#laneGuide span{flex:0 1 2.2em;min-width:0;text-align:center;line-height:2;border:1px solid currentColor;border-radius:5px;font-weight:700;opacity:.65}
+#laneGuide .recommended{background:#075fc4;color:white;opacity:1}
+
+#atlas #gpsDot svg{display:none}
+#atlas .frame #gpsDot.directed{width:34px;height:34px;background:none;box-shadow:none;border:0;color:#0879ee}
+#atlas .frame #gpsDot.directed svg{display:block;width:100%;height:100%;filter:drop-shadow(0 1px 3px #10283d99)}
+
+#atlas .frame:is(:fullscreen,.mapExpanded){width:100vw;height:100dvh;min-height:0;border-radius:0;background:var(--panel,#edece1)}
+#atlas .frame.mapExpanded{position:fixed;inset:0;z-index:1000}
+body:has(.frame.mapExpanded){overflow:hidden}
+#atlas .zoom button[hidden]{display:none}
+#nextTurn{display:none}
+#atlas .frame:is(:fullscreen,.mapExpanded) #nextTurn:not([hidden]){
+ display:block;position:absolute;top:14px;left:14px;max-width:min(720px,calc(100% - 96px));
+ background:#103e36;color:white;border-radius:14px;box-shadow:0 3px 12px #0004;pointer-events:none
+}
+#atlas .frame:is(:fullscreen,.mapExpanded) #speedSign{transform:scale(2);transform-origin:bottom right}
+.turnMain,.turnLead,#thenTurn:not([hidden]){display:flex;align-items:center;gap:12px}
+.turnMain{padding:16px 18px;gap:18px}
+.turnLead{justify-content:center;flex-wrap:wrap;max-width:55%;flex:none}
+#turnIcon svg{display:block;width:42px;height:42px;stroke-width:2.5}
+#nextTurn .mirror{transform:scaleX(-1)}
+#turnDistance{font-size:clamp(22px,3vw,34px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.turnWords{display:grid;gap:6px;border-left:1px solid #ffffff52;padding-left:18px;overflow-wrap:anywhere;font-weight:600;line-height:1.2}
+#turnInstruction{font-size:clamp(19px,2.4vw,28px)}
+#turnHint{font-size:clamp(18px,2vw,24px);color:#abf2d4}
+#turnLanes:not([hidden]){display:flex;max-width:100%}
+#turnLanes span{display:grid;place-items:center;min-width:0;width:42px;height:46px;color:#699e8c;font-weight:bold}
+#turnLanes .recommended{color:white}
+#turnLanes .recommended svg{stroke-width:3.8}
+#turnLanes svg{display:block;width:100%;height:100%;max-width:40px}
+#laneGuide svg{display:block;width:min(28px,100%);height:28px;margin:auto}
+#laneGuide span{display:grid;place-items:center}
+#thenTurn:not([hidden]){border-top:1px solid #ffffff42;padding:10px 18px;font-size:clamp(16px,1.6vw,21px);line-height:1.25;color:#e0f4ed}
+#thenIcon svg{display:block;width:28px;height:28px;stroke-width:2.5}
+#thenDistance{white-space:nowrap}
+#thenInstruction{overflow-wrap:anywhere}
+@media(max-width:600px){
+ .turnMain,#thenTurn:not([hidden]){flex-wrap:wrap;gap:8px;padding:10px}
+ .turnLead{max-width:100%}
+ .turnWords{width:100%;padding:0;border:0}
+ #turnLanes span{width:36px;height:36px}
+}
+#atlas #placeFilters[hidden],#atlas #placeCard[hidden]{display:none}
+#atlas #placeFilters{margin-top:6px;padding:10px 14px;gap:10px 18px}
+#atlas #placeFilters label{white-space:nowrap;cursor:pointer}
+#atlas :is(#placeToggle,#placeClear){font-size:13px;padding:6px 10px;min-height:30px}
+#atlas #placeToggle[aria-expanded=true]{background:#145349;color:white}
+#atlas #placeStatus:empty{display:none}
+#atlas #placeCard{position:absolute;z-index:8;bottom:16px;right:16px;padding:14px;width:min(290px,85%);border-radius:14px;background:var(--panel,white);box-shadow:0 3px 20px #0004;overflow-wrap:anywhere}
+#atlas #placeClose{float:right;font-size:19px;padding:2px 8px}
+#atlas #placeAddress{display:block;margin:6px 0 10px}
+@media print{#atlas #placeFilters,#atlas #placeCard{display:none}}

@@ -307,8 +307,9 @@ export function outdoorMap(api,bar,paint,zoom,location,routeTo){
       ring.bounds=[w,s,e,n]
      }
      const [w,s,e,n]=ring.bounds
-     const [left,top]=xy([n,w]),[right,bottom]=xy([s,e])
-     if(left>c.canvas.width||top>c.canvas.height||right<0||bottom<0)continue
+     const corners=[[n,w],[n,e],[s,w],[s,e]].map(xy)
+     if(corners.every(([x])=>x<0)||corners.every(([x])=>x>c.canvas.width)||
+        corners.every(([,y])=>y<0)||corners.every(([,y])=>y>c.canvas.height))continue
     }
     for(let i=0;i<ring.length;i++){
      const [lon,lat]=ring[i], [x,y]=xy([lat,lon])

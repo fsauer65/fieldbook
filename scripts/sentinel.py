@@ -246,12 +246,14 @@ def pipeline(rows):
     conversions={}
     previous=None
     failures=[]
-    with ThreadPoolExecutor(max_workers=6) as network, ThreadPoolExecutor(max_workers=2) as images:
+    # During a full USB build, maps and catalog imports share the same drive.
+    capacity=(2,1) if os.getenv('FIELD_SHARED_USB')=='1' else (6,2)
+    with ThreadPoolExecutor(max_workers=capacity[0]) as network, ThreadPoolExecutor(max_workers=capacity[1]) as images:
         while todo or ready or transfers or conversions:
             level=pressure_level()
             # Only confirmed critical pressure stops new jobs. Keep the
             # previous state on a failed reading.
-            limits=(0,0) if level=='4' else (6,2) if level in ('1','2') else previous or (6,2)
+            limits=(0,0) if level=='4' else capacity if level in ('1','2') else previous or capacity
             if limits!=previous:
                 log(time.ctime(),'Satellite limits',*limits,'VM level',level)
                 previous=limits
@@ -260,7 +262,7 @@ def pipeline(rows):
                 row,file=ready.popleft()
                 conversions[images.submit(publish,row,file)]=row
             # Bound all inflight TIFFs, including completed downloads awaiting conversion.
-            while todo and len(transfers)<fetch and len(ready)+len(transfers)+len(conversions)<8:
+            while todo and len(transfers)<fetch and len(ready)+len(transfers)+len(conversions)<sum(capacity):
                 row=todo.popleft()
                 transfers[network.submit(download,row)]=row
             active=list(transfers)+list(conversions)

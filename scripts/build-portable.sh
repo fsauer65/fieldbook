@@ -4,6 +4,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 test -x .build/intel-valhalla-probe/standalone/valhalla_service
 python3 scripts/fetch-portable.py
+python3 scripts/build-whisper.py mac-arm64
+python3 scripts/build-whisper.py mac-x64
 build="$PWD/.build/portable"
 mkdir -p "$build/llama-src"
 tar xf "$build/b13669.tar.gz" -C "$build/llama-src" --strip-components=1
@@ -23,7 +25,7 @@ cmake -S "$build/llama-src" -B "$build/llama-build" -G Ninja \
  -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_OSX_DEPLOYMENT_TARGET=13.5 \
  -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DGGML_METAL=OFF -DGGML_ACCELERATE=OFF \
  -DGGML_AVX=OFF -DGGML_AVX2=OFF -DGGML_FMA=OFF -DGGML_F16C=OFF -DGGML_OPENMP=OFF \
- -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_MTMD=OFF \
+ -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_SERVER=OFF -DLLAMA_BUILD_MTMD=ON \
  -DGGML_BLAS=ON -DGGML_BLAS_VENDOR=Apple
-cmake --build "$build/llama-build" --target llama-completion --parallel 2
+cmake --build "$build/llama-build" --target llama-completion llama-mtmd-cli --parallel 2
 python3 scripts/package-portable.py "${1:?Link-free Apple silicon template required}" "${2:?New destination required}"

@@ -1,3 +1,9 @@
+import {mountSupplies} from './supplies.js'
+import {answerInventory,inventoryIntent,readInventory} from './stock.js'
+import {mountFieldTools,toolRequest} from './field-tools.js'
+import {conversionQuery,fmt} from './field-math.js'
+import {mountTools} from './tools.js'
+import {mountDictation} from './dictation.js'
 import {outdoorIntent} from './outdoor-map.js'
 import {encyclopedia} from './wiki.js'
 import {atlas} from './atlas.js'
@@ -48,7 +54,7 @@ $('model').textContent=model
 let restoring=true,opened,lastAsk,skyView,lastFix,previous='',saving=Promise.resolve(),clearing=false
 const state=await api('activity').catch(()=>({}))
 lastFix=state.lastFix
-const wiki=encyclopedia(api,tab,record)
+const wiki=encyclopedia(api,tab,record,selection=>tools.open(selection))
 function unavailable(){
  $('sessionStatus').textContent='Unable to save activity. Check that your drive is writable.'
 }
@@ -102,6 +108,9 @@ async function read(id,n){
  record(opened)
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
+ const selectionButton=add(el,'button','Translate selection')
+ selectionButton.onmousedown=e=>e.preventDefault()
+ selectionButton.onclick=translateSelection
  if(d.edition){
   add(el,'p','Historical reference. Use current guidance for safety, food preservation and health.','warning')
   const launch=add(el,'button','Open original HTML edition')
@@ -744,7 +753,19 @@ document.querySelector('[data-tab="library"]').onclick=()=>{
 }
 renderShelf()
 
-for(const b of $('prompts').children)b.onclick=()=>{$('q').value=b.textContent;$('query').requestSubmit()}
+function syncQueryButtons(){
+ const empty=!$('q').value.trim()
+ $('askAI').disabled=empty
+ $('search').disabled=empty
+}
+function setQuestion(value){
+ $('q').value=value
+ syncQueryButtons()
+}
+$('q').addEventListener('input',syncQueryButtons)
+syncQueryButtons()
+mountDictation(window.dictation,$('q'))
+for(const b of $('prompts').children)b.onclick=()=>{setQuestion(b.textContent);$('query').requestSubmit()}
 async function routeQuestion(intent,token,q){
  const r=$('results'),card=add(r,'article','')
  const active=()=>turn===token&&$('q').value.trim()===q&&!$('ask').hidden
@@ -833,6 +854,39 @@ let turn=0
 async function ask(generate,mapOnly=false){
  const q=$('q').value.trim(),r=$('results')
  if(!q)return
+ if(!mapOnly&&/^open (?:the |my )?(?:supply )?inventory[.!?]?$/i.test(q)&&!inventoryTab.hidden){
+  ++turn
+  openInventory()
+  return
+ }
+ const requested=!mapOnly&&toolRequest(q)
+ if(requested){++turn;r.replaceChildren();tab('tools');showTool(requested);return}
+ if(!mapOnly&&inventoryIntent(q)){
+  const token=++turn
+  lastAsk=null
+  r.replaceChildren()
+  const card=add(r,'article')
+  add(card,'h2','Supply inventory')
+  const answer=add(card,'p','Checking stock…','supplyAnswer')
+  try{
+   const {data}=await readInventory(window.personal)
+   if(token!==turn)return
+   answer.textContent=answerInventory(q,data)
+  }catch{answer.textContent='Could not read inventory. Check Personal storage.'}
+  if(!inventoryTab.hidden)add(card,'button','Open inventory').onclick=openInventory
+  return
+ }
+ const conversion=!mapOnly&&conversionQuery(q)
+ if(conversion){
+  ++turn
+  lastAsk={kind:'Search',title:q}
+  record(lastAsk)
+  r.replaceChildren()
+  const card=add(r,'article'),{value,from,result,to}=conversion
+  add(card,'h2',value+' '+from+' = '+fmt(result)+' '+to)
+  add(card,'button','Open unit converter').onclick=()=>{tab('tools');showTool('Unit converter',conversion)}
+  return
+ }
  let outdoors
  {
   const token=++turn
@@ -917,10 +971,25 @@ async function ask(generate,mapOnly=false){
  lastAsk={kind:generate?'Question':'Search',title:q}
  record(lastAsk)
  const id=++turn;r.replaceChildren()
- const topic=outdoors?.topic||q
+ const language=outdoors?'en':tools.language(q)
+ let topic=outdoors?.topic||q
  if(outdoors)add(r,'p','Use Find on map for nearby public land and historical wildlife ranges. Check local access and hunting rules separately.')
  const pending=add(r,'p','Searching…')
  try{
+  if(language!=='en'){
+   pending.textContent='Translating your question offline…'
+   try{
+    const translated=await api('translate',{text:q,from:language,to:'en'})
+    if(id!==turn)return
+    if(translated.text.length>350)throw Error('Translation exceeds the search limit.')
+    topic=translated.text
+    add(r,'p','Searching for “'+topic+'”')
+   }catch{
+    if(id!==turn)return
+    add(r,'p','Could not translate this question. Searching the original text.')
+   }
+   pending.textContent='Searching…'
+  }
   const {hits,mode}=await api('search',{q:topic})
   if(id!==turn)return
   pending.remove()
@@ -940,10 +1009,28 @@ async function ask(generate,mapOnly=false){
    if(generate&&idx>=3)add(a,'small',' · Additional search result')
    if(h.page){const pdf=add(a,'a',' Open PDF');pdf.href='/original/pdfjs/web/viewer.html?doc='+h.doc+'#page='+h.page;pdf.target='_blank';pdf.rel='noopener'}
    add(a,'small',h.match);add(a,'p',h.body)
+   const link=add(a,'button','Translate')
+   link.onmousedown=e=>e.preventDefault()
+   link.onclick=()=>{
+    const selection=window.getSelection()
+    const excerpt=a.contains(selection.anchorNode)?selection.toString().trim():''
+    tools.open(excerpt||h.body,'en',language==='en'?'':language)
+   }
   }
   if(!generate)return
   box.textContent='Generating locally… You can read the passages now.'
   const result=await api('ask',{q:topic})
+  if(id!==turn)return
+  let original
+  if(language!=='en'&&result.text){
+   box.textContent='Translating the answer offline…'
+   try{
+    const translated=await api('translate',{from:'en',to:language,text:result.text})
+    original=result.text
+    result.text=translated.text
+   }catch{result.untranslated=true}
+   if(id!==turn)return
+  }
   const item={kind:'AI answer',title:q,text:result.text||result.note,model:result.model,
    sources:hits.slice(0,3).map(h=>({title:h.title,doc:h.doc,para:h.para}))}
   record(item)
@@ -953,7 +1040,14 @@ async function ask(generate,mapOnly=false){
   if(!result.text){add(box,'p',result.note);return}
   const a=add(box,'article','')
   add(a,'small',result.model+' · '+result.backend)
+  if(result.untranslated)add(a,'small',' · Translation unavailable, showing original')
   add(a,'p',result.text)
+  add(a,'button','Translate').onclick=()=>tools.open(result.text,original?language:'en')
+  if(original){
+   const details=add(a,'details','')
+   add(details,'summary','English original')
+   add(details,'p',original)
+  }
   add(a,'div','AI draft · Check the original passages before relying on this answer.','warning')
  }catch(e){add(r,'p',e.message)}
 }
@@ -972,7 +1066,7 @@ document.querySelector('[data-tab="sky"]').onclick=async()=>{
 }
 async function poll(data={}){
  try{
-  const next=await api('gps',data),select=$('devices')
+  const next=await api('gps',{...data,...showVoice.translationCursor()}),select=$('devices')
   if(next.devices.join()!==[...select.options].map(o=>o.value).join()){
    select.replaceChildren();for(const d of next.devices)add(select,'option',d)
   }
@@ -995,7 +1089,10 @@ $('verify').onclick=async()=>{
  const r=await api('sample')
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
-const showVoice=atlas(api,initial.regional,initial.area,initial.units,record)
+const showVoice=atlas(api,initial.regional,initial.area,initial.units,record,pin=>{
+ tab('tools')
+ showTool('Morse code',{pin})
+},initial)
 $('mapSearch').onclick=()=>{
  if($('q').value.trim())return ask(false,true)
  tab('atlas');showVoice.findNearby('')
@@ -1022,6 +1119,10 @@ async function showUpdates(dataset){
   for(const button of updateButtons){
    const name=button.dataset.update,info=data[name]
    button.disabled=!!active||!info
+   if(['usda','world-foods','food-images'].includes(name)){
+    $(name+'Date').textContent=active===name?message:info?.updated?'Saved '+new Date(info.date).toLocaleString():'Not installed'
+    continue
+   }
    if(name==='ifixit'&&info){
     button.disabled=!!active||info.ready
     button.textContent=active===name?'Installing…':info.ready?'Downloaded':info.present?'Finish indexing':'Download iFixit'
@@ -1046,7 +1147,11 @@ async function showUpdates(dataset){
  finally{updating=false}
 }
 document.querySelector('[data-tab="settings"]').onclick=()=>{tab('settings');showUpdates();showStartup()}
-for(const button of updateButtons)button.onclick=()=>showUpdates(button.dataset.update)
+for(const button of updateButtons)button.onclick=()=>{
+ const name=button.dataset.update
+ if(name==='food-images'&&!confirm('Check worldwide product photos and labels? A first download can use about 80 GB plus 25 GiB of working space. Updates reuse existing photos. Keep the drive connected.'))return
+ showUpdates(name)
+}
 
 async function showStartup(action='status'){
  const toggle=$('autoLaunch'),note=$('startupStatus'),remove=$('removeLaunch')
@@ -1069,8 +1174,35 @@ async function showStartup(action='status'){
  }
 }
 
+import {mountVision} from './vision.js'
 import {mountNotebook} from './notebook.js'
-const flushPersonal=window.personal?mountNotebook(tab,window.personal):null
+const flushPersonal=typeof window.personal?.savePhoto==='function'?mountNotebook(tab,window.personal,read):null
+const showTool=mountFieldTools({gps:()=>gps,mapCenter:()=>showVoice.mapCenter()})
+const inventoryTab=document.querySelector('[data-tab="ftSupplies"]')
+inventoryTab.hidden=typeof window.personal?.inventory!=='function'
+let inventoryLoad
+function openInventory(){
+ tab('ftSupplies')
+ inventoryLoad??=mountSupplies($('ftSupplies'),{
+  storeOrigin:mode=>mode==='map'?showVoice.mapCenter():showVoice.livePoint(),
+  groceryStores:(origin,miles)=>api('grocery-stores',{origin,miles}),
+  shoppingTrip:(rows,leaving)=>showVoice.planRequest('auto',rows,()=>{leaving();tab('atlas')}),
+  foodGuides:()=>api('library',{q:'Food Safety - '}),
+  save:flushPersonal?.savePhoto,
+  ask:q=>{tab('ask');setQuestion(q);ask(true)},
+  nearby:q=>{tab('atlas');showVoice.findNearby(q)}
+ })
+ return inventoryLoad()
+}
+inventoryTab.onclick=openInventory
+document.querySelector('[data-tab="tools"]').onclick=()=>{tab('tools');showTool()}
+const tools=mountTools({tab,showTool,api,setQuestion,save:flushPersonal?.savePhoto})
+function translateSelection(){
+ const selected=window.getSelection().toString().trim()
+ if(selected)tools.open(selected)
+ else alert('Select a passage first.')
+}
+mountVision({api,read,save:flushPersonal?.savePhoto,begin:()=>{turn++}})
 
 function showAnswer(entry){
  const r=$('results')
@@ -1084,7 +1216,7 @@ function showAnswer(entry){
 function revisit(entry){
  $('recent').open=false
  turn++
- if(entry.kind==='Directions'){$('q').value=entry.title;return ask(true)}
+ if(entry.kind==='Directions'){setQuestion(entry.title);return ask(true)}
  if(entry.kind==='Reading')return read(entry.doc,entry.para)
  if(entry.kind==='Library'){
   tab('library');wiki.stop()
@@ -1094,7 +1226,7 @@ function revisit(entry){
  }
  if(entry.kind==='Nearby'){tab('atlas');showVoice.findNearby(entry.title);return}
  if(entry.kind==='Location'){tab('atlas');showVoice.visit(entry);return}
- $('q').value=entry.title
+ setQuestion(entry.title)
  if(entry.text){turn++;lastAsk=entry;showAnswer(entry)}
  else if(entry.kind==='Search')ask(false)
  else{$('results').replaceChildren();lastAsk=null;$('q').focus()}
@@ -1144,7 +1276,7 @@ $('clearActivity').onclick=async()=>{
 }
 async function resume(){
  if(!state.tab)return
- $('q').value=state.q||''
+ setQuestion(state.q||'')
  lastAsk=state.lastAsk
  if(lastAsk?.text)showAnswer(lastAsk)
  else if(state.tab==='ask'&&lastAsk?.kind==='Search'&&state.q===lastAsk.title)ask(false)
@@ -1152,6 +1284,7 @@ async function resume(){
  $('filter').value=state.filter||''
  const nav=Array.from(document.querySelectorAll('[data-tab]')).find(b=>b.dataset.tab===state.tab&&!b.hidden)
  if(state.tab==='library')tab('library')
+ else if(nav===inventoryTab)await openInventory()
  else nav?.click()
  if(state.route)await showVoice.restore(state.route).catch(unavailable)
  if(state.tab!=='library'&&(current||state.filter))await renderShelf()

@@ -103,5 +103,25 @@
     "file": "field-wilderness - US Army Survival Manual - ATP 3-50.21 (2018).pdf",
     "url": "https://armypubs.army.mil/epubs/DR_pubs/DR_a/pdf/web/ARN12086_ATP%203-50x21%20FINAL%20WEB%202.pdf",
     "sha256": "440035273e6e2ddab5f6ba8b79a4b0d5c901f3804538998381b343092512a813"
+  },
+  {
+    "file": "field-food-preparation - Food Safety - Refrigerator and Freezer Storage Chart - FDA.pdf",
+    "url": "https://www.fda.gov/media/74435/download",
+    "sha256": "f987330d7e8a5794ec3ac52c16204bad9cc3a7e461d1a5f8e8ccbfe4349e113a"
+  },
+  {
+    "file": "field-food-preparation - Food Safety - Safe Food Handling and Cooking Temperatures - FDA.pdf",
+    "url": "https://www.fda.gov/media/91319/download",
+    "sha256": "41d19d5b61e42629b4d3268a03743bd1009ce354f03004cdeb4e1e1ce47133d3"
+  },
+  {
+    "file": "field-food-preparation - Food Safety - How to Cut Food Waste and Maintain Food Safety - FDA.pdf",
+    "url": "https://www.fda.gov/media/101389/download",
+    "sha256": "8eeafe9d213868bfdbdb1ebebdbc19fb86c4bd8bcd08282f6760e592d1f63e14"
+  },
+  {
+    "file": "field-food-preparation - Food Safety - Kitchen Companion - USDA.pdf",
+    "url": "https://www.govinfo.gov/content/pkg/GOVPUB-A110-PURL-gpo234150/pdf/GOVPUB-A110-PURL-gpo234150.pdf",
+    "sha256": "08a31f32640fe65f3462eb8af631d6305c63464f5b10119ab853a973429c494b"
   }
 ]

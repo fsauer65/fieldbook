@@ -41,19 +41,21 @@ The synthetic tile build and 1.181 km route passed with ARM64 and emulated x64. 
 
 Run `sh "Prepare Fieldbook/Prepare.sh"` to copy a prepared kit. Test the small synthetic fixture with `sh "Start Fieldbook.sh" --fieldbook-check` on a disposable drive. This check requires the desktop and never switches to browser mode. Use a Linux filesystem for test scratch space when running the source suite because its symlink tests cannot create links on exFAT.
 
-On Mac, open the single **Fieldbook.app**. macOS selects the native Electron binary. Fieldbook then uses the matching Node, Python, routing and AI executables inside the bundle. Intel support targets macOS 13.5 and later on compatible Intel hardware. Apple silicon support targets macOS 15 and later.
+On Mac, open the single **Fieldbook.app**. macOS selects the native Electron binary. Apple silicon uses the helpers inside the app. Intel Macs use the matching helpers in **Runtime/mac-x64** beside the app. Keep the app and Runtime folder together. Older kits have both sets inside the bundle. Intel support targets macOS 13.5 and later on compatible Intel hardware. Apple silicon support targets macOS 15 and later.
 
 ## Copy an existing offline collection
 
-Use a trusted kit. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
+Use **Prepare Fieldbook → Copy** for distribution. A whole-drive clone also copies private developer backups and can include deleted data. Review the shared library and Phone Library for any files added by hand. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
 
 1. Format the destination separately. Use a new, empty exFAT partition. Never select the backup or source partition as the destination.
 2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Choose C and enter the destination path, check the space estimate and type COPY. Copy mode uses local files and does not format the drive.
-3. For a separate legacy library and preview kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only Archives and Phone Library come from the library. Existing Personal content stays on the source. Ordinary history, settings, public PDF annotations and saved trips in Archives will travel.
+3. For a separate legacy library and preview kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only the shared Archives content and Phone Library come from the library. Copy skips Personal, Inventory, activity, settings, saved places, trips, danger zones, PDF annotations, update overlays, NAIP imagery, optional iFixit files and user-added Gutenberg editions. It keeps the six bundled reference books and the searchable catalog.
 4. Keep the source unchanged during the copy. On interruption, rerun with the same paths. Each completed file is compared with the source. A different destination file stops the copy. Temporary files use space on the destination. The space estimate excludes filesystem allocation overhead.
 5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment. After changing runtime versions or architecture, re-enable startup to register the new checksum.
 
 ## Developer packaging
+
+The release workflow builds whisper.cpp on Windows and Linux for each CPU. For a manual six-runtime build, run `python scripts/build-whisper.py TARGET` with CMake and a native C++ toolchain on each matching host. Copy each output directory to `.build/whisper/TARGET` on the packaging Mac. Targets are `win-x64`, `win-arm64`, `linux-x64` and `linux-arm64`. The Mac build compiles both Mac targets automatically.
 
 Use an Intel or Apple silicon Mac with command line tools, CMake, Ninja and Python 3.9+. Prepare a trusted Apple silicon template with the existing data moved outside its application, then make it link-free with `scripts/prepare-exfat-mac.py`. Follow the [Intel routing probe](intel-valhalla-probe.md) to put the relocated binaries in `.build/intel-valhalla-probe/standalone`. Use a new output directory.
 

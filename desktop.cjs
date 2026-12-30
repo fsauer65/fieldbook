@@ -14,7 +14,7 @@ if(installedLinux&&(!volume||!path.isAbsolute(volume)||!fs.existsSync(path.join(
  dialog.showErrorBox('Fieldbook','Open Start Fieldbook.sh from your Fieldbook drive.')
  app.exit(1)
 }
-const vault=require('./vault.cjs').vault(volume)
+const vault=require('./vault.cjs').workspace(volume)
 let summaryWorker,summaryCancelled=false
 async function summarize(docs,{name,range},progress=()=>{}){
  summaryCancelled=false
@@ -97,6 +97,50 @@ async function writeParagraph(material,retry=false,overview=false){
   worker.stdin.end(windows?'':prompt)
  })
 }
+// Only the viewer window created for this attachment can request its bytes.
+// No private PDF, filename or folder token is served by the HTTP server.
+const viewers=new Map()
+const viewerPath='/original/pdfjs/web/viewer.html?doc=personal'
+ipcMain.handle('personal-pdf',(event,action,tag,bytes)=>{
+ const entry=viewers.get(event.sender)
+ if(!entry||event.senderFrame!==event.sender.mainFrame||event.senderFrame.url.split('#')[0]!==origin+viewerPath)throw Error('PDF unavailable')
+ if(action==='read')return entry.docs.pdf(entry.name)
+ if(action==='save'&&bytes instanceof Uint8Array)return entry.docs.pdf(entry.name,tag,Buffer.from(bytes))
+ throw Error('Invalid PDF operation')
+})
+function openPDF(docs,name){
+ if(!/\.pdf$/i.test(name))throw Error('Invalid PDF')
+ if(docs.resolve(name).size>256*1024**2)return {error:'This PDF exceeds the 256 MB viewer limit. Export it from Files to open it in another app.'}
+ for(const entry of viewers.values())if(entry.name===name){entry.win.focus();return}
+ const win=windowFor(main,true),sender=win.webContents
+ viewers.set(sender,{win,docs,name})
+ win.once('closed',()=>viewers.delete(sender))
+ return win.loadURL(origin+viewerPath)
+}
+async function closePDFs(){
+ for(const {win} of viewers.values()){
+  const ok=await win.webContents.executeJavaScript('window.flushPersonalPDF?.() ?? true')
+  if(!ok)throw Error('Save or close the PDF before changing folders.')
+  if(!win.isDestroyed())win.destroy()
+ }
+}
+const playback=require('./speech.cjs').speech()
+ipcMain.handle('speech',(event,...args)=>{
+ if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+    event.senderFrame.url!==origin+'/')throw Error('Speech unavailable')
+ return playback.handle(...args)
+})
+const speech=require('./dictation.cjs').dictation(
+ path.join(root,'runtime','bin',windows?'whisper-cli.exe':'whisper-cli'),
+ path.join(volume,'Archives','Data','models','ggml-base.bin'))
+ipcMain.handle('dictation',(event,action,samples)=>{
+ if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
+    event.senderFrame.url!==origin+'/')throw Error('Dictation unavailable')
+ if(action==='ready')return speech.available()
+ if(action==='cancel')return speech.cancel()
+ if(action==='transcribe')return speech.transcribe(samples)
+ throw Error('Unknown dictation action')
+})
 let documentsBusy=false
 ipcMain.handle('personal',async(event,action,arg)=>{
  if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
@@ -110,20 +154,40 @@ ipcMain.handle('personal',async(event,action,arg)=>{
    if(arg==='clinical')return await shell.openExternal('https://medicalguidelines.msf.org/sites/default/files/pdf/guideline-170-en.pdf')
    throw Error('Unknown reference')
   }
+  if(action==='inventory')return vault.inventory(arg)
+  if(action==='product')return require('./food-catalog.cjs').lookupProduct(path.join(volume,'Archives'),arg)
   if(action==='status')return await vault.status()
-  if(action==='unlock')return await vault.unlock(arg)
-  if(action==='lock'||action==='enable'){
-   return action==='lock'?await vault.lock():await vault.enable(arg)
+  if(action==='lock'||action==='folder'&&!['locate','targets'].includes(arg.action)){
+   try{await closePDFs()}catch{return {error:'Save or close the open Personal PDF first, then try again.'}}
+  }
+  if(action==='lock')return vault.lock()
+  if(action==='folder'){
+   try{return await vault.change(arg)}
+   catch(e){
+    return {error:e.message==='shared'?'This file is attached elsewhere. Detach it from the other pages first.':
+     e.message==='duplicate'?'A matching name already exists. Choose another name or destination.':
+     'Could not open or change the folder. Check the password and available space.'}
+   }
   }
   const docs=vault.documents()
   const notebook=require('./notebook.cjs').notebook(docs)
   if(action==='summary')return await summarize(docs,arg,data=>{if(!event.sender.isDestroyed())event.sender.send('personal-summary-progress',data)})
   if(action==='session')return await notebook.session(arg)
   if(action==='pages')return await notebook.pages()
+  if(action==='rename'){
+   const result=await notebook.rename(arg.name,arg.next)
+   if(!result.error)for(const viewer of viewers.values())if(viewer.name===arg.name)viewer.name=result.name
+   return result
+  }
+  if(action==='addImage')return await notebook.addImage(arg)
+  if(action==='savePhoto')return await notebook.save(arg.page,arg.photo)
   if(action==='save')return await notebook.save(arg)
-  if(action==='download')return await notebook.download(arg)
+  if(action==='download')return await notebook.download(arg,data=>{
+   if(!event.sender.isDestroyed())event.sender.send('personal-download-progress',data)
+  })
   if(action==='media')return await notebook.media(arg)
   if(action==='search')return await docs.search(arg)
+  if(action==='openPDF')return await openPDF(docs,arg)
   if(action==='preview')return await docs.text(arg)
   if(action==='export'){
    docs.resolve(arg)
@@ -183,12 +247,12 @@ const windowColor=()=>nativeTheme.shouldUseDarkColors?'#141619':'#f2f4f7'
 nativeTheme.on('updated',()=>{
  for(const win of BrowserWindow.getAllWindows())win.setBackgroundColor(windowColor())
 })
-function windowFor(parent){
+function windowFor(parent,personalPDF=false){
  const win=new BrowserWindow({width:1240,height:900,minWidth:780,minHeight:620,show:!test,parent,
-  backgroundColor:windowColor(),webPreferences:{preload:parent?undefined:path.join(__dirname,'personal-preload.cjs'),backgroundThrottling:!test,nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'fieldbook'}})
- win.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(origin+'/'))e.preventDefault()})
+  backgroundColor:windowColor(),webPreferences:{preload:parent&&!personalPDF?undefined:path.join(__dirname,'personal-preload.cjs'),backgroundThrottling:!test,nodeIntegration:false,contextIsolation:true,sandbox:true,partition:'fieldbook'}})
+ win.webContents.on('will-navigate',(e,url)=>{if(personalPDF||!url.startsWith(origin+'/'))e.preventDefault()})
  win.webContents.setWindowOpenHandler(({url})=>{
-  if(url.startsWith(origin+'/original/'))windowFor(win).loadURL(url)
+  if(!personalPDF&&url.startsWith(origin+'/original/'))windowFor(win).loadURL(url)
   return {action:'deny'}
  })
  return win
@@ -196,7 +260,13 @@ function windowFor(parent){
 app.commandLine.appendSwitch('disable-background-networking')
 app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
- ses.setPermissionRequestHandler((wc,perm,cb)=>cb(false))
+ const localWindow=wc=>main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
+ const localMedia=(wc,perm)=>perm==='media'&&localWindow(wc)
+ const mapFullscreen=(wc,perm,details)=>perm==='fullscreen'&&!!localWindow(wc)&&details.isMainFrame===true
+ ses.setPermissionCheckHandler((wc,perm,url,details)=>mapFullscreen(wc,perm,details)||!!localMedia(wc,perm)&&['audio','video'].includes(details.mediaType)&&details.isMainFrame!==false)
+ ses.setPermissionRequestHandler((wc,perm,cb,details)=>{
+  cb(mapFullscreen(wc,perm,details)||!!localMedia(wc,perm)&&details.isMainFrame&&details.mediaTypes?.length===1&&['audio','video'].includes(details.mediaTypes[0]))
+ })
  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(origin+'/')&&!/^(blob:|chrome-extension:|chrome:|data:|about:)/.test(d.url)}))
  let device=''
  try{
@@ -222,7 +292,7 @@ app.whenReady().then(()=>{
      e.preventDefault()
      if(flushing)return
      flushing=true
-     main.webContents.executeJavaScript('window.flushFieldbook?.()').then(()=>{
+     closePDFs().then(()=>main.webContents.executeJavaScript('window.flushFieldbook?.()')).then(()=>{
       flushed=true;main.close()
      }).catch(()=>{
       flushing=false
@@ -232,14 +302,23 @@ app.whenReady().then(()=>{
      return
     }
     })
-   main.on('closed',()=>{main=null;app.quit()})
+   main.on('closed',()=>{playback.stop();speech.cancel();main=null;app.quit()})
    await main.loadURL(origin+'/')
    if(test){
     const filesReady=await main.webContents.executeJavaScript("window.personal.status().then(v=>typeof v.locked==='boolean')")
     if(!filesReady)throw Error("Personal documents unavailable")
     const result=await main.webContents.executeJavaScript("(async()=>{for(let n=0;n<240;n++){if(document.querySelector('#sampleTrip:enabled')&&document.querySelector('#go:enabled'))break;await new Promise(r=>setTimeout(r,250))}document.querySelector('#sampleTrip').click();for(let n=0;n<240;n++){if(document.querySelector('#directions button'))break;await new Promise(r=>setTimeout(r,250))}return [document.querySelector('#inventory').textContent,document.querySelector('#distance').textContent,document.querySelector('#model').textContent]})()")
-    const voiceReady=await main.webContents.executeJavaScript("!document.querySelector('#voiceStart').disabled && !!document.querySelector('#voiceTest') && !!document.querySelector('#voiceStop')")
+    const voiceReady=await main.webContents.executeJavaScript("!document.querySelector('#voiceBox').hidden && !!document.querySelector('#voiceTest') && !!document.querySelector('#voiceText')")
     if(!voiceReady)throw Error('Voice controls unavailable '+JSON.stringify(result))
+    const morseReady=await main.webContents.executeJavaScript(`(()=>{
+     document.querySelector('[data-tab="tools"]').click()
+     Array.from(document.querySelectorAll('#ftCards button')).find(b=>b.textContent.startsWith('Morse code')).click()
+     const field=document.querySelector('.ftMorse input')
+     if(!field||document.activeElement!==field)return false
+     document.execCommand('insertText',false,'SOS')
+     return field.selectionStart===3&&field.closest('article').querySelector('output').textContent==='... --- ...'
+    })()`)
+    if(!morseReady)throw Error('Morse message input did not accept typing')
     console.log(JSON.stringify(result))
     if(!/\d\s+(?:mi|km)\b/.test(result[1]))throw Error('Route smoke test failed')
     app.quit()
@@ -261,7 +340,7 @@ app.on('before-quit',e=>{
   return
  }
  closing=true
- Promise.resolve().then(()=>vault.lock()).then(()=>{
+ Promise.resolve().then(()=>vault.close()).then(()=>{
   quitting=true;server?.kill();app.quit()
  }).catch(()=>{
   closing=false

@@ -18,6 +18,20 @@ Use **B** to build a full offline library on an empty exFAT drive. You can prepa
 
 Back up any files you want to keep before formatting a drive. Setup does not format or erase a drive. Use a separate destination from the checkout.
 
+### Parallel USB builds
+
+After checking dependencies and preparing the destination, setup starts the worldwide product photos, Sentinel imagery, maps and Kiwix archives first. The full Wikipedia archive goes first within Kiwix. Freed slots take the next ready tasks. Large index builders run one at a time. The installer records completed stages independently and waits for all required work before publishing.
+
+The default is four concurrent stages. Use `python3 init.py build "/Volumes/FIELDBOOK" --jobs 2` for slower drives or `--jobs 1` to run stages sequentially. The `--jobs` limit applies to stages. Within the product photo stage, `init.py` uses 48 concurrent download workers for both fresh and resumed builds. Use the same destination with `--resume` to retry after a failure. You can change the job count on resume.
+
+Allow roughly 75–85 GB for the photo archive plus about 10 GB of food source files and additional indexing space. Estimates vary with photo coverage. The build downloads a hash-verified DuckDB wheel for the bundled interpreter to read the photo metadata. This step requires no system installation.
+
+### Photo recognition
+
+Offline dictation adds the multilingual Whisper base model (148 MB) in `Archives/Data/models/ggml-base.bin`. Setup checks the model digest in `scripts/models.json`. The matching whisper.cpp executable ships with each desktop runtime.
+
+The [vision models](docs/vision.md) add about 5.26 GB to a full build. Setup verifies the four files in `scripts/models.json` and places them in `Archives/Data/models`. Use a runtime built from this revision with the matching importer. A previously published runtime uses its own bundled code and manifest. Changing the checkout alone does not upgrade an existing drive.
+
 ## Run the build
 
 ### 1. Get Fieldbook
@@ -89,6 +103,8 @@ Run these commands from the checkout. On Windows substitute `py -3` for `python3
 | `python3 init.py copy "SOURCE" "DESTINATION" --dry-run` | Inspect a copy from an existing Fieldbook drive to an empty drive. |
 | `python3 init.py copy "SOURCE" "DESTINATION"` | Copy the library and install the universal runtime. Personal stays on the source drive. |
 
+For new Fieldbooks, use **Copy** with an empty destination. It leaves private developer backups, personal records, activity, settings, saved routes and places, PDF annotations, NAIP tiles, optional iFixit downloads and extra Gutenberg books behind. The six bundled books stay available. Check both shared library folders for files added manually. Whole-drive cloning bypasses these exclusions. See [copying an offline collection](docs/portable-preview.md#copy-an-existing-offline-collection).
+
 For local runtime archives or developer packaging, see the [portable preview guide](docs/portable-preview.md). The [historical build notes](https://github.com/fsauer65/fieldbook/blob/c9d8c69ec3d1fda1c2d22b55adbc673befeae555/BUILD.md) preserve the original performance measurements and tuning experiments. Those commands predate the universal installer.
 
 ## Map coverage
@@ -140,3 +156,46 @@ The worker starts on demand, stays warm for 60 seconds after a call and runs wit
 The Factbook importer downloads the factbook.json master snapshot, Natural Earth 1:50m country geometry and seven World Development Indicators for the last 21 completed calendar years. The map joins Factbook FIPS codes to Natural Earth identifiers, then uses ISO codes for World Bank observations. Unmatched areas remain unlinked.
 
 The updater checks coverage, series identifiers and database integrity, then atomically replaces Archives/Factbook.sqlite. A lock serializes Factbook builds. Existing vectors are reused for unchanged text and model versions. Eight narrative fields are eligible for semantic search. Numeric lookups use stored observations. Rankings use the latest year with at least 65% coverage among reporting profiles when possible. Comparisons prefer a common reporting year per indicator. Source dates are independent of the local installation date. A refresh cannot guarantee more recent country narratives.
+
+### Optional offline grocery catalog
+
+A full build with the current checkout’s `init.py` downloads the USDA archive and runs `scripts/food-catalog.py` automatically. The version 4 catalog includes brand ownership and ingredient text where USDA supplies them. Shopping suggestions use these fields to identify store brands and screen dietary exclusions.
+
+**Copy** transfers the existing catalog unchanged. **Build from sources** on a packaged drive uses that kit’s importer. If an older kit produces a catalog without these fields, rebuild it with the current checkout. Updating the database on a drive leaves its bundled importer unchanged.
+
+For a standalone rebuild, download the USDA FoodData Central [Branded CSV archive](https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip) and run the following before packaging.
+
+```sh
+mkdir -p .build/supplies
+python3 scripts/food-catalog.py FoodData_Central_branded_food_csv_2026-10-29.zip .build/supplies/BrandedFoods.sqlite
+```
+
+To verify the result, open the database in SQLite. `PRAGMA user_version;` should return `4` for this importer. Run `SELECT count(*), count(nullif(owner,'')), count(nullif(ingredients,'')) FROM products;` to check the total barcode count and coverage of each field.
+
+The shared data location is `Archives/BrandedFoods.sqlite`. The catalog is optional and can be replaced while Fieldbook is closed. Personal supply records stay in Personal.sqlite.
+
+### Worldwide barcode fallback
+
+Build the independent Open Food Facts index from the [worldwide TSV export](https://world.openfoodfacts.org/data). The importer streams the gzip without extracting the full text.
+
+```sh
+mkdir -p .build/supplies
+curl -fL https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz -o .build/supplies/off.tsv.gz
+python3 scripts/open-food-facts.py .build/supplies/off.tsv.gz .build/supplies/OpenFoodFacts.sqlite
+```
+
+Package Archives/OpenFoodFacts.sqlite with OpenFoodFacts-NOTICE.txt alongside it. Fieldbook checks USDA first, so the two archives can be replaced independently when the app is closed. The index includes reported stores, English ingredient text, allergen and trace warnings where available, and image availability flags. The photos live in a separate archive. No network or API keys are required at runtime.
+
+### Offline inventory photos
+
+Use the [Open Food Facts food.parquet export](https://huggingface.co/datasets/openfoodfacts/product-database) and [AWS image mirror](https://openfoodfacts.github.io/openfoodfacts-server/api/how-to-download-images/). This is a long network build with millions of requests. Only the SQLite result and OpenFoodFacts-NOTICE.txt go on the drive.
+
+```sh
+python3 -m venv .build/supplies/env
+.build/supplies/env/bin/pip install duckdb pillow
+.build/supplies/env/bin/python scripts/food-images.py .build/supplies/photos.csv .build/supplies/FoodImages.sqlite --source .build/supplies/food.parquet
+```
+
+The standalone photo importer defaults to 16 workers and accepts 1–64. Use `--workers 48` to match `init.py`. This setting is independent of the installer’s `--jobs` option. Reduce it if requests time out. Keep a single writer per database.
+
+For an interrupted build, run the same command without the `--source` argument to reuse the CSV. The importer skips completed barcode and upload ID pairs. The mirror can lag the product metadata. Missing photos are allowed. It stores the original 400 px JPEG front photo and selected English OCR fields. Allow roughly 85 GB for the worldwide archive and at least 15 GiB of additional free space. When upgrading a previous archive the importer replaces small WebP images and reuses unchanged OCR results. Check coverage with `SELECT count(image),count(label) FROM thumbnails`. Finish the build before packaging or take a consistent SQLite backup.

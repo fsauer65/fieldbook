@@ -17,6 +17,17 @@ def unpack(archive, dest):
         z.extractall(dest)
 
 
+def install_whisper(core, target):
+    source = repo / '.build/whisper' / target
+    name = 'whisper-cli.exe' if target.startswith('win-') else 'whisper-cli'
+    dest = core / 'runtime/bin'
+    if not (source/name).exists():
+        raise FileNotFoundError(f'Run scripts/build-whisper.py {target} on its build host and stage {source}')
+    shutil.copy2(source/name, dest/name)
+    (dest/name).chmod(0o755)
+    shutil.copy2(source/'whisper-LICENSE', dest)
+
+
 def windows_libraries(core):
     # Each process needs app-local C++ runtimes on a clean Windows machine.
     runtime = core / 'runtime'
@@ -44,12 +55,18 @@ def arm_builder(core):
 def refresh(app):
     core = app / 'core'
     shutil.copy2(repo / 'USER_GUIDE.md', core)
-    for name in ('desktop', 'notebook', 'personal-preload', 'vault'):
+    shutil.copy2(repo / 'OpenFoodFacts-NOTICE.txt', core)
+    shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
+    for name in ('desktop', 'food-catalog', 'speech', 'dictation', 'notebook', 'personal', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
+    # The route server runs from core, separately from Electron's speech client.
+    for module in ('speech.cjs', 'direction-languages.js', 'navigation-settings.js', 'route-translation.js'):
+        shutil.copy2(repo / module, core / module)
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
-            if out.exists() or src.name in ('runtime-paths.js', 'thumbnail.py', 'serial-port.py',
+            if out.exists() or src.name in ('pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
+                                            'update-food.py', 'food-catalog.py', 'open-food-facts.py', 'food-images.py', 'food-wheels.json',
                                             'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
@@ -61,7 +78,8 @@ def verify_windows(dest):
         parent = dest / 'Runtime' / ('win-' + arch)
         core = parent / 'resources/app/core'
         for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
-                     core / 'runtime/bin/llama-completion.exe']:
+                     core / 'runtime/bin/llama-completion.exe', core / 'runtime/bin/llama-mtmd-cli.exe',
+                     core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/mtmd.dll']:
             with file.open('rb') as stream:
                 stream.seek(60)
                 stream.seek(int.from_bytes(stream.read(4), 'little'))
@@ -95,12 +113,32 @@ def windows_arm64(dest):
                 (bin_dir / Path(name).name).write_bytes(z.read(name))
             if name.endswith('/licenses/LICENSE'):
                 (bin_dir / 'LICENSE-msvc-runtime').write_bytes(z.read(name))
+    install_whisper(core, 'win-arm64')
     launcher = (repo / 'scripts/windows/start.cmd').read_text()
     (dest / 'Start Fieldbook.cmd').write_bytes(launcher.replace('\n', '\r\n').encode('ascii'))
 
 
+def camera_support(app):
+    contents = app / 'Contents'
+    subprocess.run(['plutil', '-replace', 'NSCameraUsageDescription', '-string',
+                    'Scan supply barcodes and photograph product labels offline.', contents/'Info.plist'], check=True)
+    for target in [app, *(contents/'Frameworks').glob('*.app')]:
+        subprocess.run(['plutil', '-replace', 'NSCameraUseContinuityCameraDeviceType', '-bool', 'true',
+                        target/'Contents/Info.plist'], check=True)
+        if target != app:
+            subprocess.run(['codesign', '--force', '-s', '-', target], check=True)
+
+
 def assemble(template, dest):
     dest.mkdir()
+    for catalog in ('BrandedFoods.sqlite', 'OpenFoodFacts.sqlite', 'FoodImages.sqlite'):
+        src = repo / '.build/supplies' / catalog
+        if src.is_file():
+            archives = dest / 'Archives'
+            archives.mkdir(exist_ok=True)
+            shutil.copy2(src, archives)
+            if catalog != 'BrandedFoods.sqlite':
+                shutil.copy2(repo / 'OpenFoodFacts-NOTICE.txt', archives)
     tools = dest / 'Prepare Fieldbook'
     tools.mkdir()
     shutil.copy2(repo / 'scripts/prepare-drive.py', tools)
@@ -112,6 +150,10 @@ def assemble(template, dest):
     source = arm / 'Contents/Resources/app'
     refresh(source)
     arm_builder(source / "core")
+    install_whisper(source/'core', 'mac-arm64')
+    camera_support(arm)
+    subprocess.run(['plutil', '-replace', 'NSMicrophoneUsageDescription', '-string',
+                    'Fieldbook uses the microphone for offline dictation and live Morse decoding.', arm/'Contents/Info.plist'], check=True)
     # Keep the runtime interpreter intact. Import workers load third-party wheels.
     reader = source / 'core/runtime/reader/bin'
     shutil.copy2(reader/'python3', reader/'python-import')
@@ -133,6 +175,7 @@ def assemble(template, dest):
             else:
                 subprocess.run(['ditto', '-xk', build / 'electron-v45.8.2-darwin-x64.zip', tmp], check=True)
                 parent = tmp / 'Electron.app'
+                camera_support(parent)
                 plist = parent / 'Contents/Info.plist'
                 for key, value in [('CFBundleIdentifier', 'org.fieldbook.offline.pilot'),
                                    ('CFBundleName', 'Fieldbook'), ('CFBundleDisplayName', 'Fieldbook'),
@@ -162,6 +205,7 @@ def assemble(template, dest):
                 shutil.copytree(build.parent / 'intel-valhalla-probe/standalone', runtime / 'roads')
                 (runtime / 'roads/valhalla_service').rename(runtime / 'roads/router')
                 shutil.copytree(build / 'llama-build/bin', runtime / 'bin')
+            install_whisper(core, 'win-x64' if win else 'mac-x64')
             for wheel in (build / platform).glob('*.whl'):
                 unpack(wheel, packages)
             if win:

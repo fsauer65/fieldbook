@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PREP = runpy.run_path(str(ROOT/'scripts/prepare-drive.py'))
 INDEX = PREP['MANIFEST']
 PARTS = {
-    'mac-universal.zip': ('Fieldbook.app',),
+    'mac-universal.zip': ('Fieldbook.app', 'Runtime/mac-x64'),
     'windows-x64.zip': ('Runtime/win-x64',),
     'windows-arm64.zip': ('Runtime/win-arm64',),
     'linux-x64.zip': ('Runtime/linux-x64',),
@@ -64,6 +64,8 @@ def archive(kit, output, name):
     expanded = 0
     with zipfile.ZipFile(dest,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=5) as z:
         for top in PARTS[name]:
+            if top == 'Runtime/mac-x64' and not (kit/top).exists() and (kit/'Fieldbook.app/Contents/Resources/app/x64').is_dir():
+                continue  # Legacy kit
             for src, rel in sorted(PREP['inventory'](kit/top,Path(top)),key=lambda entry:entry[1].as_posix()):
                 # Keep empty directories and executable bits, omit local metadata.
                 folder = src.is_dir()

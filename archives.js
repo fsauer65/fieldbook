@@ -143,6 +143,7 @@ export async function retrieve(q,lib){
  return value
 }
 
+export const wikiPhoto=wiki=>reader({wiki,photo:true})
 export const wikiArticle=(wiki,para)=>reader({wiki,para})
 // Serialize archive reads so a large illustrated page never spawns a process per image.
 let queue=Promise.resolve(),worker,idle

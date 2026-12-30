@@ -137,6 +137,7 @@ main:has(#help:not([hidden])){max-width:1200px;width:94%}
 #guideTopics button{display:block;width:100%;text-align:left;padding:7px 10px;background:transparent;color:inherit}
 #guideTopics button:hover{background:var(--tint,#e2ecfc)}
 #guideTopics .subtopic{padding-left:23px;font-size:13px;font-weight:400}
+#guideText .guideLinks{line-height:2;margin-bottom:1em}
 #guideText img{max-width:100%;height:auto;border-radius:12px}
 #guideText table{border-collapse:collapse;width:100%}
 #guideText td,#guideText th{padding:9px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line,#dde2ea)}
@@ -174,3 +175,9 @@ main:has(#help:not([hidden])){max-width:1200px;width:94%}
 }
 #shelf.topics .categorySources b{color:var(--action,#0565c7);font-size:12px;text-transform:uppercase;letter-spacing:.07em}
 #shelf.topics .categorySources span{display:block;color:inherit;font-size:14px;margin:5px 0 0}
+#skyAlmanac h2{margin:0}
+#skyAlmanac dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 4px}
+#skyAlmanac dt,#skyAlmanac small{color:var(--muted);font-size:13px}
+#skyAlmanac dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
+#skyAlmanac>div{font-size:14px}
+#skyAlmanac small{display:block;margin-top:10px}

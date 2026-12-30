@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {skyAt,livePoint,project} from '../public/sky.js'
+import {almanac,eventLabel,skyAt,livePoint,project} from '../public/sky.js'
 const catalog=JSON.parse(readFileSync(new URL('../sky/catalog.json',import.meta.url)))
 test('GPS needs a fresh valid fix',()=>{
  const gps={live:true,fix:{lat:33,lon:-112,time:1000}}
@@ -48,4 +48,63 @@ test('resized horizon keeps facing centered and elevation aligned to the axes',(
   assert.deepEqual(horizonPoint(359,60,view,width,height),[width/2+20,30])
   assert.ok(horizonPoint(1,30,view,width,height)[0]>width/2+20)
  }
+})
+test('Sun and Moon events follow the selected UTC date across midnight',()=>{
+ const t=new Date('2026-12-25T01:00Z')
+ const a=almanac([33,-112],t,true)
+ for(const event of [a.sunrise,a.sunset,a.moonrise,a.moonset])assert.equal(event.toISOString().slice(0,10),'2026-12-25')
+ assert(a.sunset<t&&t<a.sunrise)
+ assert.equal(a.remaining,Date.parse('2026-12-26T00:00Z')-a.sunrise)
+ assert.equal(a.phase,'Waning gibbous')
+ assert(a.percent>=95&&a.percent<=100)
+})
+test('local polar day and night have no rise or set and account for remaining hours',()=>{
+ const t=new Date(2026,5,21,12)
+ for(const lat of [89,-89]){
+  const a=almanac([lat,0],t)
+  assert.equal(a.sunrise,null)
+  assert.equal(a.sunset,null)
+  assert.equal(a.remaining,lat>0?12*3600000:0)
+ }
+})
+test('no moonrise on either day keeps the No event label',()=>{
+ const a=almanac([89,0],new Date('2026-06-21T12:00Z'),true)
+ assert.equal(eventLabel(a,'moonrise',new Intl.DateTimeFormat()),'No event')
+})
+test('Phoenix shows the next moonrise after midnight and keeps earlier events',()=>{
+ const previous=process.env.TZ
+ try{
+  process.env.TZ='America/Phoenix'
+  const date=new Date(2026,11,29,14)
+  const a=almanac([33.45,-112.07],date)
+  const clock=new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit'})
+  assert.equal(a.moonrise,null)
+  assert.equal(a.tomorrow.moonrise.getDate(),30)
+  assert.equal(eventLabel(a,'moonrise',clock).replace(/\s/g,' '),'Tomorrow, 12:09 AM')
+  for(const key of ['sunrise','moonset']){
+   assert(a[key]&&a[key]<date)
+   assert.equal(eventLabel(a,key,clock),clock.format(a[key]))
+  }
+ }finally{
+  if(previous===undefined)delete process.env.TZ
+  else process.env.TZ=previous
+ }
+})
+test('missing lunar events are labeled separately for the following UTC day',()=>{
+ const days=Array.from({length:31},(_,i)=>almanac([35,0],new Date(Date.UTC(2026,0,i+1,12)),true))
+ for(const key of ['moonrise','moonset']){
+  const i=days.findIndex(d=>!d[key])
+  assert(i>=0)
+  const next=days[i].tomorrow[key]
+  assert.equal(next.toISOString().slice(0,10),new Date(Date.UTC(2026,0,i+2)).toISOString().slice(0,10))
+  const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',timeStyle:'short'})
+  assert.equal(eventLabel(days[i],key,clock),'Tomorrow, '+clock.format(next))
+ }
+ assert(days.some(d=>d.phase==='New moon'&&d.percent<4))
+})
+
+test('a waning Moon well above half illumination is still gibbous',()=>{
+ const a=almanac([33,-112],new Date('2026-12-29T02:00Z'),true)
+ assert(a.percent>60&&a.percent<75)
+ assert.equal(a.phase,'Waning gibbous')
 })

@@ -119,19 +119,40 @@ export function layers(cx,xy,paint){
   overview={w,s,e,n,prefix,image,done:new Map()}
   updateOverview()
  }
- async function load([w,s,e,n]){
-  const id=++generation,sat=$('satellite').checked,relief=$('relief').checked
+ let buffered
+ async function load([w,s,e,n],view){
+  const sat=$('satellite').checked,relief=$('relief').checked
   const info=$('layerInfo'),notes=[]
-  overlay=null
-  const viewSpan=(e-w)*1200/cx.canvas.width
+  const viewSpan=(view?.span??(e-w))*1200/cx.canvas.width
   const aerial=$('aerial').checked&&viewSpan<=.04
   const prefix=$('nir').checked?'nir/':''
+  // Keep a little extra imagery around a moving map. A rotation does not
+  // change street-level detail or cancel an in-flight load of the same area.
+  const buffer=view&&aerial&&!sat&&!relief
+  let width=cx.canvas.width,height=cx.canvas.height
+  if(buffer){
+   const key=[width,height,view.span,prefix].join('/')
+   if(buffered?.key===key&&w>=buffered.w&&e<=buffered.e&&s>=buffered.s&&n<=buffered.n)return
+   const dx=(e-w)*.12,dy=(n-s)*.12
+   w-=dx;e+=dx;s-=dy;n+=dy
+   buffered={key,w,s,e,n}
+   // Preserve pixel density while bounding the backing store on large displays.
+   const scale=Math.min(1.6,Math.sqrt(6000000/(width*height)))
+   width=Math.ceil(width*Math.min(scale,(e-w)/view.span))
+   height=Math.ceil(height*Math.min(scale,(n-s)/view.latSpan))
+  }else buffered=null
+  const id=++generation
+  const retain=!!(buffer&&overlay?.buffered&&overlay.prefix===prefix&&
+   overlay.w<e&&overlay.e>w&&overlay.s<n&&overlay.n>s)
+  if(!retain)overlay=null
   const note=prefix?'Near infrared · experimental · brighter means higher reflectance · gaps where unavailable':''
   setOverview(w,s,e,n,$('aerial').checked&&!aerial,prefix)
+  // Changing the layer caption while loading resizes the map and triggers
+  // another load. Keep the caption in place until the final result arrives.
+  info.setAttribute('aria-busy',String(sat||relief||aerial))
   if(!sat&&!relief&&!aerial){info.textContent=note;paint();return}
-  info.textContent='Loading local layers…'
   const image=document.createElement('canvas')
-  const width=image.width=cx.canvas.width,height=image.height=cx.canvas.height
+  image.width=width;image.height=height
   const g=image.getContext('2d')
   const X=lon=>(lon-w)*width/(e-w),Y=lat=>(n-lat)*height/(n-s)
   if(sat){
@@ -193,8 +214,10 @@ export function layers(cx,xy,paint){
     const x=Math.round(X(i/100)),y=Math.round(Y((j+1)/100))
     g.drawImage(bitmap,x,y,Math.round(X((i+1)/100))-x,Math.round(Y(j/100))-y)
     count++
-    overlay={image,w,s,e,n,aerial}
-    schedulePaint()
+    if(!retain){
+     overlay={image,w,s,e,n,aerial,prefix,buffered:!!buffer}
+     schedulePaint()
+    }
    })
    if(id!==generation)return
    if(count){
@@ -248,8 +271,9 @@ export function layers(cx,xy,paint){
    }
   }
   if(id!==generation)return
-  overlay={image,w,s,e,n,aerial}
+  overlay={image,w,s,e,n,aerial,prefix,buffered:!!buffer}
   if(note)notes.unshift(note)
+  info.setAttribute('aria-busy','false')
   info.textContent=notes.join(' · ')
   paint()
  }
@@ -263,6 +287,7 @@ export function layers(cx,xy,paint){
   cx.drawImage(image,x,y,u-x,v-y);cx.restore()
  }
  function invalidateEdges(){
+  buffered=null
   previewID++
   for(const [key,bitmap] of previews)if(key.endsWith('.png')){
    previews.delete(key)

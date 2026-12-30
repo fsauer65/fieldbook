@@ -8,7 +8,7 @@ import sys
 def main():
     src = Path(__file__).resolve().parents[1]
     core = Path(os.environ['FIELD_IMPORT_CORE'])
-    modules = src.parent/'modules'
+    modules = Path(os.environ.get('FIELD_IMPORT_MODULES',src.parent/'modules'))
     paths = [src/'scripts', src, modules/'common', modules/os.environ['FIELD_PYTHON_TARGET']]
     paths.extend(core/'runtime'/d for d in ('embedders', 'bulk', 'business', 'documents'))
     sys.path[:0] = [str(p) for p in paths if p.is_dir()]

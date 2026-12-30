@@ -54,6 +54,7 @@ async function check(){
   await waitFor(()=>!el('startupStatus').textContent.startsWith('Checking'))
   if(!el('settings').contains(el('autoLaunch'))||!el('autoLaunch').disabled)throw Error('Expected a disabled startup switch in the isolated development archive')
   await waitFor(()=>el('status').textContent!=='Disconnected')
+  if(!el('navigationTests').hidden||['sampleTrip','voiceTest','verify'].some(id=>!el('navigationTests').contains(el(id))))throw Error('Navigation tests must start hidden')
   const tests=!document.querySelector('[data-tab="receiver"]')&&['devices','baud','connect','stop','status','fix','voiceTest','sampleTrip','verify'].every(id=>el('settings').contains(el(id)))
   if(el('baud').value!=='9600'||el('locate')||!el('gpsDot'))throw Error('GPS controls unavailable')
   const data=Array.from(document.querySelectorAll('[data-update]')).every(b=>!b.disabled)

@@ -90,3 +90,41 @@ test('optional iFixit detects a complete drive and resumes an incomplete index',
  assert.equal(app.start('ifixit').data.ifixit.ready,true)
  assert.equal(launches,1)
 })
+
+test('Inventory updates report progress, serialize and invalidate only successful changes',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-food-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ let worker,command
+ const reloaded=[]
+ const app=updates(name=>reloaded.push(name),root,(exe,args)=>{
+  command=args
+  return worker=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
+ })
+ for(const [name,file] of [['usda','BrandedFoods.sqlite'],['world-foods','OpenFoodFacts.sqlite'],['food-images','FoodImages.sqlite']]){
+  assert.equal(app.status().data[name].updated,false)
+  app.start(name)
+  assert.deepEqual(command,['-IB','scripts/importers.py',name,root])
+  assert.throws(()=>app.start('usda'),/already running/)
+  worker.stdout.write('Food Checking records…\n')
+  assert.equal(app.status().message,'Checking records…')
+  if(name==='food-images'){
+   worker.stdout.write('123 processed; 3 photos, 0 labels this batch\n')
+   assert.match(app.status().message,/123 product photo/)
+  }
+  writeFileSync(join(root,file),'sample')
+  worker.emit('close',0)
+  assert.ok(app.status().data[name].date>0)
+  assert.match(app.status().message,/updated/)
+ }
+ app.start('usda')
+ worker.stdout.write('Current release already installed\n')
+ worker.emit('close',0)
+ assert.match(app.status().message,/already up to date/)
+ app.start('food-images')
+ worker.emit('close',1)
+ assert.match(app.status().message,/resume/)
+ app.start('world-foods')
+ worker.emit('close',1)
+ assert.match(app.status().message,/preserved/)
+ assert.deepEqual(reloaded,['usda','world-foods','food-images'])
+})

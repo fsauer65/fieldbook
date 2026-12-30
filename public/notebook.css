@@ -33,9 +33,8 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal #nbMain>.nbTools{border:0;margin:0 0 6px}
 #personal #nbMain>.nbRow{border-bottom:1px solid var(--nbLine);padding-bottom:12px}
 #personal #nbTitle,#personal #nbMain h1{font:700 29px/1.2 system-ui;letter-spacing:-1px;margin:22px 0 16px;padding:0;background:none;border-radius:0}
-#personal #nbBody{font:16px/1.65 system-ui;resize:vertical;min-height:180px;height:clamp(180px,38vh,620px);margin-bottom:7px}
 #personal #nbAttached{margin-top:16px}
-#personal .nbBody{white-space:pre-wrap;font:16px/1.65 system-ui}
+#personal .nbBody{font:16px/1.65 system-ui}
 #personal .nbBody button{display:inline;min-height:0;padding:0;font:inherit;text-decoration:underline;text-underline-offset:3px}
 #personal .nbBody button.missing{text-decoration-style:dashed}
 #personal .nbFile{border-top:1px solid var(--nbLine);padding:7px 0}
@@ -68,3 +67,100 @@ main:has(#personal:not([hidden])){max-width:none;padding:18px clamp(14px,2vw,34p
 #personal #nbOptions [role=alert]{color:var(--nbMuted)}
 
 #personal[aria-busy=true] button.nbCancel{pointer-events:auto;opacity:1}
+
+#personal [hidden]{display:none!important}
+#personal #nbFolders{border-block:1px solid var(--nbLine);padding:8px 0}
+#personal select{min-width:0;max-width:100%;background:var(--nbField);color:inherit;border:none;border-radius:9px;font:inherit;padding:9px}
+#nbFolder{flex:1}
+#personal #nbFolders button{padding:6px;font-size:13px}
+#personal #nbAccess{font-size:12px;padding-left:8px}
+#personal .nbFolderForm label,#personal .nbChoice{display:block;margin:12px 0;line-height:1.45}
+#personal .nbFolderForm select{width:100%}
+#personal .nbFolderForm input[type=checkbox],#personal .nbChoice input,#personal .visionSave input[type=checkbox]{width:auto;margin:0 8px 0 0}
+#personal dialog.nbOCR{width:min(760px,92vw)}
+#personal .nbOCR #nbOptions{max-height:75vh;overflow-wrap:anywhere}
+#personal .nbOCR img{display:block;width:100%;height:26vh;object-fit:contain}
+#personal .nbOCR textarea{width:100%;min-height:24vh;resize:vertical;margin:12px 0}
+#personal .nbOCR #nbOptions button{display:inline-block;margin-right:8px}
+#personal #nbMain>.nbRow{flex-wrap:wrap}
+#personal aside>.nbRow:first-child{flex-wrap:wrap}
+#personal #nbFolders{min-height:0;flex:none}
+#personal #nbFolder{max-height:clamp(86px,20vh,210px);overflow:auto;margin:3px 0}
+#personal #nbFolder button{display:flex;width:100%;align-items:center;text-align:left;justify-content:flex-start;gap:9px;color:inherit;padding:7px 10px;font-size:14px;min-height:34px}
+#personal #nbFolder button[aria-pressed=true]{background:var(--tint,#e5f0ff);color:var(--nbBlue)}
+#personal #nbFolder button.nbDrop{outline:2px dashed var(--nbBlue);outline-offset:-2px;background:var(--tint,#e5f0ff)}
+#personal #nbFolder button>*{pointer-events:none}
+#personal #nbFolder button span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#personal .nbFolderIcon{color:var(--nbBlue);font-size:17px}
+#personal #personalList [draggable=true]{cursor:grab}
+#personal #personalList [draggable=true]:active{cursor:grabbing}
+#personal aside{overflow:auto}
+#personal #personalList{min-height:92px}
+#personal dialog.nbPreview{
+ box-sizing:border-box;width:min(1040px,90vw);height:82vh;max-width:96vw;max-height:94vh;
+ min-width:min(340px,90vw);min-height:min(240px,75vh);resize:both;overflow:hidden
+}
+#personal dialog.nbPreview form{display:flex;flex-flow:column nowrap;height:100%;align-items:stretch}
+#personal .nbPreview h2{font-size:18px;overflow-wrap:anywhere;max-height:4em;overflow:auto}
+#personal .nbPreview #nbOptions{flex:1;min-height:0;max-height:none;overflow:auto}
+#personal .nbPreview pre{white-space:pre-wrap;overflow-wrap:anywhere;font:16px/1.65 system-ui;margin:8px 0;padding:0 12px 12px 0;user-select:text}
+#personal .nbPreview :is(img,video){margin:auto;max-height:100%}
+#personal #nbOptions progress{display:block;width:100%;height:14px;accent-color:var(--nbBlue)}
+#personal .nbPreview #nbOptions:has(.imageStage){display:flex;flex-direction:column;overflow:hidden;gap:8px}
+#personal .imageControls{display:flex;align-items:center;justify-content:center;gap:8px}
+#personal .imageControls output{text-align:center;min-width:60px;font-variant-numeric:tabular-nums}
+#personal #nbOptions .imageControls button{background:var(--nbField);min-width:40px;text-align:center;font-size:17px;margin:0}
+#personal .imageStage{position:relative;min-height:0;flex:1;overflow:hidden;touch-action:none;user-select:none;background:var(--nbField);border-radius:12px;cursor:zoom-in;outline-offset:-3px}
+#personal .imageStage.zoomed{cursor:grab}
+#personal .imageStage.zoomed:active{cursor:grabbing}
+#personal .nbPreview .imageStage img{position:absolute;left:50%;top:50%;max-height:none;max-width:none;margin:0;border-radius:0;pointer-events:none}
+#personal #nbMain img{cursor:zoom-in}
+
+/* Both editors share a Markdown document. Keep page styles out of the surrounding UI. */
+#personal .nbEditBar,#personal .nbFormat{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#personal .nbEditBar{justify-content:space-between;margin:12px 0 8px}
+#personal .nbEditBar .nbTabs{display:flex;min-width:196px}
+#personal .nbEditor{border:1px solid var(--nbLine);border-radius:12px;overflow:hidden;margin-bottom:6px}
+#personal .nbEditor:focus-within{border-color:var(--nbBlue)}
+#personal .nbFormat{background:var(--nbField);padding:5px 8px;border-bottom:1px solid var(--nbLine)}
+#personal .nbEditor [hidden]{display:none}
+#personal .nbFormat button{font:550 14px system-ui;padding:5px 9px;color:inherit;border-radius:6px}
+#personal .nbFormat button:hover,#personal .nbFormat button[aria-pressed=true]{color:var(--nbBlue);background:var(--panel,white)}
+#personal .nbFormat [aria-label=Bold]{font-weight:850}
+#personal .nbFormat [aria-label=Italic]{font:italic 700 17px Georgia,serif}
+#personal #nbBody,#personal .nbRich .ProseMirror{display:block;box-sizing:border-box;height:clamp(220px,38vh,620px);min-height:180px;resize:vertical;overflow:auto;outline:none;margin:0;padding:14px 18px;background:var(--panel,white);border-radius:0}
+#personal #nbBody[hidden]{display:none}
+#personal #nbBody{font:15px/1.65 ui-monospace,monospace;tab-size:4}
+#personal .nbBody{white-space:normal;overflow-wrap:anywhere}
+#personal .nbBody :is(p,h1,h2,h3,h4,h5,h6,li,pre){color:inherit;white-space:pre-wrap;letter-spacing:normal;text-transform:none}
+#personal .nbBody p,#personal .nbBody li{font:inherit;margin:0 0 .65em}
+#personal .nbBody :is(ul,ol){padding-left:1.6em;margin:.4em 0 1em}
+#personal .nbBody li,#personal .nbBody li p{margin:.12em 0}
+#personal #nbMain .nbBody :is(h1,h2,h3,h4,h5,h6){font:680 1.08em/1.3 system-ui;letter-spacing:-.02em;margin:1em 0 .4em}
+#personal #nbMain .nbBody h1{font-size:1.55em}
+#personal #nbMain .nbBody h2{font-size:1.32em}
+#personal #nbMain .nbBody h3{font-size:1.15em}
+#personal #nbMain .nbBody>:first-child,#personal #nbMain .ProseMirror>:first-child{margin-top:0}
+#personal .nbBody blockquote{margin:12px 0;padding:4px 16px;border-left:3px solid var(--nbBlue);color:var(--nbMuted)}
+#personal .nbBody code,#personal .nbBody pre,#personal .nbGuide pre{padding:2px 5px;border-radius:5px;font: .92em/1.5 ui-monospace,monospace;background:var(--nbField)}
+#personal .nbBody pre,#personal .nbGuide pre{padding:12px;white-space:pre-wrap}
+#personal .nbBody .nbPageLink,#personal .nbBody .nbWebLink{color:var(--nbBlue);text-decoration:underline;text-underline-offset:3px}
+#personal .nbBody .nbPicture{display:inline-block;max-width:100%;vertical-align:middle;color:var(--nbMuted)}
+#personal .nbBody .nbPicture img{margin:4px 0;max-height:45vh}
+#personal .nbRich .nbPicture img{cursor:default}
+#personal #nbAttached .nbRow{flex-wrap:wrap}
+#personal .nbRich.nbImageDrop,#personal #nbBody.nbImageDrop{outline:2px dashed var(--nbBlue);outline-offset:-3px}
+
+/* Give the destination picker its own canvas, even while the notebook loads. */
+#personal.nbPreparingSave :is(aside,#nbPane){visibility:hidden}
+#personal #nbDialog.nbDestination::backdrop{background:var(--page,#f3f5f7)}
+#personal #nbDialog.nbDestination{position:fixed;inset:0;margin:auto;width:min(510px,92vw);max-height:90dvh;padding:24px;border:1px solid var(--nbLine);box-shadow:0 12px 44px #09121c36}
+#personal #nbDialog.nbDestination>form{display:block}
+#personal .nbDestination .nbRow{justify-content:space-between}
+#personal .nbDestination #nbOptions{margin-top:6px;max-height:calc(90dvh - 108px)}
+#personal .nbDestination #nbOptions>p{margin:0 0 20px}
+#personal .nbDestination .visionSave label:not([hidden]){display:block;margin:14px 0 6px;font-weight:550}
+#personal .nbDestination .visionSave label[hidden]{display:none}
+#personal .nbDestination .visionSave :is(select,input:not([type=checkbox])){display:block;margin-top:6px;width:100%;font-weight:400}
+#personal .nbShoppingPreview{max-height:24vh;overflow:auto;background:var(--nbField);padding:12px 14px;border-radius:10px;margin:6px 0;}
+#personal .nbSaveActions{display:flex;gap:10px;justify-content:flex-end;border-top:1px solid var(--nbLine);padding-top:12px;margin-top:18px}

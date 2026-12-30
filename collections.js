@@ -6,6 +6,8 @@ import {library} from './library.js'
 
 import {expressions,evidence,orphanWarning,withContext} from './relevance.js'
 function shelfOrder(name){
+ // Append new guides so saved document IDs keep pointing to the same titles.
+ if(name.startsWith('field-food-preparation - Food Safety - '))return 3
  if(/\.(fieldnotes|regional)\.sqlite$/.test(name))return 2
  return name.startsWith('field-wilderness')?1:0
 }

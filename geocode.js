@@ -111,7 +111,14 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
    }
    return [...national.slice(0,4),...local.slice(0,6),...national.slice(4)].slice(0,12)
   }
-  return {near,search,street:(lat,lon,state)=>shard(state)?.street(lat,lon),reload(){for(const item of open.values())item.close();open.clear();us?.close();us=nationwide()}}
+  function landmarks([lat,lon]){
+   const rows=[]
+   area.boxes.forEach(([w,s,e,n],i)=>{
+    if(lat>=s&&lat<=n&&lon>=w&&lon<=e)rows.push(...(shard(area.states[i])?.landmarks([lat,lon])||[]))
+   })
+   return rows
+  }
+  return {near,search,landmarks,street:(lat,lon,state)=>shard(state)?.street(lat,lon),reload(){for(const item of open.values())item.close();open.clear();us?.close();us=nationwide()}}
  }
  if(!existsSync(file))return
  const db=new DatabaseSync(file,{readOnly:true})
@@ -168,7 +175,10 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
  function street(lat,lon){
   return streetHint(around.all(lon+.005,lon-.005,lat+.002,lat-.002),lat,lon)
  }
- return {search,near,street,close(){db.close()},reload(){
+ function landmarks([lat,lon]){
+  return around.all(lon+.003,lon-.003,lat+.002,lat-.002).filter(r=>r.kind==='landmark')
+ }
+ return {search,near,street,landmarks,close(){db.close()},reload(){
   const next=nationwide()
   if(!next)throw Error('Missing US data')
   us?.close?.()

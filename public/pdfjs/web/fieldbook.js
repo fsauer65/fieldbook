@@ -10,17 +10,25 @@ document.addEventListener('webviewerloaded',()=>{
   disablePreferences:true,defaultUrl:'',enableScripting:false,isEvalSupported:false,
   enableSignatureEditor:false,viewOnLoad:1
  })
- start(app).catch(()=>status('Cannot open PDF. Reopen from Library.',true))
+ start(app).catch(()=>status('Cannot open PDF. Try reopening it.',true))
 },{once:true})
 
 async function start(app){
  const id=new URLSearchParams(location.search).get('doc')
- const url='/annotated/'+id+'.pdf'
- const response=await fetch(url)
- if(!response.ok)throw Error()
- let tag=response.headers.get('ETag')
- const source=response.headers.get('X-Document')
- const data=new Uint8Array(await response.arrayBuffer())
+ const personal=id==='personal'
+ const url=personal?'/personal.pdf':'/annotated/'+id+'.pdf'
+ let data,tag,source
+ if(personal){
+  const result=await window.personalPDF.read()
+  data=result.data
+  tag=result.tag
+ }else{
+  const response=await fetch(url)
+  if(!response.ok)throw Error()
+  tag=response.headers.get('ETag')
+  source=response.headers.get('X-Document')
+  data=new Uint8Array(await response.arrayBuffer())
+ }
  await app.initializedPromise
  const open=app.open.bind(app)
  app.open=async()=>{} // Never let a dropped or local file replace this manual.
@@ -28,8 +36,8 @@ async function start(app){
  const pdf=app.pdfDocument
  const hash=()=>pdf.annotationStorage.serializable.hash
  let saved='',pending=false,writing=false,conflict=false,timer
- button.title='Notes are saved unencrypted in Archives / PDF Annotations on this drive. Click to save now.'
- status(tag==='"original"'?'Autosave on':'Saved on drive')
+ button.title=personal?'Annotations are saved with the attachment in Personal. Click to save now.':'Notes are saved unencrypted in Archives / PDF Annotations on this drive. Click to save now.'
+ status(personal?'Autosave in Personal':tag==='"original"'?'Autosave on':'Saved on drive')
  let editing=false
  document.addEventListener('input',event=>{
   if(event.target.isContentEditable&&!conflict){
@@ -55,22 +63,28 @@ async function start(app){
    const current=hash()
    if(current===saved){
     pending=false
-    status(tag==='"original"'?'Autosave on':'Saved on drive')
+    status(personal?'Autosave in Personal':tag==='"original"'?'Autosave on':'Saved on drive')
     return
    }
    writing=pending=true
    status('Saving…')
    const bytes=await pdf.saveDocument()
-   const result=await fetch(url,{method:'PUT',body:bytes,headers:{
-    'Content-Type':'application/pdf','If-Match':tag,'X-Document':source
-   }})
-   if(result.status===412){
-    conflict=true
+   if(personal){
+    const result=await window.personalPDF.save(tag,bytes)
+    if(result.conflict)conflict=true
+    else tag=result.tag
+   }else{
+    const result=await fetch(url,{method:'PUT',body:bytes,headers:{
+     'Content-Type':'application/pdf','If-Match':tag,'X-Document':source
+    }})
+    if(result.status===412)conflict=true
+    else if(!result.ok)throw Error()
+    else tag=result.headers.get('ETag')
+   }
+   if(conflict){
     status('Changed elsewhere · download your copy',true)
     return
    }
-   if(!result.ok)throw Error()
-   tag=result.headers.get('ETag')
    saved=current
    pending=hash()!==saved
    if(pending)schedule()
@@ -83,6 +97,13 @@ async function start(app){
  function schedule(){
   clearTimeout(timer)
   timer=setTimeout(save,650)
+ }
+ if(personal)window.flushPersonalPDF=async()=>{
+  document.activeElement?.blur()
+  clearTimeout(timer)
+  if(writing||editing||conflict)return false
+  await save()
+  return !pending&&!writing&&!conflict
  }
  button.onclick=()=>{document.activeElement?.blur();save()}
  for(const name of ['input','change','pointerup','keyup','focusout','cut','paste']){

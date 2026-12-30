@@ -17,6 +17,8 @@ def command(name, root, scope=None, *, initial=False, cache=None):
         'places': ('scripts/update-data.py', root, 'places'),
         'naip': ('scripts/naip-bulk.py', root),
     }
+    if not initial and name in ('usda', 'world-foods', 'food-images'):
+        return ('scripts/update-food.py', name, str(root))
     if initial:
         commands.update(
             business=('scripts/businesses.py', root, cache/'us-maps'),

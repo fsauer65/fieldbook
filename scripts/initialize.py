@@ -1,4 +1,5 @@
 """Build a new data tree using only the selected runtime and packaged importers."""
+from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 import fcntl
 import hashlib
 import json
@@ -12,6 +13,7 @@ import sys
 import tempfile
 from importers import command
 
+SCRIPTS = Path(__file__).resolve().parent
 COLLECTIONS = (
     'other/appropedia_en_all_maxi_2026-02.zim',
     'other/energypedia_en_all_maxi_2026-06.zim',
@@ -55,7 +57,12 @@ class Build:
 
     def run(self, name, *args):
         env = dict(os.environ, FIELD_ARCHIVES=str(self.root), FIELD_INDEX=str(self.data/'library'))
-        subprocess.run([self.bin['python'],'-IBu','-X','utf8',self.worker,name,*args],
+        worker = self.worker
+        if name in ('scripts/food-images.py','scripts/food-catalog.py','scripts/open-food-facts.py',
+                    'scripts/sentinel.py','scripts/us-download.py'):
+            worker = SCRIPTS/'import_worker.py'
+            env.update(FIELD_IMPORT_MODULES=str(self.src.parent/'modules'),FIELD_IMPORT_WORKER=str(worker))
+        subprocess.run([self.bin['python'],'-IBu','-X','utf8',worker,name,*args],
                        cwd=self.work,env=env,check=True)
 
     def initial(self, name):
@@ -77,22 +84,48 @@ class Build:
     def maps(self):
         self.run('scripts/us-maps.py',self.cache/'us-maps',self.root,self.bin['node'],'--workers','1')
 
+    def food_images(self):
+        shutil.copyfile(SCRIPTS.parent/'OpenFoodFacts-NOTICE.txt',self.root/'OpenFoodFacts-NOTICE.txt')
+        manifest = self.cache/'food-photos.csv'
+        options = []
+        if not manifest.exists():
+            source = self.cache/'food.parquet'
+            download('https://huggingface.co/datasets/openfoodfacts/product-database/resolve/'
+                     '027bc8b255e09b1a22b8eee0955b1d0065bae507/food.parquet', source,
+                     checksum='288768067e3549e53b85120fd12fdedc2aac84858fff08b2e2c65b51e9e87cb4')
+            spec = json.loads((SCRIPTS/'food-wheels.json').read_text())[os.environ['FIELD_PYTHON_TARGET']]
+            wheel = self.cache/Path(spec['url']).name
+            download(spec['url'],wheel,checksum=spec['sha256'])
+            options = ['--source',source,'--wheel',wheel]
+        self.run('scripts/food-images.py',manifest,self.root/'FoodImages.sqlite','--workers','48',*options)
+
+    def world_download(self):
+        download('https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv.gz',
+                 self.cache/'products.tsv.gz')
+
+    def usda_download(self):
+        download('https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip',
+                 self.cache/'usda.zip',checksum='17f1e52ea91854d8c6c266487597bf1dd6ce63441bfe27c9e61f64e2768440c7')
+
+    def address_sources(self):
+        cache = self.cache/'us'
+        download('https://data.transportation.gov/api/views/fc2s-wawr/files/596a301b-d548-4589-8c63-6b6a8dc34f30?download=true',
+                 cache/'nad-txt.zip',size=8477543836)
+        download('https://download.geonames.org/export/dump/US.zip',cache/'places.zip')
+        self.run('scripts/us-download.py',cache)
+
     def country(self):
         us = self.root/'US'
         us.mkdir(exist_ok=True)
         cache = self.cache/'us'
-        self.run('scripts/us-download.py',cache)
         self.run('scripts/us-ranges.py',cache,us)
-        download('https://download.geonames.org/export/dump/US.zip',cache/'places.zip')
         self.initial('places')
         self.initial('stores')
-        download('https://data.transportation.gov/api/views/fc2s-wawr/files/596a301b-d548-4589-8c63-6b6a8dc34f30?download=true',
-                 cache/'nad-txt.zip',size=8477543836)
         self.run('scripts/us-points.py',cache,us)
         self.run('scripts/us-report.py',us)
 
     def collections(self):
-        for item in COLLECTIONS:
+        for item in reversed(COLLECTIONS):
             path = self.root/Path(item).name
             url = 'https://download.kiwix.org/zim/'+item
             checksum = path.with_suffix('.zim.sha256')
@@ -116,10 +149,12 @@ class Build:
         self.run('clustered.py',self.root)
         self.run('scripts/release-search.py',self.root)
 
-    def books(self):
+    def book_downloads(self):
         feed = 'https://www.gutenberg.org/cache/epub/feeds/'
         for f in ['pg_catalog.csv','rdf-files.tar.bz2']:
             download(feed+f,self.cache/f)
+
+    def books(self):
         self.run('scripts/gutenberg.py',self.cache/'pg_catalog.csv',self.root,self.cache/'rdf-files.tar.bz2')
         self.run('book_vectors.py','build',self.root)
 
@@ -138,12 +173,21 @@ class Build:
         else:
             yield 'dependencies',lambda:self.run('scripts/check_imports.py')
             yield 'foundation', self.foundation
+            # Priority order among ready stages. Start the long network tails first.
+            yield 'food-images',self.food_images
+            yield 'sentinel',lambda:self.run('scripts/sentinel.py',self.cache/'sentinel',self.root)
+            yield 'maps',self.maps
+            yield 'archives',self.collections
+            yield 'address-downloads',self.address_sources
             yield 'models',self.models
-            yield 'maps', self.maps
-            yield 'satellite',lambda:self.run('scripts/satellite.py',self.cache/'nasa',self.root)
+            yield 'world-download',self.world_download
+            yield 'usda-download',self.usda_download
+            yield 'book-downloads',self.book_downloads
             yield 'nationwide',self.country
             yield 'business',lambda:self.initial('business')
-            yield 'archives',self.collections
+            yield 'usda',lambda:self.run('scripts/food-catalog.py',self.cache/'usda.zip',self.root/'BrandedFoods.sqlite')
+            yield 'world-foods',lambda:self.run('scripts/open-food-facts.py',self.cache/'products.tsv.gz',self.root/'OpenFoodFacts.sqlite')
+            yield 'satellite',lambda:self.run('scripts/satellite.py',self.cache/'nasa',self.root)
             yield 'manuals',self.manuals
             yield 'outdoors',self.outdoors
             yield 'reference',lambda:self.run('scripts/reference.py',self.root,self.cache/'reference')
@@ -152,8 +196,61 @@ class Build:
             yield 'search',self.searches
             yield 'factbook',lambda:self.initial('factbook')
             yield 'books',self.books
-            yield 'sentinel',lambda:self.run('scripts/sentinel.py',self.cache/'sentinel',self.root)
         yield 'phone-library', lambda:self.run('scripts/portable-library.py',self.work)
+
+
+# Ordered by Build.stages. Only the coordinator writes the resume marker.
+REQUIRES = {
+    'nationwide': {'address-downloads'},
+    'business': {'maps','nationwide'},
+    'usda': {'usda-download'},
+    'world-foods': {'world-download'},
+    'manuals': {'models'},
+    'outdoors': {'models'},
+    'wikimed': {'archives'},
+    'search': {'models','archives','manuals','outdoors','reference','wikimed','dailymed','business'},
+    'books': {'models','reference','book-downloads','search'},
+}
+# These create large random-write databases or build memory-heavy indexes.
+# Keep them serial while the network stages stream and batch their writes.
+INDEXERS = {'maps','nationwide','business','usda','world-foods','search','books',
+            'satellite','outdoors','wikimed','dailymed'}
+
+
+def schedule(stages, completed, finish, jobs):
+    pending = {name:action for name,action in stages if name not in completed}
+    done = set(completed)
+    failed = {}
+    active = {}
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        while pending or active:
+            for name in list(pending):
+                if len(active) >= jobs:
+                    break
+                if not REQUIRES.get(name,set()) <= done:
+                    continue
+                if name in INDEXERS and INDEXERS.intersection(active.values()):
+                    continue
+                print('Starting',name,flush=True)
+                active[pool.submit(pending.pop(name))] = name
+            if not active:
+                if failed:
+                    break
+                raise RuntimeError('Unresolved dependencies: '+', '.join(pending))
+            for future in wait(active,return_when=FIRST_COMPLETED).done:
+                name = active.pop(future)
+                try:
+                    future.result()
+                except Exception as error:
+                    # Let independent work finish. Never publish a partial library.
+                    failed[name] = error
+                    print('Failed',name,error,flush=True)
+                else:
+                    finish(name)
+                    done.add(name)
+                    print('Completed',name,flush=True)
+    if failed:
+        raise RuntimeError('Resume failed stages: '+', '.join(failed)) from next(iter(failed.values()))
 
 
 def initialize(kit, binaries, py_target, args):
@@ -162,9 +259,11 @@ def initialize(kit, binaries, py_target, args):
     work = target/'.fieldbook-init' if target else Path.cwd()
     build = Build(tools,binaries,target,work)
     smoke = args.action=='smoke'
+    jobs = getattr(args,'jobs',4)
     if args.action=='plan':
         for name,_ in build.stages(False):
             print(name)
+        print(f'Up to {jobs} concurrent stages, longest ready downloads first. One heavy indexer at a time.')
         return
     for item in binaries.values():
         if not item.exists():
@@ -172,7 +271,7 @@ def initialize(kit, binaries, py_target, args):
     os.environ.update(FIELD_IMPORT_CORE=str(binaries['core']),FIELD_PYTHON_TARGET=py_target,
                       FIELD_IMPORT_WORKER=str(build.worker),FIELD_TILE_BUILDER=str(binaries['builder']),
                       FIELD_TILE_ROUTER=str(binaries['router']),FIELD_ROUTING_NODE=str(binaries['node']),
-                      FIELD_MAP_WORKERS='1',FIELD_GPU='0',FIELD_METAL='0',PYTHONUTF8='1')
+                      FIELD_SHARED_USB='1' if jobs>1 else '0',FIELD_MAP_WORKERS='1',FIELD_GPU='0',FIELD_METAL='0',PYTHONUTF8='1')
     if args.action=='check':
         with tempfile.TemporaryDirectory() as tmp:
             build.work=Path(tmp)
@@ -208,7 +307,18 @@ def initialize(kit, binaries, py_target, args):
             tmp = marker.with_suffix('.tmp')
             tmp.write_text(json.dumps(state))
             tmp.replace(marker)
-        for name, action in build.stages(smoke):
+        stages = dict(build.stages(smoke))
+        if not smoke:
+            for name in ('dependencies','foundation'):
+                action = stages.pop(name)
+                if name not in state['completed']:
+                    print('Starting',name,flush=True)
+                    action()
+                    finish(name)
+            phone = stages.pop('phone-library')
+            schedule(stages.items(),state['completed'],finish,jobs)
+            stages = {'phone-library':phone}
+        for name, action in stages.items():
             if name in state['completed']:
                 continue
             if smoke and name=='offline-fixtures' and build.root.is_dir():

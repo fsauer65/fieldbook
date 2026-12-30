@@ -43,6 +43,29 @@ if 'wiki' in request:
     else:raise ValueError('Redirect loop')
     item=entry.get_item()
     if item.mimetype!='text/html' or len(item.content)>12*1024**2:raise ValueError('Unsupported article')
+    if request.get('photo'):
+        from html.parser import HTMLParser
+
+        class LeadPhoto(HTMLParser):
+            src = None
+
+            def handle_starttag(self, tag, attrs):
+                if tag != 'img' or self.src:
+                    return
+                fields = dict(attrs)
+                width = fields.get('width') or ''
+                src = fields.get('src') or ''
+                if width.isdecimal() and int(width) < 100:
+                    return
+                if (re.search(r'\.(svg|gif)(?:\.png)?$', src, re.I)
+                        or 'icon' in (fields.get('class') or '').lower()):
+                    return
+                self.src = src
+
+        parser = LeadPhoto()
+        parser.feed(bytes(item.content).decode('utf8','replace'))
+        print(json.dumps(dict(title=entry.title,doc=[name,entry.path],src=parser.src)))
+        sys.exit()
     n=request.get('para')
     lines=read(archive,entry.path) if type(n)==int and n>=0 else []
     print(json.dumps(dict(title=entry.title,doc=[name,entry.path],

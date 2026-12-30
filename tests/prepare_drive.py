@@ -9,6 +9,46 @@ prepare = module['prepare']
 
 
 class TestDrive(unittest.TestCase):
+    def test_new_drive_excludes_user_state_and_optional_downloads(self):
+        with tempfile.TemporaryDirectory() as folder:
+            src, dest = [Path(folder) / p for p in ('source', 'dest')]
+            src.mkdir()
+            dest.mkdir()
+            for name in module['KIT']:
+                (src / name).mkdir()
+            module['write_manifest'](src)
+            excluded = [
+                'NAIP/areas.json', 'NAIP/.partials/a.zip', 'NAIP/NIR/tile.jpg',
+                'Settings/receiver.json', 'PDF Annotations/test.pdf', 'Activity.sqlite-wal',
+                'SavedPlaces.sqlite', 'Trips.sqlite-shm', 'DangerZones.sqlite-journal',
+                'Books/1.sqlite', 'Books/28255.txt', 'Books/2.sqlite.33.part',
+                'ifixit_en_all_2026-12.zim', 'ifixit_en_all_2026-12.zim.sha256',
+                'Vectors/ifixit_en_all_2026-12.zim/state.json', 'Vectors/.ifixit_en_all_2026-12.zim.lock',
+                'Updates/business-job.json', 'Personal.sqlite', 'FoodImages.96.bak', '.sentinel-supervisor.lock',
+            ]
+            shared = ['Books/28255.sqlite', 'Gutenberg.sqlite', 'BookVectors.sqlite',
+                      'Maps/ready', 'Sentinel/tile.sqlite', 'FoodImages.sqlite',
+                      'Vectors/wikipedia_en_all.zim/state.json']
+            for name in excluded + shared:
+                file = src / 'Archives' / name
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text('data')
+            (src / 'Private Developer Backups').mkdir()
+            (src / 'Private Developer Backups/repo.tar.gz').touch()
+            prepare(src, src, dest)
+            self.assertFalse((dest / 'Private Developer Backups').exists())
+            self.assertFalse((dest / 'Archives/NAIP').exists())
+            for name in excluded:
+                self.assertFalse((dest / 'Archives' / name).exists(), name)
+                self.assertTrue((src / 'Archives' / name).exists(), name)
+            for name in shared:
+                self.assertEqual((dest / 'Archives' / name).read_text(), 'data')
+            stale = dest / 'Archives/Books/1.sqlite'
+            stale.write_text('keep')
+            with self.assertRaisesRegex(ValueError, 'user data'):
+                prepare(src, src, dest)
+            self.assertEqual(stale.read_text(), 'keep')
+
     def test_drive_letter_budget(self):
         with tempfile.TemporaryDirectory() as folder:
             mount = Path(folder) / ('a' * 230)

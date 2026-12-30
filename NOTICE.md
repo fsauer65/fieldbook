@@ -8,7 +8,13 @@ Mapzen Terrain Tiles via AWS Open Data, Terrarium zoom 9. https://github.com/til
 NOAA WMM2025 implemented by geomagnetism 0.2.0 (Apache 2.0). Computed bearings are estimates.
 Wikipedia contributors, Kiwix archives `wikipedia_en_all_maxi_2026-08.zim` and `wikipedia_en_medicine_maxi_2026-10.zim` for full builds and `wikipedia_en_100_full_2026-11.zim` for smoke builds. CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/ . Each article includes its original Wikipedia address for attribution and revision history.
 PDF guides from USDA (Complete Guide to Home Canning, guides 1–7), EPA (Emergency Disinfection of Drinking Water), CDC (disaster health and wound care), FEMA (Are You Ready?) and the War Department (Shop Work, TM 11-453, 1942). See scripts/manuals.json for source URLs and checksums. Original credits and third-party notices remain in the PDFs. GPS.gov and National Weather Service excerpts include original source links.
+[Qwen3-VL-2B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF) and [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF) with their matching vision projectors are distributed under Apache 2.0. See the Qwen license in the application bundle.
+
 Runtime licenses accompany this local build. llama.cpp (MIT), Qwen2.5 and Qwen3 Instruct quantizations (Apache 2.0), Node.js, Electron / Chromium, Valhalla (MIT). See README and preparation scripts for sources.
+
+## Offline dictation
+
+[whisper.cpp v1.9.6](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6) and [OpenAI Whisper](https://github.com/openai/whisper) use the MIT License. Fieldbook uses the [multilingual base model converted for whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp). The license texts accompany the executable in `runtime/bin/whisper-LICENSE`.
 
 ## Offline library and search
 
@@ -88,3 +94,21 @@ Inspired by [OpenFactBook](https://openfactbook.org/about/). Fieldbook builds it
 - [US Fish and Wildlife Service hunting and fishing opportunities](https://www.arcgis.com/home/item.html?id=065d1db901644430a6dedc4cdf644b62). Derived station listings and approximate centers. Source agencies do not endorse this product or warrant these data. Consult current agency rules and maps.
 - [NOAA Weather Radio](https://www.weather.gov/nwr/coverage/stations). National Weather Service coverage listings, without live service status.
 - [GBIF](https://www.gbif.org/) occurrence samples from records marked [CC0](https://creativecommons.org/publicdomain/zero/1.0/). Each species in the offline index lists its taxon key and contributing dataset UUIDs. See https://www.gbif.org/dataset/ followed by the UUID. Half-degree cells represent sampled records and cannot be interpreted as abundance, complete distribution or food safety.
+
+### Offline translation
+
+The browser language detector in public/vendor/tinyld.js is the normal browser build of [tinyld 1.3.4](https://www.npmjs.com/package/tinyld/v/1.3.4), distributed under the MIT license included in that file. Optional [TranslateGemma weights](https://huggingface.co/google/translategemma-4b-it) are subject to [Google’s Gemma Terms of Use](https://ai.google.dev/gemma/terms).
+
+### Personal Markdown editor
+
+Fieldbook bundles ProseMirror and the Markdown libraries it uses for offline editing. See [the editor dependency notices](public/vendor/prosemirror-LICENSE.txt) for the component licenses.
+
+Coordinate conversion uses Chris Veness’s geodesy 2.4.0 (MIT), bundled in public/vendor/geodesy with angle conversions inlined to avoid changing Number.prototype and northing checks expanded for zone edges at 80°S and 84°N. MGRS uses the supplied latitude for band selection and the band midpoint for row disambiguation. https://github.com/chrisveness/geodesy
+
+### Supply inventory
+
+Barcode decoding uses @zxing/library 0.21.3 (ZXing JS contributors), Apache License 2.0. The bundled browser distribution and license are in public/vendor/zxing.js and public/vendor/zxing-LICENSE.txt.
+
+Optional product catalog derived from USDA FoodData Central, Global Branded Food Products Database, October 2026 release. https://fdc.nal.usda.gov/download-datasets/
+
+The optional OpenFoodFacts.sqlite index is derived from [Open Food Facts](https://world.openfoodfacts.org/data), © Open Food Facts contributors. The index is available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) and its individual contents under the [Database Contents License 1.0](https://opendatacommons.org/licenses/dbcl/1-0/). See OpenFoodFacts-NOTICE.txt. The optional FoodImages.sqlite contains selected OCR-derived fields and 400 px JPEG front photos from the [Open Food Facts AWS collection](https://registry.opendata.aws/openfoodfacts-images/). Photos © Open Food Facts contributors, [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Packaging artwork and trademarks may have separate rights.

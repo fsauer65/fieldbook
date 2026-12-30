@@ -1,13 +1,17 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="ftSupplies" hidden>Inventory</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
+
 <section id="ask">
 <div class="eyebrow">FIELD DESK &nbsp; / &nbsp; <span id="model">Loading</span></div>
 <h1>Ask the library</h1>
 <p>Ask a question, search the library or find nearby places on the map.</p>
-<form id="query"><input id="q" required maxlength="350" aria-label="Question" placeholder="What does a GPS receiver do?"><button class="primary">Ask AI</button><button id="search" type="button">Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
+<form id="query"><button type="button" id="addPhoto" title="Add photo" aria-label="Add photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg></button><button type="button" id="askMic" hidden aria-label="Dictate a question offline" title="Dictate a question offline" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button><input id="q" required maxlength="350" aria-label="Question" placeholder="Type a question"><button class="primary" id="askAI" disabled>Ask AI</button><button id="search" type="button" disabled>Search Library</button><button id="mapSearch" type="button">Find on map</button></form>
+<div id="micBar" hidden><span id="micStatus" role="status"></span><button type="button" id="micCancel">Cancel</button></div>
+<input hidden id="photoFile" type="file" accept="image/jpeg,image/png,image/webp">
+<div id="photoDesk" hidden></div>
 <div id="prompts"><button>How does GPS work?</button><button>How do I plan a route?</button><button>What is a bowline knot?</button></div>
 <details id="recent"><summary>History</summary><div id="historyList"></div></details>
 <div id="results" aria-live="polite"></div>
@@ -23,6 +27,20 @@
 <div id="skyMatches"></div><time id="skyClock" aria-live="off"></time><p id="skyStatus" role="status">Leave location blank for live GPS, or enter a place.</p>
 <div class="skyTools"><input type="datetime-local" id="skyTime" aria-label="Observation time"><select id="skyZone" aria-label="Time zone"><option value="local">Local time</option><option value="utc">UTC</option></select>
 <button id="skyEarlier" aria-label="One hour earlier">−1h</button><button id="skyNow">Now</button><button id="skyLater" aria-label="One hour later">+1h</button></div>
+</article>
+<article id="skyAlmanac" hidden>
+<h2>Sun &amp; Moon</h2>
+<dl>
+<div><dt>Sunrise</dt><dd id="skySunrise"></dd></div>
+<div><dt>Sunset</dt><dd id="skySunset"></dd></div>
+</dl>
+<div id="skyDaylight"></div>
+<dl>
+<div><dt>Moonrise</dt><dd id="skyMoonrise"></dd></div>
+<div><dt>Moonset</dt><dd id="skyMoonset"></dd></div>
+</dl>
+<div id="skyPhase"></div>
+<small id="skyBasis"></small>
 </article>
 <article id="skyReading" hidden>
 <div class="eyebrow" id="skyLight"></div>
@@ -49,19 +67,67 @@
 </div></section>
 <section id="personal" hidden>
 <aside>
-<div class="nbRow"><h1>Personal</h1><button id="newPage" class="primary">＋ New page</button></div>
+<div class="nbRow"><h1>Personal</h1><button id="newPage" class="primary">New page</button></div>
+<div id="nbFolders">
+<div class="nbRow"><strong>Folders</strong><button id="nbCreateFolder">＋ Folder</button></div>
+<div id="nbFolder" role="group" aria-label="Folders and protected documents"></div>
+<div class="nbRow"><small id="nbAccess"></small><button id="nbProtect" hidden></button><button id="nbSecurity" hidden>Lock</button></div>
+</div>
 <form id="personalSearch"><input id="personalQuery" type="search" placeholder="Search pages and files" aria-label="Search pages and files" maxlength="200"><button>Search</button></form>
 <div class="nbTabs"><button id="nbPages">Pages</button><button id="nbFiles">Files</button><button id="nbArchive">Archived</button></div>
 <div id="personalList"></div>
-<button id="nbSecurity" hidden></button>
+
 <div class="nbTools"><button id="personalAdd">Import files</button><button id="webImport">From URL</button></div>
 </aside>
 <div id="nbPane"><div id="personalStatus" role="status"></div><div id="nbMain"></div></div>
 <dialog id="nbDialog"><form method="dialog"><div class="nbRow"><h2 id="nbHeading"></h2><button value="cancel" aria-label="Close">✕</button></div><div id="nbOptions"></div></form></dialog>
 </section>
 
+<section id="ftSupplies" hidden></section>
+<section id="tools" hidden>
+<div class="eyebrow">FIELD TOOLS &nbsp; / &nbsp; OFFLINE</div>
+<div id="ftHome">
+<h1>Field tools</h1>
+<div id="ftCards"></div>
+</div>
+<button id="ftBack" hidden>‹ All tools</button>
+<article id="ftUnits" class="ftPanel" hidden><h1>Unit converter</h1></article>
+<article id="ftMorse" class="ftPanel" hidden>
+<h1>Morse code</h1>
+<p>Use spaces between letters and a slash (/) between words. Unknown symbols appear as ?.</p>
+</article>
+<div id="ftTranslate" hidden>
+<h1>Translate</h1>
+<div id="trLanguages">
+<label>From<select id="trFrom"><option value="">Detect language</option></select></label>
+<button id="trSwap" aria-label="Swap languages" title="Swap languages">⇄</button>
+<label>To<select id="trTo"></select></label>
+</div>
+<div id="trPanels">
+<article>
+<div class="trActions"><button id="traskMic" type="button" aria-label="Dictate text offline" title="Dictate text offline" aria-pressed="false" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg><span>Dictate</span></button><button id="trPhoto">Read photo</button><input type="file" id="trFile" accept="image/jpeg,image/png,image/webp" hidden><button id="trClear">Clear</button></div>
+<div id="trmicBar" hidden><span id="trmicStatus" role="status"></span> <button id="trmicCancel">Cancel</button></div>
+<textarea id="trText" dir="auto" aria-label="Text to translate" placeholder="Type or paste text" maxlength="1200"></textarea>
+<div class="trActions"><button class="primary" id="trGo" disabled>Translate</button><button id="trCancel" hidden>Cancel</button><small id="trGuess"></small></div>
+</article>
+<article>
+<div class="trActions"><button id="trSpeak" disabled>▶ Listen</button><button id="trCopy" disabled>Copy</button><button id="trSave" hidden disabled>Save to Personal</button></div>
+<div id="trResult" dir="auto" aria-live="polite"></div>
+<div class="trActions"><button id="trReply" disabled>Reply</button><button id="trAsk" disabled>Use in Ask</button><small id="trVoice"></small></div>
+</article>
+</div>
+<p id="trStatus" role="status"></p>
+<small>Check names, numbers and technical terms against the original. Reply reverses the languages for the next speaker.</small>
+</div>
+</section>
 <section id="settings" hidden>
 <div class="eyebrow">FIELDBOOK</div><h1>Settings</h1>
+<h2>Translation</h2>
+<label>Ask language <select id="trPreferred"><option value="">Automatic</option></select></label>
+<p>Ask searches in English and translates AI replies back. Choose a language if automatic detection misses short questions.</p>
+<div id="visionSettings"><h2>Vision</h2>
+<label>Photo analysis <select id="visionMode"><option>Automatic</option><option>Fast</option><option>Detailed</option></select></label>
+<p id="visionHint" role="status"></p></div>
 <div id="appearanceSettings" hidden>
 <h2>Appearance</h2>
 <article><div class="setting">
@@ -70,12 +136,6 @@
 <select id="appearance" disabled aria-describedby="appearanceHint"><option value="system">Auto</option><option value="light">Light</option><option value="dark">Dark</option></select>
 </div></article>
 </div>
-<h2>Navigation</h2>
-<article><div class="setting">
-<div><strong><label for="units">Units of measurement</label></strong>
-<p id="unitStatus" role="status">Applies to maps, directions, voice guidance and printouts.</p></div>
-<select id="units"><option value="imperial">Imperial (mi, ft)</option><option value="metric">Metric (km, m)</option></select>
-</div></article>
 <h2>Startup</h2>
 <article><div class="setting">
 <div><strong>Open Fieldbook when this USB connects</strong>
@@ -102,6 +162,9 @@
 <p>Refresh Find nearby from OpenStreetMap via Geofabrik. Each state downloads a full extract. Allow 10 GiB free and keep the drive connected. Interrupted updates resume when Fieldbook opens.</p>
 <select id="businessScope" aria-label="Business update area"><option value="">Choose an area</option><option value="US">Nationwide (50 states and DC)</option></select>
 <small id="businessDate"></small></div><button data-update="business" disabled>Update businesses</button></div>
+<div class="setting"><div><strong>USDA branded foods</strong><p>US barcodes, package sizes, nutrients, ingredients and brand owners. Allow 3 GiB free.</p><small id="usdaDate"></small></div><button data-update="usda" disabled>Update USDA foods</button></div>
+<div class="setting"><div><strong>Open Food Facts</strong><p>Worldwide barcode and ingredient lookup for products missing from USDA. Allow 8 GiB free.</p><small id="world-foodsDate"></small></div><button data-update="world-foods" disabled>Update Open Food Facts</button></div>
+<div class="setting"><div><strong>Product photos &amp; labels</strong><p>Refresh Open Food Facts photos and label readings separately. A first download can take hours and use about 80 GB. Keep at least 25 GiB free for updates.</p><small id="food-imagesDate"></small></div><button data-update="food-images" disabled>Update product photos</button></div>
 <div class="setting"><div><strong>Food retailers</strong><p>USDA SNAP store names and addresses</p><small id="storesDate"></small></div><button data-update="stores" disabled>Update retailers</button></div>
 <div class="setting"><div><strong>Places &amp; ZIP codes</strong><p>US towns, landmarks and postal locations from GeoNames</p><small id="placesDate"></small></div><button data-update="places" disabled>Update places</button></div>
 <div class="setting"><div><strong>WikiMed</strong><p>Check Kiwix for a newer medical encyclopedia and rebuild its search index. Allow 5 GiB of free space.</p><small id="wikimedDate"></small></div><button data-update="wikimed" disabled>Check WikiMed</button></div>
@@ -113,11 +176,11 @@
 <div id="updateStatus" role="status"></div>
 </article>
 <p><small>Street address search, road names, routing, maps and other library archives come from the original build. Listings cannot confirm opening hours or availability.</small></p>
-<h2>Navigation tests</h2>
-<article>
+<article id="navigationTests" hidden aria-labelledby="navigationTestsHeading">
+<h3 id="navigationTestsHeading">Navigation tests</h3>
 <div class="setting"><div><strong>Example trip</strong><p>Open a sample driving route in Routes.</p></div><button id="sampleTrip" disabled>Load example</button></div>
 <div class="setting"><div><strong>Voice guidance</strong><p id="testAudio" role="status">Play a sample turn instruction.</p></div><button id="voiceTest" disabled>Test voice</button></div>
-<div class="setting"><div><strong>GPS simulation</strong><p id="sim" role="status">Check the GPS parser without changing your live fix.</p></div><button id="verify">Simulate GPS</button></div>
+<div class="setting"><div><strong>GPS parser test</strong><p id="sim" role="status">Check the GPS parser without changing your live fix.</p></div><button id="verify">Test parser</button></div>
 </article>
 </section>
 <section id="help" hidden>

@@ -14,7 +14,7 @@
  main,#atlas{--blue:var(--action);--muted:var(--secondary);--border:var(--line);--surface:0 1px 5px #0003}
  main>section,#atlas{color:var(--text)}
  main p,main small,main footer,#atlas .offlineNote,#atlas #routePanel small,#atlas .maparea small,
- #atlas #bikeHint,#atlas #clearTrip,#atlas .endpoint label,#atlas #zoneCount{color:var(--secondary)}
+ #atlas .routeHint,#atlas #clearTrip,#atlas .endpoint label,#atlas #zoneCount{color:var(--secondary)}
  main a,article a,.drugLabel>div>small,#skyGuide summary,#sky #skyAngles{color:var(--action)}
  main>section article p,#reader p{color:#e0e4ec}
  main>section :is(form,article),main #settings article,main #library #filter,
@@ -145,4 +145,8 @@ main dialog.bookReader button.bookClose{
 .bookClose:hover::before{background:#ff8179}
 .bookClose:active::before{background:#ec5049}
 main dialog.bookReader button.bookClose:focus-visible{outline:2px solid var(--action,#075ab9);outline-offset:1px}
-\nmain .bookProgress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--action,#075ab9)}\n
+main .bookProgress{display:block;width:100%;height:8px;margin-top:8px;accent-color:var(--action,#075ab9)}
+#query #addPhoto,#query #askMic:not([hidden]){display:grid;flex:none;width:40px;height:40px;place-items:center;padding:9px;border-radius:50%;color:var(--action,#0067da);background:var(--field,#eff4fa);border-color:transparent}
+#query #askMic[aria-pressed=true]{background:#b42536;color:white;box-shadow:0 0 0 4px #b4253622}
+#micBar:not([hidden]){display:flex;gap:12px;align-items:center;margin:0 0 14px;font-size:14px;color:var(--secondary,#425065)}
+#micCancel{padding:5px 12px}
