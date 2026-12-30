@@ -14,6 +14,19 @@ Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The fou
 
 Select a render for the full-size view. The cable has a 14 × 9 mm housing. The board texture uses [Adafruit’s photo of the USB-C #4279](https://www.adafruit.com/product/4279). The components, fasteners and cable are illustrative. Check the fit with your own hardware.
 
+## How to get your optional AirTag started
+
+If your Duo arrived with an AirTag (2nd generation) installed, you can activate it with the case closed. Leave the plastic strip in place until you’re ready to pair the AirTag with your Apple Account.
+
+1. **Get your iPhone or iPad ready.** Unlock it, turn on Bluetooth and connect to Wi-Fi or cellular data. You’ll need iOS or iPadOS 26.2.1 or later.
+2. **Pull the strip.** Look for the plastic tab on the back of the Duo, opposite the USB storage compartment. Hold the case steady and pull the tab straight out in one smooth motion. You should hear a chime. If the strip catches, stop and check for a snag before pulling again.
+3. **Pair the AirTag.** Hold the Duo next to your device and tap **Connect** when the prompt appears. Choose **Custom Name**, enter a name like **Fieldbook Duo**, then follow the prompts to link it to your Apple Account. Tap **Done**.
+4. **Try it out.** Open **Find My → Items**, select your Duo and tap **Play Sound**. Listen for the chime through the grille underneath the case.
+
+If the setup prompt doesn’t appear, open **Find My → Items → + → AirTag**. For more help, see [Apple’s setup and troubleshooting guide](https://support.apple.com/en-us/101602).
+
+[![The strip exits through this narrow slot below the GPS lid, shown after removal](DuoPullTab.png)](DuoPullTab.png)
+
 ## Optional AirTag
 
 The updated base includes a cradle for a 31.9 × 8 mm AirTag. If you already have the center-release Duo, reuse the GPS lid and USB slider. Print the new base and both battery covers together. Keep the same PCB mounts, lid, slider and screws. The tracker is optional and is excluded from the printable files.
@@ -23,6 +36,16 @@ Two curved pads on opposite walls limit side-to-side movement. Each follows a 16
 1. Remove the GPS lid and slide the USB cover open. Hold the AirTag white side up, with the metal battery cover facing the floor.
 2. Tilt the right edge under the fixed lip nearest the carry loop. Ease the left clip toward the GPS board and lower the AirTag onto the ring. Release the clip and check that both lips capture the rim.
 3. To remove it, ease the clip toward the board, lift the left edge and slide the AirTag out from under the fixed lip. Avoid levering against the PCB.
+
+### Install an AirTag for the buyer to activate
+
+The Duo has an 18 × 1.6 mm slot in the back wall opposite the USB storage compartment. The lowered section of the cradle lines up with the slot. Only the base changes for this feature.
+
+Before clipping in the AirTag, unwrap the loose film while leaving the battery tab seated. Point the tab toward the lowered section and feed the free end through the slot from inside. Leave enough slack to seat the AirTag without tugging on the tab. Check that the strip lies flat and leaves a grip outside before closing the lid.
+
+For a Duo sold with an unactivated AirTag, leave the tab seated and the AirTag unpaired. If the strip doesn’t fit, supply the unopened AirTag separately. Include the [buyer’s setup instructions](#how-to-get-your-optional-airtag-started).
+
+The CAD clearance check uses a 16 × 0.3 mm test strip. Actual wrapper fit and bridge quality need a physical test.
 
 The cradle supports the outer shoulder and leaves the center open underneath. The design uses [Apple’s AirTag drawing](https://developer.apple.com/download/files/accessories/dimensional-drawings/airtag.pdf). CAD checks cover the seated fit and a sampled insertion path with an approximate clip deflection. Physical retention, sound, Find My range and GPS reception still need testing.
 

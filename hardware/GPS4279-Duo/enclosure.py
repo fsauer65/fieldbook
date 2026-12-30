@@ -179,6 +179,15 @@ tx,ty=20.0,15
 seat_z=10.4
 cradle=lathe([(13.2,2.3),(14.65,2.3),(14.65,10),(14.25,seat_z),(13.2,seat_z)])
 cradle.translate(V(tx,ty,0))
+# Route the factory battery strip toward the back wall (+Y). Relieve
+# only the upper edge of the seat so the film can pass under the tag.
+slot_width=18.0
+cradle=cradle.cut(box(tx-slot_width/2-.5,ty+8,8.4,slot_width+1,8,3))
+# A short horizontal bridge with 45-degree lower lead-ins and a flat roof.
+slot=prism([(31,8),(31.8,8.8),(33.6,8.8),(34.4,8),
+            (34.4,10.4),(31,10.4)],
+           'X',tx-slot_width/2,slot_width)
+base=base.cut(slot)
 # Low fixed hook toward the eye, long compliant arm toward the PCB.
 # Both lips grow inward at 45 degrees and bear only on the rounded edge.
 def retainer(side):
@@ -240,6 +249,9 @@ for i,trial in enumerate(path):
         hit=trial.common(part)
         assert hit.Volume<.0001,(i,hit.BoundBox)
 base=base.fuse(arm)
+# Gauge the clear path from just beyond the metal cap to outside.
+strip=box(tx-8,ty+12.9,9.45,16,9,.3)
+assert strip.distToShape(base)[0]>.4 and strip.distToShape(tag)[0]>.1
 
 # Through vents inside the cradle. The bed-side flare shrinks at 45 degrees
 # to protect the bore from first-layer spread without bridging the grille.

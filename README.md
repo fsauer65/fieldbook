@@ -58,6 +58,8 @@ If you have a 3D printer, open the [Fieldbook case designs](hardware/Fieldbook-C
 
 ### Optional AirTag in the Duo
 
+**[How to get your optional AirTag started](hardware/GPS4279-Duo/README.md#how-to-get-your-optional-airtag-started)** explains how to activate and pair the preinstalled AirTag (2nd generation) without opening the case.
+
 An AirTag clips into the base beside the GPS receiver. If your Duo already has the center release button, you can reuse both covers and [install the AirTag](hardware/GPS4279-Duo/README.md#optional-airtag) after reprinting just the base.
 
 | AirTag installed | Empty cradle and acoustic grille |
