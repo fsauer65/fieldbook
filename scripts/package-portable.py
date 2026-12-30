@@ -59,6 +59,9 @@ def refresh(app):
     shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
     for name in ('desktop', 'food-catalog', 'speech', 'dictation', 'notebook', 'personal', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
+    # The route server runs from core, separately from Electron's speech client.
+    for module in ('speech.cjs', 'direction-languages.js', 'navigation-settings.js', 'route-translation.js'):
+        shutil.copy2(repo / module, core / module)
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)

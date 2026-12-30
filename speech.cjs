@@ -22,18 +22,21 @@ function selectVoices(entries){
  }
  return voices
 }
-function macVoices(text){
+function macVoices(text,navigation=false){
  const entries=[]
  for(const line of text.split('\n')){
   const m=line.match(/^(.+?)\s+([a-z]{2,3}_\w+)\s+#/)
   if(m)entries.push([m[2],m[1]])
  }
- return selectVoices(entries)
+ const voices=selectVoices(entries)
+ // The first US voice on macOS can be a novelty voice such as Albert.
+ if(navigation&&entries.some(([locale,name])=>locale==='en_US'&&name==='Samantha'))voices.set('en','Samantha')
+ return voices
 }
-function speech(){
+function speech(launch=execFile,discover,{navigation=false}={}){
  let current,loaded
  async function load(){
-  if(mac)return macVoices((await run(exe,['-v','?'])).stdout)
+  if(mac)return macVoices((await run(exe,['-v','?'])).stdout,navigation)
   const args=windows?ps('$s.GetInstalledVoices() | Where-Object Enabled | ForEach-Object { $_.VoiceInfo.Culture.Name }'):['--voices']
   const {stdout}=await run(exe,args,{windowsHide:true})
   const entries=[]
@@ -47,7 +50,7 @@ function speech(){
  function stop(){current?.kill();current=null}
  async function handle(action,lang,text){
   if(action==='stop')return stop()
-  if(!loaded)loaded=load().catch(()=>new Map())
+  if(!loaded)loaded=(discover||load)().catch(()=>new Map())
   const voices=await loaded
   if(action==='languages')return [...voices.keys()]
   const voice=voices.get(lang)
@@ -55,7 +58,7 @@ function speech(){
   stop()
   const args=mac?['-v',voice]:windows?ps("$s.SelectVoice(($s.GetInstalledVoices() | Where-Object { $_.Enabled -and $_.VoiceInfo.Culture.Name -eq '"+voice+"' } | Select-Object -First 1).VoiceInfo.Name); $s.Speak([Console]::In.ReadToEnd())"):['-v',voice,'--stdin']
   return new Promise((resolve,reject)=>{
-   const child=current=execFile(exe,args,{windowsHide:true,timeout:300000},err=>{
+   const child=current=launch(exe,args,{windowsHide:true,timeout:300000},err=>{
     const stopped=current!==child
     if(!stopped)current=null
     if(err&&!stopped)reject(Error('Speech unavailable'))

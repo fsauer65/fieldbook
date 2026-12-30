@@ -37,3 +37,10 @@ test('Dutch prefers the Netherlands regardless of voice order, with a Belgian fa
  assert.equal(speech.selectVoices([['nl-BE','nl-BE'],['nl-NL','nl-NL']]).get('nl'),'nl-NL')
  assert.equal(speech.selectVoices([['nl','nl']]).get('nl'),'nl')
 })
+
+test('navigation prefers a standard US English voice without changing the translator',()=>{
+ const entries='Albert en_US # Hello\nSamantha en_US # Hello\nXander nl_NL # Hallo'
+ assert.equal(speech.macVoices(entries,true).get('en'),'Samantha')
+ assert.equal(speech.macVoices(entries,true).get('nl'),'Xander')
+ assert.equal(speech.macVoices(entries).get('en'),'Albert')
+})

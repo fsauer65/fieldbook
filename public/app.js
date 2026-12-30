@@ -1066,7 +1066,7 @@ document.querySelector('[data-tab="sky"]').onclick=async()=>{
 }
 async function poll(data={}){
  try{
-  const next=await api('gps',data),select=$('devices')
+  const next=await api('gps',{...data,...showVoice.translationCursor()}),select=$('devices')
   if(next.devices.join()!==[...select.options].map(o=>o.value).join()){
    select.replaceChildren();for(const d of next.devices)add(select,'option',d)
   }
@@ -1092,7 +1092,7 @@ $('verify').onclick=async()=>{
 const showVoice=atlas(api,initial.regional,initial.area,initial.units,record,pin=>{
  tab('tools')
  showTool('Morse code',{pin})
-})
+},initial)
 $('mapSearch').onclick=()=>{
  if($('q').value.trim())return ask(false,true)
  tab('atlas');showVoice.findNearby('')

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parse } from '../gps.js'
+import { parse,gpsFix } from '../gps.js'
 import { library,answer } from '../library.js'
 import { leg } from '../public/route.js'
 
@@ -10,7 +10,7 @@ function sentence(raw){
 }
 test('GPS parses western longitude and rejects damaged messages',()=>{
  const line=sentence('GNRMC,121212,A,3327.0000,N,11204.5000,W,0,0,231226,,,A')
- assert.deepEqual(parse(line),{lat:33.45,lon:-112.075})
+ assert.deepEqual(parse(line),{lat:33.45,lon:-112.075,speedMps:0})
  assert.equal(parse(line.replace('3327','3328')),undefined)
  assert.equal(parse(sentence('GNRMC,121212,V,,,,,,,,,,')),null)
  assert.equal(parse(sentence('GNGGA,121212,3399,N,11204,W,1')),null)
@@ -29,4 +29,28 @@ test('retrieval resolves to original text and empty queries abstain',async()=>{
  assert.match(hit.body,/satellite/i)
  assert.deepEqual(search('plutonianxyz'),[])
  assert.match((await answer('unknown',[])).note,/No matching/)
+})
+
+test('GPS speed converts knots, preserves zero and expires across position-only fixes',()=>{
+ const read=speed=>parse(sentence('GNRMC,121212,A,3327.0000,N,11204.5000,W,'+speed+',0,231226,,,A'))
+ assert.equal(read('10.5').speedMps,10.5*1852/3600)
+ assert.equal(read('').speedMps,undefined)
+ assert.equal(read('-1').speedMps,undefined)
+ const position={lat:33.45,lon:-112.075}
+ let fix=gpsFix(null,read('0'),1000)
+ fix=gpsFix(fix,position,2200)
+ assert.equal(fix.speedMps,0)
+ assert.equal(gpsFix(fix,position,3000).speedMps,undefined)
+ assert.equal(gpsFix(fix,null,2400),null)
+})
+
+test('GPS arrow uses valid moving RMC courses and expires with the speed reading',()=>{
+ const read=(speed,course)=>parse(sentence('GNRMC,121212,A,3327.0000,N,11204.5000,W,'+speed+','+course+',231226,,,A'))
+ assert.equal(read(10,0).course,0)
+ assert.equal(read(0,123).course,undefined)
+ for(const bad of ['','360','-1','NaN'])assert.equal(read(10,bad).course,undefined)
+ const moving=gpsFix(null,read(10,270.5),1000)
+ const gga={lat:33.45,lon:-112.075}
+ assert.equal(gpsFix(moving,gga,1800).course,270.5)
+ assert.equal(gpsFix(moving,gga,3000).course,undefined)
 })

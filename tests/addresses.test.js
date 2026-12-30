@@ -1,3 +1,4 @@
+import {matchWaypoint} from '../business.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {geocoder,keys,businessLabel,streetHint} from '../geocode.js'
@@ -53,4 +54,15 @@ test('numbered streets allow omitted ordinal suffixes without changing numbers',
  for(const label of ['N 560th St','N 156th St','S 56th St','N 56th Ave']){
   assert.equal(score('N 56 St',label),Infinity)
  }
+})
+
+test('waypoint naming keeps distinct stores separate and skips uncertain pins',()=>{
+ const point=[33.65,-112]
+ const store={kind:'retailer',name:'Albertsons 2985',lat:point[0],lon:point[1]}
+ const landmark={kind:'landmark',label:'Albertsons',lat:33.65005,lon:point[1]}
+ assert.equal(matchWaypoint(point,[landmark,store]).business,'Albertsons')
+ assert.equal(matchWaypoint(point,[{...store,name:'Costco Wholesale 0738'}]).business,'Costco')
+ assert.equal(matchWaypoint(point,[store,{...landmark,label:'Coffee house'}]),undefined)
+ assert.equal(matchWaypoint(point,[{...store,lat:33.651}]),undefined)
+ assert.equal(matchWaypoint(point,[]),undefined)
 })

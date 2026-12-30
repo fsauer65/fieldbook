@@ -28,8 +28,16 @@ server.stdout.once('data',async line=>{
  await p.waitForSelector('#reader .active');console.log('citation OK')
  await p.click('[data-tab="settings"]')
  console.log(await p.locator('#status').innerText())
- await p.click("#verify");await p.waitForSelector("#sim:not(:empty)");assert.match(await p.locator("#sim").innerText(),/Simulation only/)
+ assert.equal(await p.locator('#navigationTests').isVisible(),false)
+ // Exercise the diagnostics directly in this non-developer build.
+ await p.locator('#verify').evaluate(button=>button.click());await p.waitForSelector("#sim:not(:empty)",{state:'attached'});assert.match(await p.locator("#sim").innerText(),/Simulation only/)
  await p.click('[data-tab="atlas"]')
+ const mapWidth=await p.locator('#regional').evaluate(c=>c.clientWidth)
+ await p.click('#mapFullscreen')
+ await p.waitForFunction(()=>document.fullscreenElement&&document.querySelector('#regional').clientWidth===innerWidth)
+ await p.keyboard.press('Escape')
+ await p.waitForFunction(w=>!document.fullscreenElement&&document.querySelector('#regional').clientWidth===w,mapWidth)
+
  for(const [i,q] of ['200 W Washington St, Phoenix, AZ','600 E Washington St, Phoenix, AZ'].entries()){
   await p.fill('#place'+i,q)
   await p.locator('#options'+i+' button').first().click()
@@ -54,7 +62,7 @@ server.stdout.once('data',async line=>{
  console.log('Saved place, landmark and intermediate intersection OK')
  await p.click("#clearTrip")
  await p.click('[data-tab="settings"]')
- await p.click('#sampleTrip')
+ await p.locator('#sampleTrip').evaluate(button=>button.click())
  await p.waitForSelector('#directions button',{timeout:25000})
  console.log(await p.locator('#distance').innerText())
  await p.waitForTimeout(1200)

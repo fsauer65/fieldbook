@@ -1,25 +1,54 @@
-import {spawn} from 'node:child_process'
-import {leg,lengthText} from './public/route.js'
+import {speech} from './speech.cjs'
+import {numberedStreet} from './nationwide.js'
+import {lookAhead,translateCue} from './route-translation.js'
+import {directions,directionLanguage,approachPrompt,stopReached} from './direction-languages.js'
+import {leg} from './public/route.js'
 
 const limits={
- auto:{near:45,advance:350,side:40,finish:22,speed:60},
- bicycle:{near:20,advance:120,side:28,finish:14,speed:25},
- pedestrian:{near:10,advance:50,side:22,finish:10,speed:6}
+ auto:{now:15,near:65,advance:300,feet:1000,side:40,finish:22,speed:60},
+ bicycle:{now:7,near:20,advance:120,feet:400,side:28,finish:14,speed:25},
+ pedestrian:{now:4,near:10,advance:50,feet:150,side:22,finish:10,speed:6}
 }
-export function distance(m,units='metric'){
- return lengthText(m,units,true)
+export function distance(m,units='metric',language='en',driving=false){
+ const imperial=units==='imperial'
+ const short=imperial?m/.3048:m
+ let step=imperial?5:short>=500?100:short>=200?50:short>=50?10:5
+ if(driving&&m>limits.auto.near)step=imperial||short>=500?100:50
+ const rounded=Math.max(step,Math.round(short/step)*step)
+ const far=imperial?m>=1609.344/4:rounded>=1000
+ const unit=imperial?(far?'mile':'foot'):(far?'kilometer':'meter')
+ const long=m/(imperial?1609.344:1000)
+ const value=!far?rounded:long>=1?Math.round(long*2)/2:long
+ return new Intl.NumberFormat(directions[language]?.locale??language,{
+  style:'unit',unit,unitDisplay:'long',maximumFractionDigits:far?1:0
+ }).format(value)
 }
 
 // Linear reference along the actual shape, including bends and repeated roads.
-export function tracker({path,steps,seconds},mode,getUnits=()=>'metric'){
+export function tracker({path,steps,seconds,signalsBetween,through=[],language='en'},mode,getUnits=()=>'metric',translations){
+ const words=directionLanguage(language)
  const cfg=limits[mode]
  if(!cfg||path.length<2||!steps.length)throw Error('Plan a road or trail route first.')
  const at=[0]
  for(let i=1;i<path.length;i++)at.push(at[i-1]+leg(path[i-1],path[i]).meters)
  const end=at.at(-1)
+ const lanePoints=through.map(lane=>({...lane,at:at[lane.shape]}))
+ let lastLane,lanesQuietUntil=0,lastLaneTurn=-1
  if(!end)throw Error('Choose distinct route endpoints.')
  const turns=steps.map((step,index)=>({...step,index,at:at[step.shape]}))
  if(turns.some(t=>!Number.isFinite(t.at)))throw Error('Missing maneuver location.')
+ // Keep the route geometry for matching a return through the same lot.
+ // For guidance, replace the aisle maneuvers with one entrance cue.
+ const lots=turns.filter(t=>t.arrival&&t.parking).map(t=>{
+  const {shape,side}=t.parking,entry=at[shape]
+  const lane=turns.find(s=>s.shape===shape)?.lane
+  return {...t,shape,at:entry,finish:t.at,exit:at[t.parking.exitShape]??t.at,entered:entry+Math.min(5,(t.at-entry)/2),
+   type:side==='right'?10:side==='left'?15:8,lane,arrival:false,entry:true,instruction:t.approach}
+ })
+ const lastLot=lots.find(l=>l.index===steps.length-1)
+ const maneuvers=turns.filter(t=>!t.departure&&t.index<steps.length-1&&
+  !lots.some(l=>t.at>=l.at&&(t.index<=l.index||t.at<l.exit))).concat(lots).sort((a,b)=>a.at-b.at)
+ const completed=t=>t.parking?lots.find(l=>l.index===t.index).entered:t.at-cfg.finish
  // Weight progress by each maneuver's planned travel time. A mile on
  // a local street can take much longer than a mile on a highway.
  const segments=[]
@@ -38,119 +67,476 @@ export function tracker({path,steps,seconds},mode,getUnits=()=>'metric'){
    (segment.elapsed+segment.duration*(pos-segment.start)/(segment.finish-segment.start))/elapsed:pos/end
   return {meters:end-pos,seconds:Math.max(0,seconds*(1-fraction)),time}
  }
- let segmentIndex,progress,lastFixTime,previousTime,furthest=0,announced='',state='',bad=0
+ let previewedStop=-1,visited=-1
+ let lastNow=-1,quietUntil=0,lastApproach=-1,pairedIndex=-1
+ let segmentIndex,progress,lastFixTime,previousTime,furthest=0,covered=0,announced='',state='',bad=0
  function locate([lat,lon],time){
   const scale=111195*Math.cos(lat*Math.PI/180)
-  const reach=progress==null?Infinity:Math.min(500,50+cfg.speed*Math.max(0,time-previousTime)/1000)
+  // At departure GPS drift can put us closer to a return leg than the
+  // outbound road. Only search locally until we have a progress anchor.
+  const nearStart=furthest<=cfg.side&&leg([lat,lon],path[0]).meters<=cfg.side
+  let ahead=Infinity
+  if(progress!=null){
+   const gap=Math.max(0,time-previousTime)/1000
+   const reach=50+cfg.speed*gap
+   ahead=progress+Math.min(500,reach)
+   if(gap>=30){
+    // After sleep search the current leg, without jumping over an
+    // unvisited stop or onto the return leg at a loop's origin.
+    const stop=turns.find(t=>t.arrival&&completed(t)>furthest)
+    ahead=Math.min(progress+reach,stop?.at??end)
+    if(nearStart)ahead=Math.min(ahead,furthest+cfg.side)
+   }
+  }
+  else if(nearStart&&end>2*cfg.side)ahead=cfg.side
+  // A shopper may turn back from a space before ever reaching the pin.
+  // Once the lot is visited, allow a match on its outbound aisle. Prefer
+  // it on a retraced segment only after measurable reverse progress.
+  const lot=lots.find(l=>l.exit>l.finish&&furthest>=l.entered&&furthest<=l.finish)
+  if(lot)ahead=Math.max(ahead,lot.exit)
   let best=Infinity,along
   for(let i=1;i<path.length;i++){
-   if(progress!=null&&at[i]<progress-100)continue
-   if(progress!=null&&at[i-1]>progress+reach)break
+   if(at[i]<furthest-cfg.side)continue
+   if(at[i-1]>ahead)break
    const x=(path[i-1][1]-lon)*scale,y=(path[i-1][0]-lat)*111195
    const dx=(path[i][1]-path[i-1][1])*scale,dy=(path[i][0]-path[i-1][0])*111195
    const t=Math.min(1,Math.max(0,-(x*dx+y*dy)/(dx*dx+dy*dy||1)))
    const offset=at[i-1]+t*(at[i]-at[i-1])
    const gap=Math.hypot(x+t*dx,y+t*dy)
-   if(progress!=null&&(offset>progress+reach||offset<progress-100))continue
-   if(gap<best){
+   // Filter passed segments before choosing the closest one. Otherwise
+   // the outbound side of a retraced road wins ties on the return trip.
+   if(offset>ahead||offset<furthest-cfg.side)continue
+   // Opposite traversals of the same road differ by floating point noise.
+   // Prefer the first matching leg until it would take us backwards.
+   const forward=along<furthest&&offset>=furthest&&offset-furthest<=furthest-along+5
+   const returning=lot&&along>=lot.at&&along<furthest-8&&offset>lot.finish&&offset<=lot.exit
+   if(gap<best-.01||Math.abs(gap-best)<=.01&&(forward||returning)){
     best=gap;along=offset;segmentIndex=i-1
     // At a vertex use the outgoing segment, skipping duplicated via points.
     while(segmentIndex+1<at.length-1&&at[segmentIndex+1]<=offset)segmentIndex++
    }
   }
-  return best<=cfg.side?along:null
+  if(best>cfg.side)return null
+  // Fractional shape index lets the map split long segments at the fix.
+  if(along>=furthest){
+   const length=at[segmentIndex+1]-at[segmentIndex]
+   covered=segmentIndex+(length?(along-at[segmentIndex])/length:0)
+  }
+  return along
  }
  function cue(status,text,index,key){
   const speak=key!==announced
   announced=key;state=status
-  return {status,text,index,speak}
+  if(translations&&status!=='tracking'){
+   const translated=translations.get(text)
+   return {status,text:translated||text,index,speak,language:translated?language:'en'}
+  }
+  return {status,text,index,speak,covered,language}
  }
- return (fix,now=Date.now())=>{
-  if(!fix||!Number.isFinite(fix.time)||now-fix.time>=5000||fix.time>now){
-   return cue('waiting',progress==null?'Waiting for GPS. Connect a receiver in the Receiver tab.':'GPS signal lost. Guidance paused.',-1,'waiting')
+ return (fix,now=Date.now(),speaking=false)=>{
+  if(!fix||!Number.isFinite(fix.lat)||!Number.isFinite(fix.lon)||!Number.isFinite(fix.time)||now-fix.time>=5000||fix.time>now){
+   return cue('waiting',progress==null?words.waiting:words.lost,-1,'waiting')
   }
   if(fix.time===lastFixTime&&state!=='waiting')return
   lastFixTime=fix.time
   const point=[fix.lat,fix.lon]
   const pos=locate(point,fix.time)
-  if(pos==null||pos<furthest-cfg.side){
-   if(++bad<2&&state==='tracking')return cue('checking','Checking position…',-1,announced)
-   return cue('offroute','Off route. Guidance paused. Check your position and replan if needed.',-1,'offroute')
+  if(pos==null){
+   if(++bad<2)return cue('checking',words.checking,-1,announced)
+   const result=cue('offroute',words.offroute,-1,'offroute')
+   // Keep each unvisited via and always keep the final destination,
+   // even when it is also the start of a loop.
+   result.completed=progress==null?0:turns.filter(t=>t.arrival&&t.index<steps.length-1&&completed(t)<=furthest).length
+   return result
   }
   const initial=progress==null
+  // Prefer receiver speed over drift between positions. With position-only
+  // receivers, estimate forward travel from consecutive matched fixes.
+  const dt=(fix.time-previousTime)/1000
+  const measured=Number.isFinite(fix.speedMps)&&fix.speedMps>=0
+  const speed=measured?fix.speedMps:dt>=.1&&dt<=1.5?Math.max(0,(pos-progress)/dt):null
+  const stopped=measured&&speed<(mode==='pedestrian'?0.2:0.5)
+  const resumed=!initial&&dt>=30
+  if(resumed||state==='waiting'||state==='offroute'){
+   announced='';lastLaneTurn=lastApproach=pairedIndex=-1;quietUntil=0
+  }
   previousTime=fix.time;bad=0
   progress=pos;furthest=Math.max(furthest,pos)
-  if(end-pos<=cfg.finish&&leg(point,path.at(-1)).meters<=cfg.finish){
-   return cue('arrived','You have reached the end of the planned route.',steps.length-1,'arrived')
+  if(lastLot?furthest>=lastLot.entered:end-pos<=cfg.finish&&leg(point,path.at(-1)).meters<=cfg.finish){
+   if(!lastLot)covered=path.length-1
+   const arrival=cue('arrived',turns.at(-1).reached||words.arrived,steps.length-1,'arrived')
+   arrival.queue=true
+   return arrival
   }
-  // A via stop is a waypoint, not the final arrival.
-  const next=turns.find(t=>t.at>furthest-3&&!t.departure&&t.index<steps.length-1)
+  // Roadside stops used to vanish when the next maneuver advanced past
+  // them. Announce the crossing once, even on a retraced shopping route.
+  const parked=lots.find(l=>furthest>=l.entered&&furthest<=l.finish)
+  const reached=parked||turns.find(t=>t.arrival&&!t.parking&&t.reached&&t.index>=visited&&
+   t.index<steps.length-1&&furthest>=completed(t)&&furthest<=t.at+cfg.finish)
+  if(reached){
+   const message=reached.reached||stopReached(language)
+   const localized=translations?.get(message)
+   const stop=cue('tracking',localized||message,reached.index,'stop-'+reached.index)
+   if(translations&&!localized)stop.language='en'
+   stop.speak=reached.index>visited
+   stop.eta=estimate(pos,fix.time)
+   stop.queue=true
+   stop.atStop=true
+   visited=Math.max(visited,reached.index)
+   return stop
+  }
+  const next=maneuvers.find(t=>t.entry?t.entered>furthest:t.at>furthest+(t.arrival?cfg.finish:-3))
   const remaining=Math.max(0,(next?.at??end)-pos)
-  const stage=remaining<=cfg.near?'near':remaining<=cfg.advance?'advance':'far'
-  const instruction=next?.arrival?'You will reach your next stop.':next?.instruction||'You will reach the end of the planned route.'
-  const departure=initial&&pos<15&&turns[0].departure&&stage!=='near'?turns[0].instruction+' ':''
-  const text=departure+(remaining<6?instruction:'In '+distance(remaining,getUnits())+', '+instruction)
-  const result=cue('tracking',text,next?.index??steps.length-1,(next?.index??'end')+'-'+stage)
+  // Aim for the start of the spoken cue, not the instant a GPS sample
+  // arrives. Allow half a sampling period plus estimated speech startup.
+  const interval=dt>0&&dt<=1.5?dt:0
+  const leadSeconds=0.5+interval/2+Math.min(0.5,(now-fix.time)/1000)
+  const travel=Math.min(45,(speed??0)*leadSeconds)
+  const turnWindow=mode==='auto'
+   ?(next?.ramp?Math.max(3,travel):cfg.now+travel)
+   :Math.max(cfg.now,Math.min(2*cfg.now,(speed??0)*1.2))
+  // Latch the final cue through small GPS reversals at the intersection.
+  const immediate=next&&!next.arrival&&(next.index===lastNow||next.at-furthest<=turnWindow)
+  const units=getUnits(),index=next?.index??steps.length-1
+  // Give drivers more lane-selection time without adding another reminder.
+  const imperial=units==='imperial'
+  const advance=mode==='auto'&&next?.ramp?(imperial ? 0.5*1609.344:800)
+   :mode==='auto'&&speed>=20?(imperial ? 0.3*1609.344:500)
+   :imperial?cfg.feet*.3048:cfg.advance
+  // Crossing a threshold is monotonic even when the receiver jitters.
+  const approaching=(next?.at??end)-furthest<=advance
+  const stage=immediate?'now':approaching?'advance':'far'
+  // The router can phrase two closely spaced turns as one instruction.
+  // Never mix its English prompts into AI-translated directions.
+  const paired=!translations&&next?.paired
+  const approach=next?.arrival?next.approach:!next?turns.at(-1).approach:undefined
+  const instruction=approach||(next?.arrival?words.stop:paired||next?.instruction||words.end)
+  const leaving=(initial||resumed)&&turns.find(t=>t.departure&&Math.abs(t.at-pos)<=cfg.finish&&!lots.some(l=>l.finish===t.at))
+  const departure=leaving&&!immediate&&remaining>cfg.near?leaving.instruction:''
+  const translated=translations?.get(instruction)
+  const start=departure&&translations?.get(departure)
+  // Speak a complete cue in one language. Never wait for inference at a turn.
+  const ready=translated&&(!departure||start)
+  const spoken=translations&&!ready?'en':language
+  const prefix=ready?'':words.prefix+' '
+  const nowWord=immediate&&(ready?translations.get(words.now):words.now)
+  const callDistance=approaching&&remaining>=advance*.9&&remaining<=advance?advance:remaining
+  const lead=immediate||remaining<6?'':prefix+distance(callDistance,units,spoken,mode==='auto')+', '
+  let maneuver=ready?translated:instruction
+  if(nowWord){
+   if(spoken==='nl'&&/^Sla /i.test(maneuver))maneuver=maneuver.replace(/^Sla /i,'Sla nu ')
+   else maneuver=nowWord+', '+maneuver.replace(/^(Turn|Keep|Take|Continue|Head|Merge|Exit|Enter)\b/,v=>v.toLowerCase())
+  }
+  const opening=departure?(ready?start:departure)+' ':''
+  const text=opening+(approach&&spoken==='en'&&lead?
+   maneuver.replace(/\.$/,'')+' in '+distance(callDistance,units,spoken,true)+'.':lead+maneuver)
+  const prior=announced
+  const result=cue('tracking',text,index,index+'-'+stage)
+  if(stopped&&!initial&&result.speak){
+   // Still give the opening instruction when parked. Recheck anything
+   // else against the current distance once the receiver reports motion.
+   result.speak=false
+   announced=prior
+  }else if(immediate&&result.speak){
+   // Let an unusually long call for this same turn finish. A different
+   // imminent maneuver still takes priority over the previous turn.
+   if(speaking&&lastApproach===index||pairedIndex===index&&(speaking||fix.time<quietUntil))result.speak=false
+   if(result.speak&&paired)pairedIndex=index+1
+   lastNow=index
+   quietUntil=fix.time+4000
+  }else if(!immediate&&result.speak){
+   // Wait for the previous instruction to finish. Do not start another
+   // distance call if the final turn is less than five seconds away.
+   if(speaking||fix.time<quietUntil){
+    result.speak=false
+    announced=prior
+   }else if(!initial&&(lastApproach===index||(speed==null?remaining<=cfg.near:remaining-turnWindow<speed*5))){
+    // The first matched fix needs an instruction even on a short first leg.
+    // Only subsequent reminders can be skipped for lack of time.
+    result.speak=false
+   }else{
+    // A short leg's initial call replaces the usual approach reminder.
+    if(approaching||remaining<advance*1.6)lastApproach=index
+    quietUntil=fix.time+5000
+   }
+  }
+  // Use lane data at the actual decision point. Never announce a distant
+  // exit lane while driving through intervening motorway junctions.
+  const junction=mode==='auto'&&remaining>advance+850&&
+   lanePoints.find(l=>l.at>furthest&&l.at-furthest<=800&&l.at<next?.at)
+  // A short leg's first call also serves as its approach reminder.
+  const earlyLane=result.speak&&next?.streetTurn&&remaining<advance*1.6&&!lanePoints.some(l=>l.at>furthest&&l.at<next?.at)
+  const lane=(approaching||earlyLane)&&!immediate?next?.lane:junction
+  let approachHint
+  if(lane){
+   result.lanes=lane.active
+   const hint=ready?translations.get(lane.text):lane.text
+   if(hint&&junction){
+    result.text=hint+' '+text
+    const repeat=lastLane?.text===hint&&junction.at-lastLane.at<5000
+    if(repeat)lastLane.at=junction.at
+    if(!repeat&&!result.speak&&!speaking&&!stopped&&fix.time>=Math.max(quietUntil,lanesQuietUntil)&&
+       junction.at-furthest>Math.max(80,(speed??0)*5)){
+     result.speak=true
+     result.voiceText=hint
+     lastLane={text:hint,at:junction.at}
+     lanesQuietUntil=fix.time+15000
+     quietUntil=fix.time+4000
+    }
+   }else if(hint&&lastLaneTurn!==index){
+    // A short leg can consume the approach reminder before the lanes
+    // appear. Give just the missing advice once the prior call finishes.
+    const room=remaining-turnWindow
+    if(result.speak&&room>Math.max(40,(speed??0)*7)){
+     approachHint=hint
+     result.text=text+' '+hint
+     lastLaneTurn=index
+    }else if(!result.speak&&!speaking&&!stopped&&fix.time>=quietUntil&&room>Math.max(40,(speed??0)*4)){
+     result.speak=true
+     result.voiceText=hint
+     lastLaneTurn=lastApproach=index
+     quietUntil=fix.time+4000
+    }
+   }
+  }
+  let light
+  // Substitute one approach call only. Keep the displayed distance and
+  // the short final cue. Skip ambiguous intersections and short approaches.
+  if(result.speak&&!result.voiceText&&mode==='auto'&&(approaching||remaining<advance*1.6)&&!immediate&&next?.streetTurn&&
+     !next.arrival&&signalsBetween&&remaining-turnWindow>Math.max(45,(speed??0)*(paired?8:5))){
+   const signals=signalsBetween(segmentIndex,next.shape)
+   if(signals?.at(-1)===next.shape){
+    const groups=[]
+    for(const i of signals){
+     // The two carriageways of a divided road often each have a signal.
+     if(!groups.length||at[i]-groups.at(-1)>30)groups.push(at[i])
+    }
+    const pass=groups.length===2
+    const first=groups[0]-pos
+    if(groups.length===1||pass&&first>=Math.max(35,(speed??0)*3)&&next.at-groups[0]>=75&&
+       remaining-turnWindow>Math.max(65,(speed??0)*9)){
+     light=pass
+    }
+   }
+  }
+  if(approachHint||light!=null){
+   result.voiceText=opening+approachPrompt(spoken,maneuver,lead,light,approachHint)
+  }
+  // A short approach after a turn can fit entirely inside the normal
+  // voice cooldown. Include the stop in the turn cue instead of losing it.
+  const upcoming=turns[index+1]
+  if(result.speak&&immediate&&!paired&&upcoming?.arrival&&!upcoming.parking&&upcoming.approach&&
+     upcoming.at-next.at>0&&upcoming.at-next.at<=180){
+   const detail=ready?translations.get(upcoming.approach):upcoming.approach
+   if(detail){
+    const span=distance(upcoming.at-next.at,units,spoken,true)
+    const phrase=spoken==='en'?detail.replace(/\.$/,'')+' in '+span+'.':prefix+span+', '+detail
+    result.voiceText=(result.voiceText||text)+' '+phrase
+    previewedStop=upcoming.index
+   }
+  }
+  if(index===previewedStop)result.speak=false
+  if(result.speak)result.names=[...(departure?leaving.names||[]:[]),...(next?.names||[]),...(paired?turns[index+1]?.names||[]:[])]
+  result.language=spoken
+  // Keep the map on the current maneuver even during paired or suppressed speech.
+  const label=approach||(next?.arrival?words.stop:next?.instruction||words.end)
+  // Preview the upcoming turn lanes from the first fix. A nearer
+  // motorway decision takes priority without changing speech timing.
+  const visualLane=junction||next?.lane
+  const following=maneuvers.find(t=>t.index>index)
+  const showThen=next&&!next.entry&&!next.arrival&&following&&!following.arrival&&following.index===index+1
+
+  result.turn={time:fix.time,meters:remaining,instruction:translations?.get(label)||label,type:next?.type,
+   then:showThen?{type:following.type,meters:next.km!=null?next.km*1000:following.at-next.at,
+    label:({nl:'Daarna',de:'Dann',fr:'Puis',es:'Luego',it:'Poi',pt:'Depois'})[language]||'Then',
+    instruction:translations?.get(following.instruction)||following.instruction}:undefined,
+   arrival:!next||next.arrival,lanes:visualLane?.active,directions:visualLane?.directions,
+   hint:visualLane&&(translations?.get(visualLane.text)||visualLane.text)}
   result.eta=estimate(pos,fix.time)
+  if(lastLot&&result.eta){
+   result.eta.meters=Math.max(0,lastLot.at-pos)
+   result.eta.seconds=Math.max(0,result.eta.seconds-estimate(lastLot.at,fix.time).seconds)
+  }
   if(mode==='auto')result.segmentIndex=segmentIndex
   return result
  }
 }
 
-export function speaker(launch=spawn){
- let child,error=''
- function stop(){
-  if(child)child.kill()
-  child=null
+// Normalize only the audio sent to the voice. Keep original street names
+// in the route, on the map and in the text passed to translation.
+const numbers='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ')
+const ordinals='zeroth first second third fourth fifth sixth seventh eighth ninth tenth eleventh twelfth thirteenth fourteenth fifteenth sixteenth seventeenth eighteenth nineteenth'.split(' ')
+const tens=['','','twenty','thirty','forty','fifty','sixty','seventy','eighty','ninety']
+function englishOrdinal(n){
+ if(n<20)return ordinals[n]
+ if(n<100){
+  const word=tens[Math.floor(n/10)]
+  return n%10?word+'-'+ordinals[n%10]:word.slice(0,-1)+'ieth'
  }
- function say(text){
-  stop();error=''
-  const proc=child=launch(...(process.platform==='win32'?['powershell.exe',['-NoProfile','-NonInteractive','-Command',"$voice = New-Object -ComObject SAPI.SpVoice; $voice.Speak([Console]::In.ReadToEnd())"]]:process.platform==='linux'?['/usr/bin/espeak-ng',['--stdin']]:['/usr/bin/say',[]]),{stdio:['pipe','ignore','ignore']})
-  function failed(){if(child===proc)error='Speech unavailable. Check the voices installed on this computer.'}
-  proc.on('error',failed)
-  proc.stdin.on('error',failed)
-  proc.once('close',code=>{if(code!==0)failed();if(child===proc)child=null})
-  proc.stdin.end(text.replace(/\[\[|\]\]/g,' ').slice(0,500)+'\n')
- }
- return {stop,say,get error(){return error}}
+ const base=n>=1000?1000:100
+ const word=numbers[Math.floor(n/base)]+(base===1000?' thousand':' hundred')
+ return word+(n%base?' '+englishOrdinal(n%base):'th')
+}
+function spokenDirections(text,names){
+ // Expand only numbered streets identified by the router. Deliver one
+ // complete utterance so the selected voice can phrase the entire turn.
+ return text.replace(/\b([1-9]\d{0,3})(?:st|nd|rd|th)\b/gi,(word,digits,at)=>{
+  if(numberedStreet(digits)!==word.toLowerCase())return word
+  for(const name of names){
+   let i=name.indexOf(word)
+   while(i>=0){
+    if(at>=i&&text.startsWith(name,at-i))return englishOrdinal(Number(digits))
+    i=name.indexOf(word,i+1)
+   }
+  }
+  return word
+ })
 }
 
-export function guidance(audio=speaker(),getUnits=()=>'metric'){
- let track,muted=false,current,route,id=0
+export function speaker(player=speech(undefined,undefined,{navigation:true})){
+ let generation=0,error='',speaking=false,playback
  function stop(){
-  audio.stop();track=null;current=null;muted=false
+  generation++
+  speaking=false
+  player.stop()
+  error=''
  }
- function status(){
+ function say(text,language='en',names=[],queue=false){
+  if(queue&&speaking){
+   const id=generation
+   return playback.then(()=>{if(id===generation)return say(text,language,names)})
+  }
+  return playback=play(text,language,names)
+ }
+ async function play(text,language,names){
+  stop()
+  const id=generation
+  speaking=true
+  try{
+   // Wait for voice discovery before playback so a canceled cue stays canceled.
+   await player.handle('languages')
+   if(id===generation)await player.handle('play',language,spokenDirections(text,names).slice(0,500))
+  }catch{
+   if(id===generation)error='Speech unavailable. Check the voices installed on this computer.'
+  }finally{if(id===generation)speaking=false}
+ }
+ return {stop,say,get speaking(){return speaking},get error(){return error}}
+}
+
+export function guidance(audio=speaker(),getUnits=()=>'metric',run){
+ const delay=10000,retryDelay=30000
+ let translations,testController,request,lastFix,offSince,retryAt=0,revision=0
+ function cancelReroute(){
+  request?.abort();request=null
+  offSince=undefined;retryAt=0
+ }
+ let track,current,route,id=0
+ function stop(){
+  cancelReroute();testController?.abort();audio.stop();track=null;current=null;lastFix=null
+ }
+ function status(after,key=id,seen=0,signalBox){
   const limitKph=current?.segmentIndex==null?undefined:route.result.speedLimit?.(current.segmentIndex)
-  return {active:!!track,muted,eta:current?.eta,limitKph,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
+  const changed=key===id&&revision>seen
+  const signals=key===id&&Array.isArray(signalBox)&&signalBox.length===4&&signalBox.every(Number.isFinite)
+   ?route?.result.trafficSignals?.(signalBox):undefined
+  return {revision,signals,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0]}:undefined,
+   translation:after==null?undefined:translations?.status(!changed&&key===id&&Number.isSafeInteger(after)&&after>=0?after:0),active:!!track,atStop:current?.atStop||current?.status==='arrived',live:!!current&&current.status!=='waiting',covered:current?.covered,eta:current?.eta,turn:current?.turn,limitKph,lanes:current?.lanes,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
  }
- function update(fix,now){
-  if(!track)return
-  const next=track(fix,now)
-  if(!next)return
+ function announce(next){
   current=next
   if(next.status==='checking')audio.stop()
-  if(next.speak&&!muted)audio.say(next.text)
+  else if(next.speak){
+   testController?.abort()
+   audio.say(next.voiceText??next.text,next.language,next.names,next.queue)
+  }
+ }
+ async function reroute(next,fix){
+  const controller=request=new AbortController()
+  const points=[[fix.lat,fix.lon],...route.points.slice(1+next.completed)]
+  try{
+   const result=await route.plan(points,controller.signal)
+   if(controller.signal.aborted)return
+   // Destinations may deliberately be off-road. Only the new GPS start
+   // has to be close enough to guide from the matched road.
+   if(result.snaps[0]>limits[route.mode].side)throw Error('Unmatched road')
+   const local=result.language&&!directions[result.language]?lookAhead(result,run):null
+   const replacement=tracker(result,route.mode,getUnits,local)
+   translations?.close()
+   translations=local
+   track=replacement
+   route={...route,result,points}
+   revision++
+   request=null
+   offSince=undefined;retryAt=0
+   current=null
+   update(lastFix)
+  }catch{
+   if(controller.signal.aborted)return
+   retryAt=Date.now()+retryDelay
+   if(current?.status==='offroute'){
+    const words=directionLanguage(route.result.language||'en')
+    const translated=translations?.get(words.unavailable)
+    announce({...next,text:translated||words.unavailable,language:translated?route.result.language:translations?'en':route.result.language||'en',speak:true})
+   }
+  }finally{if(request===controller)request=null}
+ }
+ function update(fix,now=Date.now()){
+  if(!track)return
+  const next=track(fix,now,audio.speaking)
+  if(!next)return
+  const gap=fix?.time-lastFix?.time
+  lastFix=fix
+  if(route.plan&&(next.status==='checking'||next.status==='offroute')){
+   // Count consecutive fresh GPS time, never repeated polls or laptop sleep.
+   if(gap>=5000||gap<0)cancelReroute()
+   offSince??=fix.time
+   if(request)return
+   if(fix.time<Math.max(offSince+delay,retryAt)){
+    if(current?.status!=='checking'&&current?.status!=='offroute'){
+     const words=directionLanguage(route.result.language||'en')
+     announce({...next,status:'checking',text:translations?.get(words.checking)||words.checking,speak:false})
+    }
+    return
+   }
+   if(next.status==='offroute'){
+    announce({...next,speak:true})
+    reroute(next,fix)
+   }
+   return
+  }
+  cancelReroute()
+  if(next.status==='waiting'&&!current)next.speak=false
+  translations?.advance(next.index)
+  announce(next)
   if(next.status==='arrived')track=null
  }
- function setRoute(result,mode){
-  stop();route=result?{result,mode}:null;return ++id
+ function setRoute(result,mode,plan,points){
+  revision=0
+  stop();translations?.close()
+  translations=result?.language&&!directions[result.language]?lookAhead(result,run):null
+  route=result?{result,mode,plan,points:points??result.matchedStops??[result.path[0],...result.steps.filter(t=>t.arrival).map(t=>result.path[t.shape])]}:null
+  if(result)track=tracker(result,mode,getUnits,translations)
+  return ++id
  }
- function command(action,key,fix){
-  if(action==='test'&&!track){audio.say('Voice guidance test. In '+distance(200,getUnits())+', turn right onto Main Street.');return status()}
+ function command(action,key,fix,language='en'){
+  if(action==='test'&&(!track||!current||current.status==='waiting')){
+   const words=directionLanguage(language)
+   if(!directions[language]){
+    testController?.abort()
+    const controller=testController=new AbortController()
+    return translateCue(language,words.test,['Main Street'],controller.signal,run).then(async text=>{
+     if(controller.signal.aborted)return status()
+     if(!text)throw Error('Voice test translation unavailable.')
+     await audio.say(distance(200,getUnits(),language)+', '+text,language,['Main Street'])
+     return status()
+    })
+   }
+   const pending=audio.say(words.prefix+' '+distance(200,getUnits(),language)+', '+words.test,language,['Main Street'])
+   return pending?.then?pending.then(status):status()
+  }
   if(key!==id)throw Error('Route changed. Plan the route again.')
-  if(action==='stop')stop()
-  else if(action==='start'&&route){
-   stop();track=tracker(route.result,route.mode,getUnits);update(fix)
-  }else if(track){
-   if(action==='mute'){muted=true;audio.stop()}
-   else if(action==='unmute'||action==='repeat'){
-    muted=false
-    const before=current
-    update(fix)
-    if(current&&(before===current||!current.speak)&&current.status!=='checking')audio.say(current.text)
-   }else throw Error('Unknown voice control.')
-  }else throw Error('Plan a road or trail route first.')
+  if(action!=='discard')throw Error('Unknown guidance action.')
+  setRoute(null)
   return status()
  }
  return {status,update,setRoute,command,stop}

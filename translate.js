@@ -26,19 +26,43 @@ export function terminology(from,to,input,out){
  return out
 }
 let active
-export async function translate({from,to,text},signal){
- if(active)throw Error('A translation is already running.')
+// A foreground translation can interrupt a speculative route translation.
+// Keep one inference process at a time, including during cancellation.
+export function translationQueue(run){
+ let current
+ return async function request(input,signal,{background=false}={}){
+  while(current){
+   if(!background){
+    if(!current.background)throw Error('A translation is already running.')
+    current.cancel.abort()
+   }
+   await current.promise.catch(()=>{})
+   signal.throwIfAborted()
+  }
+  const cancel=new AbortController()
+  const combined=AbortSignal.any([signal,cancel.signal])
+  combined.throwIfAborted()
+  const job=current={background,cancel,promise:run(input,combined,background)}
+  try{return await job.promise}
+  catch(e){
+   if(cancel.signal.aborted)throw Object.assign(Error('Translation interrupted'),{code:'TRANSLATOR_BUSY'})
+   throw e
+  }finally{if(current===job)current=null}
+ }
+}
+export const translate=translationQueue(infer)
+async function infer({from,to,text},signal,background){
  const selected=model()
  if(!selected||!existsSync(completionPath))throw Error('Offline translation requires TranslateGemma or Qwen 2.5 1.5B.')
  const [name,file]=selected
  const prompt=translationPrompt(from,to,text,name.startsWith('TranslateGemma'))
- const args=['-m',join(data,'models',file),'-no-cnv','-t','4','-n','768','-c','4096','--temp','0','--no-display-prompt','-p',prompt]
+ const args=['-m',join(data,'models',file),'-no-cnv','-t','4','-n',background?'512':'768','-c','4096','--temp','0','--no-display-prompt','-p',prompt]
  try{
   for(const flags of [[],['--device','none','-ngl','0']]){
    if(signal.aborted)throw Error('Canceled')
    let stdout
    try{
-    const task=run(completionPath,[...flags,...args],{signal,windowsHide:true,timeout:120000,killSignal:'SIGKILL'})
+    const task=run(completionPath,[...flags,...args],{signal,windowsHide:true,timeout:background?90000:120000,killSignal:'SIGKILL'})
     active=task.child
     ;({stdout}=await task)
    }catch(e){

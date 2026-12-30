@@ -260,10 +260,12 @@ function windowFor(parent,personalPDF=false){
 app.commandLine.appendSwitch('disable-background-networking')
 app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
- const localMedia=(wc,perm)=>perm==='media'&&main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
- ses.setPermissionCheckHandler((wc,perm,url,details)=>!!localMedia(wc,perm)&&['audio','video'].includes(details.mediaType)&&details.isMainFrame!==false)
+ const localWindow=wc=>main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
+ const localMedia=(wc,perm)=>perm==='media'&&localWindow(wc)
+ const mapFullscreen=(wc,perm,details)=>perm==='fullscreen'&&!!localWindow(wc)&&details.isMainFrame===true
+ ses.setPermissionCheckHandler((wc,perm,url,details)=>mapFullscreen(wc,perm,details)||!!localMedia(wc,perm)&&['audio','video'].includes(details.mediaType)&&details.isMainFrame!==false)
  ses.setPermissionRequestHandler((wc,perm,cb,details)=>{
-  cb(!!localMedia(wc,perm)&&details.isMainFrame&&details.mediaTypes?.length===1&&['audio','video'].includes(details.mediaTypes[0]))
+  cb(mapFullscreen(wc,perm,details)||!!localMedia(wc,perm)&&details.isMainFrame&&details.mediaTypes?.length===1&&['audio','video'].includes(details.mediaTypes[0]))
  })
  ses.webRequest.onBeforeRequest((d,cb)=>cb({cancel:!d.url.startsWith(origin+'/')&&!/^(blob:|chrome-extension:|chrome:|data:|about:)/.test(d.url)}))
  let device=''
@@ -306,7 +308,7 @@ app.whenReady().then(()=>{
     const filesReady=await main.webContents.executeJavaScript("window.personal.status().then(v=>typeof v.locked==='boolean')")
     if(!filesReady)throw Error("Personal documents unavailable")
     const result=await main.webContents.executeJavaScript("(async()=>{for(let n=0;n<240;n++){if(document.querySelector('#sampleTrip:enabled')&&document.querySelector('#go:enabled'))break;await new Promise(r=>setTimeout(r,250))}document.querySelector('#sampleTrip').click();for(let n=0;n<240;n++){if(document.querySelector('#directions button'))break;await new Promise(r=>setTimeout(r,250))}return [document.querySelector('#inventory').textContent,document.querySelector('#distance').textContent,document.querySelector('#model').textContent]})()")
-    const voiceReady=await main.webContents.executeJavaScript("!document.querySelector('#voiceStart').disabled && !!document.querySelector('#voiceTest') && !!document.querySelector('#voiceStop')")
+    const voiceReady=await main.webContents.executeJavaScript("!document.querySelector('#voiceBox').hidden && !!document.querySelector('#voiceTest') && !!document.querySelector('#voiceText')")
     if(!voiceReady)throw Error('Voice controls unavailable '+JSON.stringify(result))
     const morseReady=await main.webContents.executeJavaScript(`(()=>{
      document.querySelector('[data-tab="tools"]').click()

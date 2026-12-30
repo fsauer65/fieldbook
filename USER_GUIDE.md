@@ -14,7 +14,7 @@ This portable preview targets Apple silicon Macs running macOS 15 or later, Inte
 2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** beside the app. Intel Macs use components in **Runtime/mac-x64**. Copy the complete kit when moving Fieldbook to another drive.
 3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
 
-**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. You can also try **Settings → Navigation tests → Load example**. Test each computer you plan to use. Check microphone permissions, try **Tools → Translate → Listen** and scan a familiar package in **Inventory**. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
+**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. Test each computer you plan to use. Check microphone permissions, try **Tools → Translate → Listen** and scan a familiar package in **Inventory**. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
 
 You can plan trips without GPS. To see your position on the map or hear spoken directions, connect a [USB GPS receiver](#live-gps-and-voice).
 
@@ -410,7 +410,13 @@ For a single stop, use **Find grocery store** or **Find gas station** below Nutr
 
 ## Routes
 
+![A round trip in Routes with named stops at Costco and Albertsons and a return to the map center](docs/screenshots/shopping-drive.png)
+
 ### Coordinates and map pins
+
+Select the expand icon in the map controls for a full-screen map. Press **Esc** or select the shrink icon to return. During GPS guidance the ETA appears at the lower left and the zoom and Fit buttons hide. In full screen, the upper left shows the next turn, its distance and recommended lanes from the start of the approach. The smaller **Then** row previews the following maneuver and the distance between turns, even on long stretches. The speed limit sign doubles in size in full screen. Scroll or pinch to zoom. After panning, select **Center on current location** to resume following.
+
+Numbered pins show stop names when there is room. Dropping or moving a pin near a clearly identifiable business or landmark adds its offline name without changing the coordinates. Ambiguous locations keep their coordinates.
 
 Paste a coordinate pair into **From**, **To** or **Add a stop** and press Return. These formats also work when entering a destination.
 
@@ -522,6 +528,12 @@ If Fieldbook won’t accept a shape, try a smaller area or fewer corners. You ca
 
 ## Map layers
 
+In **Routes → Layers → Places**, select one or more categories, such as gas stations, restaurants and groceries. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off.
+
+![Gas stations and restaurants along Bell Road with both categories enabled in Places](docs/screenshots/map-places.png)
+
+Hover over a marker for its name or select it to see the available address. Choose **Set destination** or, with a route already set, **Add stop** to insert it before the destination. Plan the updated route. Markers use the offline OpenStreetMap business index. Some locations may be missing, and a marker does not confirm current hours or availability.
+
 In **Routes**, drag the map to move around. Scroll or pinch to zoom. Click **Fit** to bring the trip back into view. Choose **Hide controls** for a larger map.
 
 Use **Layers** to choose what appears behind the roads. Move **Opacity** to fade the background if the roads are hard to see.
@@ -558,13 +570,41 @@ Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafr
 
 1. Plug in the receiver. In **Settings → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
 2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another computer, select it again.
-3. Wait outside with a clear view of the sky. Look for a blue dot in **Routes**. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
-4. Before leaving, try **Settings → Navigation tests → Test voice** with Wi-Fi off. Check your computer’s volume if you hear nothing.
-5. Return to **Routes** and click **Start guidance**. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress, including when muted. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. During driving guidance, a speed limit sign appears at the lower right when the current route segment has a mapped limit. It follows your distance units. Limits may be missing or outdated and may omit temporary or conditional restrictions. Follow roadside signs. Keep Fieldbook open and the computer awake. Use **Mute** to silence the voice, **Repeat** to hear the last instruction again and **Stop** to end guidance.
+3. Wait outside with a clear view of the sky. Look for a blue marker in **Routes**. It becomes an arrow when Fieldbook has a direction of travel. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
+4. Before leaving, plan a short route from your location with Wi-Fi off and listen for the first instruction. Check your computer’s volume if you hear nothing.
+5. Guidance starts automatically when a driving, cycling or walking route and a fresh GPS fix are available. You can plan with a fixed start first and connect GPS later. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. During driving guidance, a speed limit sign appears at the lower right when the current route segment has a mapped limit. It follows your distance units. Limits may be missing or outdated and may omit temporary or conditional restrictions. Follow roadside signs. Keep Fieldbook open and the computer awake. Use the computer’s volume or mute keys for sound. Clearing the route or reaching the destination ends guidance.
+
+Under **Routes → Map orientation**, choose **North up** (default) or **Direction up**. During guidance the map moves under a fixed GPS marker near the bottom center. Direction up uses the overall direction between turns, ignoring minor bends while following larger curves. The arrow marked N points north. Zooming keeps the GPS marker in view during guidance. Pan or select **Fit** to explore the map, then select **Center on current location** to resume following.
+
+### Read the guidance display
+
+![Full-screen guidance example with two recommended right lanes, a second turn on Beardsley Road, an arrival estimate and a speed limit](docs/screenshots/gps-guidance.png)
+
+In this example, the white arrows show the two lanes you can use for the right turn. The shaded arrows show the other lanes. The **1,000 ft** is the distance to the right turn. The smaller **Then** row tells you to expect a left turn **1.24 mi after that**.
+
+At street-level zoom, traffic light icons mark signals mapped on the planned driving route. Nearby signal heads within 30 meters share a symbol. The icons show locations only. All three colors appear together, and some signals may be missing. When a turn is at a mapped signal, the advance voice cue may say “At the next light, turn right” or “Go past this light, then turn left at the next light.” The display still shows the distance.
+
+**Prefer easier parking entrances and exits** is on by default for driving. For a left entrance without a mapped dedicated turn lane, Fieldbook looks for a nearby right entrance or a left entrance with a dedicated lane. When leaving a lot, Fieldbook prefers a right turn or a left at a mapped traffic light. If leaving a stop would require a nearby U-turn, Fieldbook also checks other mapped exits. For a business pin on a divided road, it can use a matching storefront and parking aisle when the name and street address agree. It keeps the original route if no suitable alternative is found. Uncheck the option in Routes to use the usual approach.
+
+Guidance announces the place name when available, including intermediate shopping stops. For a short approach, the stop announcement can follow the preceding turn in the same prompt. When a driving route enters a mapped parking lot, guidance treats the entrance as the arrival point. At an intermediate stop, the next leg remains available when you leave. For a roadside stop, listen for the side of the street and remaining distance. Fieldbook leaves out the side when it cannot determine it. A store pin on the street may have no mapped parking entrance.
+
+Driving guidance gives one approach reminder, usually at about 1,000 feet or 300 meters. To give you time to choose a lane, the reminder moves out to 0.3 miles or 500 meters at speeds of about 45 mph (72 km/h) or more, and to half a mile or 800 meters for mapped ramps. On shorter legs you may hear a single rounded distance instead. The first instruction plays even while parked. Fieldbook uses GPS speed or estimates speed from progress along the route. It holds reminders when the receiver reports a standstill and skips them if fewer than five seconds remain before the turn cue. For turns a few seconds apart, the router can give both instructions together. When offline map data identifies recommended lanes, the guidance panel shows lane arrows from left to right and highlights the recommended lanes. For two close turns, Fieldbook can suggest one of several equally recommended turn lanes based on the direction of the second turn. This is an estimate when the map lacks lane connections. Listen for lane advice on approach and at motorway splits. Repeated identical lane reminders are suppressed. Always follow posted signs and lane markings. The final driving cue aims for about 50 feet (15 meters) before a street turn or the start of a mapped ramp. Timing varies with speed, GPS updates and voice startup. Fieldbook repeats the maneuver without a distance, for example “Now, turn left onto Pine Street.”
+
+With guidance active, completed sections turn gray and the remaining route stays blue. After a shopping stop, wake the laptop and wait for a fresh GPS fix. Guidance resumes automatically when it can match your location to the current leg. If you quit and reopen Fieldbook, the previous start is restored as a fixed GPS pin so the route can load before the receiver reconnects.
+
+### Directions language and units
+
+Choose **Routes → Directions language** before planning. Selecting English sets **Units** to Imperial (mi, ft). Selecting any other language sets them to Metric (km, m). You can override **Units** beside the language selector. Your choice is saved until you change the language again. The offline router provides English (the default), German, Spanish, French, Italian, Dutch and Portuguese directly. Fieldbook remembers the language on this drive. Switching languages recalculates an open road or trail route.
+
+The other 44 languages are marked **AI**. Once a route is planned, Fieldbook translates the full list offline in the background. The counter shows how many turns are ready. Guidance does not wait for translation. Upcoming turns get priority, and any cue that isn’t ready plays in English. The English text stays alongside each translation so you can check it against the map. AI can misinterpret turns or road signs. Replanning clears the old translations.
+
+Spoken directions require an installed voice for the selected language. One voice reads the whole instruction, including the street name. Fieldbook expands numbered street names for speech and keeps the original spelling on the map. If the computer lacks that voice, you can still follow the written directions.
 
 If the location is more than ten seconds old, wait for a fresh reading before planning. Spoken instructions pause if the receiver goes five seconds without a new position.
 
-**If you miss a turn**, stop somewhere safe. Fieldbook won’t automatically change the route. Clear **From**, plan again from your current position and restart guidance. Editing a route stops spoken directions.
+### If you miss a turn
+
+Fieldbook waits for 10 seconds of off-route GPS fixes before recalculating offline from your latest position. Returning to the route during that time cancels the recalculation. If you leave the new route, the same 10-second check starts again. The new blue route visits the remaining stops in order and keeps your original destination, travel preferences and exclusions. Directions and arrival estimates update automatically. If no new route is available, Fieldbook keeps the previous route and retries after 30 seconds if you remain off course. Stop somewhere safe to review the map.
 
 ### Compass legs
 
@@ -642,7 +682,7 @@ In Ask, try “Convert 17 gallons to liters”. Fieldbook runs the conversion lo
 
 ## Continue on another computer
 
-Quit Fieldbook and eject the drive before moving it. Open Fieldbook on the next computer to pick up your last tab, reading position, map view, unfinished route or Sky chart. Recheck conditions and start voice guidance again yourself. The last known GPS position is a reference only. Wait for a live fix before navigating.
+Quit Fieldbook and eject the drive before moving it. Open Fieldbook on the next computer to pick up your last tab, reading position, map view, unfinished route or Sky chart. Recheck conditions. Guidance resumes automatically once the route is ready and Fieldbook has a fresh GPS fix. The last known GPS position is a reference only. Wait for a live fix before navigating.
 
 Open **Ask → History** to revisit questions, AI answers, searches and articles. **Settings → Clear history & session** removes this activity and the current session. Named trips, bookmarks, Personal drafts and preferences remain. Drafts stay inside Personal. Unlock it to continue editing if you use password protection.
 
@@ -652,7 +692,7 @@ Open **Ask → History** to revisit questions, AI answers, searches and articles
 
 Your appearance and unit preferences travel with the drive. Under **Appearance**, choose **Auto** to follow your computer’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
 
-![Settings for Ask language, photo analysis, appearance and navigation units](docs/screenshots/settings.png)
+![Settings for Ask language, photo analysis and appearance](docs/screenshots/settings.png)
 
 ### Update offline data
 

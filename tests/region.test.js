@@ -1,13 +1,16 @@
+import {laneAdvice} from '../direction-languages.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {area,data,mapsRoot} from '../data-paths.js'
-import {maps,plan,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
+import {maps,plan,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
-import {parsePoint} from '../public/atlas.js'
+import {geocoder} from '../geocode.js'
+import {storefrontPoint,storefrontSide} from '../business.js'
+import {parsePoint,laneArrows,spokenPlace} from '../public/atlas.js'
 const phoenix=[33.4484,-112.074], flagstaff=[35.1983,-111.6513]
 const states=area?.states??[]
 const hasAZ=states.includes('AZ')
@@ -145,4 +148,118 @@ test('least climb compares each leg, retains exclusions and uses the selected di
  assert.deepEqual(result,{gainMeters:40,gainStatus:'compared'})
  assert.deepEqual(trip.legs,[flat,base])
  assert.deepEqual(trip.summary,{length:3,time:1800})
+})
+
+test('offline driving identifies the I-17 exit at its maneuver point',regional,async()=>{
+ const trip=await plan({mode:'auto',points:[phoenix,[33.6406,-112.116]]})
+ const exit=trip.steps.find(step=>/exit 214A/i.test(step.instruction))
+ assert.ok(exit?.ramp)
+ assert.ok(trip.steps.some(step=>step.type===23&&/Keep right to take exit 214A/i.test(step.instruction)))
+ assert.equal(exit.lane?.text,"Use the right lane.")
+ assert.ok(trip.through.length)
+ assert.deepEqual(exit.point,trip.path[exit.shape])
+ assert.ok(trip.steps.some(step=>/Turn (left|right) onto/.test(step.instruction)&&!step.ramp))
+})
+
+test('show every lane in order, including both arrows for a shared lane',()=>{
+ const markings=[['left'],['straight'],['straight'],['right']]
+ const advice=laneAdvice(markings.map((indications,i)=>({indications,active:i===3,valid:i===3})))
+ assert.deepEqual(advice.directions,markings)
+ assert.deepEqual(advice.active,[false,false,false,true])
+ assert.ok(advice.directions.every(laneArrows))
+ assert.notEqual(laneArrows(['left']),laneArrows(['right']))
+ assert.equal(laneArrows(['straight','right']).match(/<path /g).length,2)
+ assert.equal(laneArrows(['none']),'')
+})
+test('eastbound Deer Valley to southbound Cave Creek preserves the shared through lane',regional,async()=>{
+ const trip=await plan({mode:'auto',points:[[33.68759,-112.038],[33.678,-112.0312]]})
+ const turn=trip.steps.find(step=>/turn right onto north cave creek/i.test(step.instruction))
+ assert.deepEqual(turn?.lane?.directions,[['left'],['left'],['straight'],['straight','right'],['right']])
+ assert.deepEqual(turn.lane.active,[false,false,false,true,true])
+})
+
+test('a close second turn breaks ties only inside the recommended turn lanes',()=>{
+ const lanes=['left','straight','straight','right','right'].map((valid_indication,i)=>({
+  valid_indication,valid:i>=3,active:i>=3
+ }))
+ const choose=(type,length=.08,time=7)=>laneAdvice(lanes,'en',{type:10,length,time},{type})
+ assert.deepEqual(choose(15).active,[false,false,false,true,false])
+ assert.equal(choose(15).text,'Use the second lane from the right.')
+ assert.equal(choose(23).text,'Use the right lane.')
+ for(const result of [choose(15,.3),choose(15,.12,21),choose(4)])assert.equal(result.text,'Stay in the right 2 lanes.')
+ lanes[4].active=false
+ assert.deepEqual(choose(10).active,[false,false,false,true,false])
+})
+test('lane guidance requires unambiguous mapped lanes, including middle groups',()=>{
+ const advice=(pattern,lang)=>laneAdvice([...pattern].map(c=>({active:c==='1',valid:c==='1'})),lang)?.text
+ assert.equal(advice('01110'),'Stay in the middle 3 lanes.')
+ assert.equal(advice('0011'),'Stay in the right 2 lanes.')
+ assert.equal(advice('100','nl'),'Neem de linkerrijstrook.')
+ for(const pattern of ['101','0100','000','111','1'])assert.equal(advice(pattern),undefined)
+})
+
+test('Cave Creek shopping route uses the Albertsons entrance and keeps the roadside destination side',regional,async()=>{
+ const trip=await plan({mode:'auto',points:[[33.6601,-112.031],[33.653481,-112.02964],[33.646,-112.031]]})
+ const [stop,end]=trip.steps.filter(s=>s.arrival)
+ assert.equal(stop.approach,'Enter the parking lot for your stop on your left.')
+ assert.ok(stop.parking.shape<stop.shape&&stop.parking.exitShape>stop.shape)
+ assert.equal(end.approach,'Your destination is on your right.')
+})
+
+test('spoken stops omit coordinate and GPS placeholders',()=>{
+ for(const name of ['GPS pin · 33, -112','My Location','Return to start','33.456, -112.123'])assert.equal(spokenPlace(name),undefined)
+ assert.equal(spokenPlace('Trailhead · Arizona').name,'Trailhead')
+ assert.equal(spokenPlace('Costco · 2450 E Beardsley Rd','Costco').name,'Costco')
+})
+test('named shopping stops keep their pins and use verified storefront sides', {
+ skip:regional.skip||!existsSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','Businesses','AZ.sqlite'))
+},async()=>{
+ const geo=geocoder()
+ try{
+  const points=[[33.679,-112.031],[33.669586,-112.02971],[33.653481,-112.02964]]
+  const places=[null,{name:'Costco',address:'2450 E Beardsley Rd, Phoenix'},{name:'Albertsons'}]
+  const trip=await plan({mode:'auto',points,places,resolveSide:(path,p)=>storefrontSide(path,p,geo)})
+  const [costco,albertsons]=trip.steps.filter(s=>s.arrival)
+  assert.equal(costco.approach,'Costco is on your left.')
+  assert.equal(costco.reached,'You have arrived at Costco.')
+  assert.ok(trip.snaps[1]<10)
+  assert.equal(albertsons.approach,'Enter the Albertsons parking lot on your left.')
+  assert.equal(albertsons.reached,'You have arrived at Albertsons.')
+ }finally{geo.close?.()}
+})
+
+test('only a valid dedicated left lane exempts a parking entrance from comparison',()=>{
+ assert.equal(dedicatedLeft(undefined),false)
+ assert.equal(dedicatedLeft([{valid:true,indications:['straight','left']}]),false)
+ assert.equal(dedicatedLeft([{valid:false,indications:['left']}]),false)
+ assert.equal(dedicatedLeft([{valid:true,indications:['left']}]),true)
+})
+test('prefer Union Hills into Albertsons and a right exit onto Cave Creek',regional,async()=>{
+ const points=[[33.669586,-112.02971],[33.653481,-112.02964],[33.640339,-112.07873]]
+ const trip=await plan({mode:'auto',points,preferEasyParking:true})
+ const stop=trip.steps.find(s=>s.arrival)
+ assert.equal(stop.parking.side,'right')
+ assert.ok(trip.steps.some(s=>s.instruction.includes('Turn left onto East Union Hills Drive')&&s.shape<stop.parking.shape))
+ assert.ok(trip.steps.some(s=>s.type===9&&s.instruction.includes('North Cave Creek Road')&&s.shape===stop.parking.exitShape))
+ assert.deepEqual(trip.snaps,[2,9,3])
+ assert.ok(trip.seconds>570&&trip.seconds<620)
+})
+
+test('WinCo on Bell Road uses a mapped parking exit instead of a median U-turn',{
+ skip:regional.skip||!existsSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','Businesses','AZ.sqlite'))
+},async()=>{
+ const geo=geocoder(),pin=[33.640339,-112.07873],place={name:'WinCo',address:'330 W Bell Rd, Phoenix'}
+ try{
+  const resolveStore=(p,row)=>storefrontPoint(p,row,geo)
+  assert.equal(resolveStore(pin,{...place,address:'331 W Bell Rd'}),undefined)
+  const options={mode:'auto',points:[[33.653481,-112.02964],pin,[33.681,-112.035]],places:[null,place,null],resolveStore}
+  const original=await plan(options)
+  assert.ok(original.steps.some(s=>[12,13].includes(s.type)))
+  const trip=await plan({...options,preferEasyParking:true})
+  const stop=trip.steps.find(s=>s.arrival)
+  assert.deepEqual(trip.parkingPins[1],trip.matchedStops[1])
+  assert.deepEqual(pin,[33.640339,-112.07873])
+  assert.ok(trip.steps.some(s=>s.shape===stop.parking.exitShape&&s.type===10&&s.instruction.includes('North 3rd Avenue')))
+  assert.ok(!trip.steps.some(s=>[12,13].includes(s.type)))
+ }finally{geo.close?.()}
 })

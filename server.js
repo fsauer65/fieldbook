@@ -1,3 +1,5 @@
+import {loadNavigation,saveNavigation} from './navigation-settings.js'
+import {directions} from './direction-languages.js'
 import {analyzePhoto,visionStatus,cleanupVision,stopVision} from './vision.js'
 import {readerPath} from './runtime-paths.js'
 import {outdoors,outdoorDirectory} from './outdoors.js'
@@ -16,7 +18,7 @@ import {updates} from './updates.js'
 import {guidance} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
-import {businessResults,groceryStores} from './business.js'
+import {businessResults,groceryStores,waypointName,mapPlaces,storefrontSide,storefrontPoint} from './business.js'
 import {Worker} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
@@ -62,16 +64,23 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 process.env.FIELD_OUTDOORS=outdoorDirectory(process.env.FIELD_ARCHIVES||'runtime/archives')
 const lib=collections(), gps=receiver(), pollGPS=receiverPoll(gps,process.env.FIELD_GPS_PREFS), region=maps()
 const settingsDir=join(process.env.FIELD_ARCHIVES||'runtime/archives','Settings')
-const unitsFile=join(settingsDir,'units.txt')
-let units='imperial'
-try{if(readFileSync(unitsFile,'utf8').trim()==='metric')units='metric'}catch{}
+let {routeLanguage,units}=loadNavigation(settingsDir)
+const routeLanguages=Object.fromEntries(Object.entries(directions).map(([code,item])=>[code,item.name]))
+for(const [code,name] of Object.entries(languages)){
+ if(!directions[code])routeLanguages[code]=name+' · AI'
+}
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>{
  if(['usda','world-foods','food-images'].includes(name))pantry=null
  else if(['dailymed','wikimed'].includes(name))clearResults()
  else geo.reload()
 })
-setInterval(()=>{if(voice.status().active)voice.update(gps.position())},500).unref()
+// Only guide a route the map accepted, never a speculative access search.
+let displayedRoute
+setInterval(()=>{
+ const state=voice.status()
+ if(state.active&&state.id===displayedRoute)voice.update(gps.position())
+},500).unref()
 import {languages} from './public/languages.js'
 import {translate,translator,stopTranslation} from './translate.js'
 const gridModules=['mgrs','utm','dms','vector3d','latlon-ellipsoidal','latlon-ellipsoidal-datum']
@@ -299,14 +308,14 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/navigation')return send(await navigation(q,inferNavigation))
   if(req.url==="/naip")return send(imagery(body))
-  if(req.url==='/units'){
-   if(!['metric','imperial'].includes(body.units))throw Error('Invalid measurement system')
-   mkdirSync(settingsDir,{recursive:true,mode:0o700})
-   const temp=unitsFile+'.'+process.pid
-   writeFileSync(temp,body.units,{mode:0o600})
-   renameSync(temp,unitsFile)
-   units=body.units
-   return send({units})
+  if(req.url==='/directions-language'||req.url==='/units'){
+   const switching=req.url==='/directions-language'
+   if(!switching&&body.units===undefined)throw Error('Choose navigation units.')
+   const saved=switching?saveNavigation(settingsDir,body.language):saveNavigation(settingsDir,routeLanguage,body.units)
+   if(switching)voice.setRoute(null)
+   routeLanguage=saved.routeLanguage
+   units=saved.units
+   return send(saved)
   }
   if(req.url==='/startup'){
    if(!['status','enable','disable'].includes(body.action))throw Error('Unknown startup action.')
@@ -316,7 +325,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/update')return send(refresh.start(body.dataset,body.scope))
   if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
-  if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units})
+  if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units,routeLanguage,routeLanguages})
   if(req.url==='/vision-reference'){
    let id=body.id
    if(!id){
@@ -341,6 +350,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
   if(req.url==='/grocery-stores')return send(groceryStores(body.origin,body.miles))
+  if(req.url==='/map-places')return send(mapPlaces(body.box,body.types,area))
   if(req.url==='/nearby'){
    const data=await nearby(q,body.origin)
    return send({...data,results:businessResults(data.results,geo)})
@@ -352,7 +362,11 @@ const server=http.createServer(async(req,res)=>{
    const exact=results.filter(r=>r.kind==='Town'&&r.k===q.trim().toLowerCase())
    return send([...exact,...towns.filter(t=>!exact.some(r=>Math.abs(r.lat-t.lat)+Math.abs(r.lon-t.lon)<.03)),...businessResults(results.filter(r=>!exact.includes(r)),geo)])
   }
-  if(req.url==='/near'&&valid(body.point))return send(geo?.near(body.point)||null)
+  if(req.url==='/near'&&valid(body.point)){
+   const nearest=geo?.near(body.point)
+   if(body.waypoint)return send({nearest,place:waypointName(body.point,geo)})
+   return send(nearest||null)
+  }
   if(req.url==='/zones')return send(zones(body))
   if(req.url==='/activity'){
    // The sample route must neither load nor replace a real session.
@@ -376,7 +390,7 @@ const server=http.createServer(async(req,res)=>{
    }
    return send(view)
   }
-  if(req.url==='/voice')return send(voice.command(body.action,body.id,gps.position()))
+  if(req.url==='/voice')return send(await voice.command(body.action,body.id,gps.position(),routeLanguage))
   if(req.url==='/trip'){
    const active=zones().filter(z=>z.enabled)
    if(body.zoneIds&&JSON.stringify(body.zoneIds)!==JSON.stringify(active.map(z=>z.id)))throw Error('Saved zones changed. Reopen Fieldbook to reload them.')
@@ -387,11 +401,25 @@ const server=http.createServer(async(req,res)=>{
     if(!Array.isArray(body.points)||body.points.length<2||body.points.length>10||!body.points.every(valid))throw Error('Check endpoints.')
     return send({path:body.points,direct:true,decl:declination(body.points),terrain:profile(body.points)})
    }
-   const result=await plan(body)
-   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode)})
+   const options={...body,language:routeLanguage,resolveStore:(pin,place)=>storefrontPoint(pin,place,geo),resolveSide:(path,place)=>storefrontSide(path,place,geo)}
+   const result=await plan(options)
+   const recalculate=async(points,signal)=>{
+    // Reroutes retain the unvisited suffix and replace the origin with GPS.
+    const places=Array.isArray(options.places)?[null,...options.places.slice(1-points.length)]:[]
+    const next=await plan({...options,points,places},undefined,signal)
+    return {...next,terrain:profile(next.path)}
+   }
+   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,body.points)})
   }
   if(req.url==='/sample')return send(parse('$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'))
-  if(req.url==='/gps'){return send({...pollGPS(device,baud),voice:voice.status()})}
+  if(req.url==='/gps'){
+   const receiver=pollGPS(device,baud)
+   if(body.voiceId===voice.status().id){
+    displayedRoute=body.voiceId
+    voice.update(gps.position())
+   }
+   return send({...receiver,voice:voice.status(body.after??0,body.voiceId,body.routeRevision,body.signalBox)})
+  }
   if(req.url==='/ask'||req.url==='/search'){
    const query=q.trim().slice(0,350), {hits,mode}=await retrieve(query,lib)
    return send({hits,mode,...(req.url==='/ask'?await answer(query,hits):{})})
@@ -401,7 +429,7 @@ const server=http.createServer(async(req,res)=>{
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
 try{cleanupVision()}catch{}
-process.on('exit',()=>{stopTranslation();stopVision();refresh.stop();voice.stop();gps.connect('')})
+process.on('exit',()=>{stopTranslation();stopVision();refresh.stop();voice.setRoute(null);gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1'){

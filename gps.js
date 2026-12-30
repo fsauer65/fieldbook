@@ -13,7 +13,12 @@ export function parse(line){
   return axis[0]===h?n:-n
  }
  const i=type==='RMC'?3:2,lat=coord(f[i],f[i+1],'NS'),lon=coord(f[i+2],f[i+3],'EW')
- if(Math.abs(lat)<=90&&Math.abs(lon)<=180)return {lat,lon}
+ if(Math.abs(lat)<=90&&Math.abs(lon)<=180){
+  const point={lat,lon}
+  if(type==='RMC'&&/^\d+(?:\.\d+)?$/.test(f[7])&&Number.isFinite(Number(f[7])))point.speedMps=Number(f[7])*1852/3600
+  if(point.speedMps>=1&&/^\d+(?:\.\d+)?$/.test(f[8])&&Number(f[8])<360)point.course=Number(f[8])
+  return point
+ }
  return null
 }
 import {readerPath} from './runtime-paths.js'
@@ -21,6 +26,19 @@ const useSerial=process.platform!=='darwin'
 export function devices(){
  if(useSerial)return JSON.parse(execFileSync(readerPath,['-IB','scripts/serial-port.py'],{windowsHide:true,timeout:5000}))
  return readdirSync('/dev').filter(x=>/^cu\.(usb|SLAB_USB|wchusb)/i.test(x))}
+// GGA has position only. It often follows RMC in the same receiver cycle.
+// Never refresh the speed timestamp just because a new position arrived.
+export function gpsFix(previous,point,time){
+ if(!point)return null
+ const fix={...point,time}
+ if(point.speedMps!=null)fix.speedTime=time
+ else if(previous?.speedTime!=null&&time>=previous.speedTime&&time-previous.speedTime<2000){
+  fix.speedMps=previous.speedMps
+  fix.speedTime=previous.speedTime
+  if(previous.course!=null)fix.course=previous.course
+ }
+ return fix
+}
 export function receiver(){
  let child,fix,port='',error=''
  function connect(name,baud){
@@ -36,7 +54,7 @@ export function receiver(){
    const lines=(buf+data).split('\n');buf=lines.pop().slice(-256)
    for(const line of lines){
     const result=parse(line)
-    if(result!==undefined)fix=result?{...result,time:Date.now()}:null
+    if(result!==undefined)fix=gpsFix(fix,result,Date.now())
    }
   })
   function closed(){if(child===c){error='Receiver disconnected';port='';fix=null}}

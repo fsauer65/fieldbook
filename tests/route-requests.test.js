@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {routeRequests,routePinAt,routeLinePicker,mapHintText} from '../public/atlas.js'
+import {splitProgress,routeDrafts,resumeFields,routeRequests,routePinAt,routeLinePicker,mapHintText} from '../public/atlas.js'
 
 test('disable repeat planning and run only the newest edited route after a slow request',async()=>{
  let rev=1,disabled=false
@@ -74,4 +74,32 @@ test('map hints describe available gestures and never offer an extra stop at the
  assert.match(mapHintText('line',2,true),/Esc to cancel/)
  assert.doesNotMatch(mapHintText('map',10),/drop/)
  assert.match(mapHintText('line',10),/Remove a stop/)
+})
+
+test('resume repairs a GPS shopping loop even after a blocked plan was saved',()=>{
+ const stops=[[33,-112],[34,-112],[35,-112],[36,-112],[33,-112]]
+ const selected=['GPS pin · 33.00000, -112.00000','Return to start','']
+ const fields=['My Location','Return to start','']
+ for(const planned of [false,true]){
+  assert.deepEqual(resumeFields({stops,fields,planned},selected),{fields:selected,plan:true})
+ }
+ const saved=routeDrafts(fields,fields)
+ assert.deepEqual(saved,[null,null,null])
+ assert.deepEqual(resumeFields({stops,fields:saved,planned:true},selected),{fields:selected,plan:true})
+ assert.equal(resumeFields({stops,fields:saved,planned:false},selected).plan,false)
+})
+test('restoring stops keeps genuine edits and never routes through an unconfirmed field',()=>{
+ const stops=[[33,-112],[34,-112]]
+ const selected=['Start','End','']
+ for(const draft of [['My Location','End',''],['Start','',''],['Start','End','Coffee']]){
+  const fields=routeDrafts(selected,draft)
+  assert.deepEqual(resumeFields({stops,fields,planned:true},selected),{fields:draft,plan:false})
+ }
+})
+
+test('progress splits inside a segment and keeps the remaining loop intact',()=>{
+ const path=[[0,0],[0,2],[2,2],[0,0]]
+ assert.deepEqual(splitProgress(path,undefined),[[],path])
+ assert.deepEqual(splitProgress(path,1.5),[[[0,0],[0,2],[1,2]],[[1,2],[2,2],[0,0]]])
+ assert.deepEqual(splitProgress(path,3),[path,[]])
 })

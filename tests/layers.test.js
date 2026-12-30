@@ -87,3 +87,35 @@ test('missing elevation tiles remain transparent and do not darken available edg
  assert.equal(sample.interpolate(256.1,255.9),null)
  assert.equal(sample.interpolate(255.9,256.1),null)
 })
+
+test('direction up reuses pending and completed NAIP mosaics across small rotations',async()=>{
+ const {map,requests,drawn,flush}=fixture()
+ const view={span:.03,latSpan:.02}
+ const first=map.load([0,0,.03,.02],view)
+ await map.load([-.001,-.002,.031,.022],view)
+ await flush()
+ await first
+ const loads=requests.length,tiles=drawn.length
+ assert.ok(tiles>0)
+ await map.load([-.002,-.001,.032,.021],view)
+ await flush()
+ assert.equal(requests.length,loads)
+ assert.equal(drawn.length,tiles)
+ map.invalidateEdges()
+ const reload=map.load([0,0,.03,.02],view)
+ await flush()
+ await reload
+ assert.ok(requests.length>loads)
+})
+test('rotation keeps the NAIP zoom level and moving beyond the buffer loads new imagery',async()=>{
+ const {map,requests,flush}=fixture()
+ const view={span:.038,latSpan:.025}
+ for(const left of [0,.1]){
+  const count=requests.length
+  const pending=map.load([left,0,left+.045,.043],view)
+  await flush()
+  await pending
+  assert.ok(requests.length>count)
+  assert.ok(requests.every(url=>url.includes('/naip/')))
+ }
+})
