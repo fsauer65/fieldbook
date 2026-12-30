@@ -6,7 +6,7 @@ This side-by-side enclosure fits the [Adafruit Ultimate GPS USB-C #4279](https:/
 
 ## Receiver and USB-C access
 
-Use **plate 1** of the [combined print project](../Fieldbook-Cases.3mf). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the left battery cover closed and the right cover slid toward the center.
+Use **plate 1** of the [project for your filament](#print). The four Phillips screws hold the receiver in place. The four tall posts take the lid screws. The first view shows the receiver and optional AirTag with the GPS lid removed. The overhead view shows the left battery cover closed and the right cover slid toward the center.
 
 | AirTag installed | Empty cradle and acoustic grille | Assembled with USB-C |
 |:---:|:---:|:---:|
@@ -111,7 +111,19 @@ The lid has 4.8 mm diameter recesses 2.0 mm deep and 2.4 mm through holes. Each 
 
 ## Print
 
-Open [Fieldbook-Cases.3mf](../Fieldbook-Cases.3mf) as a **project** in Bambu Studio. Select **Plate 1 · Duo** and use **Print plate** after slicing and checking the preview. Both cases use the saved settings for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. All parts use slot 1, **Bambu PETG HF**. With the saved High Temp Plate selection, the bed stays at 70°C. The nozzle runs at 230°C on the first layer and 245°C after that. Check the physical plate and spool before printing. If you change either preset, slice again and verify the temperatures in Preview.
+Choose the project for your spool. Each contains the same two plates for the X1 Carbon with a 0.4 mm nozzle and 0.20 mm layers. The individual case file uses Bambu PETG HF.
+
+[Bambu PETG HF](../Fieldbook-Cases-Bambu-PETG-HF.3mf) · [QIDI PETG-GF](../Fieldbook-Cases-QIDI-PETG-GF.3mf) · [3D-Fuel Pro PCTG](../Fieldbook-Cases-3D-Fuel-Pro-PCTG.3mf)
+
+Open the file **as a project** in Bambu Studio. Select **Plate 1 · Duo**, check your physical plate and spool, then slice and check Preview before choosing **Print plate**. All objects use filament 1. The saved High Temp Plate setting uses a 70°C bed.
+
+| Filament | Nozzle, first / later layers | Max flow | Bridge speed |
+|---|---:|---:|---:|
+| Bambu PETG HF | 230 / 245°C | 21 mm³/s | 25 mm/s |
+| QIDI PETG-GF, Macchiato Brown | 255 / 255°C | 9 mm³/s | 12.5 mm/s |
+| 3D-Fuel Pro PCTG, Desert Tan | 260 / 260°C | 12 mm³/s | 12.5 mm/s |
+
+The QIDI profile is a starting point for testing. Use a hardened nozzle and check flow and fit before printing a batch. Both the QIDI and 3D-Fuel projects use 5,000 mm/s² default acceleration and 30 mm/s outer walls on the base.
 
 The balanced PETG HF profile prints outer walls first with no brim. First-layer acceleration is 250 mm/s². After the first layer, default acceleration is 10,000 mm/s² and outer wall acceleration is 2,500 mm/s². The base uses 60 mm/s outer walls, 150 mm/s inner walls and 100 mm/s top surfaces. The slicer limits extrusion to 21 mm³/s with the standard 0.4 mm nozzle.
 
@@ -128,7 +140,7 @@ Print the GPS lid **face down without supports**. Four intentional breaks in the
 
 ![USB slider viewed from the build plate](DuoPushSliderFace.png)
 
-The saved X1 Carbon profile uses 15 mm/s for both first-layer walls and first-layer infill, 25 mm/s for bridges and 0.08 mm elephant foot compensation. These settings apply across the project. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Inner walls, outer walls, gap infill and bottom surfaces should all show 15 mm/s.
+All three projects use 15 mm/s for both first-layer walls and first-layer infill and 0.08 mm elephant foot compensation. Keep the supplied orientations. After slicing, check the first layer in **Preview → Speed**. Inner walls, outer walls, gap infill and bottom surfaces should all show 15 mm/s.
 
 ## Assemble and use
 

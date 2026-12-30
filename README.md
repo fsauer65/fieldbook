@@ -50,7 +50,11 @@ For live navigation, connect the [Adafruit USB GPS receiver](USER_GUIDE.md#live-
 
 ## GPS cases
 
-If you have a 3D printer, open the [Fieldbook case designs](hardware/Fieldbook-Cases.3mf) in Bambu Studio. Choose plate 1 for the **Duo**, which stores your USB drive, or plate 2 for the **round GPS case**. Take the drive out of the Duo to use it. Click a picture for assembly instructions.
+Choose a Bambu Studio project to match your filament.
+
+[Bambu PETG HF](hardware/Fieldbook-Cases-Bambu-PETG-HF.3mf) · [QIDI PETG-GF](hardware/Fieldbook-Cases-QIDI-PETG-GF.3mf) · [3D-Fuel Pro PCTG](hardware/Fieldbook-Cases-3D-Fuel-Pro-PCTG.3mf)
+
+Open the file as a project. Choose plate 1 for the **Duo**, which stores your USB drive, or plate 2 for the **round GPS case**. Take the drive out of the Duo to use it. Click a picture for assembly instructions.
 
 | [Plate 1 · Duo](hardware/GPS4279-Duo/README.md) | [Plate 2 · Round GPS](hardware/GPS4279/README.md) |
 |:---:|:---:|
