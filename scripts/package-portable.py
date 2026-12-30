@@ -1,5 +1,6 @@
 """Assemble local test runtimes from a trusted link-free Mac package and pinned build inputs."""
 import argparse
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -28,6 +29,36 @@ def install_whisper(core, target):
     shutil.copy2(source/'whisper-LICENSE', dest)
 
 
+def intel_routing_libraries(roads):
+    # Ventura's system libc++ lacks std::pmr::new_delete_resource. Both
+    # executables must use the same bundled libc++ as their dependencies.
+    library = roads / 'libc++.1.dylib'
+    exports = subprocess.check_output(['nm', '-gU', library], text=True)
+    if '__ZNSt3__13pmr19new_delete_resourceEv' not in exports.split():
+        raise ValueError('Intel routing libc++ is missing std::pmr::new_delete_resource')
+    system = '/usr/lib/libc++.1.dylib'
+    bundled = '@rpath/libc++.1.dylib'
+    worker = roads / 'router-worker'
+    shutil.copy2(build.parent / 'resident/native/valhalla_service', worker)
+    paths = subprocess.check_output(['otool', '-l', worker], text=True)
+    changes = ['install_name_tool']
+    for path in re.findall(r'cmd LC_RPATH\s+cmdsize \d+\s+path (.+?) \(offset', paths):
+        changes.extend(['-delete_rpath', path])
+    subprocess.run([*changes, '-add_rpath', '@executable_path', worker], check=True)
+    for name in ('router', 'valhalla_build_tiles', 'router-worker'):
+        tool = roads / name
+        subprocess.run(['install_name_tool', '-change', system, bundled, tool], check=True)
+        deps = subprocess.check_output(['otool', '-L', tool], text=True).split()
+        commands = subprocess.check_output(['otool', '-l', tool], text=True)
+        paths = re.findall(r'cmd LC_RPATH\s+cmdsize \d+\s+path (\S+)', commands)
+        if system in deps or bundled not in deps or paths[:1] != ['@executable_path']:
+            raise ValueError(f'Expected bundled Intel routing libc++ in {tool}')
+        for dep in deps:
+            if dep.startswith('@rpath/') and not (roads / Path(dep).name).is_file():
+                raise ValueError(f'Missing Intel dependency {dep}')
+        subprocess.run(['codesign', '--force', '--sign', '-', tool], check=True)
+
+
 def windows_libraries(core):
     # Each process needs app-local C++ runtimes on a clean Windows machine.
     runtime = core / 'runtime'
@@ -49,6 +80,9 @@ def arm_builder(core):
     target = core / 'runtime/roads/valhalla_build_tiles'
     with zipfile.ZipFile(wheel) as archive:
         target.write_bytes(archive.read('valhalla/bin/valhalla_build_tiles'))
+        for name in archive.namelist():
+            if name.startswith('valhalla/') and not name.startswith('valhalla/bin/'):
+                archive.extract(name, target.parent / 'bindings')
     target.chmod(0o755)
 
 
@@ -65,26 +99,94 @@ def refresh(app):
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
-            if out.exists() or src.name in ('pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
+            if out.exists() or src.name in ('router-runner.js', 'router-worker.py', 'pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
                                             'update-food.py', 'food-catalog.py', 'open-food-facts.py', 'food-images.py', 'food-wheels.json',
                                             'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
 
 
+# Windows 10/11 system interfaces. Third-party libraries, including the
+# Visual C++ redistributables, must resolve beside each helper executable.
+WINDOWS_SYSTEM = frozenset("""
+advapi32 bcrypt bcryptprimitives cabinet cfgmgr32 crypt32 d3d11 d3dcompiler_47
+dbghelp dwrite dxgi gdi32 iphlpapi kernel32 msi ntdll ole32 oleaut32 propsys
+psapi rpcrt4 secur32 shell32 user32 userenv version winmm ws2_32
+""".split())
+
+
+def verify_windows_imports(folder, objdump, machine):
+    """Check static imports in one process directory, including DLL dependencies."""
+    binaries = {p.name.lower(): p for p in folder.iterdir()
+                if p.suffix.lower() in ('.exe', '.dll', '.pyd')}
+    required = {name for name in binaries if not name.endswith('.dll')}
+    exports, imports, forwards = {}, [], {}
+    for name, file in binaries.items():
+        text = subprocess.check_output([objdump, '-p', file], text=True, errors='replace')
+        before, _, table = text.partition('Export Table:')
+        exports[name] = set()
+        for ordinal, address, symbol in re.findall(
+                r'(?m)^[ \t]*(\d+)[ \t]+(0x[\da-fA-F]+)[ \t]*(\S*)', table):
+            if int(address, 16):
+                exports[name].add('#' + ordinal)
+                if symbol:
+                    exports[name].add(symbol)
+        for ordinal, symbol, target, entry in re.findall(
+                r'(?m)^[ \t]*(\d+)[ \t]+(\S+) \(forwarded to ([^.]+)\.([^)]+)\)', table):
+            exports[name].update(('#' + ordinal, symbol))
+            for key in ('#' + ordinal, symbol):
+                forwards[name, key] = (target.lower() + '.dll', entry)
+        if file.suffix.lower() == '.exe' and 'DLL Name:' not in before:
+            raise ValueError(f'Cannot verify import table for {file}')
+        for block in before.split('DLL Name:')[1:]:
+            dll, _, rows = block.strip().partition('\n')
+            dll = dll.strip().lower()
+            # LLVM prints only the ordinal for imports without a name.
+            symbols = {symbol or '#' + hint for hint, symbol in re.findall(
+                r'(?m)^[ \t]*(\d+)[ \t]*(\S*)$', rows.split('\n\n')[0])}
+            if not symbols:
+                raise ValueError(f'Cannot verify {dll} imports in {file}')
+            imports.append((file, dll, symbols))
+    # Follow only referenced exports. The Python stable ABI shim also
+    # advertises optional functions absent from release builds.
+    while imports:
+        file, dll, symbols = imports.pop()
+        if dll.startswith(('api-ms-win-', 'ext-ms-win-')) or (
+                dll.endswith('.dll') and dll[:-4] in WINDOWS_SYSTEM):
+            continue
+        if dll not in binaries:
+            raise ValueError(f'{file} requires missing app-local library {dll}')
+        required.add(dll)
+        missing = symbols - exports[dll]
+        if missing:
+            raise ValueError(f'{file} needs {sorted(missing)[0]} missing from {dll}')
+        for symbol in symbols:
+            forward = forwards.pop((dll, symbol), None)
+            if forward:
+                imports.append((binaries[dll], forward[0], {forward[1]}))
+    for name in required:
+        with binaries[name].open('rb') as stream:
+            stream.seek(60)
+            stream.seek(int.from_bytes(stream.read(4), 'little'))
+            if stream.read(6) != b'PE\0\0' + machine.to_bytes(2, 'little'):
+                raise ValueError(f'Expected PE machine {machine:#x} at {binaries[name]}')
+
+
 def verify_windows(dest):
+    objdump = subprocess.check_output(['xcrun', '--find', 'objdump'], text=True).strip()
     # Fail packaging if a native component was copied from the wrong build.
     for arch, machine in [('x64', 0x8664), ('arm64', 0xaa64)]:
         parent = dest / 'Runtime' / ('win-' + arch)
         core = parent / 'resources/app/core'
+        for folder in (parent, core, core / 'runtime/roads', core / 'runtime/bin', core / 'runtime/reader'):
+            # Both Windows packages run the reader and routing tools as x64 processes.
+            verify_windows_imports(folder, objdump, 0x8664 if folder.name in ('roads', 'reader') else machine)
         for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
                      core / 'runtime/bin/llama-completion.exe', core / 'runtime/bin/llama-mtmd-cli.exe',
-                     core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/mtmd.dll']:
-            with file.open('rb') as stream:
-                stream.seek(60)
-                stream.seek(int.from_bytes(stream.read(4), 'little'))
-                if stream.read(6) != b'PE\0\0' + machine.to_bytes(2, 'little'):
-                    raise ValueError(f'Expected {arch} executable at {file}')
+                     core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/mtmd.dll',
+                     core / 'runtime/roads/valhalla_service.exe', core / 'runtime/roads/valhalla_build_tiles.exe']:
+            if not file.is_file():
+                raise FileNotFoundError(file)
 
 
 def windows_arm64(dest):
@@ -204,6 +306,7 @@ def assemble(template, dest):
                 packages = reader / 'lib/python3.12/site-packages'
                 shutil.copytree(build.parent / 'intel-valhalla-probe/standalone', runtime / 'roads')
                 (runtime / 'roads/valhalla_service').rename(runtime / 'roads/router')
+                intel_routing_libraries(runtime / 'roads')
                 shutil.copytree(build / 'llama-build/bin', runtime / 'bin')
             install_whisper(core, 'win-x64' if win else 'mac-x64')
             for wheel in (build / platform).glob('*.whl'):

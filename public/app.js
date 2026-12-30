@@ -35,6 +35,7 @@ async function api(url,data={}){
  const v=await r.json();if(!r.ok)throw Error(v.error);return v
 }
 function tab(id){
+ if(id==='atlas')void api('warm-router').catch(()=>{})
  if(id!=='library')wiki.stop()
  document.querySelectorAll('section').forEach(e=>e.hidden=e.id!==id)
  document.querySelectorAll('[data-tab]').forEach(e=>e.classList.toggle('on',e.dataset.tab===id))

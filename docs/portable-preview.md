@@ -55,6 +55,10 @@ Use **Prepare Fieldbook → Copy** for distribution. A whole-drive clone also co
 
 ## Developer packaging
 
+Ship application dependencies on the drive. Test on clean machines without development tools or separately installed language runtimes. The platform requirements above still apply.
+
+The Intel Mac router and tile builder must load the adjacent C++ runtime for Ventura compatibility. Packaging checks the required export and library search path before signing. For Windows, the packaging Mac uses LLVM objdump to check static imports against adjacent libraries in the app, core, routing, AI and reader directories. Both Windows builds use x64 reader and routing processes. Run `python3 tests/portable_dependencies.py` to test these checks. Also test on each supported OS because static checks cannot exercise libraries opened at runtime.
+
 The release workflow builds whisper.cpp on Windows and Linux for each CPU. For a manual six-runtime build, run `python scripts/build-whisper.py TARGET` with CMake and a native C++ toolchain on each matching host. Copy each output directory to `.build/whisper/TARGET` on the packaging Mac. Targets are `win-x64`, `win-arm64`, `linux-x64` and `linux-arm64`. The Mac build compiles both Mac targets automatically.
 
 Use an Intel or Apple silicon Mac with command line tools, CMake, Ninja and Python 3.9+. Prepare a trusted Apple silicon template with the existing data moved outside its application, then make it link-free with `scripts/prepare-exfat-mac.py`. Follow the [Intel routing probe](intel-valhalla-probe.md) to put the relocated binaries in `.build/intel-valhalla-probe/standalone`. Use a new output directory.

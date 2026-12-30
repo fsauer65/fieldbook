@@ -20,14 +20,15 @@ function fixture(){
   active--
   return {ok:true,headers:{get:()=>null},blob:async()=>({url})}
  }
- const map=layers({canvas:{width:1200,height:800}},()=>[0,0],()=>{})
+ const canvas={width:1200,height:800},frames=[]
+ const map=layers({canvas,save(){},restore(){},drawImage:image=>frames.push(image)},()=>[0,0],()=>{})
  async function flush(){
   do{
    for(const resolve of pending.splice(0))resolve()
    await new Promise(resolve=>setImmediate(resolve))
   }while(pending.length)
  }
- return {map,info,requests,drawn,flush,peak:()=>peak}
+ return {map,canvas,frames,info,requests,drawn,flush,peak:()=>peak}
 }
 
 test('loading imagery keeps the layer caption stable until the new view is ready',async()=>{
@@ -118,4 +119,29 @@ test('rotation keeps the NAIP zoom level and moving beyond the buffer loads new 
   assert.ok(requests.length>count)
   assert.ok(requests.every(url=>url.includes('/naip/')))
  }
+})
+
+test('fullscreen with a fixed eastbound heading retains photos and fills clipped edge tiles',async()=>{
+ const {map,canvas,frames,requests,drawn,flush}=fixture()
+ // At 90 degrees the vertical screen dimension determines the longitude range.
+ await map.load([.027,-.055,.073,.065],{span:.12,latSpan:.046})
+ await flush()
+ map.draw()
+ assert.equal(frames.length,1)
+ assert.ok(frames[0].height>frames[0].width)
+ const prior=drawn.length
+ canvas.width=1800;canvas.height=1200
+ const loading=map.load([.0155,-.085,.0845,.095],{span:.18,latSpan:.069,fullscreen:true})
+ map.draw()
+ assert.equal(frames.length,2,'overlap drawn before the first new fetch finishes')
+ assert.notEqual(frames[0],frames[1])
+ await flush()
+ await loading
+ const extra=drawn.slice(prior).filter(url=>url?.includes('/preview/'))
+ for(const i of [0,1,2,7,8,9])assert.ok(extra.some(url=>url.endsWith('/'+i+'_0.jpg')),String(i))
+ assert.ok(!extra.some(url=>url.endsWith('/4_0.jpg')),'interior tiles carried forward')
+ assert.ok(requests.some(url=>url.includes('/sentinel/')))
+ const before=requests.length
+ await map.load([.016,-.085,.085,.095],{span:.18,latSpan:.069,fullscreen:true})
+ assert.equal(requests.length,before,'a small GPS movement stays within the buffer')
 })

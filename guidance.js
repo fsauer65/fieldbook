@@ -430,16 +430,44 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   request?.abort();request=null
   offSince=undefined;retryAt=0
  }
- let track,current,route,id=0
+ let track,current,route,parking,id=0,rerouteRevision=0
+ function cancelParking(){
+  parking?.abort()
+  parking=null
+ }
+ function optimize(){
+  if(!route?.improve)return
+  const job=parking=new AbortController(),base=route
+  // Yield to the initial response before comparing entrances and exits.
+  setImmediate(async()=>{
+   try{
+    if(job.signal.aborted)return
+    const result=await base.plan(base.points,job.signal,true)
+    if(job!==parking||base!==route||!track||request)return
+    if(JSON.stringify(result.path)===JSON.stringify(base.result.path))return
+    const local=result.language&&!directions[result.language]?lookAhead(result,run):null
+    const replacement=tracker(result,base.mode,getUnits,local)
+    translations?.close()
+    translations=local
+    track=replacement
+    route={...base,result}
+    revision++
+    current=null
+    if(lastFix)update(lastFix)
+   }catch{
+    // The displayed route remains usable if parking comparisons fail.
+   }finally{if(job===parking)parking=null}
+  })
+ }
  function stop(){
-  cancelReroute();testController?.abort();audio.stop();track=null;current=null;lastFix=null
+  cancelParking();cancelReroute();testController?.abort();audio.stop();track=null;current=null;lastFix=null
  }
  function status(after,key=id,seen=0,signalBox){
   const limitKph=current?.segmentIndex==null?undefined:route.result.speedLimit?.(current.segmentIndex)
   const changed=key===id&&revision>seen
   const signals=key===id&&Array.isArray(signalBox)&&signalBox.length===4&&signalBox.every(Number.isFinite)
    ?route?.result.trafficSignals?.(signalBox):undefined
-  return {revision,signals,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0]}:undefined,
+  return {revision,signals,optimizing:!!parking,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0],parkingOnly:seen>=rerouteRevision}:undefined,
    translation:after==null?undefined:translations?.status(!changed&&key===id&&Number.isSafeInteger(after)&&after>=0?after:0),active:!!track,atStop:current?.atStop||current?.status==='arrived',live:!!current&&current.status!=='waiting',covered:current?.covered,eta:current?.eta,turn:current?.turn,limitKph,lanes:current?.lanes,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
  }
  function announce(next){
@@ -465,8 +493,9 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
    translations=local
    track=replacement
    route={...route,result,points}
-   revision++
+   rerouteRevision=++revision
    request=null
+   optimize()
    offSince=undefined;retryAt=0
    current=null
    update(lastFix)
@@ -486,6 +515,9 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   if(!next)return
   const gap=fix?.time-lastFix?.time
   lastFix=fix
+  // Never change the first maneuver underneath a moving driver.
+  if(parking&&next.status!=='waiting'&&(next.status==='checking'||next.status==='offroute'||
+     next.status==='arrived'||fix.speedMps>1||leg([fix.lat,fix.lon],route.result.path[0]).meters>45))cancelParking()
   if(route.plan&&(next.status==='checking'||next.status==='offroute')){
    // Count consecutive fresh GPS time, never repeated polls or laptop sleep.
    if(gap>=5000||gap<0)cancelReroute()
@@ -510,12 +542,13 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   announce(next)
   if(next.status==='arrived')track=null
  }
- function setRoute(result,mode,plan,points){
-  revision=0
+ function setRoute(result,mode,plan,points,improve=false){
+  rerouteRevision=revision=0
   stop();translations?.close()
   translations=result?.language&&!directions[result.language]?lookAhead(result,run):null
-  route=result?{result,mode,plan,points:points??result.matchedStops??[result.path[0],...result.steps.filter(t=>t.arrival).map(t=>result.path[t.shape])]}:null
+  route=result?{result,mode,plan,improve,points:points??result.matchedStops??[result.path[0],...result.steps.filter(t=>t.arrival).map(t=>result.path[t.shape])]}:null
   if(result)track=tracker(result,mode,getUnits,translations)
+  optimize()
   return ++id
  }
  function command(action,key,fix,language='en'){

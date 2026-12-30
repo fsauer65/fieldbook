@@ -414,7 +414,9 @@ For a single stop, use **Find grocery store** or **Find gas station** below Nutr
 
 ### Coordinates and map pins
 
-Select the expand icon in the map controls for a full-screen map. Press **Esc** or select the shrink icon to return. During GPS guidance the ETA appears at the lower left and the zoom and Fit buttons hide. In full screen, the upper left shows the next turn, its distance and recommended lanes from the start of the approach. The smaller **Then** row previews the following maneuver and the distance between turns, even on long stretches. The speed limit sign doubles in size in full screen. Scroll or pinch to zoom. After panning, select **Center on current location** to resume following.
+Before planning a route, click the map to drop the start and destination pins. Once you have a route, clicking empty map space leaves your stops alone. Drag to pan, even if you start on the blue line. Hold **Space** while dragging to pan from a numbered pin. Scroll or pinch to zoom.
+
+Select the expand icon for a full-screen map. Click the **N** compass to switch between **North up** and **Direction up** at the same zoom. Open **Places** at the lower left to find businesses along the route. Press **Esc** or select the shrink icon to return.
 
 Numbered pins show stop names when there is room. Dropping or moving a pin near a clearly identifiable business or landmark adds its offline name without changing the coordinates. Ambiguous locations keep their coordinates.
 
@@ -505,7 +507,8 @@ Changing a preference recalculates the displayed route. Saved trips remember you
 
 ![Dragging the route toward a new stop in Flagstaff. Dashed lines connect the proposed stop to the original endpoints.](docs/screenshots/route-drag.png)
 
-- Drag the blue route line to add a stop between the two pins on that leg. The dashed lines preview where the stop will go. Release to recalculate, or press **Escape** to cancel. Click **×** beside a **Via** stop to remove it and recalculate.
+- **Add a stop on a specific leg.** Press and hold the blue line between the two stops for about half a second. When **Release to add a stop** appears, drag to the new location. The dashed lines preview the change. Release to recalculate or press **Esc** to cancel the edit.
+- **Remove a stop.** Click **×** beside a **Via** stop to recalculate without it.
 - Drag a numbered map pin to move the start, destination or any stop. Release to recalculate a planned route at the current zoom. Press **Escape** to cancel. Moving a GPS start or a named place turns it into a fixed coordinate for this trip. Hold **Space** while dragging to pan from a pin.
 - To add a stop, fill in **From** and **To**, then click **Add stop**. Search or click **Choose on map**. Add up to eight stops. Use **Earlier** and **Later** to change their order.
 - Drag the three-line handle on the right of a location. The blue line shows where it will go. Drag **From** below **To** to swap a two-stop route, or move any intermediate stop. Fieldbook recalculates a planned route automatically.
@@ -528,7 +531,7 @@ If Fieldbook won’t accept a shape, try a smaller area or fewer corners. You ca
 
 ## Map layers
 
-In **Routes → Layers → Places**, select one or more categories, such as gas stations, restaurants and groceries. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off.
+In **Routes → Layers → Places**, select one or more categories, such as gas stations, restaurants and groceries. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use **Places** at the lower left, beside the ETA when guidance is active.
 
 ![Gas stations and restaurants along Bell Road with both categories enabled in Places](docs/screenshots/map-places.png)
 
@@ -574,17 +577,21 @@ Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafr
 4. Before leaving, plan a short route from your location with Wi-Fi off and listen for the first instruction. Check your computer’s volume if you hear nothing.
 5. Guidance starts automatically when a driving, cycling or walking route and a fresh GPS fix are available. You can plan with a fixed start first and connect GPS later. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. During driving guidance, a speed limit sign appears at the lower right when the current route segment has a mapped limit. It follows your distance units. Limits may be missing or outdated and may omit temporary or conditional restrictions. Follow roadside signs. Keep Fieldbook open and the computer awake. Use the computer’s volume or mute keys for sound. Clearing the route or reaching the destination ends guidance.
 
-Under **Routes → Map orientation**, choose **North up** (default) or **Direction up**. During guidance the map moves under a fixed GPS marker near the bottom center. Direction up uses the overall direction between turns, ignoring minor bends while following larger curves. The arrow marked N points north. Zooming keeps the GPS marker in view during guidance. Pan or select **Fit** to explore the map, then select **Center on current location** to resume following.
+Under **Routes → Map orientation**, choose **North up** (default) to keep north at the top or **Direction up** to keep the road ahead at the top during guidance. Fieldbook smooths out minor bends. The full-screen compass changes the same setting. Its red tip points north.
+
+During guidance the map moves under the GPS arrow near the bottom center. The zoom and **Fit** buttons hide. Scroll or pinch to zoom while following your position. If you drag the map to look ahead, select **Center on current location** to resume following.
 
 ### Read the guidance display
 
-![Full-screen guidance example with two recommended right lanes, a second turn on Beardsley Road, an arrival estimate and a speed limit](docs/screenshots/gps-guidance.png)
+![Full-screen guidance with lane arrows, the compass below the turn panel, Places beside the arrival estimate and a speed limit sign](docs/screenshots/gps-guidance.png)
 
 In this example, the white arrows show the two lanes you can use for the right turn. The shaded arrows show the other lanes. The **1,000 ft** is the distance to the right turn. The smaller **Then** row tells you to expect a left turn **1.24 mi after that**.
 
 At street-level zoom, traffic light icons mark signals mapped on the planned driving route. Nearby signal heads within 30 meters share a symbol. The icons show locations only. All three colors appear together, and some signals may be missing. When a turn is at a mapped signal, the advance voice cue may say “At the next light, turn right” or “Go past this light, then turn left at the next light.” The display still shows the distance.
 
-**Prefer easier parking entrances and exits** is on by default for driving. For a left entrance without a mapped dedicated turn lane, Fieldbook looks for a nearby right entrance or a left entrance with a dedicated lane. When leaving a lot, Fieldbook prefers a right turn or a left at a mapped traffic light. If leaving a stop would require a nearby U-turn, Fieldbook also checks other mapped exits. For a business pin on a divided road, it can use a matching storefront and parking aisle when the name and street address agree. It keeps the original route if no suitable alternative is found. Uncheck the option in Routes to use the usual approach.
+**Prefer easier parking entrances and exits** is on by default for driving. The first route appears while Fieldbook checks parking in the background. If you start driving before those checks finish, Fieldbook keeps the active route. Opening Routes starts the offline engine so later trips and detours can reuse map data in memory.
+
+For a left entrance without a mapped dedicated turn lane, Fieldbook looks for a nearby right entrance or a left entrance with a dedicated lane. When leaving a lot, Fieldbook prefers a right turn or a left at a mapped traffic light. If leaving a stop would require a nearby U-turn, Fieldbook also checks other mapped exits. For a business pin on a divided road, it can use a matching storefront and parking aisle when the name and street address agree. It keeps the original route if no suitable alternative is found. Uncheck the option in Routes to use the usual approach.
 
 Guidance announces the place name when available, including intermediate shopping stops. For a short approach, the stop announcement can follow the preceding turn in the same prompt. When a driving route enters a mapped parking lot, guidance treats the entrance as the arrival point. At an intermediate stop, the next leg remains available when you leave. For a roadside stop, listen for the side of the street and remaining distance. Fieldbook leaves out the side when it cannot determine it. A store pin on the street may have no mapped parking entrance.
 

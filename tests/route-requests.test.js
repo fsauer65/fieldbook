@@ -69,7 +69,8 @@ test('compass line shares stop vertices and ignores zero length segments',()=>{
 test('map hints describe available gestures and never offer an extra stop at the limit',()=>{
  assert.match(mapHintText('map',0),/Click to drop a pin/)
  assert.match(mapHintText('pin',2),/move this pin.*Space/)
- assert.match(mapHintText('line',2),/add a stop.*Space/)
+ assert.match(mapHintText('line',2),/Hold.*drag to add a stop.*Space/)
+ assert.equal(mapHintText('map',2,false,true),'Drag to pan')
  assert.match(mapHintText('pin',2,true),/Esc to cancel/)
  assert.match(mapHintText('line',2,true),/Esc to cancel/)
  assert.doesNotMatch(mapHintText('map',10),/drop/)

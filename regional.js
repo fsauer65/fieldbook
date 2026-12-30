@@ -4,11 +4,9 @@ import {routerPath} from './runtime-paths.js'
 import {area,mapsRoot} from './data-paths.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync,readFileSync,readdirSync} from 'node:fs'
-import {execFile} from 'node:child_process'
-import {promisify} from 'node:util'
+import {runRouter as run} from './router-runner.js'
 import {resolve,join,dirname} from 'node:path'
 import {leg,checkAreas,outline,hitsArea} from './public/route.js'
-const run=promisify(execFile)
 export function valid(p){
  return Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180
 }
@@ -317,7 +315,7 @@ export function parkingExit(edges,maneuvers){
  return {shape,side,signal:approach.end_node?.traffic_signal===true||approach.traffic_signal===true}
 }
 
-async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false){
+async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,signal){
  // Validate the approach to each stop. Other windows stay lazy.
  const limits=new Uint8Array(paths.reduce((n,p)=>n+p.length,0)),windows=[]
  let offset=0
@@ -340,7 +338,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false)
    filters:{action:'include',attributes:['edge.names','edge.use','edge.road_class','edge.speed_limit','edge.traffic_signal','node.traffic_signal','edge.begin_shape_index','edge.end_shape_index','shape']}}
   try{
    const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
-    {cwd:folder,timeout:3000,maxBuffer:1024*1024})
+    {cwd:folder,signal,timeout:3000,maxBuffer:1024*1024})
    const trace=JSON.parse(stdout)
    const values=mappedLimits(trace,points)
    if(!values)return
@@ -360,7 +358,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false)
     if(entry)window.leg.parking={...entry,shape:offset+start+entry.shape}
     return arrivalAccess(trace.edges,points)
    }
-  }catch{return undefined} // Optional guidance must never prevent routing.
+  }catch(error){if(signal?.aborted)throw error;return undefined} // Optional guidance must never prevent routing.
  }
  const last=windows.find(w=>w.path===paths.at(-1))
 
@@ -599,7 +597,7 @@ async function easierParking({trip,paths,advice,request,calculate,folder,languag
        legData.summary.time>original.summary.time+120||legData.summary.length>original.summary.length+1.5||
        legData.maneuvers.filter(m=>[12,13].includes(m.type)).length>original.maneuvers.filter(m=>[12,13].includes(m.type)).length||
        boxes.length&&candidate.some((p,j)=>j&&boxes.some(box=>hitsArea(candidate[j-1],p,box))))break
-    await roadAttributes(folder,[candidate],true,[legData],true)
+    await roadAttributes(folder,[candidate],true,[legData],true,signal)
     if(original.parking?.side&&!legData.parking?.side||original.exit?.side&&!legData.exit?.side)break
     if(legData.exit?.side==='left'&&!legData.exit.signal){
      excludedEdge=legData.exit.shape-1
@@ -621,6 +619,17 @@ async function easierParking({trip,paths,advice,request,calculate,folder,languag
   }
  }
  return changed
+}
+export function routerFailure(err){
+ if(err.killed&&err.signal==='SIGTERM')return 'Route calculation timed out. Try a shorter leg.'
+ // Windows loader failures can arrive as signed or unsigned exit codes without stderr.
+ const loaderFailure=Number.isInteger(err.code)&&[0xc000007b,0xc0000135,0xc0000138,0xc0000139].includes(err.code>>>0)
+ if(loaderFailure||/Symbol not found:|Library not loaded:|error while loading shared libraries:|undefined symbol:/i.test(err.stderr||'')){
+  return 'The routing engine could not start because a required library is missing or incompatible. Update the Fieldbook runtime on this drive.'
+ }
+ if(['ENOENT','EACCES','ENOEXEC','EPERM'].includes(err.code))return 'The routing engine could not start. Check the Fieldbook installation and drive permissions.'
+ if(err.signal)return 'The routing engine stopped unexpectedly. Restart Fieldbook and try again.'
+ return 'No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.'
 }
 export async function plan({points,places,resolveSide,resolveStore,preferEasyParking=false,mode,language='en',bikePreference,drivePreference,walkPreference='standard',avoid4wd=false,avoid=[],boxes=[],landPin=false},folder=join(mapsRoot,'roads'),signal){
  if(!['auto','pedestrian','bicycle'].includes(mode)||!Array.isArray(points)||points.length<2||points.length>10||!points.every(valid)||!Array.isArray(avoid)||avoid.length>12||!avoid.every(valid))throw Error('Check coordinates and mode.')
@@ -667,7 +676,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
         j&&leg(paths[j-1].at(-1),path[0]).meters>10||
         boxes.length&&path.some((p,k)=>k&&boxes.some(box=>hitsArea(path[k-1],p,box)))))continue
      const pair=alt.legs.slice(i-1,i+1).map(l=>({...l}))
-     await roadAttributes(folder,paths.slice(i-1,i+1),true,pair,true)
+     await roadAttributes(folder,paths.slice(i-1,i+1),true,pair,true,signal)
      const exit=pair[1].exit
      if(!pair[0].parking||!(exit?.side==='right'||exit?.side==='left'&&exit.signal))continue
      parkingPins[i]=pin
@@ -691,12 +700,12 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
   if(paths.some((p,i)=>i&&leg(paths[i-1].at(-1),p[0]).meters>10))throw Error('Disconnected legs')
   const remote=landPin===true&&snaps.at(-1)>=46
   let [attributes,advice]=mode==='auto'?await Promise.all([
-   roadAttributes(folder,paths,!remote,trip.legs,preferEasyParking),routeLanes(routed,folder,paths,language,signal)
+   roadAttributes(folder,paths,!remote,trip.legs,preferEasyParking,signal),routeLanes(routed,folder,paths,language,signal)
   ]):[{},[]]
   if(mode==='auto'&&preferEasyParking&&await easierParking({trip,paths,advice,request:routed,calculate,folder,language,boxes,cautious,signal})){
    // Changed shapes shift subsequent speed, signal and entrance indices.
    for(const leg of trip.legs){delete leg.parking;delete leg.exitShape}
-   attributes=await roadAttributes(folder,paths,!remote,trip.legs)
+   attributes=await roadAttributes(folder,paths,!remote,trip.legs,false,signal)
   }
   const through=[]
   let offset=0
@@ -747,7 +756,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
    if([171,440,442].includes(code))throw Error(noDrive,{cause:err})
   }
   if(landPin===true&&edgeMissing)throw Error('No suitable road or path near one of the stops. Try a public trailhead or a pin closer to a mapped road.')
-  const message=timedOut?'Route calculation timed out. Try a shorter leg.':'No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.'
+  const message=routerFailure(err)
   const reason=timedOut?'Valhalla exceeded 90 seconds':err.signal||err.code||err.message
   const detail=[reason,err.stderr?.trim().slice(-1500),err.stdout?.trim().slice(0,500)].filter(Boolean).join('\n')
   throw Error(message,{cause:Error(detail)})

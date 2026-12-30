@@ -822,3 +822,42 @@ test('arrival waits for current speech and a new route cancels pending arrivals'
   assert.deepEqual(heard,cancel?['Turn']:['Turn','Arrived'])
  }
 })
+
+test('parking upgrades the displayed route without replacing the original pins',async()=>{
+ const nav=guidance({stop(){},say(){}})
+ const work=Promise.withResolvers(),points=[path[0],path.at(-1)]
+ const args=[]
+ const id=nav.setRoute(route,'auto',(...a)=>{args.push(a);return work.promise},points,true)
+ assert.equal(nav.status().optimizing,true)
+ assert.equal(nav.status().revision,0)
+ await new Promise(setImmediate)
+ assert.equal(args[0][0],points)
+ assert.equal(args[0][2],true)
+ const better={...route,path:[path[0],[0,.004],path[2]]}
+ work.resolve(better)
+ await new Promise(setImmediate)
+ const state=nav.status(0,id,0)
+ assert.equal(state.replacement.route,better)
+ assert.equal(state.replacement.parkingOnly,true)
+ assert.equal(state.optimizing,false)
+ assert.equal(nav.status(0,id,1).replacement,undefined)
+ nav.setRoute(null)
+})
+
+test('new trips, driving and detours cancel unfinished parking without changing guidance',async()=>{
+ for(const action of ['new','moving','detour']){
+  const nav=guidance({stop(){},say(){}})
+  const work=Promise.withResolvers()
+  let signal
+  nav.setRoute(route,'auto',(_,s)=>{signal=s;return work.promise},undefined,true)
+  await new Promise(setImmediate)
+  if(action==='new')nav.setRoute(route,'auto')
+  else nav.update({...fix(Date.now(),action==='moving'?0:.08),speedMps:action==='moving'?5:0})
+  assert.equal(signal.aborted,true)
+  work.resolve({...route,path:[path[0],[0,.003],path[2]]})
+  await new Promise(setImmediate)
+  assert.equal(nav.status().revision,0)
+  assert.equal(nav.status().optimizing,false)
+  nav.setRoute(null)
+ }
+})
