@@ -64,13 +64,24 @@ def landmark(t):
             return group,label
     if t.get('drinking_water')=='yes':return 'sources','Drinking water'
 
+def pedestrian_crossing(t,node):
+    # Buttons on elevators, gates and vending machines do not imply a crossing.
+    highway=t.get('highway')
+    if t.get('crossing')=='no' or t.get('foot') in ('no','private') or t.get('railway') in ('crossing','level_crossing'):
+        return False
+    if not node and highway not in ('path','footway','pedestrian','cycleway'):return False
+    explicit=highway=='crossing' or t.get('footway')=='crossing' or t.get('crossing') in ('traffic_signals','pelican','toucan','puffin')
+    signal=t.get('crossing:signals')=='yes' or t.get('traffic_signals') in ('pedestrian_crossing','pedestrian')
+    button=t.get('button_operated') in ('yes','only') or t.get('flashing_lights')=='button'
+    return explicit or signal or (button and (highway=='traffic_signals' or bool(t.get('crossing'))))
+
 def features(file):
     import osmium
     keys=('natural','waterway','landuse','leisure','building','amenity','emergency','tourism','water','man_made')
     fp=osmium.FileProcessor(file).with_locations(os.environ.get('FIELD_LOCATION_INDEX','sparse_mem_array'))
     fp.with_areas(osmium.filter.KeyFilter(*keys))
     fp.with_filter(osmium.filter.EntityFilter(osmium.osm.WAY|osmium.osm.AREA|osmium.osm.NODE)).with_filter(
-        osmium.filter.KeyFilter('highway','railway','barrier','ford','drinking_water',*keys))
+        osmium.filter.KeyFilter('highway','crossing','crossing:signals','traffic_signals','footway','railway','barrier','ford','drinking_water',*keys))
     for obj in fp:
         t=dict(obj.tags)
         if obj.is_node():
@@ -101,6 +112,9 @@ def features(file):
             if t.get('railway') in ('rail','narrow_gauge','light_rail','tram'):line='rail'
             if line in ('rail','river','stream','canal','drain','ditch') and t.get('tunnel')!='culvert':
                 yield obj.id,'feature',t.get('name',''),[path],None,line
+        if not obj.is_area() and pedestrian_crossing(t,obj.is_node()):
+            key=obj.id*3+(0 if obj.is_node() else 1)
+            yield key,'feature','Pedestrian crossing',[path],None,'pedestrianCrossing'
         mark=landmark(t)
         if mark:
             kind,title=mark

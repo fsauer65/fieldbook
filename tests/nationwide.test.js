@@ -158,3 +158,27 @@ test('nationwide street prefixes work without a city and respect explicit states
   }
  `],{env:{...process.env,FIELD_ARCHIVES:root}})
 })
+
+test('retailer and regional landmark searches include nearby branches beyond the old limits',t=>{
+ const root=mkdtempSync(join(tmpdir(),'retail-distance-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ function create(name,sql){
+  const db=new DatabaseSync(join(root,name+'.sqlite'))
+  try{db.exec(sql)}finally{db.close()}
+ }
+ create('places',`create table states(state,name);create table zip(zip,k,city,state);
+  create table places(k,name,state,lat,lon,kind)`)
+ create('stores',`create table stores(k,name,address,city,state,zip,lat,lon);
+  with recursive seq(i) as (select 1 union all select i+1 from seq where i<30)
+  insert into stores select 'market','Market',i||' Main St','Town','AZ','85032',33+i*.01,-112 from seq`)
+ create('local',`create table aliases(k,id);create table nearby(id,a,b,c,d);
+  create table points(label,city,state,kind,lat,lon);
+  with recursive seq(i) as (select 1 union all select i+1 from seq where i<600)
+  insert into points select 'Market','Town','AZ','landmark',33+i*.001,-112 from seq;
+  insert into aliases select 'market',rowid from points`)
+ const usIndex=nationwide(root),local=geocoder(join(root,'local.sqlite'),null)
+ try{
+  assert.equal(usIndex.search('market',undefined,true,[33.3,-112])[0].address,'30 Main St')
+  assert.equal(local.search('market',[],[33.6,-112])[0].rowid,600)
+ }finally{usIndex.close();local.close()}
+})

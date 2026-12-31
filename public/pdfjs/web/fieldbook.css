@@ -2,3 +2,7 @@
 #fbSave{font:500 12px system-ui;color:inherit;border:0;background:transparent;cursor:pointer;padding:0 8px;white-space:nowrap}
 #fbSave.failed{background:#982626;color:white;border-radius:6px}
 @media(max-width:850px){#fbSave{position:fixed;right:12px;bottom:14px;background:#182331;color:white;border-radius:12px;padding:6px 10px;z-index:99}}
+#toolbarViewerRight .listenButton{font:500 12px system-ui;color:inherit;background:transparent;border:0;cursor:pointer;white-space:nowrap}
+.readingBar{position:fixed;z-index:10000;bottom:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:16px;width:max-content;max-width:92vw;padding:8px 10px 8px 18px;border-radius:16px;background:#172e37;color:#fff;box-shadow:0 4px 20px #0003;font:500 14px/1.4 system-ui}
+.readingBar button{background:white;color:#172e37;border:0;border-radius:10px;white-space:nowrap;cursor:pointer;padding:8px 14px;font:600 14px system-ui}
+@media print{.readingBar,.listenButton{display:none!important}}

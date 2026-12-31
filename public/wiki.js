@@ -1,3 +1,4 @@
+import {listen} from './read-aloud.js'
 export function target(raw,path){
  if(!raw)return
  try{
@@ -167,6 +168,8 @@ export function encyclopedia(api,tab,record=()=>{},translate){
     identity.title=d.title
     identity.append(make('strong',d.title),source)
     bar.append(back,next,identity,jump,exit,status)
+    const article=frame.contentDocument.body
+    listen(bar,()=>article.innerText,{root:article})
     if(translate){
      const selection=make('button','Translate selection')
      selection.onmousedown=e=>e.preventDefault()
@@ -181,6 +184,7 @@ export function encyclopedia(api,tab,record=()=>{},translate){
     if(d.passage){
      const excerpt=make('details')
      excerpt.append(make('summary','Matching passage'),make('blockquote',d.passage))
+     listen(excerpt,d.passage)
      nodes.push(excerpt)
     }
     view?.dispose()

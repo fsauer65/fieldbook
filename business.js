@@ -8,7 +8,7 @@ import {businessLabel,norm} from './geocode.js'
 export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runtime/archives'){
  const opened=new Map()
  try{
-  return rows.map(row=>{
+  const enriched=rows.map(row=>{
    const title=row.business||row.label
    if(!title||row.source!=='OpenStreetMap'||!/^[A-Z]{2}$/.test(row.state))return businessLabel(row,geo)
    const updated=join(root,'Updates','business-'+row.state+'.sqlite')
@@ -32,7 +32,108 @@ export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runti
     address:address&&info.unit?address+' #'+info.unit:address,
     city:b.city||row.city,zip:b.zip||row.zip},geo)
   })
+  return mergeBusinesses(enriched,geo)
  }finally{for(const db of opened.values())db.close()}
+}
+
+// One branch can have a building centroid, a storefront pin and a retailer
+// record. Never collapse tenants simply because they share a building.
+function branchName(row){
+ let name=row.business||(row.kind==='landmark'?row.label:'')
+ if(row.source?.startsWith('USDA'))name=name?.replace(/\s+\d{3,}$/,'')
+ return name?.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
+  .replace(/\s+#\s*\d+$/,'').replace(/\s+coffee (?:company|co\.?)$/,'').replace(/[^\p{L}\p{N}]/gu,'')
+}
+function branchStreet(row){
+ const [street,unit]=(row.address||'').split(/\s*(?:#|\b(?:suite|ste|unit)\s+)\s*/i)
+ return {street:norm(street.split(',')[0]),unit:norm(unit?.split(',')[0]||row.info?.unit||'')}
+}
+
+function sameBranch(a,b,near=120){
+ if(a.state&&b.state&&a.state!==b.state)return false
+ const meters=leg([a.lat,a.lon],[b.lat,b.lon]).meters
+ const left=branchStreet(a),right=branchStreet(b)
+ if(left.unit&&right.unit&&left.unit!==right.unit)return false
+ // A shopping center's address pin may be across a large parking lot.
+ if(/^\d/.test(left.street)&&/^\d/.test(right.street)){
+  return left.street===right.street&&meters<=350
+ }
+ return meters<=near
+}
+
+// For a store-name lookup, omit its own in-store counters. A more specific
+// query or a street-address lookup still returns the individual departments.
+export function placeMatches(rows,query){
+ const term=norm(query.split(',')[0].trim())
+ if(!term||/^\d/.test(term))return rows
+ return rows.filter(row=>{
+  if(!row.business)return true
+  const name=norm(row.business)
+  const parent=name.replace(/ (pharmacy|bakery|deli|floral|vision center|garden center|photo center)$/,'')
+  if(parent===name||!parent.startsWith(term))return true
+  return !rows.some(r=>r.business&&norm(r.business)===parent&&sameBranch(row,r,35))
+ })
+}
+
+// Autocomplete combines the map's town index with geocoder results. Keep
+// nearby businesses ahead of distant towns even while typing a partial name.
+export function placeSuggestions(q,origin,geo,region){
+ const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')
+ const results=geo?.search(q,city?region?.places(city):[],origin)||[]
+ const rows=placeMatches(businessResults(results,geo),q)
+ const term=q.trim().toLowerCase()
+ if(/^\d/.test(term))return rows
+ if(q.includes(',')){
+  const name=term.split(',')[0].trim()
+  const match=r=>r.kind==='Town'&&r.k===name
+  return [...rows.filter(match),...rows.filter(r=>!match(r))]
+ }
+ const towns=rows.filter(r=>r.kind==='Town')
+ const mapped=(region?.places(q)||[]).slice(0,4)
+ if(!mapped.length&&!towns.length)return rows
+ const choices=[...mapped]
+ for(const town of towns){
+  const i=choices.findIndex(t=>(t.k||t.name.toLowerCase())===town.k&&
+   Math.abs(t.lat-town.lat)+Math.abs(t.lon-town.lon)<.03)
+  if(i<0)choices.push(town)
+  else if(town.k===term)choices[i]=town
+ }
+ const exact=t=>(t.k||t.name.toLowerCase())===term
+ const meters=r=>origin?leg(origin,[r.lat,r.lon]).meters:0
+ const local=r=>meters(r)<=40000
+ const others=rows.filter(r=>r.kind!=='Town')
+ const nearby=origin?others.filter(r=>r.business&&local(r)):[]
+ const first=t=>exact(t)&&(!nearby.length||local(t))
+ choices.sort((a,b)=>meters(a)-meters(b))
+ return [...choices.filter(first),...nearby,...choices.filter(t=>!first(t)),...others.filter(r=>!nearby.includes(r))]
+}
+
+export function mergeBusinesses(rows,geo){
+ const out=[],byName=new Map(),byOsm=new Map()
+ for(const row of rows){
+  const key=branchName(row)
+  if(!key){out.push(row);continue}
+  if(!byName.has(key))byName.set(key,[])
+  const group=byName.get(key)
+  const index=(row.osm?byOsm.get(row.osm):undefined)??group.find(i=>sameBranch(out[i],row))
+  if(row.osm)byOsm.set(row.osm,index??out.length)
+  if(index===undefined){group.push(out.length);out.push(row);continue}
+  const previous=out[index]
+  // Keep the first result's position in the ranking, favor a mapped
+  // storefront for routing and fill missing address fields from its peer.
+  const rank=r=>Number(!!r.osm)*4+Number(!!r.address)*2+Number(r.source==='OpenStreetMap')
+  const [pin,other]=rank(row)>rank(previous)?[row,previous]:[previous,row]
+  const merged={...pin}
+  for(const field of ['business','address','city','state','zip','info','category','driveThrough']){
+   if(!merged[field]&&other[field])merged[field]=other[field]
+  }
+  if(other.atmConfirmed&&(!merged.atmConfirmed||!other.atmInferred)){
+   merged.atmConfirmed=true
+   merged.atmInferred=other.atmInferred
+  }
+  out[index]=businessLabel(merged,geo)
+ }
+ return out
 }
 
 // Unlike Find Nearby, shopping needs every chain in range, including those

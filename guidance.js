@@ -363,6 +363,11 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
    }
   }
   if(prepare)result.prepare={text:finalText,names:[...(next.names||[]),...(paired?turns[index+1]?.names||[]:[])]}
+  // The suggested side applies after turning. Keep it visible, but save
+  // the spoken advice for the turn itself, not every distance reminder.
+  if(!immediate&&next?.sidewalk&&!paired&&text.endsWith(' '+next.sidewalk)){
+   result.voiceText=text.slice(0,-next.sidewalk.length-1)
+  }
   if(index===previewedStop)result.speak=false
   if(result.speak)result.names=[...(departure?leaving.names||[]:[]),...(next?.names||[]),...(paired?turns[index+1]?.names||[]:[])]
   result.language=spoken
@@ -551,8 +556,21 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
    }
   }finally{if(request===controller)request=null}
  }
+ // Only trust a recent receiver speed. Position-only fixes and explicit
+ // simulator moves must still exercise the normal route matcher.
+ function stationary(fix){
+  const age=fix?.time-(fix?.speedTime??fix?.time)
+  return fix?.rate==null&&age>=0&&age<2000&&Number.isFinite(fix?.speedMps)&&fix.speedMps>=0&&fix.speedMps<.5
+ }
  function update(fix,now=Date.now(),previousTurn=null){
   if(!track)return
+  // Hold the last matched position through a continuous stop. Feed fresh
+  // timestamps to the tracker so a long stop doesn't look like GPS loss.
+  const stopped=stationary(fix)
+  if(stopped&&current?.status==='tracking'&&stationary(lastFix)&&
+     fix.time>=lastFix.time&&fix.time-lastFix.time<5000&&Number.isFinite(fix.lat)&&Number.isFinite(fix.lon)){
+   fix={...fix,lat:lastFix.lat,lon:lastFix.lon,speedMps:0}
+  }
   // On a refresh, consume the opening cue even if the original is still
   // playing. Deferring it here would replay it on the next GPS sample.
   const next=track(fix,now,!previousTurn&&audio.speaking)
@@ -575,6 +593,13 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   if(route.plan&&(next.status==='checking'||next.status==='offroute')){
    // Count consecutive fresh GPS time, never repeated polls or laptop sleep.
    if(gap>=5000||gap<0)cancelReroute()
+   // A route can also open while the first stationary fix is outside
+   // the matching corridor. Don't start or retry a detour from drift.
+   if(stopped&&!request){
+    offSince=undefined
+    if(!current||current.status==='waiting')announce({...next,status:'checking',speak:false})
+    return
+   }
    offSince??=fix.time
    if(request)return
    if(fix.time<Math.max(offSince+delay,retryAt)){

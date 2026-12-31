@@ -1,3 +1,5 @@
+import {listen,stopReading,selectionShortcut} from './read-aloud.js'
+import {languages as speechLanguages} from './languages.js'
 import {mountSpeechSettings} from './speech-settings.js'
 import {mountSupplies} from './supplies.js'
 import {answerInventory,inventoryIntent,readInventory} from './stock.js'
@@ -36,6 +38,7 @@ async function api(url,data={}){
  const v=await r.json();if(!r.ok)throw Error(v.error);return v
 }
 function tab(id){
+ stopReading()
  if(id==='atlas')void api('warm-router').catch(()=>{})
  if(id!=='library')wiki.stop()
  document.querySelectorAll('section').forEach(e=>e.hidden=e.id!==id)
@@ -51,6 +54,7 @@ document.querySelector('[data-tab="help"]').onclick=()=>{
   $('guideText').textContent='Could not open the guide. Check the drive and try Help again.'
  })
 }
+selectionShortcut()
 const initial=await api('library'),{model}=initial
 $('model').textContent=model
 let restoring=true,opened,lastAsk,skyView,lastFix,previous='',saving=Promise.resolve(),clearing=false
@@ -110,6 +114,9 @@ async function read(id,n){
  record(opened)
  const el=$('reader');el.hidden=false;$('sourceNote').hidden=false;el.replaceChildren()
  add(el,'h2',d.title);add(el,'small',d.source)
+ const start=Math.max(0,n||0)
+ listen(el,()=>[n===-1?d.summary:'',...d.body.slice(start)].filter(Boolean).join('\n\n'),
+  {label:start?'▶ Listen from here':'▶ Listen'})
  const selectionButton=add(el,'button','Translate selection')
  selectionButton.onmousedown=e=>e.preventDefault()
  selectionButton.onclick=translateSelection
@@ -328,6 +335,8 @@ function openBooks(q='',discover=false){
 $('openBooks').onclick=()=>openBooks()
 
 function showBook(b,result){
+   stopReading()
+   const language=Object.keys(speechLanguages).find(code=>code===b.language||speechLanguages[code]===b.language)||'en'
    const dialog=add(document.querySelector('main'),'dialog','','bookReader')
    dialog.setAttribute('aria-label',b.title)
    const bar=add(dialog,'div','')
@@ -343,6 +352,7 @@ function showBook(b,result){
     const frame=add(dialog,'iframe','')
     frame.setAttribute('sandbox','allow-same-origin')
     frame.title=b.title
+    listen(bar,()=>frame.contentDocument?.body?.innerText,{language,root:()=>frame.contentDocument?.body})
     frame.onload=()=>{
      const doc=frame.contentDocument
      if(!doc)return
@@ -354,7 +364,10 @@ function showBook(b,result){
      }
     }
     frame.src=result.url
-   }else add(dialog,'pre',result.text)
+   }else{
+    const root=add(dialog,'pre',result.text)
+    listen(bar,result.text,{root,language})
+   }
    dialog.onclose=()=>dialog.remove()
    dialog.showModal()
 }
@@ -378,6 +391,7 @@ function bookRow(parent,b){
    if(label==='summary')add(panel,'small','Project Gutenberg catalog summary · May be AI-generated')
    else add(panel,'strong','Table of contents')
    add(panel,'p',label==='contents'?value.replace(/ +-- +/g,'\n'):value)
+   listen(panel,value)
    toggle.onclick=()=>{
     panel.hidden=!panel.hidden
     toggle.textContent=(panel.hidden?'Show ':'Hide ')+label
@@ -524,6 +538,7 @@ function medicineResults(shelf,items){
   if(overview){
    used.add(overview)
    add(card,'p',overview.lead)
+   listen(card,overview.lead)
    titleButton(card,overview)
   }
   const details=add(card,'details','')
@@ -919,12 +934,14 @@ async function ask(generate,mapOnly=false){
    add(card,'small',facts.source)
    if(facts.draft){
     add(card,'p',facts.draft)
+    listen(card,facts.draft,{root:card.lastChild})
     add(card,'small','AI draft · Check the profile excerpts below.')
    }
    if(facts.results.length===2)add(card,'button','Compare side by side').onclick=()=>openWorld(facts.results.map(d=>d.id))
    for(const d of facts.results){
     add(card,'button',d.title+' ↗').onclick=()=>openWorld([d.id])
     add(card,'p',d.body)
+    listen(card,d.body,{root:card.lastChild})
    }
    return
   }
@@ -1011,6 +1028,7 @@ async function ask(generate,mapOnly=false){
    if(generate&&idx>=3)add(a,'small',' · Additional search result')
    if(h.page){const pdf=add(a,'a',' Open PDF');pdf.href='/original/pdfjs/web/viewer.html?doc='+h.doc+'#page='+h.page;pdf.target='_blank';pdf.rel='noopener'}
    add(a,'small',h.match);add(a,'p',h.body)
+   listen(a,h.body)
    const link=add(a,'button','Translate')
    link.onmousedown=e=>e.preventDefault()
    link.onclick=()=>{
@@ -1033,7 +1051,7 @@ async function ask(generate,mapOnly=false){
    }catch{result.untranslated=true}
    if(id!==turn)return
   }
-  const item={kind:'AI answer',title:q,text:result.text||result.note,model:result.model,
+  const item={kind:'AI answer',title:q,language:original?language:'en',text:result.text||result.note,model:result.model,
    sources:hits.slice(0,3).map(h=>({title:h.title,doc:h.doc,para:h.para}))}
   record(item)
   if(id!==turn)return
@@ -1043,12 +1061,15 @@ async function ask(generate,mapOnly=false){
   const a=add(box,'article','')
   add(a,'small',result.model+' · '+result.backend)
   if(result.untranslated)add(a,'small',' · Translation unavailable, showing original')
-  add(a,'p',result.text)
+  const answer=add(a,'p',result.text)
+  answer.lang=item.language
+  listen(a,result.text,{root:answer,language:item.language})
   add(a,'button','Translate').onclick=()=>tools.open(result.text,original?language:'en')
   if(original){
    const details=add(a,'details','')
    add(details,'summary','English original')
    add(details,'p',original)
+   listen(details,original)
   }
   add(a,'div','AI draft · Check the original passages before relying on this answer.','warning')
  }catch(e){add(r,'p',e.message)}
@@ -1070,12 +1091,14 @@ async function poll(data={}){
  try{
   const next=await api('gps',{...data,...showVoice.translationCursor()}),select=$('devices')
   if(next.devices.join()!==[...select.options].map(o=>o.value).join()){
+   const selected=select.value
    select.replaceChildren();for(const d of next.devices)add(select,'option',d)
+   if(next.devices.includes(selected))select.value=selected
   }
-  if(next.port&&next.port!==gps?.port){select.value=next.port;if(next.baud)$('baud').value=next.baud}
+  if(next.port&&!next.message&&(next.port!==gps?.port||gps?.message)){select.value=next.port;if(next.baud)$('baud').value=next.baud}
   $('connect').disabled=!select.value
-  $('stop').disabled=!next.port&&!next.remembered
-  $('status').textContent=next.error||(next.live?'Live position':next.port?'Waiting for a valid fix':select.value?'Ready to connect':'No USB serial receiver detected')
+  $('stop').disabled=next.paused||(!next.port&&!next.remembered&&!select.value)
+  $('status').textContent=next.message||next.error||(next.live?'Live position':next.port?'Waiting for a valid fix':select.value?'Ready to connect':'No USB serial receiver detected')
   $('fix').textContent=next.fix?(next.live?'':'Stale · ')+next.fix.lat.toFixed(6)+', '+next.fix.lon.toFixed(6)+' · '+new Date(next.fix.time).toLocaleTimeString():''
   if(next.live&&next.fix&&(!lastFix||next.fix.time-lastFix.time>30000)){
    const {lat,lon,time}=next.fix
@@ -1218,7 +1241,8 @@ function showAnswer(entry){
  r.replaceChildren()
  const box=add(r,'article','')
  add(box,'small','Saved AI answer · '+(entry.model||'Fieldbook'))
- add(box,'p',entry.text)
+ add(box,'p',entry.text).lang=entry.language||'en'
+ listen(box,entry.text,{language:entry.language||'en'})
  add(box,'div','AI draft · Check the original passages.','warning')
  for(const source of entry.sources||[])add(box,'button',source.title+' ↗').onclick=()=>read(source.doc,source.para)
 }

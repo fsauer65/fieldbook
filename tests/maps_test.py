@@ -38,6 +38,21 @@ class MapSettings(unittest.TestCase):
         style=road_style({'oneway':'-1','layer':'2','bridge':'yes','access':'private','surface':'dirt'})
         self.assertEqual(json.loads(style),dict(one=-1,layer=2,bridge=1,restricted=1,dirt=1))
 
+    def test_pedestrian_crossing_signals(self):
+        from basemap import pedestrian_crossing
+        for tags in ({'highway':'traffic_signals','button_operated':'yes'},
+                     {'highway':'traffic_signals','button_operated':'only'},
+                     {'highway':'crossing','crossing':'unmarked'},
+                     {'crossing:signals':'yes'},{'traffic_signals':'pedestrian_crossing'}):
+            self.assertTrue(pedestrian_crossing(tags,True))
+        for tags in ({'highway':'traffic_signals'}, {'amenity':'vending_machine','button_operated':'yes'},
+                     {'highway':'crossing','foot':'no'}, {'highway':'elevator','button_operated':'yes'},
+                     {'railway':'level_crossing','crossing:signals':'yes'},
+                     {'highway':'traffic_signals','button_operated':'only','crossing':'no'}):
+            self.assertFalse(pedestrian_crossing(tags,True))
+        self.assertTrue(pedestrian_crossing({'highway':'path','crossing:signals':'yes'},False))
+        self.assertFalse(pedestrian_crossing({'highway':'primary','crossing:signals':'yes'},False))
+
     def test_scratch_reserve(self):
         with patch('map_stage.sys.platform','darwin'),patch.dict(os.environ,FIELD_MAP_SCRATCH='1'),patch('map_stage.Path.stat',side_effect=[Mock(st_dev=1),Mock(st_dev=2)]),patch('map_stage.shutil.disk_usage',return_value=Mock(free=RESERVE+GIB)):
             self.assertIsNone(local_scratch(Path('test.sqlite'),[]))

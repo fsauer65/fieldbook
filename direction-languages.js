@@ -17,6 +17,21 @@ export function directionLanguage(code){
  return directions[code]??directions.en
 }
 
+// Walking side is a preference for the next turn, not a claim of pavement
+// or an instruction to cross a street.
+const sidewalks={
+ en:['Use the left sidewalk if available.','Use the right sidewalk if available.'],
+ de:['Wenn möglich, den linken Gehweg benutzen.','Wenn möglich, den rechten Gehweg benutzen.'],
+ es:['Si es posible, usa la acera izquierda.','Si es posible, usa la acera derecha.'],
+ fr:['Si possible, empruntez le trottoir de gauche.','Si possible, empruntez le trottoir de droite.'],
+ it:['Se possibile, usa il marciapiede a sinistra.','Se possibile, usa il marciapiede a destra.'],
+ nl:['Neem indien mogelijk de stoep aan de linkerkant.','Neem indien mogelijk de stoep aan de rechterkant.'],
+ pt:['Se possível, use a calçada à esquerda.','Se possível, use a calçada à direita.']
+}
+export function sidewalkPrompt(language,side){
+ return (sidewalks[language]||sidewalks.en)[side==='left'?0:1]
+}
+
 // Only describe a contiguous group that can be identified unambiguously.
 const lanePhrases={
  en:['Use the left lane.','Use the middle lane.','Use the right lane.','Stay in the left # lanes.','Stay in the middle # lanes.','Stay in the right # lanes.'],

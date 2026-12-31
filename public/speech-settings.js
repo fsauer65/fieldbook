@@ -100,7 +100,7 @@ export function mountSpeechSettings(api,initial='en',routeLanguages={}){
   el('Candidate').textContent=pending?'Preview only · '+voiceLabel(info,name()):''
   status.textContent=!current?'No voices available for this language.':
    !download.hidden?'Download this pack to hear a sample.':
-   playable?'Samples play automatically unless guidance is live.':''
+   playable?'Samples play automatically. Navigation prompts interrupt previews.':''
  }
  function speakers(id){
   const ids=item()?.ids||[]

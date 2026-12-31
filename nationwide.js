@@ -70,7 +70,6 @@ export function reconcile(rows){
   if(nearest?.d<=100){
    if(!nearest.r.sources.includes(row.source)){
     nearest.r.sources.push(row.source)
-    nearest.r.name+=' · also '+row.source
    }
    continue
   }
@@ -86,6 +85,27 @@ export function reconcile(rows){
  }
  return results.slice(0,10)
 }
+// A prefix index is ordered by name and insertion order, never by proximity.
+// Keep a bounded shortlist while scanning, computing each distance just once.
+export function nearestMatches(rows,origin,limit,accept){
+ const best=[]
+ const rank=(a,b)=>a.meters-b.meters
+ let cutoff=Infinity
+ for(const row of rows){
+  if(!accept(row))continue
+  const meters=origin?leg(origin,[row.lat,row.lon]).meters:0
+  if(meters>=cutoff)continue
+  best.push({row,meters})
+  if(!origin&&best.length===limit)break
+  if(best.length===2*limit){
+   best.sort(rank)
+   best.length=limit
+   cutoff=best[limit-1].meters
+  }
+ }
+ return best.sort(rank).slice(0,limit).map(item=>item.row)
+}
+
 export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archives','US')){
  if(!existsSync(join(root,'places.sqlite')))return
  const cache=new Map()
@@ -147,7 +167,7 @@ export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archiv
   if(!state&&loc.length&&loc.every(r=>r.state===loc[0].state))state=loc[0].state
   return {street,city,state,zip,loc,corrected}
  }
- function search(raw,query=parse(raw),estimate=true){
+ function search(raw,query=parse(raw),estimate=true,origin=null){
   if(query.invalid)return []
   const {street,city,state,zip,loc}=query
   const rows=[]
@@ -170,9 +190,8 @@ export function nationwide(root=join(process.env.FIELD_ARCHIVES||'runtime/archiv
    if(stores){
     const filter=zip?'zip=? and ':state&&city?'state=? and city=? collate nocase and ':state?'state=? and ':''
     const args=zip?[zip]:state&&city?[state,city]:state?[state]:[]
-    const matches=stores.prepare('select * from stores where '+filter+'k>=? and k<? limit 10').all(...args,key,key+'~')
-    for(const r of matches){
-     if(city&&plain(r.city)!==city)continue
+    const matches=stores.prepare('select * from stores where '+filter+'k>=? and k<?').iterate(...args,key,key+'~')
+    for(const r of nearestMatches(matches,origin,10,r=>!city||plain(r.city)===city)){
      retail.push({...r,business:r.name,region:r.state,name:[r.name,r.address,r.city,r.zip].filter(Boolean).join(', '),kind:'retailer',source:'USDA retailer'})
     }
    }

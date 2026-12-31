@@ -585,3 +585,7 @@ body:has(.frame.mapExpanded){overflow:hidden}
 @media(prefers-reduced-motion:reduce){
  #mapVoicePulse circle+circle{animation:none}
 }
+#atlas #crosswalkBar:not([hidden]){position:absolute;z-index:12;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;width:max-content;max-width:calc(100% - 40px);background:var(--panel,#fff);color:var(--text,#182b30);box-shadow:0 3px 18px #0004;padding:10px 12px;border-radius:14px;font-size:15px}
+#atlas #crosswalkBar span{flex:1 0 100%;text-align:center}
+#atlas #crosswalkBar button{font-size:15px;min-height:36px;padding:6px 12px}
+#mapEdit #removeCrosswalk{color:var(--red,#bf342c)}

@@ -23,6 +23,42 @@ const lanePaths=new Map([
  ['uturn right','M8 29V11a8 8 0 0 1 16 0v10m-5-5 5 5 5-5']
 ])
 // Widths in canvas pixels. Older map packs only know the road class.
+// Crossings follow the same projection as roads, including heading-up rotation.
+// A narrow white dash across the route leaves the blue edges visible.
+export function drawCrosswalks(cx,paths,xy,density,route=[]){
+ const routed=new Set()
+ for(let i=1;i<route.length;i++)routed.add(route[i-1]+';'+route[i])
+ const width=Math.max(5,Math.min(15,9*Math.sqrt(density/90000)))
+ cx.save()
+ cx.lineCap='butt'
+ cx.lineJoin='round'
+ for(const path of paths){
+  const onRoute=path.some((p,i)=>i&&(routed.has(path[i-1]+';'+p)||routed.has(p+';'+path[i-1])))
+  let previous,length=0
+  cx.beginPath()
+  for(const point of path){
+   const [x,y]=xy(point)
+   if(previous)length+=Math.hypot(x-previous[0],y-previous[1])
+   previous=[x,y]
+   cx.lineTo(x,y)
+  }
+  if(!length)continue
+  if(!onRoute){
+   cx.setLineDash([])
+   cx.lineWidth=width
+   cx.strokeStyle='#334453'
+   cx.stroke()
+  }
+  const pitch=length/Math.max(2,Math.round(length/(width*.56)))
+  cx.setLineDash([pitch*.5,pitch*.5])
+  cx.lineDashOffset=-pitch*.25
+  cx.strokeStyle='#fff'
+  cx.lineWidth=onRoute?5:width-1.5
+  cx.stroke()
+ }
+ cx.restore()
+}
+
 export function roadWidth(level,lanes,kind,density){
  const zoom=Math.min(1.8,Math.sqrt(density/90000))
  const base=kind==='path'?1.8:kind==='ramp'?7:[16,13,11,9,6,3.5][level]
@@ -115,7 +151,7 @@ function baseRoads(ctx,roads,xy,density,dark,types){
 function mapLines(ctx,features,xy,density,dark){
  const groups=new Map()
  for(const [kind,,points] of features){
-  if(points.length<2)continue
+  if(points.length<2||kind==='pedestrianCrossing')continue
   if(!groups.has(kind))groups.set(kind,new Path2D())
   mapPath(groups.get(kind),points,xy)
  }
@@ -769,6 +805,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    <button id="mapChanges" hidden></button>
    <dialog id="changeReview" aria-labelledby="changesTitle">
     <div><h2 id="changesTitle">Map changes</h2><button id="closeChanges">Close</button></div>
+    <button id="addCrosswalk">Add crosswalk</button>
     <p>Review a correction to submit an anonymous public note to OpenStreetMap. The coordinates and note text will be public. Leave out personal details. A mapper can check the report and update the map.</p>
     <small id="changeLock"></small>
     <p id="changeMessage" role="status"></p>
@@ -1395,6 +1432,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    editLock=state.editLock
    updateReports()
    $('renamePlace').hidden=!!editLock||!!card.dataset.field
+   if(editLock&&blocking==='crosswalk'){toggle(false);showHint(editLock,W/2,H/2)}
    if(editLock&&(editor.open||placeEditor.open)){
     if(editor.open)editor.close()
     if(placeEditor.open)placeEditor.close()
@@ -1791,7 +1829,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  $('satellite').onchange=loadLayers
  $('relief').onchange=()=>{syncProfile();loadLayers()}
  $('opacity').oninput=paint
- let cached
+ let cached,crossingDraft=[]
  async function refresh(){
   const seq=++stamp
   loadedCenter=center
@@ -1806,7 +1844,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    if(seq!==stamp)return
    if(hovered)hideHint()
    footprints=buildingFootprints(latest.areas||[])
-   cached=latest;paint()
+   latest.controlBox=[w,s,e,n]
+   cached=latest
+   if(blocking==='crosswalk')updateCrossing()
+   else paint()
    if(latest.lookup){
     const aliases=await api('road-names',{box:[w,s,e,n]}).catch(()=>null)
     if(seq===stamp&&aliases&&Object.keys(aliases).length){latest.aliases=aliases;paint()}
@@ -1900,6 +1941,23 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     }
    }
   }
+  const crossingPoints=[]
+  if(!printing&&streetScale()&&!trip?.direct&&$('travel').value==='pedestrian'){
+   if(!cached.crosswalks){
+    cached.crosswalks=[]
+    api('crosswalks',{box:cached.controlBox}).then(paths=>{
+     cached.crosswalks=paths
+     queuePaint()
+    }).catch(()=>{})
+   }
+   const paths=[...cached.crosswalks,...(cached.localCrossings||[])]
+   for(const [kind,,line] of cached.features||[]){
+    if(kind!=='pedestrianCrossing')continue
+    if(line.length>1)paths.push(line.map(([x,y])=>[y,x]))
+    else crossingPoints.push(xy([line[0][1],line[0][0]]))
+   }
+   if(paths.length)drawCrosswalks(cx,paths,xy,W/span,trip?.path)
+  }
   for(const p of areaLabels(mapLabels,span,W)){const [x,y]=xy([p.lat,p.lon]);label(p.name,x+8,y-10,22)}
   // Roads have many possible label positions. Give selected places
   // first choice so a street name can move along its road instead.
@@ -1946,12 +2004,22 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   if(!deferNames)streetNames()
   const controls=[]
   if(!printing)drawPlaces(expanded)
-  if(!printing&&streetScale()&&(trip?.signalMarkers?.length||trip?.stopSigns?.length||cached.controls?.length)){
-   // While browsing, show local controls without requiring a planned route.
-   // During a drive use only the approaches matched to the current path.
-   const local=trip&&!trip.direct?[]:cached.controls||[]
+  if(!printing&&streetScale()&&!trip?.direct&&$('travel').value!=='direct'){
+   // Sidewalks can run alongside the mapped intersection. Show all nearby
+   // controls when walking or browsing, and only the routed approach otherwise.
+   const surrounding=!trip||$('travel').value==='pedestrian'
+   if(surrounding&&!cached.mappedControls){
+    cached.mappedControls=[]
+    api('road-controls',{box:cached.controlBox}).then(rows=>{
+     cached.mappedControls=rows
+     queuePaint()
+    }).catch(()=>{})
+   }
+   const local=surrounding?cached.controls||[]:[]
+   const mapped=surrounding?cached.mappedControls:[]
    const positions=(indices,kind)=>[...(indices||[]).map(i=>trip.path[i]),
-    ...local.filter(c=>c.arms.some(a=>a.kind===kind)).map(c=>c.point)]
+    ...local.filter(c=>c.arms.some(a=>a.kind===kind)).map(c=>c.point),
+    ...mapped.filter(c=>c.kind===kind&&!local.some(edit=>leg(edit.point,c.point).meters<9)).map(c=>c.point)]
    const drawn=controls
    cx.save()
    for(const point of positions(trip?.signalMarkers,'light')){
@@ -1981,6 +2049,20 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     cx.strokeStyle='#fff';cx.lineWidth=1.6;cx.stroke()
     cx.fillStyle='#fff';cx.fillText('STOP',x,y,28)
    }
+   // Single signals locate a crossing but give no curb endpoints. Draw
+   // a striped badge beside any traffic light sharing the same position.
+   const badges=[]
+   for(const [px,y] of crossingPoints){
+    const light=drawn.find(([a,b])=>Math.abs(a-px)<23&&Math.abs(b-y)<31)
+    const x=light?light[0]+(light[0]>W-40?-25:25):px
+    if(badges.some(([a,b])=>Math.abs(a-x)<24&&Math.abs(b-y)<20))continue
+    badges.push([x,y])
+    cx.fillStyle='#15496a';cx.strokeStyle='white';cx.lineWidth=2
+    cx.beginPath();cx.roundRect(x-12,y-10,24,20,4);cx.fill();cx.stroke()
+    cx.fillStyle='white'
+    for(let j=-9;j<=6;j+=5)cx.fillRect(x+j,y-6,3,12)
+   }
+   drawn.push(...badges)
    cx.restore()
   }
   if(trip?.access){
@@ -2193,7 +2275,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   $('renamePlace').hidden=!!editLock||!!card.dataset.field
   $('renamePlace').onclick=()=>renamePlace(row)
   $('placeName').textContent=(row.atmConfirmed===false?'🏦':categories[row.type][0])+' '+name
-  $('placeAddress').textContent=[atmStatus(row),streetLine||coords(p)].filter(Boolean).join(' · ')+(row.source==='Overture'?' · Overture':'')
+  $('placeAddress').textContent=[atmStatus(row),streetLine||coords(p)].filter(Boolean).join(' · ')
   const via=stops.length>=2
   $('placeUse').textContent=via?'Add stop':'Set destination'
   $('placeUse').onclick=()=>{
@@ -2334,6 +2416,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    }
   })
   if(streetNames)streetNames(drawPlaceNames(badges,controls))
+  if(blocking==='crosswalk'){
+   if(crossingDraft.length===2)drawCrosswalks(cx,[crossingDraft],xy,W/span)
+   crossingDraft.forEach((p,i)=>dot(p,'#0065ce',i?'B':'A'))
+  }
   if(pinDrag?.preview)dot(pinDrag.preview,'#0065ce',String(pinDrag.index+1))
   drawGPS()
   avoid.forEach(p=>dot(p,'#ac431f','×'))
@@ -2372,6 +2458,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  function toggle(value){
   hideHint()
   if(value&&angle){pauseFollow();paint();refresh()}else if(value)pauseFollow()
+  if(blocking==='crosswalk'&&value!=='crosswalk'){
+   crossingDraft=[]
+   $('crosswalkBar').hidden=true
+  }
   blocking=value;preview=null;strokePoints=[]
   if(!photoBusy)forgetPhoto();photoButtons()
   $('blockArea').textContent=value==='blockArea'?'Cancel':'Block area'
@@ -2979,16 +3069,16 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    for(const pin of choices){
     const {row:item,point,letter,direction}=pin
     const name=item.name+(item.accuracy||item.business?'':', '+item.region)
-    const source=item.source?' · '+item.source:''
-    const label=name+(direction?' · '+direction:'')+source
+    const caution=item.source?.includes('Similar spelling')?' · Similar spelling':''
+    const label=name+(direction?' · '+direction:'')+caution
     const result=document.createElement('button')
     el.append(result)
     if(letter){
      const title=document.createElement('strong'),detail=document.createElement('small')
      title.textContent=letter+' · '+direction+' · '+name
-     detail.textContent=coords(point)+source
+     detail.textContent=coords(point)+caution
      result.append(title,detail)
-     pin.describe=road=>{if(road)detail.textContent='Near '+road+' · '+coords(point)+source}
+     pin.describe=road=>{if(road)detail.textContent='Near '+road+' · '+coords(point)+caution}
     }else result.textContent=label+' · '+coords(point)
     pin.select=result.onclick=()=>{
      dismissChoices()
@@ -3066,7 +3156,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  editor.setAttribute('aria-labelledby','mapEditTitle')
  editor.innerHTML=`<h2 id="mapEditTitle">Edit local map</h2>
   <small id="editWhere"></small>
-  <div id="editChoices"><button id="editControl">Stop signs &amp; traffic lights</button><button id="editStreet">Street name</button></div>
+  <div id="editChoices"><button id="editControl">Stop signs &amp; traffic lights</button><button id="editStreet">Street name</button><button id="editCrosswalk">Add crosswalk</button><button id="removeCrosswalk" hidden>Remove crosswalk</button></div>
   <div id="controlForm" hidden>
    <p>Choose what each driver faces on the way into the intersection.</p>
    <div id="allControls"><button data-kind="stop">All stop</button><button data-kind="light">All lights</button><button data-kind="">Clear all</button></div>
@@ -3091,9 +3181,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  const reportButton=$('mapChanges'),review=$('changeReview'),list=$('changeList'),message=$('changeMessage')
  let reportCount=0,navigating=false,sending=false
  function updateReports(){
-  reportButton.hidden=navigating||!reportCount
+  reportButton.hidden=navigating&&(!!editLock||$('travel').value!=='pedestrian')
+  $('addCrosswalk').disabled=!!editLock||sending
   reportButton.disabled=sending
-  reportButton.textContent='Map changes · '+reportCount
+  reportButton.textContent=navigating?'Add crosswalk':reportCount?'Map changes · '+reportCount:'Map changes'
   if(navigating&&review.open)review.close()
   $('changeLock').textContent=editLock
   if(review.open)for(const b of list.querySelectorAll('button'))b.disabled=sending||!!editLock
@@ -3150,7 +3241,8 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   return details
  }
  reportButton.onclick=async()=>{
-  if(navigating||sending)return
+  if(sending)return
+  if(navigating)return beginCrossing()
   review.showModal()
   message.textContent='Loading changes…'
   list.replaceChildren()
@@ -3162,6 +3254,52 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    message.textContent=rows.length?'':'No pending changes.'
    updateReports()
   }catch(e){message.textContent=e.message}
+ }
+ const crossingBar=document.createElement('div')
+ crossingBar.id='crosswalkBar'
+ crossingBar.hidden=true
+ crossingBar.innerHTML=`<span role="status" id="crosswalkHelp"></span>
+  <button id="undoCurb">Undo</button><button id="cancelCrosswalk">Cancel</button>
+  <button class="primary" id="saveCrosswalk">Save crosswalk</button>`
+ c.parentElement.append(crossingBar)
+ let removingCrosswalk=false
+ const crossingHelp=$('crosswalkHelp'),saveCrossing=$('saveCrosswalk')
+ function updateCrossing(){
+  const ready=crossingDraft.length===2
+  const meters=ready&&leg(...crossingDraft).meters
+  saveCrossing.disabled=!streetScale()||!ready||meters<2||meters>150
+  saveCrossing.textContent=removingCrosswalk?'Remove crosswalk':'Save crosswalk'
+  $('undoCurb').hidden=removingCrosswalk||!crossingDraft.length
+  crossingHelp.textContent=removingCrosswalk?'Remove the local crossing marked A to B?':
+   !streetScale()?'Zoom in to street level to mark a crossing.':
+   !crossingDraft.length?'Click the first curb of the crosswalk.':
+   !ready?'Click the opposite curb.':saveCrossing.disabled?'Choose curbs between 2 and 150 meters apart.':
+   'A to B · '+measure(meters)+' · Shown in Walk mode'
+  paint()
+ }
+ function beginCrossing(points=[],remove=false){
+  if(editLock||sending)return
+  if(editor.open)editor.close()
+  if(review.open)review.close()
+  removingCrosswalk=remove
+  crossingDraft=points
+  toggle('crosswalk')
+  crossingBar.hidden=false
+  updateCrossing()
+  c.focus({preventScroll:true})
+ }
+ $('addCrosswalk').onclick=()=>beginCrossing()
+ $('cancelCrosswalk').onclick=()=>toggle(false)
+ $('undoCurb').onclick=()=>{crossingDraft.pop();updateCrossing()}
+ saveCrossing.onclick=async()=>{
+  if(editLock||saveCrossing.disabled||blocking!=='crosswalk')return
+  const [point,end]=crossingDraft
+  saveCrossing.disabled=true
+  try{
+   await saveCorrection({action:removingCrosswalk?'removeCrosswalk':'crosswalk',point,end})
+   toggle(false)
+   await refresh()
+  }catch(e){crossingHelp.textContent=e.message;saveCrossing.disabled=false}
  }
  $('closeChanges').onclick=()=>review.close()
  editor.onclose=()=>{if(!editor.open)editVersion++}
@@ -3182,8 +3320,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   try{details=await api('map-corrections',target)}
   catch(e){if(version===editVersion)status.textContent=e.message;return}
   if(version!==editVersion||!editor.open)return
-  const {junction,blocks}=details
-  if(!junction&&!blocks.length){status.textContent='No mapped road here. Right-click closer to the road or intersection.';return}
+  const {junction,blocks,crosswalk}=details
+  $('editCrosswalk').onclick=()=>beginCrossing([point])
+  $('removeCrosswalk').hidden=!crosswalk
+  $('removeCrosswalk').onclick=()=>beginCrossing(crosswalk,true)
   const arms=junction?.arms||[]
   const local='Corrections stay on this device through map updates.'
   if(junction)$('editWhere').textContent=[...new Set(arms.map(a=>a.name||'Unnamed road'))].join(' × ')
@@ -3228,6 +3368,10 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   $('editStreet').disabled=!blocks.length
   $('editStreet').onclick=()=>form(true)
   $('editControl').onclick=()=>form(false)
+  if(!junction&&!blocks.length){
+   status.textContent='Add a crossing from this curb, or right-click closer to a road for other edits.'
+   return
+  }
   form(!junction)
   async function submit(remove){
    if(editLock||!editor.open||version!==editVersion)return
@@ -3251,6 +3395,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  const arrows={ArrowLeft:[.25,0],ArrowRight:[-.25,0],ArrowUp:[0,.25],ArrowDown:[0,-.25]}
  window.addEventListener('keydown',e=>{
   if(editor.open||placePicker.open||placeEditor.open||review.open)return
+  if(e.key==='Escape'&&blocking==='crosswalk'){e.preventDefault();toggle(false);return}
   if(e.key==='Escape'&&(pinDrag||routeHold)){e.preventDefault();hideHint();cancelPin();return}
   if(e.key==='Escape'&&fullMap()){
    e.preventDefault();hideHint();cancelPin();leaveFullMap();return
@@ -3414,6 +3559,11 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   }
   if(forced||moved||((blocking!=='blockArea'||shape()==='polygon')&&Math.hypot(dx,dy)>=6)){
    if(moved||Math.hypot(dx,dy)>=6)anchor(panStart,x,y)
+   return
+  }
+  if(blocking==='crosswalk'){
+   if(!removingCrosswalk&&streetScale()&&crossingDraft.length<2)crossingDraft.push(unproject(x,y))
+   updateCrossing()
    return
   }
   if(blocking==='blockArea'){
@@ -3825,7 +3975,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     const result=document.createElement('button')
     const title=document.createElement('strong'),line=document.createElement('small')
     title.textContent=String.fromCharCode(65+i)+' · '+(r.business||r.name)
-    line.textContent=[atmStatus(r),r.streetLine,measure(r.meters)+' · '+r.source].filter(Boolean).join('\n')
+    line.textContent=[atmStatus(r),r.streetLine,measure(r.meters)].filter(Boolean).join('\n')
     result.append(title,line)
     nearResults.append(result)
     result.onclick=()=>selectNearby([r.lat,r.lon],r.name,r)

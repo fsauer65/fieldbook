@@ -64,7 +64,7 @@ test('preview, Translate, and real guidance share the saved speaker, with explic
  await send('play',{text:'Translation'})
  await speaker(service.narration).say('Turn left','en')
  assert.deepEqual(played,[[pack,97,'Sample'],[pack,97,'Translation'],[pack,97,'Turn left']])
- await assert.rejects(send('preview',{text:'Blocked'},true),/guidance/)
+ await assert.rejects(send('play',{text:'Blocked'},true),/guidance/)
  await assert.rejects(send('play',{text:'x'.repeat(5001)}))
  await send('play',{language:'de',text:'Hallo'})
  assert.deepEqual(played.at(-1),['system','de','Hallo'])
@@ -269,4 +269,75 @@ test('one language picker loads the saved speaker after navigation accepts the c
  assert.match(current.textContent,/Dutch.*Alex/)
  assert.deepEqual(changes,['nl','de'])
  assert.deepEqual(calls.filter(([,action])=>action!=='stopPreview'),[['speech','options','en'],['speech','options','nl']])
+})
+
+test('live previews leave prepared guidance intact and yield immediately to the saved speaker',async t=>{
+ const root=scratch(t),heard=[]
+ const library={ready:async()=>true,options:()=>[],installed:()=>true,path:m=>m.key,cancel(){}}
+ const system={stop(){},async handle(){return []}}
+ const sample=Promise.withResolvers(),cue=Promise.withResolvers()
+ const player={
+  cancel(){},stop(){},
+  prepare(model,id,text){heard.push(['prepare',id,text])},
+  play(model,id,text){heard.push(['cue',id,text]);return cue.promise}
+ }
+ let sampling=false
+ const livePreview={
+  cancel(){if(sampling){sampling=false;heard.push(['cancel']);sample.resolve()}},
+  stop(){},
+  play(model,id,text){sampling=true;heard.push(['preview',id,text]);return sample.promise}
+ }
+ const service=fieldSpeech(root,{library,player,livePreview,system})
+ t.after(()=>service.close())
+ await service.request({action:'select',language:'en',name:irish})
+ service.narration.prepare('en','Turn left')
+ await Promise.resolve()
+ const preview=()=>service.request({action:'preview',language:'en',name:'piper:'+pack+':26',text:'Sample'},()=>true)
+ const playing=preview()
+ await Promise.resolve()
+ const prompt=service.narration.handle('play','en','Turn left')
+ assert.match((await playing).message,/interrupted/)
+ await assert.rejects(preview(),/navigation prompt is playing/)
+ cue.resolve()
+ await prompt
+ assert.deepEqual(heard,[['prepare',97,'Turn left'],['preview',26,'Sample'],['cancel'],['cue',97,'Turn left']])
+ assert.deepEqual(await preview(),{})
+ assert.equal((await service.request({action:'options',language:'en'})).saved,irish)
+})
+
+import {speechChunks,selectedText} from '../public/read-aloud.js'
+
+test('long readings preserve text and Unicode and prefer sentence boundaries',()=>{
+ const text='One sentence. Two sentences. '+'word '.repeat(1500)+'🌈'.repeat(800)
+ const parts=[...speechChunks(text,25)]
+ assert.equal(parts[0],'One sentence.')
+ assert(parts.every(p=>p.length<=25&&p.isWellFormed()))
+ assert.equal(parts.join('').replaceAll(' ',''),text.replaceAll(' ',''))
+ assert.deepEqual([...speechChunks('   ')],[])
+ const selection={anchorNode:1,focusNode:2,toString:()=> '  highlight '}
+ const root={ownerDocument:{getSelection:()=>selection},contains:n=>n>0}
+ assert.equal(selectedText(root),'highlight')
+ selection.focusNode=0
+ assert.equal(selectedText(root),'')
+})
+
+test('a library reading uses its saved language and only its own stop or a cue can interrupt it',async t=>{
+ const heard=[],pending=Promise.withResolvers()
+ let playing=false
+ const player={stop(){},cancel(){if(playing)pending.resolve()},play(model,id,text){
+  heard.push([model,id,text])
+  if(text==='English article'){playing=true;return pending.promise}
+ }}
+ const library={ready:async()=>true,options:()=>[],installed:()=>true,path:m=>m.key,cancel(){}}
+ const system={stop(){},async handle(){return []}}
+ const service=fieldSpeech(scratch(t),{library,system,player})
+ t.after(()=>service.close())
+ await service.request({action:'select',language:'en',name:irish})
+ const read=service.request({action:'read',id:'book',language:'en',name:'',text:'English article'})
+ await service.request({action:'stopReading',id:'other-window'})
+ assert.deepEqual(heard,[[pack,97,'English article']])
+ await service.narration.handle('play','en','Turn left')
+ assert.equal((await read).interrupted,true)
+ assert.deepEqual(heard.at(-1),[pack,97,'Turn left'])
+ assert.equal((await service.request({action:'read',id:'result',language:'en',text:'Next result'})).interrupted,false)
 })
