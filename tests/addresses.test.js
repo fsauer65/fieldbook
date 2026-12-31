@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {geocoder,keys,businessLabel,streetHint} from '../geocode.js'
 import {area} from '../data-paths.js'
 import {maps} from '../regional.js'
-const phoenix={skip:!area?.states?.includes('AZ')}
+const phoenix={skip:!area?.states?.includes('AZ')&&'Arizona map unavailable'}
 test('address spelling and optional directions',()=>{
  assert.deepEqual(keys('200 West Washington Street','address'),['200 w washington st','200 washington st'])
 })

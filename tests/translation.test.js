@@ -44,3 +44,22 @@ test('navigation prefers a standard US English voice without changing the transl
  assert.equal(speech.macVoices(entries,true).get('nl'),'Xander')
  assert.equal(speech.macVoices(entries).get('en'),'Albert')
 })
+
+test('macOS navigation removes novelty voices and lists Premium before Enhanced and standard',()=>{
+ const entries=['Bad News en_US','Samantha en_US','Bells en_US','Fiona (Enhanced) en_GB_U_SD@sd=gbsct',
+  'Isha (Premium) en_IN','Ava (Premium) en_US','Zarvox en_US','Wobble en_US']
+ const options=new Map()
+ const voices=speech.macVoices(entries.map(line=>line+' # Hello').join('\n'),true,options)
+ assert.equal(voices.get('en'),'Ava (Premium)')
+ assert.deepEqual([...options.get('en').keys()],['Ava (Premium)','Isha (Premium)','Fiona (Enhanced)','Samantha'])
+ assert.equal(options.get('en').get('Fiona (Enhanced)').locale,'en-GB')
+ assert.equal(speech.macVoices('Albert en_US # Hello',true).has('en'),false)
+})
+
+test('navigation favors Enhanced over standard and breaks quality ties by region',()=>{
+ const entries='Samantha en_US # Hello\nDaniel (Enhanced) en_GB # Hello\nEllen (Enhanced) nl_BE # Hallo\nXander (Enhanced) nl_NL # Hallo'
+ const voices=speech.macVoices(entries,true)
+ assert.equal(voices.get('en'),'Daniel (Enhanced)')
+ assert.equal(voices.get('nl'),'Xander (Enhanced)')
+ assert.equal(speech.macVoices(entries).get('en'),'Samantha')
+})

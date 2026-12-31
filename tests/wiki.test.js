@@ -16,7 +16,7 @@ test('reader ignores external URLs and invalid paths',()=>{
 })
 for(const [prefix,path] of [['wikipedia_en_all','Polaris'],['wikipedia_en_medicine','Ibuprofen']]){
  const archive=inventory().find(a=>a.name.startsWith(prefix)&&a.name.endsWith('.zim'))
- test('offline article, links and illustrations in '+prefix,{skip:!archive},async()=>{
+ test('offline article, links and illustrations in '+prefix,{skip:!archive&&'Missing ZIM archive for '+prefix},async()=>{
   const d=await wikiArticle([archive.name,path],0)
   assert.equal(d.title,path)
   assert.match(d.html,/<img\s/)
@@ -27,7 +27,7 @@ for(const [prefix,path] of [['wikipedia_en_all','Polaris'],['wikipedia_en_medici
 }
 
 const full=inventory().find(a=>a.name.startsWith('wikipedia_en_all')&&a.name.endsWith('.zim'))
-test('exact Wikipedia title precedes related articles',{skip:!full},async()=>{
+test('exact Wikipedia title precedes related articles',{skip:!full&&'Missing full English Wikipedia ZIM'},async()=>{
  const rows=await browseArchives('nelson mandela',[full.name])
  assert.deepEqual(rows[0].id,[full.name,'Nelson_Mandela'])
  assert.equal(rows.filter(r=>r.id[1]==='Nelson_Mandela').length,1)
@@ -35,7 +35,7 @@ test('exact Wikipedia title precedes related articles',{skip:!full},async()=>{
 
 for(const prefix of ['ifixit_', 'diy.stackexchange.com_']){
  const archive=inventory().find(a=>a.name.startsWith(prefix)&&a.name.endsWith('.zim'))
- test('preserve original HTML and styles for '+prefix,{skip:!archive},async()=>{
+ test('preserve original HTML and styles for '+prefix,{skip:!archive&&'Missing ZIM archive for '+prefix},async()=>{
   const rows=await browseArchives(prefix==='ifixit_'?'battery':'door',[archive.name])
   assert.ok(rows.length)
   const article=await wikiArticle(rows[0].id)
@@ -45,7 +45,7 @@ for(const prefix of ['ifixit_', 'diy.stackexchange.com_']){
 }
 
 const repairs=inventory().map(a=>a.name).filter(n=>/^(ifixit_|diy\.|mechanics\.)/.test(n)&&n.endsWith('.zim'))
-test('repair guides rank above incidental mentions across collections',{skip:!repairs.some(n=>n.startsWith('ifixit_'))},async()=>{
+test('repair guides rank above incidental mentions across collections',{skip:!repairs.some(n=>n.startsWith('ifixit_'))&&'Missing iFixit ZIM'},async()=>{
  for(const [q,pattern] of [
   ['replace battery in iphone',/iphone .*battery replacement/i],
   ['how do i replace the battery in my iphone 13',/^iphone 13 battery replacement$/i],

@@ -12,7 +12,7 @@ export function detected(text,strict=false){
 export function mountTools({tab,showTool,api,setQuestion,save}){
  const el=id=>document.getElementById('tr'+id)
  const from=el('From'),to=el('To'),pref=el('Preferred'),text=el('Text'),out=el('Result')
- const status=el('Status'),speak=el('Speak'),play=window.playback
+ const status=el('Status'),speak=el('Speak')
  const finish=mountDictation(window.dictation,text,true)
  new MutationObserver(()=>{
   el('askMic').querySelector('span').textContent=el('askMic').getAttribute('aria-pressed')==='true'?'Stop':'Dictate'
@@ -37,18 +37,24 @@ export function mountTools({tab,showTool,api,setQuestion,save}){
   speak.disabled=!available||!out.textContent
   el('Voice').textContent=available?'':'No local '+languages[to.value]+' voice'
  }
- function stop(){
-  if(playing)play.stop()
+ function resetPlayback(){
   playing=null
   speak.textContent='▶ Listen'
+ }
+ function stop(){
+  if(playing)api('speech',{action:'stop'}).catch(()=>{})
+  resetPlayback()
  }
  speak.onclick=async()=>{
   if(playing)return stop()
   const token=playing={}
   speak.textContent='■ Stop'
-  try{await play.play(to.value,out.textContent)}
-  catch{if(playing===token)status.textContent='Could not play the local voice.'}
-  finally{if(playing===token)stop()}
+  try{
+   const {message}=await api('speech',{action:'play',language:to.value,text:out.textContent})
+   if(playing===token&&message)status.textContent=message
+  }
+  catch(e){if(playing===token)status.textContent=e.message}
+  finally{if(playing===token)resetPlayback()}
  }
  function update(){
   const busy=!!operation,has=!!out.textContent
@@ -145,7 +151,14 @@ export function mountTools({tab,showTool,api,setQuestion,save}){
  const visibility=new MutationObserver(()=>{if(tools.hidden||translate.hidden){finish?.();stop();if(operation)cancel()}})
  for(const panel of [tools,translate])visibility.observe(panel,{attributes:true,attributeFilter:['hidden']})
  window.addEventListener('pagehide',stop)
- play?.languages().then(list=>{for(const code of list)voices.add(code);voice()}).catch(()=>{})
+ async function refreshVoices(){
+  const list=await api('speech',{action:'languages'})
+  voices.clear()
+  for(const code of list)voices.add(code)
+  voice()
+ }
+ window.addEventListener('speechchange',()=>refreshVoices().catch(()=>{}))
+ refreshVoices().catch(()=>{})
  api('translate',{action:'status'}).then(info=>{
   pref.value=info.preference||''
   if(pref.value&&pref.value!=='en'){

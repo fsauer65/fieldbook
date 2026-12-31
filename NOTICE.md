@@ -13,6 +13,14 @@ PDF guides from USDA (Complete Guide to Home Canning, guides 1–7), EPA (Emerge
 
 Runtime licenses accompany this local build. llama.cpp (MIT), Qwen2.5 and Qwen3 Instruct quantizations (Apache 2.0), Node.js, Electron / Chromium, Valhalla (MIT). See README and preparation scripts for sources.
 
+## Optional speech output
+
+Fieldbook runs [Piper TTS 1.9.3](https://pypi.org/project/piper-tts/1.9.3/) (GPL-3.0-or-later) in a separate process with its bundled Python interpreter. The runtime includes [miniaudio](https://github.com/irmen/pyminiaudio), CFFI, pycparser and pathvalidate. Their package metadata and licenses accompany the modules in `core/runtime/piper`.
+
+The portable kit includes the Piper source distribution and the matching [eSpeak NG source](https://github.com/espeak-ng/espeak-ng/tree/724808c5a83f9ef95fdd0db886ba7ba537ff224a) in `Prepare Fieldbook/Piper source`. The standalone Mac build stores them in `Contents/Resources/app/licenses/Piper source`. Piper's CMakeLists.txt contains the upstream eSpeak NG build and patch instructions. Fieldbook uses the unmodified release wheels pinned in scripts/portable-inputs.json. Voice models download separately.
+
+The local catalog uses the [Piper voice index and file metadata](https://huggingface.co/rhasspy/piper-voices/tree/8d2c956a41f53fda9e69322732b123196795ab29) and [VCTK speaker information](https://gist.github.com/proger/566d0303f41967235dfa0cee03ce0eb5). Accent labels describe the source recordings. Check the MODEL_CARD in each model directory for individual terms before sharing downloaded voices.
+
 ## Offline dictation
 
 [whisper.cpp v1.9.6](https://github.com/ggml-org/whisper.cpp/tree/v1.9.6) and [OpenAI Whisper](https://github.com/openai/whisper) use the MIT License. Fieldbook uses the [multilingual base model converted for whisper.cpp](https://huggingface.co/ggerganov/whisper.cpp). The license texts accompany the executable in `runtime/bin/whisper-LICENSE`.

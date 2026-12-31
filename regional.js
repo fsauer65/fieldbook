@@ -603,6 +603,24 @@ export async function walkingRoute(trip,req,compare,calculate,boxes,measure=walk
  if(compare)result.gainStatus=unavailable?'incomplete':compared?'compared':'single'
  return result
 }
+// Only for intermediate motorway intersections. A nearly parallel split
+// on the left can be tagged as a turn lane even when our route goes straight.
+// Keep actual maneuver lanes (including left exits) on the separate path below.
+export function motorwayThroughAdvice(junction,language){
+ const {classes,lanes,bearings,entry,out}=junction
+ if(!classes?.includes('motorway')||!lanes?.length||
+    lanes.some(l=>l.active&&l.valid_indication!=='straight'))return
+ const leftOnly=lanes.every(l=>l.active||l.indications?.length===1&&l.indications[0]==='slight left')
+ if(leftOnly&&!lanes[0].active&&Number.isFinite(bearings?.[out])){
+  const alternatives=bearings.filter((_,i)=>entry?.[i]&&i!==out&&i!==junction.in)
+  if(alternatives.length===1){
+   const left=(bearings[out]-alternatives[0]+360)%360
+   if(left<=15)return
+  }
+ }
+ return laneAdvice(lanes,language)
+}
+
 // Valhalla exposes active lanes in OSRM output, localized instructions in
 // native output. Never join by step number or nearest coordinates alone.
 async function routeLanes(request,folder,paths,language,signal){
@@ -623,8 +641,8 @@ async function routeLanes(request,folder,paths,language,signal){
      const index=junction.geometry_index
      if(!junction.lanes?.length||path[index]?.[0]!==junction.location[1]||path[index]?.[1]!==junction.location[0])continue
      if(junction===step.intersections[0])lanes.set(index,junction.lanes)
-     else if(junction.classes?.includes('motorway')&&junction.lanes.every(l=>!l.active||l.valid_indication==='straight')){
-      const advice=laneAdvice(junction.lanes,language)
+     else{
+      const advice=motorwayThroughAdvice(junction,language)
       if(advice)through.push({...advice,shape:index})
      }
     }
@@ -659,12 +677,27 @@ function awkwardAccess(data,advice,offset=0){
  if(exit&&(exit.side==='left'&&!exit.signal||earlyReversal(data)))return exit.shape-1
  if(parking?.side==='left'&&!dedicatedLeft(advice?.lanes.get(parking.shape-offset)))return parking.shape-offset
 }
-async function easierParking({trip,paths,advice,request,calculate,folder,language,boxes,cautious,signal}){
+// A U-turn just to reach a driveway can cost almost the same as a
+// direct turn onto the cross street. Compare the inbound leg on its own.
+function reversalBeforeParking(data,offset){
+ if(data.parking?.side!=='right')return false
+ const entrance=data.parking.shape-offset
+ const turn=data.maneuvers.findLast(m=>m.begin_shape_index<entrance)
+ return turn?.type===13&&turn.end_shape_index===entrance&&turn.length<=.4
+}
+async function easierParking({trip,paths,advice,request,calculate,folder,language,boxes,cautious,signal,preferEasyParking}){
  let offset=0,changed=false
  for(const [i,original] of trip.legs.entries()){
   const start=offset
   offset+=paths[i].length
-  let excludedEdge=awkwardAccess(original,advice[i],start)
+  const reversal=i<trip.legs.length-1&&reversalBeforeParking(original,start)
+  if(!reversal&&!preferEasyParking)continue
+  // A replacement for a U-turn must actually remove it and stay close
+  // to the original drive. Keep the wider limits for optional parking work.
+  const maxTime=original.summary.time+(reversal?30:120)
+  const maxLength=original.summary.length+(reversal ? .25 : 1.5)
+  const maxReversals=original.maneuvers.filter(m=>[12,13].includes(m.type)).length-(reversal?1:0)
+  let excludedEdge=reversal?original.parking.shape-start:awkwardAccess(original,advice[i],start)
   if(excludedEdge==null)continue
   const excluded=[...request.exclude_locations]
   const locations=request.locations.slice(i,i+2)
@@ -684,17 +717,17 @@ async function easierParking({trip,paths,advice,request,calculate,folder,languag
     candidate=decode(legData.shape)
     // Preserve the exact snapped stops, exclusions and travel preferences.
     if(leg(originalPath[0],candidate[0]).meters>1||leg(originalPath.at(-1),candidate.at(-1)).meters>1||
-       legData.summary.time>original.summary.time+120||legData.summary.length>original.summary.length+1.5||
-       legData.maneuvers.filter(m=>[12,13].includes(m.type)).length>original.maneuvers.filter(m=>[12,13].includes(m.type)).length||
+       legData.summary.time>maxTime||legData.summary.length>maxLength||
+       legData.maneuvers.filter(m=>[12,13].includes(m.type)).length>maxReversals||
        boxes.length&&candidate.some((p,j)=>j&&boxes.some(box=>hitsArea(candidate[j-1],p,box))))break
     await roadAttributes(folder,[candidate],true,[legData],true,signal)
     if(original.parking?.side&&!legData.parking?.side||original.exit?.side&&!legData.exit?.side)break
-    if(legData.exit?.side==='left'&&!legData.exit.signal){
+    if(preferEasyParking&&legData.exit?.side==='left'&&!legData.exit.signal){
      excludedEdge=legData.exit.shape-1
      continue
     }
     const [lanes]=await routeLanes(actual,folder,[candidate],language,signal)
-    excludedEdge=awkwardAccess(legData,lanes)
+    excludedEdge=reversal?undefined:awkwardAccess(legData,lanes)
     if(excludedEdge!=null)continue
     for(const key of ['time','length'])trip.summary[key]+=legData.summary[key]-original.summary[key]
     trip.legs[i]=legData
@@ -792,7 +825,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
   let [attributes,advice]=mode==='auto'?await Promise.all([
    roadAttributes(folder,paths,!remote,trip.legs,preferEasyParking,signal),routeLanes(routed,folder,paths,language,signal)
   ]):[{},[]]
-  if(mode==='auto'&&preferEasyParking&&await easierParking({trip,paths,advice,request:routed,calculate,folder,language,boxes,cautious,signal})){
+  if(mode==='auto'&&await easierParking({trip,paths,advice,request:routed,calculate,folder,language,boxes,cautious,signal,preferEasyParking})){
    // Changed shapes shift subsequent speed, signal and entrance indices.
    for(const leg of trip.legs){delete leg.parking;delete leg.exitShape}
    attributes=await roadAttributes(folder,paths,!remote,trip.legs,false,signal)

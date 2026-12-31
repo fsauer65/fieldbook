@@ -212,7 +212,15 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const stage=immediate?'now':approaching?'advance':'far'
   // The router can phrase two closely spaced turns as one instruction.
   // Never mix its English prompts into AI-translated directions.
-  const paired=!translations&&next?.paired
+  const upcoming=turns[index+1]
+  const thenMeters=next?.km!=null?next.km*1000:upcoming?.at-next?.at
+  // Valhalla embeds a rounded metric distance in some combined cues.
+  // Use the banner's original leg length before preparing or speaking it.
+  let paired=!translations&&next?.paired
+  if(paired&&imperial&&thenMeters>0){
+   paired=paired.replace(/(,\s*(?:in|over|en|dans|tra)\s+)\d+(?:[.,]\d+)?\s*(?:meter[sn]?|m[eè]tres?|metros?|metri)\s*(?=,)/iu,
+    (_,lead)=>lead+distance(thenMeters,units,language,mode==='auto'))
+  }
   const approach=next?.arrival?next.approach:!next?turns.at(-1).approach:undefined
   const instruction=approach||(next?.arrival?words.stop:paired||next?.instruction||words.end)
   const leaving=(initial||resumed)&&turns.find(t=>t.departure&&Math.abs(t.at-pos)<=cfg.finish&&!lots.some(l=>l.finish===t.at))
@@ -223,14 +231,16 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const ready=translated&&(!departure||start)
   const spoken=translations&&!ready?'en':language
   const prefix=ready?'':words.prefix+' '
-  const nowWord=immediate&&(ready?translations.get(words.now):words.now)
+  const nowWord=ready?translations.get(words.now):words.now
   const callDistance=approaching&&remaining>=advance*.9&&remaining<=advance?advance:remaining
   const lead=immediate||remaining<6?'':prefix+distance(callDistance,units,spoken,mode==='auto')+', '
-  let maneuver=ready?translated:instruction
-  if(nowWord){
-   if(spoken==='nl'&&/^Sla /i.test(maneuver))maneuver=maneuver.replace(/^Sla /i,'Sla nu ')
-   else maneuver=nowWord+', '+maneuver.replace(/^(Turn|Keep|Take|Continue|Head|Merge|Exit|Enter|Make)\b/,v=>v.toLowerCase())
+  const base=ready?translated:instruction
+  function finalTurn(){
+   if(!nowWord)return base
+   if(spoken==='nl'&&/^Sla /i.test(base))return base.replace(/^Sla /i,'Sla nu ')
+   return nowWord+', '+base.replace(/^(Turn|Keep|Take|Continue|Head|Merge|Exit|Enter|Make)\b/,v=>v.toLowerCase())
   }
+  const maneuver=immediate?finalTurn():base
   const opening=departure?(ready?start:departure)+' ':''
   const text=opening+(approach&&spoken==='en'&&lead?
    maneuver.replace(/\.$/,'')+' in '+distance(callDistance,units,spoken,true)+'.':lead+maneuver)
@@ -270,8 +280,9 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   }
   // Use lane data at the actual decision point. Never announce a distant
   // exit lane while driving through intervening motorway junctions.
-  const junction=mode==='auto'&&remaining>advance+850&&
-   lanePoints.find(l=>l.at>furthest&&l.at-furthest<=800&&l.at<next?.at)
+  const intervening=mode==='auto'&&remaining>advance&&
+   lanePoints.find(l=>l.at>furthest&&l.at<next?.at)
+  const junction=remaining>advance+850&&intervening&&intervening.at-furthest<=800?intervening:undefined
   // A short leg's first call also serves as its approach reminder.
   const earlyLane=result.speak&&next?.streetTurn&&remaining<advance*1.6&&!lanePoints.some(l=>l.at>furthest&&l.at<next?.at)
   const lane=(approaching||earlyLane)&&!immediate?next?.lane:junction
@@ -335,17 +346,23 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   }
   // A short approach after a turn can fit entirely inside the normal
   // voice cooldown. Include the stop in the turn cue instead of losing it.
-  const upcoming=turns[index+1]
-  if(result.speak&&immediate&&!paired&&upcoming?.arrival&&!upcoming.parking&&upcoming.approach&&
+  // Only prepare on quiet fixes. The tracker still decides whether and when to speak.
+  const prepare=!immediate&&!result.speak&&!speaking&&next&&!next.arrival
+  let finalText=prepare?finalTurn():''
+  if((prepare||result.speak&&immediate)&&!paired&&upcoming?.arrival&&!upcoming.parking&&upcoming.approach&&
      upcoming.at-next.at>0&&upcoming.at-next.at<=180){
    const detail=ready?translations.get(upcoming.approach):upcoming.approach
    if(detail){
     const span=distance(upcoming.at-next.at,units,spoken,true)
     const phrase=spoken==='en'?detail.replace(/\.$/,'')+' in '+span+'.':prefix+span+', '+detail
-    result.voiceText=(result.voiceText||text)+' '+phrase
-    previewedStop=upcoming.index
+    if(prepare)finalText+=' '+phrase
+    else{
+     result.voiceText=(result.voiceText||text)+' '+phrase
+     previewedStop=upcoming.index
+    }
    }
   }
+  if(prepare)result.prepare={text:finalText,names:[...(next.names||[]),...(paired?turns[index+1]?.names||[]:[])]}
   if(index===previewedStop)result.speak=false
   if(result.speak)result.names=[...(departure?leaving.names||[]:[]),...(next?.names||[]),...(paired?turns[index+1]?.names||[]:[])]
   result.language=spoken
@@ -353,7 +370,7 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const label=approach||(next?.arrival?words.stop:next?.instruction||words.end)
   // Preview the upcoming turn lanes from the first fix. A nearer
   // motorway decision takes priority without changing speech timing.
-  const visualLane=junction||next?.lane
+  const visualLane=intervening?junction:next?.lane
   const following=maneuvers.find(t=>t.index>index)
   const showThen=next&&!next.entry&&!next.arrival&&following&&!following.arrival&&following.index===index+1
 
@@ -363,7 +380,7 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const display=landmark?approachPrompt(visualLanguage,visual,'',light,null,stop):visual
   if(display!==visual)result.displayText=result.text.replace(visual,()=>display)
   result.turn={time:fix.time,meters:remaining,instruction:display,type:next?.type,
-   then:showThen?{type:following.type,meters:next.km!=null?next.km*1000:following.at-next.at,
+   then:showThen?{type:following.type,meters:thenMeters,
     label:({nl:'Daarna',de:'Dann',fr:'Puis',es:'Luego',it:'Poi',pt:'Depois'})[language]||'Then',
     instruction:translations?.get(following.instruction)||following.instruction}:undefined,
    arrival:!next||next.arrival,lanes:visualLane?.active,directions:visualLane?.directions,
@@ -432,12 +449,17 @@ export function speaker(player=speech(undefined,undefined,{navigation:true})){
   try{
    // Wait for voice discovery before playback so a canceled cue stays canceled.
    await player.handle('languages')
-   if(id===generation)await player.handle('play',language,spokenDirections(text,names).slice(0,500))
+   if(id!==generation)return
+   const message=await player.handle('play',language,spokenDirections(text,names).slice(0,500))
+   if(id===generation&&typeof message==='string')error=message
   }catch{
-   if(id===generation)error='Speech unavailable. Check the voices installed on this computer.'
+   if(id===generation)error='Selected voice unavailable. Check Settings → Speech.'
   }finally{if(id===generation)speaking=false}
  }
- return {stop,say,get speaking(){return speaking},get error(){return error}}
+ function prepare(language,text='',names=[]){
+  if(!speaking)player.prepare?.(language,spokenDirections(text,names).slice(0,500))
+ }
+ return {stop,say,prepare,get speaking(){return speaking},get error(){return error}}
 }
 
 export function guidance(audio=speaker(),getUnits=()=>'metric',run){
@@ -496,7 +518,7 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   else if(next.speak){
    testController?.abort()
    audio.say(next.voiceText??next.text,next.language,next.names,next.queue)
-  }
+  }else if(next.prepare)audio.prepare?.(next.language,next.prepare.text,next.prepare.names)
  }
  async function reroute(next,fix){
   const controller=request=new AbortController()
@@ -579,7 +601,10 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   stop();translations?.close()
   translations=result?.language&&!directions[result.language]?lookAhead(result,run):null
   route=result?{result,mode,plan,improve,points:points??result.matchedStops??[result.path[0],...result.steps.filter(t=>t.arrival).map(t=>result.path[t.shape])]}:null
-  if(result)track=tracker(result,mode,getUnits,translations)
+  if(result){
+   track=tracker(result,mode,getUnits,translations)
+   audio.prepare?.(result.language||'en')
+  }
   optimize()
   return ++id
  }

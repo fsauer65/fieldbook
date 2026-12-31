@@ -46,6 +46,8 @@ Choose **B** for the full build, enter the drive path and type **BUILD**. Setup 
 
 Open the [launcher for your system](BUILD.md#install-and-verify) from the drive. You’ll need internet access to update collections or download extra books and imagery. Once saved, they travel with the drive.
 
+Choose system voices or download [voice packs for the bundled Piper engine](USER_GUIDE.md#speech-and-optional-piper-voices) in **Settings → Speech**. Navigation and Translate use the same voice for each language.
+
 For live navigation, connect the [Adafruit USB GPS receiver](USER_GUIDE.md#live-gps-and-voice) where it can receive satellite signals. You can browse maps and plan routes without a receiver.
 
 ## GPS cases
@@ -71,3 +73,9 @@ An AirTag clips into the base beside the GPS receiver. If your Duo already has t
 | [![AirTag beside the GPS receiver with the GPS lid removed](hardware/GPS4279-Duo/DuoPushReceiver.png)](hardware/GPS4279-Duo/DuoPushReceiver.png) | [![Overhead view of the Duo with the 19-hole acoustic grille inside the empty AirTag cradle](hardware/GPS4279-Duo/DuoPushBase.png)](hardware/GPS4279-Duo/DuoPushBase.png) |
 
 [Data sources and licenses](NOTICE.md) · [Project license](LICENSE)
+
+## Before pushing
+
+Run the complete Node test suite before every push. Install the Git hook once per checkout with `install -m 755 scripts/pre-push "$(git rev-parse --git-path hooks)/pre-push"`. If you already have a pre-push hook, call `bash scripts/pre-push` from it and propagate failures.
+
+The hook runs the entire Node suite and blocks pushes if tests fail or the runner errors. It reports skipped tests and their reasons without blocking. Give each conditional skip a reason, for example `{skip: !available && "Missing offline map"}`. To require zero skips manually, use `bash scripts/test-suite.sh node --require-all`. Run `bash scripts/pre-push` to check manually. Use Node 24 and connect the offline data drive. On macOS the hook can use the latest desktop preview for missing runtime components and maps. It respects `FIELD_ARCHIVES` and removes any temporary runtime links on exit.

@@ -10,6 +10,7 @@ import runpy
 
 repo = Path(__file__).resolve().parents[1]
 build = repo / '.build/portable'
+piper = runpy.run_path(str(repo / 'scripts/package-piper.py'))
 prepare = runpy.run_path(str(repo / 'scripts/prepare-exfat-mac.py'))['prepare']
 
 
@@ -94,8 +95,8 @@ def refresh(app):
     shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
     for name in ('desktop', 'food-catalog', 'speech', 'dictation', 'notebook', 'personal', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
-    # The route server runs from core, separately from Electron's speech client.
-    for module in ('speech.cjs', 'direction-languages.js', 'navigation-settings.js', 'route-translation.js'):
+    # The server owns all speech playback.
+    for module in ('speech.cjs', 'field-speech.js', 'piper.js', 'piper-catalog.js', 'piper-worker.py', 'direction-languages.js', 'navigation-settings.js', 'route-translation.js'):
         shutil.copy2(repo / module, core / module)
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
@@ -116,10 +117,11 @@ psapi rpcrt4 secur32 shell32 user32 userenv version winmm ws2_32
 """.split())
 
 
-def verify_windows_imports(folder, objdump, machine):
+def verify_windows_imports(folder, objdump, machine, extensions=()):
     """Check static imports in one process directory, including DLL dependencies."""
     binaries = {p.name.lower(): p for p in folder.iterdir()
                 if p.suffix.lower() in ('.exe', '.dll', '.pyd')}
+    binaries.update({p.name.lower(): p for p in extensions})
     required = {name for name in binaries if not name.endswith('.dll')}
     exports, imports, forwards = {}, [], {}
     for name, file in binaries.items():
@@ -181,7 +183,9 @@ def verify_windows(dest):
         core = parent / 'resources/app/core'
         for folder in (parent, core, core / 'runtime/roads', core / 'runtime/bin', core / 'runtime/reader'):
             # Both Windows packages run the reader and routing tools as x64 processes.
-            verify_windows_imports(folder, objdump, 0x8664 if folder.name in ('roads', 'reader') else machine)
+            extensions = (core / 'runtime/piper').rglob('*.pyd') if folder.name == 'reader' else ()
+            verify_windows_imports(folder, objdump, 0x8664 if folder.name in ('roads', 'reader') else machine,
+                                   extensions)
         for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
                      core / 'runtime/bin/llama-completion.exe', core / 'runtime/bin/llama-mtmd-cli.exe',
                      core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/whisper-map.exe', core / 'runtime/bin/mtmd.dll',
@@ -244,6 +248,7 @@ def assemble(template, dest):
                 shutil.copy2(repo / 'OpenFoodFacts-NOTICE.txt', archives)
     tools = dest / 'Prepare Fieldbook'
     tools.mkdir()
+    piper['sources'](tools / 'Piper source')
     shutil.copy2(repo / 'scripts/prepare-drive.py', tools)
     runpy.run_path(str(repo / 'scripts/package-importers.py'))['bundle'](tools)
     for filename in ('Prepare.command', 'Prepare.cmd'):
@@ -252,6 +257,7 @@ def assemble(template, dest):
     shutil.copytree(template, arm)
     source = arm / 'Contents/Resources/app'
     refresh(source)
+    piper['bundle'](source / 'core', 'mac-arm64')
     arm_builder(source / "core")
     install_whisper(source/'core', 'mac-arm64')
     camera_support(arm)
@@ -309,6 +315,7 @@ def assemble(template, dest):
                 (runtime / 'roads/valhalla_service').rename(runtime / 'roads/router')
                 intel_routing_libraries(runtime / 'roads')
                 shutil.copytree(build / 'llama-build/bin', runtime / 'bin')
+            piper['bundle'](core, 'win-x64' if win else 'mac-x64')
             install_whisper(core, 'win-x64' if win else 'mac-x64')
             for wheel in (build / platform).glob('*.whl'):
                 unpack(wheel, packages)

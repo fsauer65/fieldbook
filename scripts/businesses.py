@@ -6,7 +6,7 @@ from regions import states, CODES
 from build_pressure import wait_for_clear
 
 TYPES='shop amenity tourism craft office healthcare emergency leisure natural aeroway historic man_made'.split()
-SERVICES='cuisine sport service repair dispensing delivery takeaway drive_through fuel:diesel fuel:octane_87 internet_access toilets drinking_water emergency healthcare:speciality operator brand'.split()
+SERVICES='cuisine sport service repair dispensing delivery takeaway atm drive_through fuel:diesel fuel:octane_87 internet_access toilets drinking_water emergency healthcare:speciality operator brand'.split()
 ACCESS='wheelchair wheelchair:description toilets:wheelchair access entrance'.split()
 
 def text(tags,*names):

@@ -1,0 +1,48 @@
+#!/bin/bash
+# Git runs pre-push at the worktree root. Keep this hook self-contained so
+# the installed copy also checks branches that predate the hook.
+set -euo pipefail
+exec </dev/null
+preview=
+if [[ -s .build/personal/desktop-preview.path ]]; then
+  preview=$(cat .build/personal/desktop-preview.path)
+fi
+if [[ -n "$preview" && -d "$preview/Archives/Maps" ]]; then
+  export FIELD_ARCHIVES="${FIELD_ARCHIVES:-$preview/Archives}"
+fi
+
+linked=
+cleanup() {
+  local path component
+  for component in $linked; do
+    path="runtime/$component"
+    if [[ -L "$path" && $(readlink "$path") == "$bundle/$component" ]]; then
+      unlink "$path"
+    fi
+  done
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+bundle="$preview/Fieldbook.app/Contents/Resources/app/core/runtime"
+if [[ -n "$preview" && -d "$bundle" ]]; then
+  mkdir -p runtime
+  for component in roads magnet; do
+    path="runtime/$component"
+    if [[ ! -e "$path" && ! -L "$path" && -d "$bundle/$component" ]]; then
+      ln -s "$bundle/$component" "$path"
+      linked+=" $component"
+    fi
+  done
+fi
+
+echo 'Fieldbook: running the full Node suite before push.' >&2
+if ! bash scripts/test-suite.sh node --tap | awk '
+  /^not ok / {failure=1}
+  /^# Subtest:/ {failure=0}
+  /# SKIP[[:space:]]*$/ {$0=$0 " (no reason supplied by test)"}
+  failure || /# SKIP/ || /^# (tests|pass|fail|cancelled|skipped|todo|duration_ms) / {print}
+' >&2; then
+  echo 'Push blocked. Check failures, Node 24, offline maps and the desktop preview runtime.' >&2
+  exit 1
+fi

@@ -5,6 +5,14 @@ import {outdoorMap,landCrossings,outdoorIntent} from './outdoor-map.js'
 import {layers} from './layers.js'
 import {drawProfile,navigationProfile} from './profile.js'
 import {hitsArea,lengthText,leg,outline,checkAreas,simplifyStroke} from './route.js'
+export function atmStatus(row){
+ if(row.atmConfirmed==null)return ''
+ if(!row.atmConfirmed)return 'ATM unconfirmed'
+ if(row.atmInferred)return 'ATM confirmed · Based on branch drive-through'
+ if(row.driveThrough==='atm')return 'ATM confirmed · Drive-through ATM'
+ return row.driveThrough?'ATM confirmed · Drive-through branch':'ATM confirmed'
+}
+
 // Overlay the branches on one stem so a shared lane occupies one cell.
 const lanePaths=new Map([
  ['straight','M16 29V3m-5 5 5-5 5 5'],
@@ -694,7 +702,7 @@ export function navigationNight(point,date=new Date()){
  return altitude+radius < -34/60
 }
 
-export function atlas(api,installed,area,units='imperial',record=()=>{},openMorse,{routeLanguage='en',routeLanguages={en:'English'},mapWake='Hey Map',autoZoom=true}={}){
+export function atlas(api,installed,area,units='imperial',record=()=>{},openMorse,{routeLanguage='en',routeLanguages={en:'English'},speechSettings,mapWake='Hey Map',autoZoom=true}={}){
  const appearance=window.matchMedia('(prefers-color-scheme: dark)')
  let night,themeExpiry
  const mapDark=()=>night??appearance.matches
@@ -835,7 +843,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  '<div id="nextTurn" hidden><div class="turnMain">'+
  '<div class="turnLead"><span id="turnIcon"></span><div id="turnLanes" hidden></div><strong id="turnDistance"></strong></div>'+
  '<div class="turnWords"><span id="turnInstruction"></span><span id="turnHint" hidden></span></div></div>'+
- '<div id="thenTurn" hidden><strong id="thenLabel"></strong><span id="thenIcon"></span><strong id="thenDistance"></strong><span id="thenInstruction"></span></div></div>'+
+ '<div id="thenTurn" hidden><strong id="thenLabel"></strong><span id="thenIcon"></span><strong id="thenDistance"></strong><span id="thenInstruction"></span></div><div id="turnSpeechError" role="status" hidden></div></div>'+
  '<dialog id="placePicker" aria-labelledby="placeHeading"><div class="placeHeadingRow"><strong id="placeHeading">Show on map</strong><button id="placeCancel" autofocus>Cancel</button></div></dialog>'+
  '<div id="mapVoicePulse" hidden aria-hidden="true"><svg viewBox="-52 -52 104 104" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">'+
  '<g transform="translate(-24 -24)" stroke-width="2.1"><rect x="17" y="4" width="14" height="25" rx="7"/><path d="M10 21a14 14 0 0 0 28 0M24 35v8M17 43h14"/></g>'+
@@ -873,29 +881,27 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    syncUnits('Could not save units. Please try again.')
   }finally{savingNavigation=false;updatePlan()}
  }
- const languagePicker=$('directionsLanguage')
- for(const [code,name] of Object.entries(routeLanguages))languagePicker.add(new Option(name,code))
- languagePicker.value=routeLanguage
- let savingNavigation=false
- languagePicker.onchange=async()=>{
+ let savingNavigation=false,previewRequest=0
+ $('editSpeech').onclick=()=>{
+  $('speechHeading').focus({preventScroll:true})
+  $('speechHeading').scrollIntoView({block:'start'})
+ }
+ speechSettings.onLanguageChange(async language=>{
   savingNavigation=true
   updatePlan()
   try{
-   const saved=await api('directions-language',{language:languagePicker.value})
+   const saved=await api('directions-language',{language})
    routeLanguage=saved.routeLanguage
-   units=saved.units
-   syncUnits()
+   previewRequest++
    $('picknote').textContent=''
    paint()
    $('directionsStatus').textContent=''
    showTranslations()
    $('testAudio').textContent='Test voice in '+routeLanguages[routeLanguage]+'.'
    if(trip&&!trip.direct)replanIfNeeded()
-  }catch(e){
-   languagePicker.value=routeLanguage
-   $('directionsStatus').textContent=e.message
+   return routeLanguage
   }finally{savingNavigation=false;updatePlan()}
- }
+ })
  const c=$('regional'),cx=c.getContext('2d')
  const hint=$('mapHint')
  let hintDelay,hintExpiry,hovered,buildingSelection,footprints=[],inGuidance=false
@@ -977,7 +983,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    },220)
    return
   }
-  if(place){hintDelay=setTimeout(()=>showHint(place.name||categories[place.type][1],x,y),220);return}
+  if(place){hintDelay=setTimeout(()=>showHint([place.name||categories[place.type][1],atmStatus(place)].filter(Boolean).join(' · '),x,y),220);return}
   const target=hit?.route?'line':hit?'pin':'map'
   if(shownHints.has(target)||addressPins.length||space)return
   hintDelay=setTimeout(()=>{
@@ -1038,7 +1044,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  function updatePlan(){
   settingsUnits.disabled=savingNavigation
   $('go').disabled=zoneBusy||!zonesReady||routes.busy()||savingNavigation
-  languagePicker.disabled=savingNavigation||routes.busy()
+  speechSettings.setNavigationBusy(savingNavigation||routes.busy())
  }
  const activeZones=()=>savedZones.filter(z=>z.enabled)
  const allAreas=()=>[...boxes,...activeZones().map(z=>z.area)]
@@ -1470,7 +1476,11 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     guide.replaceChildren(...laneCells(lanes,state.turn.directions))
    }
   }
-  $('voiceText').textContent=(matches&&state.error?state.error+' ':'')+
+  const speechError=matches&&state.error||''
+  const warning=$('turnSpeechError')
+  if(warning.textContent!==speechError)warning.textContent=speechError
+  warning.hidden=!speechError
+  $('voiceText').textContent=(speechError?speechError+' ':'')+
    (matches&&state.text||'Guidance starts automatically with GPS.')
   const previous=$('directions').querySelector('[aria-current]')
   const selected=matches?$('directions').querySelectorAll('button')[state.index]:null
@@ -1489,11 +1499,12 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   if(trip?.voiceId!=null)api('voice',{action:'discard',id:trip.voiceId}).catch(()=>{})
  }
  $('voiceTest').onclick=async()=>{
+  const request=++previewRequest
   $('testAudio').textContent='Testing voice…'
   try{
    const state=await api('voice',{action:'test'})
-   $('testAudio').textContent=state.error||'Voice test complete.'
-  }catch(e){$('testAudio').textContent=e.message}
+   if(request===previewRequest)$('testAudio').textContent=state.error||'Voice test complete.'
+  }catch(e){if(request===previewRequest)$('testAudio').textContent=e.message}
  }
  const notice=t=>{
   $('distance').textContent=t
@@ -2016,7 +2027,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   input.type='checkbox';input.value=key
   const glyph=document.createElement('span')
   glyph.setAttribute('aria-hidden','true');glyph.textContent=symbol
-  item.append(input,glyph,label);filters.append(item)
+  item.append(input,glyph,key==='atm'?'ATMs & banks':label);filters.append(item)
   return input
  })
  const selectedTypes=()=>checks.filter(input=>input.checked).map(input=>input.value)
@@ -2094,7 +2105,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
      const data=await api('map-places',{box,types})
      if(version!==placeVersion)return
      placeRows=data.results
-     status.textContent=data.partial?'Limited offline coverage':''
+     status.textContent=[data.partial?'Limited offline coverage':'',types.includes('atm')?'🏧 Confirmed · 🏦 ATM unconfirmed':''].filter(Boolean).join(' · ')
     }catch{
      if(version!==placeVersion)return
      placeRows=[];status.textContent='Places unavailable'
@@ -2112,7 +2123,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   for(const {row,x,y} of markers){
    cx.fillStyle='white';cx.strokeStyle='#174e46';cx.lineWidth=radius*.12
    cx.beginPath();cx.arc(x,y,radius,0,2*Math.PI);cx.fill();cx.stroke()
-   cx.fillStyle='#173e37';cx.fillText(categories[row.type][0],x,y)
+   cx.fillStyle='#173e37';cx.fillText((row.atmConfirmed===false?'🏦':categories[row.type][0]),x,y)
   }
   cx.restore()
  }
@@ -2181,8 +2192,8 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
   card.dataset.field=row.field||row.source==='Overture'?'yes':''
   $('renamePlace').hidden=!!editLock||!!card.dataset.field
   $('renamePlace').onclick=()=>renamePlace(row)
-  $('placeName').textContent=categories[row.type][0]+' '+name
-  $('placeAddress').textContent=(streetLine||coords(p))+(row.source==='Overture'?' · Overture':'')
+  $('placeName').textContent=(row.atmConfirmed===false?'🏦':categories[row.type][0])+' '+name
+  $('placeAddress').textContent=[atmStatus(row),streetLine||coords(p)].filter(Boolean).join(' · ')+(row.source==='Overture'?' · Overture':'')
   const via=stops.length>=2
   $('placeUse').textContent=via?'Add stop':'Set destination'
   $('placeUse').onclick=()=>{
@@ -2593,7 +2604,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
    trip={...result,history}
    $('tripSaved').textContent=''
    renderStops();sync();directions();showVoice();drawProfile(trip.terrain,units);paint()
-   fuelMessage('Next stop · '+name,true)
+   fuelMessage(['Next stop',name,atmStatus(station)].filter(Boolean).join(' · '),true)
   }catch(e){if(id===rev)fuelMessage(e.message,true)}
   finally{atmStop.disabled=fuelStop.disabled=false}
  }
@@ -3814,7 +3825,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
     const result=document.createElement('button')
     const title=document.createElement('strong'),line=document.createElement('small')
     title.textContent=String.fromCharCode(65+i)+' · '+(r.business||r.name)
-    line.textContent=[r.streetLine,measure(r.meters)+' · '+r.source].filter(Boolean).join('\n')
+    line.textContent=[atmStatus(r),r.streetLine,measure(r.meters)+' · '+r.source].filter(Boolean).join('\n')
     result.append(title,line)
     nearResults.append(result)
     result.onclick=()=>selectNearby([r.lat,r.lon],r.name,r)

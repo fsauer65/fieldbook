@@ -1,4 +1,4 @@
-import {speech} from '../speech.cjs'
+import {speech,systemVoices} from '../speech.cjs'
 import {directions,arrivalPrompt,stopReached} from '../direction-languages.js'
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
@@ -8,6 +8,8 @@ import {area as region} from '../data-paths.js'
 import {distance,guidance,tracker,speaker} from '../guidance.js'
 import {plan} from '../regional.js'
 
+const router=process.env.FIELD_TILE_ROUTER||'runtime/roads/router'
+const phoenixRouting={skip:!region?.states.includes('AZ')?'Arizona map unavailable':!existsSync(router)&&'Missing router at '+router}
 const path=[[0,0],[0,.005],[.005,.005]]
 const steps=['Drive east.','Turn left onto Pine.','Destination.'].map((instruction,shape)=>({instruction,shape,departure:shape===0,arrival:shape===2}))
 const route={path,steps}
@@ -79,7 +81,7 @@ test('localized speech uses an installed voice, stdin only and cancels on stop',
  const player=speech((cmd,args,options,done)=>{
   assert.ok(!options.shell)
   assert.ok(!args.join(' ').includes('Turn'))
-  assert.match(args.join(' '),/nl-NL/)
+  assert.match(options.env?.FIELDBOOK_VOICE??args.join(' '),/nl-NL/)
   if(process.platform==='win32')assert.match(args.join(' '),/ReadToEnd/)
   const child=new EventEmitter()
   child.stdin=Object.assign(new EventEmitter(),{end:s=>line=s})
@@ -124,7 +126,7 @@ test('guidance uses English by default and keeps the chosen language through GPS
  }
  await assert.rejects(plan({mode:'auto',points:[[0,0],[1,1]],language:'constructor'}),/Unsupported/)
 })
-test('real Phoenix maneuvers across two legs',{skip:!region?.states.includes('AZ')||!existsSync(process.env.FIELD_TILE_ROUTER||'runtime/roads/router')},async()=>{
+test('real Phoenix maneuvers across two legs',phoenixRouting,async()=>{
  const trip=await plan({points:[[33.4484,-112.074],[33.465,-112.06],[33.472,-112.07]],mode:'auto'})
  assert.ok(trip.steps.some(s=>s.seconds>0))
  const track=tracker(trip,'auto')
@@ -214,7 +216,7 @@ test('speed limits follow driving segments, including via points, without leakin
   assert.equal(nav.status().limitKph,undefined)
  }
 })
-test('offline routing localizes turns without changing the route',{skip:!region?.states.includes('AZ')||!existsSync(process.env.FIELD_TILE_ROUTER||'runtime/roads/router')},async()=>{
+test('offline routing localizes turns without changing the route',phoenixRouting,async()=>{
  const options={points:[[33.4484,-112.074],[33.465,-112.06]],mode:'auto'}
  const english=await plan(options)
  assert.equal(english.language,'en')
@@ -516,6 +518,31 @@ test('an approach waits for speech to finish and a turn never restarts the same 
  assert.equal(track(fix(15500,.005),15500).speak,false)
 })
 
+test('paired ramp speech and prepared cues use the banner distance in the selected units',()=>{
+ for(const [language,embedded] of Object.entries({en:'in 30 meters',de:'in 30 Meter',nl:'over 30 meter',
+   es:'en 30 metros',fr:'dans 30 mètres',it:'tra 30 metri ',pt:'in 30 metros'})){
+  const paired='Take the ramp. Then, '+embedded+', Keep left to take AZ 101 Loop.'
+  const route={language,path:[[0,0],[0,.005],[.00025,.005],[.00025,.009]],steps:[
+   steps[0],{...steps[1],instruction:'Take the ramp.',ramp:true,km:.027,paired},
+   {shape:2,instruction:'Keep left to take AZ 101 Loop.'},{shape:3,arrival:true,instruction:'End.'}
+  ]}
+  let units='metric'
+  const track=tracker(route,'auto',()=>units)
+  const first=track(fix(0,0),0)
+  assert.ok(first.text.includes(embedded))
+  assert.equal(first.turn.then.meters,27)
+  units='imperial'
+  const span=distance(27,units,language,true)
+  if(language==='en')assert.equal(span,'90 feet')
+  const prepared=track(fix(6000,.003),6000).prepare.text
+  assert.ok(prepared.includes(span),prepared)
+  const final=track(fix(18000,.00499),18000)
+  assert.equal(final.text,prepared)
+  assert.equal(final.speak,true)
+  assert.ok(tracker(route,'auto',()=>units)(fix(0,0),0).text.includes(span))
+ }
+})
+
 test('a combined instruction finishes across consecutive turns without replaying the second one',()=>{
  const track=tracker({path:[[0,0],[0,.005],[.00015,.005],[.00015,.009]],steps:[
   steps[0],{...steps[1],paired:'Turn left. Then turn right onto 22nd Way.'},
@@ -612,11 +639,15 @@ test('lane preparation moves the single reminder earlier for fast roads and ramp
 
 test('motorway through lanes are shown in order and repeated patterns stay quiet',()=>{
  const middle={text:'Stay in the middle 3 lanes.',active:[false,true,true,true,false]}
- const track=tracker({path:[[0,0],[0,.01],[0,.015],[0,.04],[.005,.04]],steps:[steps[0],{...steps[1],shape:3},{...steps[2],shape:4}],
+ const exit={text:'Use the right lane.',active:[false,false,true]}
+ const track=tracker({path:[[0,0],[0,.01],[0,.015],[0,.04],[.005,.04]],steps:[steps[0],{...steps[1],shape:3,lane:exit},{...steps[2],shape:4}],
   through:[{...middle,shape:1},{...middle,shape:2}]},'auto')
  const at=(t,lon)=>track({...fix(t,lon),speedMps:28},t)
- assert.ok(at(0,0).speak)
+ const start=at(0,0)
+ assert.ok(start.speak)
+ assert.equal(start.turn.hint,undefined)
  const first=at(15000,.004)
+ assert.equal(first.turn.hint,middle.text)
  assert.deepEqual(first.lanes,middle.active)
  assert.equal(first.voiceText,middle.text)
  assert.ok(first.speak)
@@ -624,7 +655,9 @@ test('motorway through lanes are shown in order and repeated patterns stay quiet
  const second=at(44000,.012)
  assert.deepEqual(second.lanes,middle.active)
  assert.equal(second.speak,false)
- assert.equal(at(50000,.016).lanes,undefined)
+ const past=at(60000,.016)
+ assert.equal(past.lanes,undefined)
+ assert.equal(past.turn.hint,exit.text)
 })
 test('short street legs combine lanes with the first light cue and keep turn now short',()=>{
  const calls=[]
@@ -984,4 +1017,55 @@ test('parking refresh keeps an announced turn quiet even if its name gains a com
   assert.equal(calls.length,type===10?1:2)
   assert.equal(nav.status().turn.instruction,revised.steps[1].instruction)
  }
+})
+
+test('navigation plays a selected installed voice and refuses missing or mismatched names',async()=>{
+ const preferences=new Map(),played=[]
+ const discover=async options=>systemVoices('Alex en_US # Hi\nAlex en_US # Hi\nSamantha en_US # Hi\nAnna de_DE # Hallo','darwin',true,options)
+ const player=speech((cmd,args,config,done)=>{
+  played.push(config.env?.FIELDBOOK_VOICE??args[1])
+  return {stdin:{on(){},end(){setImmediate(done)}}}
+ },discover,{navigation:true,preferences})
+ assert.deepEqual((await player.handle('voices','en')).map(v=>v.name),['Samantha','Alex'])
+ assert.equal((await player.handle('voices','de')).length,1)
+ assert.deepEqual(await player.handle('voices','fr'),[])
+ const audio=speaker(player)
+ for(const name of ['Alex','Anna','Missing','']){
+  preferences.set('en',name)
+  await audio.say('Turn left','en')
+ }
+ assert.deepEqual(played,['Alex','Samantha'])
+})
+
+test('Windows and Linux distinguish installed voices sharing a locale',()=>{
+ const windows=new Map(),linux=new Map()
+ systemVoices('en-US\tMicrosoft David Desktop\r\nen-US\tMicrosoft Zira Desktop\r\n','win32',true,windows)
+ assert.deepEqual([...windows.get('en').keys()],['Microsoft David Desktop','Microsoft Zira Desktop'])
+ const defaults=systemVoices('Pty Language Age/Gender VoiceName File\n 5 en-us --/M English_US gmw/en-US\n 5 en-us --/F Other_US other/us','linux',true,linux)
+ assert.equal(defaults.get('en'),'en-us')
+ assert.deepEqual([...linux.get('en').keys()],['gmw/en-US','other/us'])
+})
+
+test('a quiet GPS update prepares the exact final prompt without advancing its timing',async()=>{
+ const prepared=[],played=[]
+ const audio=speaker({
+  stop(){},
+  prepare:(...args)=>prepared.push(args),
+  async handle(action,code,text){if(action==='play')played.push([code,text])}
+ })
+ const nav=guidance(audio)
+ nav.setRoute({...route,steps:[steps[0],{...steps[1],instruction:'Turn left onto 22nd Way.',names:['22nd Way']},steps[2]]},'auto')
+ assert.deepEqual(prepared,[['en','']])
+ nav.update(fix(0,0),0)
+ await new Promise(resolve=>setImmediate(resolve))
+ nav.update(fix(1000,.0002),1000)
+ assert.deepEqual(prepared.at(-1),['en','Now, turn left onto twenty-second Way.'])
+ assert.equal(played.length,1)
+ nav.update(fix(6000,.0024),6000)
+ await new Promise(resolve=>setImmediate(resolve))
+ nav.update(fix(12000,.0048),12000)
+ nav.update(fix(13000,.0049),13000)
+ await new Promise(resolve=>setImmediate(resolve))
+ assert.deepEqual(played.at(-1),prepared.at(-1))
+ assert.equal(played.length,3)
 })
