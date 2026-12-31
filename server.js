@@ -1,4 +1,4 @@
-import {loadNavigation,saveNavigation} from './navigation-settings.js'
+import {loadNavigation,saveNavigation,loadWakePhrase,saveWakePhrase} from './navigation-settings.js'
 import {directions} from './direction-languages.js'
 import {analyzePhoto,visionStatus,cleanupVision,stopVision} from './vision.js'
 import {readerPath} from './runtime-paths.js'
@@ -13,12 +13,14 @@ import {aerial,displayNAIP,previewNAIP,locate,folder as aerialFolder} from "./na
 import {area,mapsRoot} from './data-paths.js'
 import {inflateSync} from 'node:zlib'
 import {startup} from './startup.js'
+import {mapCorrections} from './map-corrections.js'
 import {zones} from './zones.js'
 import {updates} from './updates.js'
 import {guidance} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
-import {businessResults,groceryStores,waypointName,mapPlaces,storefrontSide,storefrontPoint} from './business.js'
+import {liveDirectory} from './overture.js'
+import {businessResults,groceryStores,waypointName,mapPlaces,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
 import {Worker} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
@@ -26,7 +28,8 @@ import {activity} from './activity.js'
 import {trips} from './trips.js'
 import {readdirSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const checking=process.argv.includes('--fieldbook-check')
-const geo=geocoder()
+const extra=liveDirectory()
+const geo=geocoder(undefined,undefined,extra)
 let finding=false
 async function nearby(q,origin){
  if(typeof q!=='string'||q.trim().length<2||q.length>350||!valid(origin))throw Error('Choose a location and enter a place or service.')
@@ -65,14 +68,24 @@ process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 process.env.FIELD_OUTDOORS=outdoorDirectory(process.env.FIELD_ARCHIVES||'runtime/archives')
 const lib=collections(), gps=receiver(), pollGPS=receiverPoll(gps,process.env.FIELD_GPS_PREFS), region=maps()
 const settingsDir=join(process.env.FIELD_ARCHIVES||'runtime/archives','Settings')
-let {routeLanguage,units}=loadNavigation(settingsDir)
+const corrections=mapCorrections(settingsDir,region)
+const mapEditLock=()=>gps.editLock()
+function localPlaces(box,types,area){
+ const data=mapPlaces(box,types,area)
+ extra?.markers(box,types,data.results)
+ data.results=data.results.map(corrections.place)
+ return data
+}
+let {routeLanguage,units,autoZoom}=loadNavigation(settingsDir)
+let mapWake=loadWakePhrase(settingsDir)
 const routeLanguages=Object.fromEntries(Object.entries(directions).map(([code,item])=>[code,item.name]))
 for(const [code,name] of Object.entries(languages)){
  if(!directions[code])routeLanguages[code]=name+' · AI'
 }
 const voice=guidance(undefined,()=>units)
 const refresh=updates(name=>{
- if(['usda','world-foods','food-images'].includes(name))pantry=null
+ if(name==='overture')extra.reload()
+ else if(['usda','world-foods','food-images'].includes(name))pantry=null
  else if(['dailymed','wikimed'].includes(name))clearResults()
  else geo.reload()
 })
@@ -89,6 +102,7 @@ const files={
  ...Object.fromEntries(gridModules.map(name=>['/vendor/geodesy/'+name+'.js','vendor/geodesy/'+name+'.js'])),
  '/supplies.js':'supplies.js','/shopping.js':'shopping.js','/stores.js':'stores.js','/stock.js':'stock.js','/food-storage.js':'food-storage.js','/barcode.js':'barcode.js','/vendor/zxing.js':'vendor/zxing.js',
  '/coordinates.js':'coordinates.js',
+ '/map-voice.js':'map-voice.js',
  '/morse-listener.js':'morse-listener.js','/field-tools.js':'field-tools.js','/field-math.js':'field-math.js','/markdown.js':'markdown.js','/vendor/prosemirror.js':'vendor/prosemirror.js','/vendor/prosemirror.css':'vendor/prosemirror.css','/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
@@ -261,7 +275,7 @@ const server=http.createServer(async(req,res)=>{
    return res.end(readFileSync('public/'+f))
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
-  if(req.url==='/vision'||req.url==='/translate')req.setEncoding('utf8')
+  if(['/vision','/translate','/map-corrections','/map-changes'].includes(req.url))req.setEncoding('utf8')
   let data=''
   for await(const part of req){data+=part;if(data.length>(req.url==='/vision'?7*1024*1024:req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
@@ -309,6 +323,15 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/navigation')return send(await navigation(q,inferNavigation))
   if(req.url==="/naip")return send(imagery(body))
+  if(req.url==='/map-wake'){
+   mapWake=saveWakePhrase(settingsDir,body.phrase)
+   return send({mapWake})
+  }
+  if(req.url==='/auto-zoom'){
+   if(typeof body.autoZoom!=='boolean')throw Error('Choose automatic zoom on or off.')
+   autoZoom=saveNavigation(settingsDir,routeLanguage,units,body.autoZoom).autoZoom
+   return send({autoZoom})
+  }
   if(req.url==='/directions-language'||req.url==='/units'){
    const switching=req.url==='/directions-language'
    if(!switching&&body.units===undefined)throw Error('Choose navigation units.')
@@ -323,10 +346,13 @@ const server=http.createServer(async(req,res)=>{
    return send(await startup(body.action))
   }
   if(req.url==='/updates')return send(refresh.status())
-  if(req.url==='/update')return send(refresh.start(body.dataset,body.scope))
+  if(req.url==='/update'){
+   if(body.dataset==='overture')extra.release()
+   return send(refresh.start(body.dataset,body.scope))
+  }
   if(req.url==='/medicines')return send(await medicines(q))
   if(req.url==='/browse'&&Array.isArray(body.names))return send(await browseArchives(q,body.names))
-  if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units,routeLanguage,routeLanguages})
+  if(req.url==='/library')return send({...lib.catalog(q,body.browse===true||!!q),archives:inventory(),model:modelName(),regional:!!region,area,units,routeLanguage,routeLanguages,mapWake,autoZoom})
   if(req.url==='/vision-reference'){
    let id=body.id
    if(!id){
@@ -350,8 +376,8 @@ const server=http.createServer(async(req,res)=>{
    return send({...article,url})
   }
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
-  if(req.url==='/grocery-stores')return send(groceryStores(body.origin,body.miles))
-  if(req.url==='/map-places')return send(mapPlaces(body.box,body.types,area))
+  if(req.url==='/grocery-stores')return send(groceryStores(body.origin,body.miles,undefined,extra))
+  if(req.url==='/map-places')return send(localPlaces(body.box,body.types,area))
   if(req.url==='/nearby'){
    const data=await nearby(q,body.origin)
    return send({...data,results:businessResults(data.results,geo)})
@@ -363,10 +389,30 @@ const server=http.createServer(async(req,res)=>{
    const exact=results.filter(r=>r.kind==='Town'&&r.k===q.trim().toLowerCase())
    return send([...exact,...towns.filter(t=>!exact.some(r=>Math.abs(r.lat-t.lat)+Math.abs(r.lon-t.lon)<.03)),...businessResults(results.filter(r=>!exact.includes(r)),geo)])
   }
+  if(req.url==='/building-addresses'){
+   const [w,s,e,n]=Array.isArray(body.box)?body.box:[]
+   if(!valid([s,w])||!valid([n,e])||e<=w||n<=s||e-w>.03||n-s>.03)throw Error('Invalid building bounds')
+   return send(geo?.addressPoints(body.box)||[])
+  }
   if(req.url==='/near'&&valid(body.point)){
    const nearest=geo?.near(body.point)
-   if(body.waypoint)return send({nearest,place:waypointName(body.point,geo)})
+   if(body.waypoint)return send({nearest,place:waypointName(body.point,geo,undefined,extra)})
    return send(nearest||null)
+  }
+  if(req.url==='/map-changes'){
+   const state=voice.status()
+   if(state.navigating)throw Error('Finish navigation before reviewing map changes.')
+   if(body.action==='submit'){
+    const reason=mapEditLock()
+    if(reason)throw Error(reason)
+    return send(await corrections.submit(body))
+   }
+   return send(corrections.pending())
+  }
+  if(req.url==='/map-corrections'){
+   const reason=mapEditLock()
+   if(reason)throw Error(reason)
+   return send({...corrections.edit(body),changeCount:corrections.count()})
   }
   if(req.url==='/zones')return send(zones(body))
   if(req.url==='/activity'){
@@ -382,7 +428,7 @@ const server=http.createServer(async(req,res)=>{
     const ways=lastRoadView?.key===key?lastRoadView.ways:numberedWays(region?.draw(body)?.roads||[])
     return send(await roadNames(ways,body.box))
    }
-   const view=region?.draw(body)||{labels:[],roads:[]}
+   const view=corrections.draw(region?.draw(body)||{labels:[],roads:[]},body.box)
    if(body.print)view.aliases=await roadNames(numberedWays(view.roads),body.box)
    else if(body.labels){
     const ways=numberedWays(view.roads)
@@ -397,7 +443,8 @@ const server=http.createServer(async(req,res)=>{
    const active=zones().filter(z=>z.enabled)
    if(body.zoneIds&&JSON.stringify(body.zoneIds)!==JSON.stringify(active.map(z=>z.id)))throw Error('Saved zones changed. Reopen Fieldbook to reload them.')
    body.boxes=[...(body.boxes??[]),...active.map(z=>z.area)]
-   voice.setRoute(null)
+   const fuel=body.mode==='auto'&&body.fuel
+   if(!fuel)voice.setRoute(null)
    if(body.mode==='direct'){
     if(body.avoid?.length||body.boxes?.length)throw Error('Compass legs cannot avoid exclusions.')
     if(!Array.isArray(body.points)||body.points.length<2||body.points.length>10||!body.points.every(valid))throw Error('Check endpoints.')
@@ -406,14 +453,26 @@ const server=http.createServer(async(req,res)=>{
    const options={...body,language:routeLanguage,resolveStore:(pin,place)=>storefrontPoint(pin,place,geo),resolveSide:(path,place)=>storefrontSide(path,place,geo)}
    const improve=body.mode==='auto'&&body.preferEasyParking===true
    options.preferEasyParking=false
-   const result=await plan(options)
+   let result
+   if(fuel){
+    const context=voice.fuelContext(fuel.id,fuel.revision)
+    const type=fuel.type==='atm'?'atm':'fuel'
+    const choice=await planFuelStop(context,options,fuelCandidates(context,area,localPlaces,type),plan,type)
+    const latest=voice.fuelContext(fuel.id,fuel.revision)
+    if(latest.end!==context.end||latest.remaining.length!==context.remaining.length)throw Error('Route changed. Try again.')
+    options.points=choice.points
+    options.places=choice.places
+    result=corrections.apply(choice.result)
+    result.station=choice.station
+    result.origin=context.origin
+   }else result=corrections.apply(await plan(options))
    const recalculate=async(points,signal,preferEasyParking=false)=>{
     // Reroutes retain the unvisited suffix and replace the origin with GPS.
     const places=Array.isArray(options.places)?[null,...options.places.slice(1-points.length)]:[]
-    const next=await plan({...options,points,places,preferEasyParking},undefined,signal)
+    const next=corrections.apply(await plan({...options,points,places,preferEasyParking},undefined,signal))
     return {...next,terrain:profile(next.path)}
    }
-   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,body.points,improve),optimizing:improve})
+   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,options.points,improve),optimizing:improve})
   }
   if(req.url==='/sample')return send(parse('$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'))
   if(req.url==='/gps'){
@@ -422,7 +481,7 @@ const server=http.createServer(async(req,res)=>{
     displayedRoute=body.voiceId
     voice.update(gps.position())
    }
-   return send({...receiver,voice:voice.status(body.after??0,body.voiceId,body.routeRevision,body.signalBox)})
+   return send({...receiver,voice:{...voice.status(body.after??0,body.voiceId,body.routeRevision,body.signalBox),editLock:mapEditLock(),changeCount:corrections.count()}})
   }
   if(req.url==='/ask'||req.url==='/search'){
    const query=q.trim().slice(0,350), {hits,mode}=await retrieve(query,lib)

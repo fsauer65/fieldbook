@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {mkdtempSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {receiverPoll} from '../gps.js'
+import {receiverPoll,mapEditGuard} from '../gps.js'
 
 test('only reconnect the saved receiver, and forget on Stop',t=>{
  const dir=mkdtempSync(join(tmpdir(),'fieldbook-receiver-'))
@@ -25,4 +25,22 @@ test('only reconnect the saved receiver, and forget on Stop',t=>{
  assert.deepEqual(calls,Array(2).fill(['cu.usbGPS','9600']))
  restart('')
  assert.equal(receiverPoll(gps,file)().port,'')
+})
+
+test('map corrections require fresh stationary speed and stay locked through motion and signal loss',()=>{
+ const guard=mapEditGuard()
+ const check=(time,speedMps)=>guard(true,{time,speedMps},time)
+ assert.equal(guard(false,null),'')
+ assert.ok(guard(true,null))
+ assert.ok(check(1000,0))
+ assert.ok(check(2000,.2))
+ assert.equal(check(3000,.1),'')
+ assert.ok(check(3100,.5))
+ assert.ok(guard(false,null))
+ assert.ok(check(4000,0))
+ assert.ok(guard(true,{time:6000,speedTime:4000,speedMps:0},6000))
+ assert.ok(check(7000,0))
+ assert.ok(check(8000,0))
+ assert.equal(check(9000,0),'')
+ assert.equal(guard(false,null),'')
 })

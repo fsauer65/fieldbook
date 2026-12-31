@@ -999,12 +999,12 @@ export function mountSupplies(root,context){
     const order=shoppingStops(first,stops.map(s=>({...s,business:s.chain,name:s.chain+' · '+s.address,streetLine:s.address+', '+s.city})),back.checked)
     add(plan,'p',order.map(s=>s.chain||s.name).join(' → '))
     const parts=tripParts(order)
-    if(parts.length>1)add(plan,'small','Routes supports ten points. Open the parts in order, returning to Inventory between parts.')
+    if(parts.length>1)add(plan,'small','A route can have up to ten points. Open the parts in order, returning to Inventory between parts.')
     for(const [i,part] of parts.entries()){
-     const go=button(plan,parts.length>1?'Open part '+(i+1):'Open in Routes',async()=>{
+     const go=button(plan,parts.length>1?'Open part '+(i+1):'Open in Navigation',async()=>{
       go.disabled=true
       try{await context.shoppingTrip(part,()=>{resumeShopping=true;box.close();dialog.close()})}
-      catch(e){notice.textContent=e.message||'Could not open Routes.'}
+      catch(e){notice.textContent=e.message||'Could not open Navigation.'}
       finally{go.disabled=false}
      },'primary')
      go.disabled=!!missing.length

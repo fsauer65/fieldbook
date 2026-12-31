@@ -113,7 +113,7 @@ def regional(sites,stations):
             groups[state].append(' — '.join(text))
     for state,places in sorted(groups.items()):
         yield 'Hunting and fishing · '+states.get(state,state)+' ('+state+') · Wildlife refuges','U.S. Fish and Wildlife Service · National Hunting and Fishing Opportunities',[
-         'Use Routes → Outdoor maps to locate sites. Check current refuge rules, closures, seasons, permits, species and boundaries with the station and state before visiting. The listings are historical leads, not permission or current open areas.',*sorted(places)]
+         'Use Navigation → Outdoor maps to locate sites. Check current refuge rules, closures, seasons, permits, species and boundaries with the station and state before visiting. The listings are historical leads, not permission or current open areas.',*sorted(places)]
     groups.clear()
     for station in stations:
         for place in station['areas']:

@@ -9,6 +9,7 @@ test -f runtime/overview.sqlite || test -f "$(dirname "$dest")/Archives/Maps/rea
 test -f runtime/models/qwen3-4b.gguf
 test -x runtime/bin/llama-mtmd-cli
 test -x runtime/bin/whisper-cli
+test -x runtime/bin/whisper-map
 test -f runtime/models/ggml-base.bin
 for size in 2 4; do
  test -f "runtime/models/Qwen3VL-${size}B-Instruct-Q4_K_M.gguf"
@@ -26,11 +27,11 @@ for plist in "$contents"/Info.plist "$contents"/Frameworks/*.app/Contents/Info.p
  plutil -replace NSCameraUseContinuityCameraDeviceType -bool true "$plist"
 done
 plutil -replace NSCameraUsageDescription -string "Scan supply barcodes and photograph product labels offline." "$contents/Info.plist"
-plutil -replace NSMicrophoneUsageDescription -string "Fieldbook uses the microphone for offline dictation and live Morse decoding." "$contents/Info.plist"
+plutil -replace NSMicrophoneUsageDescription -string "Fieldbook uses the microphone for offline dictation, Hey Map voice commands and live Morse decoding." "$contents/Info.plist"
 plutil -replace LSMinimumSystemVersion -string 15.0 "$contents/Info.plist"
 mkdir -p "$core/scripts"
 cp scripts/download.sh scripts/install-ifixit.sh "$core/scripts/"
-cp scripts/{food-wheels.json,update-food.py,food-images.py,food-catalog.py,open-food-facts.py,importers.py} "$core/scripts/"
+cp scripts/{overture.py,overture-download.py,update-overture.py,unify-places.py,food-wheels.json,update-food.py,food-images.py,food-catalog.py,open-food-facts.py,importers.py} "$core/scripts/"
 cp OpenFoodFacts-NOTICE.txt "$core/"
 cp scripts/outdoor-guides.json "$core/scripts/"
 cp scripts/{install-ifixit,serial-port,thumbnail,document-text,outdoors,wildlife_ranges,outdoor_release,reference_records,release-search,vectors,read_ahead,regions,guard,build_pressure,businesses,business_vectors,update_business,place-vectors,us-places,us-stores,update-data,dailymed,naip-bulk}.py "$core/scripts/"

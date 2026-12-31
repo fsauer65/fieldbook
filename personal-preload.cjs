@@ -12,6 +12,9 @@ if(location.pathname==='/original/pdfjs/web/viewer.html'&&location.search==='?do
  })
  contextBridge.exposeInMainWorld('dictation',{
   ready:()=>ipcRenderer.invoke('dictation','ready'),
+  startMap:()=>ipcRenderer.invoke('dictation','map-start'),
+  stopMap:()=>ipcRenderer.invoke('dictation','map-stop'),
+  mapCommand:samples=>ipcRenderer.invoke('dictation','map-command',samples),
   transcribe:samples=>ipcRenderer.invoke('dictation','transcribe',samples),
   cancel:()=>ipcRenderer.invoke('dictation','cancel')
  })

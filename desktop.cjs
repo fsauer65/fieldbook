@@ -133,11 +133,17 @@ ipcMain.handle('speech',(event,...args)=>{
 const speech=require('./dictation.cjs').dictation(
  path.join(root,'runtime','bin',windows?'whisper-cli.exe':'whisper-cli'),
  path.join(volume,'Archives','Data','models','ggml-base.bin'))
+const mapSpeech=require('./dictation.cjs').mapSpeech(
+ path.join(root,'runtime','bin',windows?'whisper-map.exe':'whisper-map'),
+ path.join(volume,'Archives','Data','models','ggml-base.bin'))
 ipcMain.handle('dictation',(event,action,samples)=>{
  if(!main||event.sender!==main.webContents||event.senderFrame!==main.webContents.mainFrame||
     event.senderFrame.url!==origin+'/')throw Error('Dictation unavailable')
  if(action==='ready')return speech.available()
  if(action==='cancel')return speech.cancel()
+ if(action==='map-start')return mapSpeech.start()
+ if(action==='map-stop')return mapSpeech.stop()
+ if(action==='map-command')return mapSpeech.recognize(samples)
  if(action==='transcribe')return speech.transcribe(samples)
  throw Error('Unknown dictation action')
 })
@@ -302,7 +308,9 @@ app.whenReady().then(()=>{
      return
     }
     })
-   main.on('closed',()=>{playback.stop();speech.cancel();main=null;app.quit()})
+   main.webContents.on('render-process-gone',mapSpeech.stop)
+   main.webContents.on('did-start-navigation',(_e,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)mapSpeech.stop()})
+   main.on('closed',()=>{mapSpeech.stop();playback.stop();speech.cancel();main=null;app.quit()})
    await main.loadURL(origin+'/')
    if(test){
     const filesReady=await main.webContents.executeJavaScript("window.personal.status().then(v=>typeof v.locked==='boolean')")

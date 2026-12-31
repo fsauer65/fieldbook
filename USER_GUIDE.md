@@ -1,6 +1,6 @@
 # Fieldbook User Guide
 
-[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [World Factbook](#world-factbook) · [Project Gutenberg](#project-gutenberg) · [Personal](#personal) · [Inventory](#inventory) · [Shopping list](#build-a-shopping-list) · [Routes](#routes) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Navigation](#navigation) · [Sky](#sky) · [Tools](#tools) · [Switch computers](#continue-on-another-computer) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
+[Get started](#get-started) · [Ask](#ask) · [Library](#library) · [World Factbook](#world-factbook) · [Project Gutenberg](#project-gutenberg) · [Personal](#personal) · [Inventory](#inventory) · [Shopping list](#build-a-shopping-list) · [Navigation](#navigation) · [Find nearby](#find-a-place-nearby) · [Map layers](#map-layers) · [Voice commands](#navigation-voice-commands) · [GPS and compass](#gps-and-compass) · [Sky](#sky) · [Tools](#tools) · [Switch computers](#continue-on-another-computer) · [Settings](#settings) · [Backups and privacy](#backups-and-privacy)
 
 ## Get started
 
@@ -14,7 +14,7 @@ This portable preview targets Apple silicon Macs running macOS 15 or later, Inte
 2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** beside the app. Intel Macs use components in **Runtime/mac-x64**. Copy the complete kit when moving Fieldbook to another drive.
 3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
 
-**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#routes) near your destination. Test each computer you plan to use. Check microphone permissions, try **Tools → Translate → Listen** and scan a familiar package in **Inventory**. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
+**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#navigation) near your destination. Test each computer you plan to use. Check microphone permissions, try **Tools → Translate → Listen** and scan a familiar package in **Inventory**. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
 
 You can plan trips without GPS. To see your position on the map or hear spoken directions, connect a [USB GPS receiver](#live-gps-and-voice).
 
@@ -64,7 +64,7 @@ For Ask, **Settings → Vision** lets you switch between Automatic, Fast and Det
 
 Fieldbook looks for both the words you typed and passages about the same idea. A matching title, an exact phrase or several important words close together can move a result higher. If you ask about two things, Fieldbook tries to find passages for both.
 
-**A close match can still be the wrong answer.** In the example above, **Water bowline** appears first. If you want the standard knot, open **Bowline knot** and compare the instructions. The order tells you how well a passage seems to match your question. It doesn’t tell you how current or reliable the advice is.
+**A close match can still be the wrong answer.** In the example above, compare the first passage with **Bowline knot**. A passage about the water bowline might also appear when you want the standard knot. The order tells you how well a passage seems to match your question. It doesn’t tell you how current or reliable the advice is.
 
 - **Check an answer.** Click a title to read the surrounding text. For a scanned manual, choose **Open PDF** to check numbers, diagrams and the wording on the printed page.
 - **Compare sources.** Expand **More search results**. The AI uses only a few short passages and can miss details or make mistakes.
@@ -84,9 +84,9 @@ On **Ask**, type where you want to go and click **Ask AI**. Try any of these exa
 
 **Home** and **Work** are examples of [saved places](#add-stops-save-and-print). Use the names you chose when you bookmarked them. If you leave out the starting point, Fieldbook can use a live GPS fix. For directions without GPS, choose a saved starting point or type an address when prompted.
 
-If several places match, pick the one you mean. Nearby distances are measured in a straight line. Once you select a destination, **Routes** calculates the distance along the route.
+If several places match, pick the one you mean. Nearby distances are measured in a straight line. Once you select a destination, **Navigation** calculates the distance along the route.
 
-For a more complex trip, try “I’m heading to Denver from Home and want to stop at Work first.” If the offline AI suggests stops, check their order and click **Plan route**. You can always [enter the trip yourself](#plan-a-trip-by-street-address) in **Routes**.
+For a more complex trip, try “I’m heading to Denver from Home and want to stop at Work first.” If the offline AI suggests stops, check their order and click **Plan route**. You can always [enter the trip yourself](#plan-a-trip-by-street-address) in **Navigation**.
 
 ## Library
 
@@ -244,7 +244,7 @@ Inventory is stored with Personal on the drive. **Inventory is unprotected** and
 3. Choose or type a location under **Stored in**. Add the expiration date if known. Use separate entries, called lots, for different locations or dates.
 4. Choose **Add to inventory**. Check the row in **Stock** and the totals for your plan.
 
-![Add supply form for three packages of rolled oats, with nutrition per serving and a pantry location](docs/screenshots/item.png)
+![Supply form for three packages of rolled oats, with nutrition per serving and a pantry location](docs/screenshots/item.png)
 
 ### Estimate a food review date
 
@@ -283,7 +283,7 @@ The upper **−** and **+** change whole packages. Use the lower counter for ind
 - **Food** — Eat two sticks from a bag of 28 and set **Servings left** to 26. Adding a full bag brings the total to 54. Serving estimates display at most one decimal place. The underlying calculation retains the full amount.
 - **Bottled water** — Choose **+ Bottled water** under Drinking water. Enter **24** bottles per case, **4** cases and the volume of **one** bottle. The lower counter starts at 96. Use one bottle and it reads 95. For single bottles, leave bottles per case at 1.
 
-![Adding four cases of 24 half-liter bottles to the pantry](docs/screenshots/bottles.png)
+![Four cases of 24 half-liter bottles stored in the pantry](docs/screenshots/bottles.png)
 
 ### Track tanks and water bladders
 
@@ -337,7 +337,7 @@ In **Inventory**, select a plan and look below **Nutrition**. **Shopping list** 
 Fieldbook subtracts usable stock at the plan’s locations and suggests whole packages of varied foods that keep well unopened. It uses the offline USDA catalog and tries Open Food Facts if the USDA catalog yields no usable pantry products. Suggestions cover a selection of pantry foods. A barcode can work in Inventory even if the product never appears in suggestions.
 
 - **Need** shows what the household still needs before shopping. **Buy** on each nutrition card shows what the entire list would add.
-- **Buy** in the table is the number of packages. Each row’s calories, protein, carbs and fat include all those packages. For example, the first row below calls for three 794 g bags of rice.
+- **Buy** in the table is the number of packages. Each row’s calories, protein, carbs and fat include all those packages. For example, the first row below calls for one 794 g bag of rice.
 - **Still short** shows the gap after shopping. Check all four cards. A list can cover calories and still fall short on fat.
 - **Pantry life** estimates unopened storage time by food type using Nebraska Extension’s **Home Food Storage**. **Check label** means no range was assigned. Check the package date and storage conditions when you [add the item](#estimate-a-food-review-date).
 
@@ -359,13 +359,13 @@ With a diet, **No pork** or an allergy selected, open **Ingredients** below a pr
 
 Change **Buy** to adjust a quantity. Enter zero to keep the row available but skip the purchase. **Remove** drops the row and keeps that variety out of automatic suggestions.
 
-To trade the rice for black beans and spaghetti, try this example.
+To trade the rice for black beans and sweet corn, try this example.
 
 1. Choose **Replace** beside the rice. Search for **black beans** and enter **2** in the desired row.
-2. Search for **spaghetti** in the same window and enter **3**. The two selections stay above the results. Choose **×** beside a selection to undo it.
+2. Search for **sweet corn** in the same window and enter **3**. The two selections stay above the results. Choose **×** beside a selection to undo it.
 3. Check the projected totals. In this example, protein and fat are covered, but calories and carbs still fall short. Adjust the counts or choose **Replace item** to accept the swap. **Cancel** keeps the rice.
 
-![Replacing three bags of rice with two packages of black beans and three of spaghetti, with the remaining calorie and carbohydrate gaps shown](docs/screenshots/shopping-replace.png)
+![Replacing one bag of rice with two packages of black beans and three of sweet corn, with the remaining nutrition gaps shown](docs/screenshots/shopping-replace.png)
 
 **Add foods** opens the same search without removing a row. Use **Add to list** to confirm. The picker shows nutrients per package, while the main table shows totals for the selected quantities.
 
@@ -375,7 +375,7 @@ To trade the rice for black beans and spaghetti, try this example.
 
 Choose **Print** to print the current list directly from Inventory. Check off each purchase on paper. Store sections group recognized brands. **Any store** collects unassigned foods when the list also has store sections. Look for other supplies and any remaining shortfalls below the food items.
 
-![Printed shopping checklist with package sizes, boxes to tick, store headings and drinking water under Other supplies](docs/screenshots/shopping-print.png)
+![Printed shopping checklist with package sizes, boxes to tick, and separate Any store and Albertsons sections](docs/screenshots/shopping-print.png)
 
 Choose **Save to Personal** to review a formatted copy. Scroll inside the preview to see the rest of the list. Check the destination folder and its protection status before saving.
 
@@ -388,7 +388,7 @@ The note is an editable snapshot. Use [WYSIWYG or Source](#format-a-note) to cha
 
 ### Choose stores and plan a shopping route
 
-Open **Shopping list → Store preferences**. Choose **GPS** or **Map center**. For a different starting point, center the map in Routes before opening the list. Choose **5**, **10**, **15** or **25** miles or enter any positive distance, including decimals. The radius is measured in a straight line.
+Open **Shopping list → Store preferences**. Choose **GPS** or **Map center**. For a different starting point, center the map in Navigation before opening the list. Choose **5**, **10**, **15** or **25** miles or enter any positive distance, including decimals. The radius is measured in a straight line.
 
 - **Skip known store brands** is the default. **All brands** allows suggestions even if the chain is far away.
 - **Any nearby chain** includes recognized house brands with a branch in range. **Nearby favorites** limits those brands to checked chains in range. Checking a chain switches to **Nearby favorites**. To use all nearby chains again, change **Include** after making your selections. Favorites are saved with household inventory. Products without a recognized chain remain eligible.
@@ -396,21 +396,21 @@ Open **Shopping list → Store preferences**. Choose **GPS** or **Map center**. 
 
 Choose a specific address under a chain to make it a favorite and use that branch by default. **Nearest in range** clears the branch preference. If a preferred branch falls outside your radius, the nearest listed branch in range is used until your preferred branch is back in range.
 
-Choose **Save preferences** to rebuild the shopping list. In this example the saved Costco on Beardsley Road is outside the 10-mile radius, so Fieldbook suggests the branch on 33rd Avenue. Increase the radius to include the saved branch again.
+Choose **Save preferences** to rebuild the shopping list. In this example the preferred Costco on Beardsley Road is 15.5 miles from the map center. The 20-mile radius includes it.
 
-![Store preferences showing a saved Costco outside the radius and the closer alternative](docs/screenshots/shopping-preferences.png)
+![Store preferences with a 20-mile radius and a specific Costco branch selected](docs/screenshots/shopping-preferences.png)
 
 Choose **Plan shopping route**. Each matched chain is included once. Choose another branch from the address menu for a single trip. The visit order updates automatically and your saved preference stays the same. Assign unassigned purchases to a stop, add optional stores and choose whether to return to the start. Fuel stops are separate. Change store preferences if a required chain is outside the search.
 
-![Shopping route from the map center to Costco and Albertsons, with five extra purchases at Costco and a return to the start](docs/screenshots/shopping-trip.png)
+![Shopping route from the map center to Albertsons and Costco, with two unassigned purchases at Albertsons and a return to the start](docs/screenshots/shopping-trip.png)
 
-The suggested visit order uses straight-line distances. Choose **Open in Routes** to calculate driving directions on the offline road map. Drag stops in Routes to change their order. For trips over ten points, choose **Open part 1**, then return to Inventory for each subsequent part. Return to Inventory to resume the list during the same session. [Save a copy in Personal](#print-or-save-a-shopping-list) before closing the list if you want to keep it.
+The suggested visit order uses straight-line distances. Choose **Open in Navigation** to calculate driving directions on the offline road map. Drag stops in Navigation to change their order. For trips over ten points, choose **Open part 1**, then return to Inventory for each subsequent part. Return to Inventory to resume the list during the same session. [Save a copy in Personal](#print-or-save-a-shopping-list) before closing the list if you want to keep it.
 
 For a single stop, use **Find grocery store** or **Find gas station** below Nutrition when the corresponding shortage appears. These search offline listings. Call ahead if you need to confirm stock.
 
-## Routes
+## Navigation
 
-![A round trip in Routes with named stops at Costco and Albertsons and a return to the map center](docs/screenshots/shopping-drive.png)
+![A round trip in Navigation with named stops at Costco and Albertsons and a return to the map center](docs/screenshots/shopping-drive.png)
 
 ### Coordinates and map pins
 
@@ -428,15 +428,35 @@ Paste a coordinate pair into **From**, **To** or **Add a stop** and press Return
 
 Choose **Morse** beside a route pin to append its coordinates to a [Morse message](#morse-code). Check the location before playing it.
 
-Routes uses WGS 84. Grid conversions cover 80°S to 84°N. Outside that range use angular coordinates. Verify the map datum and precision before sharing a location.
+Navigation uses WGS 84. Grid conversions cover 80°S to 84°N. Outside that range use angular coordinates. Verify the map datum and precision before sharing a location.
+
+### Correct a local map
+
+Zoom to street level in **Navigation** and right-click a road or intersection. On a Mac you can also Control-click. The editor works in full screen. Dragging still pans. With GPS connected, wait for two seconds of stationary readings. Moving closes the editor without saving. Losing GPS while moving keeps edits locked until a stop is confirmed. You can also edit offline without a receiver.
+
+- **Stop signs & traffic lights** lists each approach by road and direction of travel. A car coming from the east is westbound. Choose **Stop sign** or **Traffic light** for that approach. Leave other approaches at **Map default** or use **All stop** or **All lights**. Select **Save**. During driving guidance, only controls that apply to your approach are shown.
+- **Street name** lets you select a block by the direction it extends from the intersection. Enter the missing or corrected name. Choose **This block only** or **Connected street**. The latter follows connected sections with the same original name and replaces individual block edits. For unnamed roads it follows clear continuations. Newly planned directions use corrected names. The address search index stays unchanged.
+- To undo an edit, right-click again. Set an approach back to **Map default** and save, or select **Remove correction** to restore the map defaults for the intersection or selected street scope.
+
+![Example only. The local map editor shows a stop sign selected for westbound traffic and the map defaults for both other approaches.](docs/screenshots/map-corrections.png)
+
+Edits stay in local settings, separate from downloaded maps. They do not change OpenStreetMap or the route chosen by the router. Check corrections after roads or junctions change.
+
+### Report a map change
+
+When navigation has ended and you have pending corrections, **Navigation → Map changes** shows the locations and changes saved on this device. You can review them offline. Repeated edits to the same place update its pending report. Restoring the original removes that correction from the list.
+
+To share a change, stop moving and connect to the internet. Expand a correction, review the coordinates and edit the note to describe what you observed. Confirm you verified it firsthand, then choose **Submit public note**. Fieldbook sends that location and note text to OpenStreetMap anonymously. The report is public. Leave out private details.
+
+A successful submission shows a note number and removes the pending report. The correction stays on your device. A mapper can review the note before changing OpenStreetMap. Fieldbook never submits automatically. If delivery is uncertain, check the location on OpenStreetMap for an existing note before trying again.
 
 ### Outdoor maps
 
 The nearest NOAA transmitter appears beside **Opacity**. Fieldbook uses a live GPS fix when available and otherwise measures from the map center. The closest transmitter may not have the clearest signal.
 
-In **Routes**, turn **Public land** or **Wildlife** on in the Layers bar. Open or close **Map legend** to check the colors. Hover over a shaded area or marker for details. Turn on **Wildlife** to see **Wildlife options**, where you can choose a species or activity. Turn it off to hide the panel. Public land works independently.
+In **Navigation**, turn **Public land** or **Wildlife** on in the Layers bar. Open or close **Map legend** to check the colors. Hover over a shaded area or marker for details. Turn on **Wildlife** to see **Wildlife options**, where you can choose a species or activity. Turn it off to hide the panel. Public land works independently.
 
-When driving, select **Avoid 4WD roads** to skip roads marked 4WD in the directions. This also discourages unpaved roads and tracks. Some rough roads have no warning in the offline data. If Fieldbook cannot find another route, try a different access point.
+Select the gear at the top right of the route planner to open **Settings → Navigation**. For driving, select **Avoid 4WD roads** to skip roads marked 4WD in the directions. This also discourages unpaved roads and tracks. Some rough roads have no warning in the offline data. If Fieldbook cannot find another route, try a different access point.
 
 - **Wildlife** — Choose a species such as mule deer. **US overview** zooms out. Pink shows the historical USGS range in the lower 48 from the 2001 edition, with seasons combined. Switch to **Observations** for more recent records.
 - **Hunting** and **Fishing** — Search for **Kofa** or a state abbreviation such as **AZ**. Choose a result to center the map. Purple dots represent whole refuges, so the entrance or boat ramp may be miles away. For a state list, search **Arizona** in **Library → Outdoor skills**.
@@ -449,7 +469,7 @@ To see where a species’ range ends, select **USGS range**, choose **US overvie
 
 #### Find public land in a wildlife range
 
-Try “Nearby place to hunt white tail deer” on the Ask page. Choose **Ask AI** to read a summary and reference passages, or **Find on map** to explore nearby areas. You can also enter the question in **Routes → Find nearby**. Fieldbook checks for land reported open that overlaps the historical white-tailed deer range. It searches within about 50 miles (80 km) of your GPS position, route start or map center. Select a result to find the closest reachable road crossing from your starting point. Fieldbook sets **To** to that estimated crossing and plans the route. Distances are measured in a straight line to the mapped overlap. Check current access and hunting rules separately.
+Try “Nearby place to hunt white tail deer” on the Ask page. Choose **Ask AI** to read a summary and reference passages, or **Find on map** to explore nearby areas. You can also enter the question in **Navigation → Find nearby**. Fieldbook checks for land reported open that overlaps the historical white-tailed deer range. It searches within about 50 miles (80 km) of your GPS position, route start or map center. Select a result to find the closest reachable road crossing from your starting point. Fieldbook sets **To** to that estimated crossing and plans the route. Distances are measured in a straight line to the mapped overlap. Check current access and hunting rules separately.
 
 #### Get directions to public land
 
@@ -470,7 +490,7 @@ Use **Settings → Data updates → Update outdoors** online to refresh maps, st
 
 **Try finding camping supplies before you leave town.** You can do this without GPS or an internet connection.
 
-1. Open **Routes** and select your starting address in **From**.
+1. Open **Navigation** and select your starting address in **From**.
 2. Expand **Find nearby**, type “camping supplies” and choose **Route start**. Click **Find**.
 3. Match the letters in the list to the pins on the map. Choose a store to set it as **To**. Check the street address and pin, then click **Plan route**.
 
@@ -483,7 +503,7 @@ Distances are straight lines within about 25 miles (40 km). The trip by road may
 
 ### Plan a trip by street address
 
-1. Open **Routes** and choose **Drive**, **Walk** or **Bike**. If you can’t see the address boxes, use the button beside **Plan a route** to show the left panel and scroll to the top.
+1. Open **Navigation** and choose **Drive**, **Walk** or **Bike**. If you can’t see the address boxes, use the button beside **Plan a route** to show the left panel and scroll to the top.
 2. Start typing the house number and street in **From**. Add a city and state or ZIP code to narrow the suggestions. Choose a match. Repeat in **To**. For a short drive in Flagstaff, Arizona, try **300 W Aspen Ave 86001** and **1 E Route 66 86001**.
 3. Check both numbered pins. Click **Plan route** to see the distance, estimated time and directions. Click any direction to zoom in on that turn.
 
@@ -501,7 +521,7 @@ Fieldbook may find an address even when the drive lacks roads for part of the tr
 
 Changing a preference recalculates the displayed route. Saved trips remember your choices.
 
-![A San Francisco walk with Least elevation gain selected and an estimated 351 feet of climbing](docs/screenshots/walk-gain.png)
+![A San Francisco walk with Least elevation gain selected and an estimated 230 feet of climbing](docs/screenshots/walk-gain.png)
 
 ### Add stops, save and print
 
@@ -512,7 +532,9 @@ Changing a preference recalculates the displayed route. Saved trips remember you
 - Drag a numbered map pin to move the start, destination or any stop. Release to recalculate a planned route at the current zoom. Press **Escape** to cancel. Moving a GPS start or a named place turns it into a fixed coordinate for this trip. Hold **Space** while dragging to pan from a pin.
 - To add a stop, fill in **From** and **To**, then click **Add stop**. Search or click **Choose on map**. Add up to eight stops. Use **Earlier** and **Later** to change their order.
 - Drag the three-line handle on the right of a location. The blue line shows where it will go. Drag **From** below **To** to swap a two-stop route, or move any intermediate stop. Fieldbook recalculates a planned route automatically.
-- Click the bookmark beside any location. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible computer with this drive.
+- For an unnamed address, Fieldbook uses the house number and street in the route planner, on the map and in spoken directions. Search results still show the city and state.
+- To name a stop or destination, click its bookmark, enter a name such as **Emissions station** and choose **Use for this trip**. To undo it, clear the name and choose **Restore original name**. After you start driving, replan to hear the new name.
+- To reuse the name on future trips, click the bookmark beside the location. Check the location and coordinates in the dialog, enter a name and click **Save place**. Under **Saved places**, choose **From**, **To** or **Via** to reuse it on any compatible computer with this drive.
 - Choose **Save trip**, give it a name, then choose **Open trip** on any compatible computer to load its stops and blocked areas. **Import JSON** opens older trip files. **Export JSON** makes a separate copy. Saved danger zones depend on which drive you’re using.
 - Choose **Print** or press **Command–P**. You’ll get an overview, close-up street maps at both ends and step-by-step directions.
 - To start another trip, scroll to the top of the left panel and click **Clear**.
@@ -529,69 +551,107 @@ Check the red outline. Click **Save zone** and give it a name. A checked zone ap
 
 If Fieldbook won’t accept a shape, try a smaller area or fewer corners. You can use up to ten areas at once, including ones you haven’t saved.
 
+During live driving guidance, tap the **⛽ gas pump** beside the ETA to add a station as your next stop. This works offline even with Places turned off. Fieldbook looks up to 10 miles ahead or as far as your next stop, within half a mile of the route. It checks driving distance and detour for up to three candidates and keeps your remaining stops in order. If none qualifies, your route stays unchanged. The full-screen button is at the bottom right. The offline map cannot confirm fuel availability or opening hours.
+
+During driving guidance, tap **🏧** beside the ETA (above the gas pump in fullscreen) or say **“Hey Map, add an ATM”** to route to a nearby ATM ahead and keep the remaining stops. You can also say “Hey Map, I need money” or “Hey Map, I need cash”. If Fieldbook confuses “cash” with “gas”, try “money”. The offline map cannot verify hours, access or cash availability.
+
 ## Map layers
 
-In **Routes → Layers → Places**, select one or more categories, such as gas stations, restaurants and groceries. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use **Places** at the lower left, beside the ETA when guidance is active.
+### Navigation voice commands
+
+In **Settings → Navigation**, choose a wake phrase such as “Computer” and select **Save**. The drive remembers your phrase. **Use default** restores “Hey Map”. During guidance, tap the microphone in the ETA box and allow microphone access. Blue means listening is on. Listening works while Navigation is visible, including full screen. It pauses at stops and when you leave Navigation. Tap the microphone again or say “Hey Map, stop listening” to switch off. While listening, Fieldbook keeps Whisper loaded and checks short, overlapping audio segments locally. No pause is required after the wake phrase. Loud music or other voices can interfere with recognition. Audio stays in memory. Commands are in English regardless of the directions language.
+
+Use your chosen phrase in place of “Hey Map” in these examples. Say “Hey Map, show restaurants” in one phrase or say “Hey Map” and wait for the pulsing microphone before continuing. It stays visible for five seconds while waiting for a command and flashes briefly after a combined phrase.
+
+| Say after “Hey Map” | What happens |
+| --- | --- |
+| “Show restaurants” or “Hide restaurants” | Toggle a Places category. Try “Show ATMs” or “Show gas stations” too. |
+| “Clear places” | Hide all selected categories. |
+| “Show photos” or “Hide photos” | Toggle the saved NAIP aerial imagery. |
+| “Turn on elevation” or “Turn off satellite” | Toggle a map layer. Near infrared, public land and wildlife also work. |
+| “Zoom in” or “Zoom out” | Change the map scale. |
+| “Recenter the map” | Resume GPS following and automatic zoom if enabled. |
+| “North up” or “Direction up” | Change the map orientation. |
+| “Show speedometer” or “Hide speedometer” | Toggle the speed dial in full screen. |
+| “I need gas” | During driving guidance, add a nearby gas station as your next stop. |
+| “I need money”, “Add an ATM” or “I need cash” | During driving guidance, add a nearby ATM as your next stop. |
+| “Stop listening” | Switch off the microphone. Tap it to listen again. |
+
+### Show places on the map
+
+In **Navigation → Layers → Places**, select one or more categories, such as gas stations, restaurants, groceries and **ATMs**. During guidance, say “Hey Map, show ATMs” or “Hey Map, hide ATMs” with voice commands enabled. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use the round **Places** pin above the ETA. The red badge counts selected categories. Full screen shows larger place icons and names where space allows. Tap an icon for details. When stopped, tap a name in full screen or choose **Rename** in the details card to correct that location on this device. **Restore original** removes the correction. Tap a large tile to add that category or tap a checked tile to hide it. The picker closes after each tap and keeps your other selections. **Clear all** hides the markers and **Cancel** keeps your current selection.
 
 ![Gas stations and restaurants along Bell Road with both categories enabled in Places](docs/screenshots/map-places.png)
 
 Hover over a marker for its name or select it to see the available address. Choose **Set destination** or, with a route already set, **Add stop** to insert it before the destination. Plan the updated route. Markers use the offline OpenStreetMap business index. Some locations may be missing, and a marker does not confirm current hours or availability.
 
-In **Routes**, drag the map to move around. Scroll or pinch to zoom. Click **Fit** to bring the trip back into view. Choose **Hide controls** for a larger map.
+In **Navigation**, drag the map to move around. Scroll or pinch to zoom. Click **Fit** to bring the trip back into view. Choose **Hide controls** for a larger map.
 
-Use **Layers** to choose what appears behind the roads. Move **Opacity** to fade the background if the roads are hard to see.
+The offline map shows larger roads with wider strokes. Zoom in to see buildings, parking aisles, one-way arrows, rail crossings, bridges and dashed tunnels. Brown dashes indicate unpaved surfaces. Red dashes mark roads tagged private or restricted, including motor vehicle restrictions. Check posted signs for the rules that apply. The **Base map legend** below the map shows these markings during planning and live guidance. It hides in full screen. Select the heading to collapse or expand it. Coverage depends on local OpenStreetMap data and the map pack version.
+
+When guidance is off, zoom in and hover over a building to see mapped addresses inside its outline. Click or tap the building to choose an address and set the start or destination. With both endpoints set, **Add stop** inserts a waypoint. If no address matches, the selected map coordinates are used.
+
+In **Places**, select **Water sources**, **Emergency services**, **Road obstacles** or **Trails and shelters**. Select a marker to inspect it or route to it. A mapped spring, well or reservoir does not establish potability. A mapped gate or shelter does not guarantee access. Check current conditions locally.
+
+Use **Layers** to add imagery or terrain over the roads. Move **Opacity** toward zero to reveal the base map.
 
 | Layer | What it shows |
 | --- | --- |
 | **Satellite** | A broad view from 2004 and more detailed pictures from 2021 where available. Check the label to see which view you’re looking at. |
-| **Elevation** | Shading to show hills and valleys. Zoom in to see the approximate height at the center of the map. |
-| **NAIP** | Detailed aerial photos you’ve saved on this drive. The date you saved a photo can be years after it was taken. |
+| **Elevation** | Shaded terrain and approximate contour lines in meters. The legend shows the current interval. Every fifth line is bold. Zoom in to see the estimated height at the center. |
+| **Aerial photos** | Detailed USDA NAIP aerial photos you’ve saved on this drive. The date you saved a photo can be years after it was taken. |
 | **Near infrared** | Brighter areas reflect more light that’s invisible to the eye. This view can’t show heat or provide night vision. Turn it off to return to color. |
 
 Map data © OpenStreetMap contributors, ODbL, via Geofabrik. See [map and photo credits](NOTICE.md).
 
 ### Save aerial imagery
 
-While online, find the area in **Routes** and expand **Save high-resolution aerial imagery**. Photos are available for parts of the lower 48 states.
+While online, find the area in **Navigation** and expand **Save high-resolution aerial imagery**. Photos are available for parts of the lower 48 states.
 
 ![Aerial imagery controls above the route between the two street addresses](docs/screenshots/address-aerial.png)
 
 1. Finish or cancel any danger zone you’re drawing. Choose **Select area** and drag a rectangle.
 2. Check the estimated space. If it’s too much, select a smaller area. Name the area and click **Download**. The photo provider receives the location you selected. The name stays on your drive.
 3. Leave Fieldbook open. Blue squares show what’s still waiting. Photos appear as they’re saved. A large area can take hours and use tens of gigabytes.
-4. Once it finishes, turn off Wi-Fi, click the saved name and turn on **NAIP** to check your photos.
+4. Once it finishes, turn off Wi-Fi, click the saved name and turn on **Aerial photos** to check your photos.
 
 An unfinished download can resume when you reopen Fieldbook. **Stop** keeps it paused. Choose **Restore unfinished area → Download** to continue. If progress stops, open **Recent download errors**.
 
 **Back up your photos before choosing Start over.** It sets aside photos and unfinished downloads in the selected area, including photos shared with other saved areas.
 
-## Navigation
+## GPS and compass
 
 ### Live GPS and voice
 
 Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafruit.com/product/4279). You’ll need room to plug in both the drive and the receiver. Use a cable that carries data as well as power.
 
-1. Plug in the receiver. In **Settings → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
+1. Plug in the receiver. In **Settings → Navigation → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
 2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another computer, select it again.
-3. Wait outside with a clear view of the sky. Look for a blue marker in **Routes**. It becomes an arrow when Fieldbook has a direction of travel. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
+3. Wait outside with a clear view of the sky. Look for a blue marker in **Navigation**. It becomes an arrow when Fieldbook has a direction of travel. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
 4. Before leaving, plan a short route from your location with Wi-Fi off and listen for the first instruction. Check your computer’s volume if you hear nothing.
-5. Guidance starts automatically when a driving, cycling or walking route and a fresh GPS fix are available. You can plan with a fixed start first and connect GPS later. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. During driving guidance, a speed limit sign appears at the lower right when the current route segment has a mapped limit. It follows your distance units. Limits may be missing or outdated and may omit temporary or conditional restrictions. Follow roadside signs. Keep Fieldbook open and the computer awake. Use the computer’s volume or mute keys for sound. Clearing the route or reaching the destination ends guidance.
+5. Guidance starts automatically when a driving, cycling or walking route and a fresh GPS fix are available. You can plan with a fixed start first and connect GPS later. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. During driving guidance, a speed limit sign appears at the top right when the current route segment has a mapped limit. It follows your distance units. Limits may be missing or outdated and may omit temporary or conditional restrictions. Follow roadside signs. Keep Fieldbook open and the computer awake. Use the computer’s volume or mute keys for sound. Clearing the route or reaching the destination ends guidance.
 
-Under **Routes → Map orientation**, choose **North up** (default) to keep north at the top or **Direction up** to keep the road ahead at the top during guidance. Fieldbook smooths out minor bends. The full-screen compass changes the same setting. Its red tip points north.
+Click the **N** compass on the map to switch between **North up** (default) to keep north at the top and **Direction up** to keep the road ahead at the top during guidance. Fieldbook smooths out minor bends. The compass also works in full screen. Its red tip points north.
 
-During guidance the map moves under the GPS arrow near the bottom center. The zoom and **Fit** buttons hide. Scroll or pinch to zoom while following your position. If you drag the map to look ahead, select **Center on current location** to resume following.
+During guidance the map moves under the GPS arrow near the bottom center. The zoom and **Fit** buttons hide. Driving guidance starts at street level. **Settings → Navigation → Automatic zoom** is on by default. It zooms out gradually at higher speeds and back in before a turn. Turn it off to keep a steady zoom while driving. Scroll or pinch to set your own zoom. To resume following after panning or restore automatic zoom after zooming manually, tap the blue arrow below the full-screen button at the bottom right of the map or say “Hey Map, recenter the map” with voice commands on.
 
 ### Read the guidance display
 
-![Full-screen guidance with lane arrows, the compass below the turn panel, Places beside the arrival estimate and a speed limit sign](docs/screenshots/gps-guidance.png)
+![Full-screen guidance with lane arrows, the compass below the turn panel, layer and stop buttons above the arrival estimate and a speed limit sign at top right](docs/screenshots/gps-guidance.png)
 
 In this example, the white arrows show the two lanes you can use for the right turn. The shaded arrows show the other lanes. The **1,000 ft** is the distance to the right turn. The smaller **Then** row tells you to expect a left turn **1.24 mi after that**.
 
-At street-level zoom, traffic light icons mark signals mapped on the planned driving route. Nearby signal heads within 30 meters share a symbol. The icons show locations only. All three colors appear together, and some signals may be missing. When a turn is at a mapped signal, the advance voice cue may say “At the next light, turn right” or “Go past this light, then turn left at the next light.” The display still shows the distance.
+For a U-turn, look for the curved arrow in the recommended lane. The smaller **Then** row also uses a U-turn arrow when the following maneuver reverses direction.
 
-**Prefer easier parking entrances and exits** is on by default for driving. The first route appears while Fieldbook checks parking in the background. If you start driving before those checks finish, Fieldbook keeps the active route. Opening Routes starts the offline engine so later trips and detours can reuse map data in memory.
+![A white U-turn arrow in the recommended lane and three shaded straight arrows on the approach to West Deer Valley Road](docs/screenshots/uturn.png)
 
-For a left entrance without a mapped dedicated turn lane, Fieldbook looks for a nearby right entrance or a left entrance with a dedicated lane. When leaving a lot, Fieldbook prefers a right turn or a left at a mapped traffic light. If leaving a stop would require a nearby U-turn, Fieldbook also checks other mapped exits. For a business pin on a divided road, it can use a matching storefront and parking aisle when the name and street address agree. It keeps the original route if no suitable alternative is found. Uncheck the option in Routes to use the usual approach.
+At street-level zoom, look for red **STOP** signs and traffic lights along your driving route. A stop sign marks a mapped approach in your direction of travel. Nearby signal heads within 30 meters share a symbol. All three colors appear together because the map does not know the current signal phase.
+
+The turn banner and spoken directions can say “At the next stop sign, turn left onto Pine Street” or “At the next light, turn right.” If there’s another stop sign before your turn, you may hear “At the second stop sign.” The banner still shows the distance. When the approach is unclear, Fieldbook uses distance alone. Offline maps can miss signs and signals. Always follow posted controls.
+
+In **Settings → Navigation**, **Prefer easier parking entrances and exits** is on by default for driving. The first route appears while Fieldbook checks parking in the background. If you start driving before those checks finish, Fieldbook keeps the active route. Opening Navigation starts the offline engine so later trips and detours can reuse map data in memory.
+
+For a left entrance without a mapped dedicated turn lane, Fieldbook looks for a nearby right entrance or a left entrance with a dedicated lane. When leaving a lot, Fieldbook prefers a right turn or a left at a mapped traffic light. If leaving a stop would require a nearby U-turn, Fieldbook also checks other mapped exits. For a business pin on a divided road, it can use a matching storefront and parking aisle when the name and street address agree. It keeps the original route if no suitable alternative is found. Uncheck the option in **Settings → Navigation** to use the usual approach.
 
 Guidance announces the place name when available, including intermediate shopping stops. For a short approach, the stop announcement can follow the preceding turn in the same prompt. When a driving route enters a mapped parking lot, guidance treats the entrance as the arrival point. At an intermediate stop, the next leg remains available when you leave. For a roadside stop, listen for the side of the street and remaining distance. Fieldbook leaves out the side when it cannot determine it. A store pin on the street may have no mapped parking entrance.
 
@@ -601,7 +661,9 @@ With guidance active, completed sections turn gray and the remaining route stays
 
 ### Directions language and units
 
-Choose **Routes → Directions language** before planning. Selecting English sets **Units** to Imperial (mi, ft). Selecting any other language sets them to Metric (km, m). You can override **Units** beside the language selector. Your choice is saved until you change the language again. The offline router provides English (the default), German, Spanish, French, Italian, Dutch and Portuguese directly. Fieldbook remembers the language on this drive. Switching languages recalculates an open road or trail route.
+![Navigation settings with language, units, automatic zoom, road preferences and voice commands](docs/screenshots/settings-navigation.png)
+
+Choose **Settings → Navigation → Directions language** before planning. Selecting English sets **Units** to Imperial (mi, ft). Selecting any other language sets them to Metric (km, m). You can override this choice under **Units of measurement** just below the language selector. Your choice is saved until you change the language again. The offline router provides English (the default), German, Spanish, French, Italian, Dutch and Portuguese directly. Fieldbook remembers the language on this drive. Switching languages recalculates an open road or trail route.
 
 The other 44 languages are marked **AI**. Once a route is planned, Fieldbook translates the full list offline in the background. The counter shows how many turns are ready. Guidance does not wait for translation. Upcoming turns get priority, and any cue that isn’t ready plays in English. The English text stays alongside each translation so you can check it against the map. AI can misinterpret turns or road signs. Replanning clears the old translations.
 
@@ -708,6 +770,7 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 | Button | What it updates |
 | --- | --- |
 | **Update businesses** | Businesses and landmarks in **Find nearby**, including available addresses, services and hours. Choose one state, DC or the whole country. |
+| **Update Overture** | Refresh US business listings and address points for Navigation, Places, Find nearby and matching retailer branches. Allow 24 GiB free. |
 | **Update USDA foods** | Check the newest USDA branded food release for barcodes, nutrients, ingredients and brand owners. Allow 3 GiB free. |
 | **Update Open Food Facts** | Refresh the worldwide fallback catalog, including ingredient and store information where available. Allow 8 GiB free. |
 | **Update product photos** | Check for new product photos and label readings. Unchanged images are reused. |
@@ -720,13 +783,19 @@ Connect to the internet and open **Settings → Data updates**. Choose one updat
 | **Update outdoors** | Refresh wildlife, fishing and other outdoor information. |
 | **Update Factbook** | Refresh country profiles, maps and statistics. |
 
-![Settings showing separate controls for USDA branded foods, the worldwide Open Food Facts catalog, product photos and store locations](docs/screenshots/settings-food.png)
+![Settings showing separate updates for Overture places and addresses, USDA branded foods, the worldwide Open Food Facts catalog, product photos and store locations](docs/screenshots/settings-food.png)
 
 ### Refresh Inventory catalogs and product photos
 
 For missing barcodes, try **Update USDA foods**, then **Update Open Food Facts**. **Update retailers** refreshes store locations. You can update either product catalog without downloading photos. Fieldbook checks the new database before replacing the existing one. Reopen the shopping list to use updated suggestions. Look up a barcode again to see the new product details. Existing stock and plans stay as you entered them.
 
 For missing pictures, choose **Update product photos** separately. The first installation can take hours. Allow about 80 GB for the archive plus 25 GiB of working space. Subsequent updates check the worldwide photo list and reuse matching pictures. Follow progress under the button and keep the drive connected. After an interruption, choose the same button again to resume. Some products have no photo or label data.
+
+### Update the nationwide directory
+
+Choose **Update Overture** to check the latest release for all 50 states and DC. If the installed release is current, Fieldbook skips the large download. Otherwise it downloads places and addresses and combines them with local OpenStreetMap businesses and USDA retailers. Each area becomes available after verification. Keep the drive connected. If interrupted, choose **Update Overture** again to reuse completed downloads and areas.
+
+Coverage varies. Fieldbook also searches its existing address sources. Updating the directory leaves your corrections, favorite branches and road maps in place.
 
 ### Refresh local business listings
 

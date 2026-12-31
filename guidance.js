@@ -25,7 +25,7 @@ export function distance(m,units='metric',language='en',driving=false){
 }
 
 // Linear reference along the actual shape, including bends and repeated roads.
-export function tracker({path,steps,seconds,signalsBetween,through=[],language='en'},mode,getUnits=()=>'metric',translations){
+export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=[],language='en'},mode,getUnits=()=>'metric',translations){
  const words=directionLanguage(language)
  const cfg=limits[mode]
  if(!cfg||path.length<2||!steps.length)throw Error('Plan a road or trail route first.')
@@ -68,8 +68,9 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   return {meters:end-pos,seconds:Math.max(0,seconds*(1-fraction)),time}
  }
  let previewedStop=-1,visited=-1
- let lastNow=-1,quietUntil=0,lastApproach=-1,pairedIndex=-1
+ let openingTurn=-1,lastNow=-1,quietUntil=0,lastApproach=-1,pairedIndex=-1
  let segmentIndex,progress,lastFixTime,previousTime,furthest=0,covered=0,announced='',state='',bad=0
+ const completedCount=()=>turns.filter(t=>t.arrival&&t.index<steps.length-1&&completed(t)<=furthest).length
  function locate([lat,lon],time){
   const scale=111195*Math.cos(lat*Math.PI/180)
   // At departure GPS drift can put us closer to a return leg than the
@@ -129,7 +130,7 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   announced=key;state=status
   if(translations&&status!=='tracking'){
    const translated=translations.get(text)
-   return {status,text:translated||text,index,speak,language:translated?language:'en'}
+   return {status,text:translated||text,index,speak,covered,language:translated?language:'en'}
   }
   return {status,text,index,speak,covered,language}
  }
@@ -146,7 +147,7 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
    const result=cue('offroute',words.offroute,-1,'offroute')
    // Keep each unvisited via and always keep the final destination,
    // even when it is also the start of a loop.
-   result.completed=progress==null?0:turns.filter(t=>t.arrival&&t.index<steps.length-1&&completed(t)<=furthest).length
+   result.completed=progress==null?0:completedCount()
    return result
   }
   const initial=progress==null
@@ -158,12 +159,12 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   const stopped=measured&&speed<(mode==='pedestrian'?0.2:0.5)
   const resumed=!initial&&dt>=30
   if(resumed||state==='waiting'||state==='offroute'){
-   announced='';lastLaneTurn=lastApproach=pairedIndex=-1;quietUntil=0
+   announced='';openingTurn=lastLaneTurn=lastApproach=pairedIndex=-1;quietUntil=0
   }
   previousTime=fix.time;bad=0
   progress=pos;furthest=Math.max(furthest,pos)
   if(lastLot?furthest>=lastLot.entered:end-pos<=cfg.finish&&leg(point,path.at(-1)).meters<=cfg.finish){
-   if(!lastLot)covered=path.length-1
+   covered=path.length-1
    const arrival=cue('arrived',turns.at(-1).reached||words.arrived,steps.length-1,'arrived')
    arrival.queue=true
    return arrival
@@ -174,12 +175,15 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   const reached=parked||turns.find(t=>t.arrival&&!t.parking&&t.reached&&t.index>=visited&&
    t.index<steps.length-1&&furthest>=completed(t)&&furthest<=t.at+cfg.finish)
   if(reached){
+   // Credit the inbound aisle without moving the GPS fix or the matching
+   // window. A driver can leave from a space well short of the pin.
+   if(parked)covered=turns[parked.index].shape
    const message=reached.reached||stopReached(language)
    const localized=translations?.get(message)
    const stop=cue('tracking',localized||message,reached.index,'stop-'+reached.index)
    if(translations&&!localized)stop.language='en'
    stop.speak=reached.index>visited
-   stop.eta=estimate(pos,fix.time)
+   stop.eta=estimate(parked?.finish??pos,fix.time)
    stop.queue=true
    stop.atStop=true
    visited=Math.max(visited,reached.index)
@@ -225,7 +229,7 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   let maneuver=ready?translated:instruction
   if(nowWord){
    if(spoken==='nl'&&/^Sla /i.test(maneuver))maneuver=maneuver.replace(/^Sla /i,'Sla nu ')
-   else maneuver=nowWord+', '+maneuver.replace(/^(Turn|Keep|Take|Continue|Head|Merge|Exit|Enter)\b/,v=>v.toLowerCase())
+   else maneuver=nowWord+', '+maneuver.replace(/^(Turn|Keep|Take|Continue|Head|Merge|Exit|Enter|Make)\b/,v=>v.toLowerCase())
   }
   const opening=departure?(ready?start:departure)+' ':''
   const text=opening+(approach&&spoken==='en'&&lead?
@@ -240,7 +244,10 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   }else if(immediate&&result.speak){
    // Let an unusually long call for this same turn finish. A different
    // imminent maneuver still takes priority over the previous turn.
-   if(speaking&&lastApproach===index||pairedIndex===index&&(speaking||fix.time<quietUntil))result.speak=false
+   // The opening distance cue can be just one GPS tick before "now".
+   // Keep the banner current without speaking that same turn twice.
+   if(speaking&&lastApproach===index||pairedIndex===index&&(speaking||fix.time<quietUntil)||
+      openingTurn===index&&fix.time<quietUntil)result.speak=false
    if(result.speak&&paired)pairedIndex=index+1
    lastNow=index
    quietUntil=fix.time+4000
@@ -256,6 +263,7 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
     result.speak=false
    }else{
     // A short leg's initial call replaces the usual approach reminder.
+    if(initial&&leaving&&mode==='auto'&&!next?.ramp&&remaining<=cfg.near)openingTurn=index
     if(approaching||remaining<advance*1.6)lastApproach=index
     quietUntil=fix.time+5000
    }
@@ -299,28 +307,31 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
     }
    }
   }
-  let light
-  // Substitute one approach call only. Keep the displayed distance and
-  // the short final cue. Skip ambiguous intersections and short approaches.
-  if(result.speak&&!result.voiceText&&mode==='auto'&&(approaching||remaining<advance*1.6)&&!immediate&&next?.streetTurn&&
-     !next.arrival&&signalsBetween&&remaining-turnWindow>Math.max(45,(speed??0)*(paired?8:5))){
-   const signals=signalsBetween(segmentIndex,next.shape)
+  let light,stop
+  // Reevaluate for the banner even between spoken cues. Only describe
+  // the second sign when the first is still clearly ahead.
+  if(mode==='auto'&&(approaching||remaining<advance*1.6)&&!immediate&&next?.streetTurn&&!next.arrival){
+   const signals=signalsBetween?.(segmentIndex,next.shape)
    if(signals?.at(-1)===next.shape){
     const groups=[]
     for(const i of signals){
-     // The two carriageways of a divided road often each have a signal.
      if(!groups.length||at[i]-groups.at(-1)>30)groups.push(at[i])
     }
-    const pass=groups.length===2
-    const first=groups[0]-pos
-    if(groups.length===1||pass&&first>=Math.max(35,(speed??0)*3)&&next.at-groups[0]>=75&&
-       remaining-turnWindow>Math.max(65,(speed??0)*9)){
-     light=pass
+    if(groups.length===1||groups.length===2&&groups[0]-pos>=Math.max(35,(speed??0)*3)&&
+       next.at-groups[0]>=75&&remaining-turnWindow>Math.max(65,(speed??0)*9))light=groups.length===2
+   }else{
+    const signs=stopsBetween?.(segmentIndex,next.shape)
+    if(signs?.at(-1)===next.shape){
+     if(signs.length===1)stop=false
+     else if(signs.length===2&&at[signs[0]]-pos>=Math.max(35,(speed??0)*3)&&
+       next.at-at[signs[0]]>=75&&remaining-turnWindow>Math.max(65,(speed??0)*9))stop=true
     }
    }
   }
-  if(approachHint||light!=null){
-   result.voiceText=opening+approachPrompt(spoken,maneuver,lead,light,approachHint)
+  const landmark=light!=null||stop!=null
+  const sayLandmark=landmark&&result.speak&&!result.voiceText&&remaining-turnWindow>Math.max(45,(speed??0)*(paired?8:5))
+  if(approachHint||sayLandmark){
+   result.voiceText=opening+approachPrompt(spoken,maneuver,lead,sayLandmark?light:null,approachHint,sayLandmark?stop:null)
   }
   // A short approach after a turn can fit entirely inside the normal
   // voice cooldown. Include the stop in the turn cue instead of losing it.
@@ -346,12 +357,18 @@ export function tracker({path,steps,seconds,signalsBetween,through=[],language='
   const following=maneuvers.find(t=>t.index>index)
   const showThen=next&&!next.entry&&!next.arrival&&following&&!following.arrival&&following.index===index+1
 
-  result.turn={time:fix.time,meters:remaining,instruction:translations?.get(label)||label,type:next?.type,
+  const translatedLabel=translations?.get(label)
+  const visual=translatedLabel||label
+  const visualLanguage=translations&&!translatedLabel?'en':language
+  const display=landmark?approachPrompt(visualLanguage,visual,'',light,null,stop):visual
+  if(display!==visual)result.displayText=result.text.replace(visual,()=>display)
+  result.turn={time:fix.time,meters:remaining,instruction:display,type:next?.type,
    then:showThen?{type:following.type,meters:next.km!=null?next.km*1000:following.at-next.at,
     label:({nl:'Daarna',de:'Dann',fr:'Puis',es:'Luego',it:'Poi',pt:'Depois'})[language]||'Then',
     instruction:translations?.get(following.instruction)||following.instruction}:undefined,
    arrival:!next||next.arrival,lanes:visualLane?.active,directions:visualLane?.directions,
    hint:visualLane&&(translations?.get(visualLane.text)||visualLane.text)}
+  result.completed=completedCount()
   result.eta=estimate(pos,fix.time)
   if(lastLot&&result.eta){
    result.eta.meters=Math.max(0,lastLot.at-pos)
@@ -430,7 +447,7 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   request?.abort();request=null
   offSince=undefined;retryAt=0
  }
- let track,current,route,parking,id=0,rerouteRevision=0
+ let started=false,track,current,route,parking,id=0,rerouteRevision=0
  function cancelParking(){
   parking?.abort()
   parking=null
@@ -452,23 +469,26 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
     track=replacement
     route={...base,result}
     revision++
+    const previous=current?.status==='tracking'?base.result.steps[current.index]:null
     current=null
-    if(lastFix)update(lastFix)
+    if(lastFix)update(lastFix,Date.now(),previous)
    }catch{
     // The displayed route remains usable if parking comparisons fail.
    }finally{if(job===parking)parking=null}
   })
  }
  function stop(){
-  cancelParking();cancelReroute();testController?.abort();audio.stop();track=null;current=null;lastFix=null
+  cancelParking();cancelReroute();testController?.abort();audio.stop();track=null;current=null;lastFix=null;started=false
  }
  function status(after,key=id,seen=0,signalBox){
   const limitKph=current?.segmentIndex==null?undefined:route.result.speedLimit?.(current.segmentIndex)
   const changed=key===id&&revision>seen
-  const signals=key===id&&Array.isArray(signalBox)&&signalBox.length===4&&signalBox.every(Number.isFinite)
-   ?route?.result.trafficSignals?.(signalBox):undefined
-  return {revision,signals,optimizing:!!parking,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0],parkingOnly:seen>=rerouteRevision}:undefined,
-   translation:after==null?undefined:translations?.status(!changed&&key===id&&Number.isSafeInteger(after)&&after>=0?after:0),active:!!track,atStop:current?.atStop||current?.status==='arrived',live:!!current&&current.status!=='waiting',covered:current?.covered,eta:current?.eta,turn:current?.turn,limitKph,lanes:current?.lanes,text:current?.text||'',index:current?.index??-1,error:audio.error||'',id}
+  const visible=key===id&&Array.isArray(signalBox)&&signalBox.length===4&&signalBox.every(Number.isFinite)
+  const signals=visible?route?.result.trafficSignals?.(signalBox):undefined
+  const stopSigns=visible?route?.result.stopSigns?.(signalBox):undefined
+  const speedMps=lastFix?.speedMps,speedTime=lastFix?.speedTime??lastFix?.time
+  return {revision,signals,stopSigns,speedMps,speedTime,navigating:!!track&&started,optimizing:!!parking,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0],parkingOnly:seen>=rerouteRevision}:undefined,
+   translation:after==null?undefined:translations?.status(!changed&&key===id&&Number.isSafeInteger(after)&&after>=0?after:0),active:!!track,atStop:current?.atStop||current?.status==='arrived',live:!!current&&current.status!=='waiting',covered:current?.covered,eta:current?.eta,turn:current?.turn,limitKph,lanes:current?.lanes,text:current?.displayText||current?.text||'',index:current?.index??-1,error:audio.error||'',id}
  }
  function announce(next){
   current=next
@@ -509,10 +529,22 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
    }
   }finally{if(request===controller)request=null}
  }
- function update(fix,now=Date.now()){
+ function update(fix,now=Date.now(),previousTurn=null){
   if(!track)return
-  const next=track(fix,now,audio.speaking)
+  // On a refresh, consume the opening cue even if the original is still
+  // playing. Deferring it here would replay it on the next GPS sample.
+  const next=track(fix,now,!previousTurn&&audio.speaking)
   if(!next)return
+  // A parking optimization rematches the same fix with a fresh tracker.
+  // Match the maneuver by its location and type, independent of how the
+  // router abbreviates the street name in each version.
+  if(previousTurn?.point&&next.status==='tracking'){
+   const step=route.result.steps[next.index]
+   if(step?.point&&step.type===previousTurn.type&&step.streetTurn&&
+      leg(previousTurn.point,step.point).meters<5&&step.paired===previousTurn.paired&&
+      step.lane?.text===previousTurn.lane?.text)next.speak=false
+  }
+  if(next.status!=='waiting')started=true
   const gap=fix?.time-lastFix?.time
   lastFix=fix
   // Never change the first maneuver underneath a moving driver.
@@ -572,5 +604,13 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   setRoute(null)
   return status()
  }
- return {status,update,setRoute,command,stop}
+ function fuelContext(key,seen){
+  if(key!==id||seen!==revision||!track||route.mode!=='auto'||request||!current?.eta||current.atStop||
+     Date.now()-lastFix.time>=5000)throw Error('Wait for live driving guidance and try again.')
+  const {path,steps}=route.result
+  const remaining=route.points.slice(1+current.completed)
+  const end=steps.filter(t=>t.arrival)[current.completed]?.shape??path.length-1
+  return {origin:[lastFix.lat,lastFix.lon],path,covered:current.covered,end,remaining,meters:current.eta.meters}
+ }
+ return {status,update,setRoute,command,stop,fuelContext}
 }

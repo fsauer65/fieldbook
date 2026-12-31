@@ -30,6 +30,9 @@ def build(target):
     source = cache / ('src-' + version)
     source.mkdir(exist_ok=True)
     subprocess.run(['tar', '-xf', archive, '-C', source, '--strip-components=1'], check=True)
+    shutil.copy2(root/'scripts/whisper-map.cpp', source)
+    with (source/'CMakeLists.txt').open('a', encoding='utf8') as cmake_file:
+        cmake_file.write('\nadd_executable(whisper-map whisper-map.cpp)\ntarget_link_libraries(whisper-map PRIVATE whisper)\n')
     directory = cache / (target + '-' + version)
     flags = ['-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DGGML_NATIVE=OFF',
              '-DGGML_METAL=OFF', '-DGGML_OPENMP=OFF', '-DWHISPER_BUILD_SERVER=OFF',
@@ -43,13 +46,14 @@ def build(target):
         flags += ['-A', 'ARM64' if arch == 'arm64' else 'x64', '-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded']
     cmake = os.environ.get('CMAKE', 'cmake')
     subprocess.run([cmake, '-S', source, '-B', directory, *flags], check=True)
-    subprocess.run([cmake, '--build', directory, '--config', 'Release', '--target', 'whisper-cli',
+    subprocess.run([cmake, '--build', directory, '--config', 'Release', '--target', 'whisper-cli', 'whisper-map',
                     '--parallel', '3'], check=True)
     out = cache / target
     out.mkdir(exist_ok=True)
-    binary = 'whisper-cli.exe' if system == 'win' else 'whisper-cli'
-    executable, = (directory/'bin').rglob(binary)
-    shutil.copy2(executable, out / binary)
+    for name in ('whisper-cli', 'whisper-map'):
+        binary = name + ('.exe' if system == 'win' else '')
+        executable, = (directory/'bin').rglob(binary)
+        shutil.copy2(executable, out / binary)
     license_text = (source / 'LICENSE').read_text(encoding='utf8')
     (out / 'whisper-LICENSE').write_text(license_text + '\n' +
         (root / 'scripts/whisper-model-LICENSE').read_text(encoding='utf8'), encoding='utf8')

@@ -274,6 +274,7 @@ export function layers(cx,xy,paint){
     const ctx=tint.getContext('2d'),pixels=ctx.createImageData(600,525)
     let low=Infinity,high=-Infinity,center,covered=0
     const sample=terrainSampler(grid)
+    const heights=new Float32Array(600*525).fill(NaN)
     for(let j=0;j<525;j++){
      const y=256*mercator(n-(j+.5)*(n-s)/525)
      for(let i=0;i<600;i++){
@@ -283,6 +284,7 @@ export function layers(cx,xy,paint){
       const blend=smooth?sample.interpolate(x,y):null
       const slope=blend?.slope??sample.gradient(Math.floor(x),Math.floor(y),h)
       const shade=Math.max(-65,Math.min(55,slope*.8)),t=Math.max(0,Math.min(1,(blend?.h??h)/3000))
+      heights[j*600+i]=blend?.h??h
       const p=(j*600+i)*4
       pixels.data[p]=92+130*t+shade
       pixels.data[p+1]=161-30*t+shade
@@ -293,6 +295,11 @@ export function layers(cx,xy,paint){
      }
     }
     ctx.putImageData(pixels,0,0);g.drawImage(tint,0,0,width,height)
+    if(covered){
+     const interval=contourInterval(e-w,high-low)
+     drawContours(g,heights,width,height,interval)
+     notes.push('Contours every '+interval+' m · bold every '+interval*5+' m')
+    }
     notes.push(!covered?'Elevation unavailable here':(center!=null?'Center ≈ '+center+' m · ':'')+'View '+low+' to '+high+' m · green low / brown high'+(covered<600*525?' · partial coverage':''))
    }
   }
@@ -309,8 +316,7 @@ export function layers(cx,xy,paint){
  }
  function drawImage({image,w,s,e,n}){
   const [x,y]=xy([n,w]),[u,v]=xy([s,e])
-  cx.save();cx.globalAlpha=Number($('opacity').value)/100
-  cx.drawImage(image,x,y,u-x,v-y);cx.restore()
+  cx.drawImage(image,x,y,u-x,v-y)
  }
  function invalidateEdges(){
   buffered=null
@@ -361,4 +367,56 @@ export function terrainSampler(grid){
   }
  }
  return {height,gradient,interpolate}
+}
+
+
+// Use a stable 1/2/5 interval and limit line density in mountainous views.
+export function contourInterval(span,range){
+ const target=Math.max(10,span*60,range/36)
+ const scale=10**Math.floor(Math.log10(target))
+ return scale*[1,2,5,10].find(n=>n*scale>=target)
+}
+
+// March squares at cell centers. Never interpolate across missing tiles.
+export function contourSegments(grid,cols,rows,interval,emit){
+ if(!(interval>0))return
+ for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
+  const k=j*cols+i,a=grid[k],b=grid[k+1],c=grid[k+cols+1],d=grid[k+cols]
+  const low=Math.min(a,b,c,d),high=Math.max(a,b,c,d)
+  if(!Number.isFinite(low)||!Number.isFinite(high)||low===high)continue
+  for(let h=(Math.floor(low/interval)+1)*interval;h<=high;h+=interval){
+   const edges=[]
+   if((a<h)!==(b<h))edges.push([i+(h-a)/(b-a),j])
+   if((b<h)!==(c<h))edges.push([i+1,j+(h-b)/(c-b)])
+   if((d<h)!==(c<h))edges.push([i+(h-d)/(c-d),j+1])
+   if((a<h)!==(d<h))edges.push([i,j+(h-a)/(d-a)])
+   // The bilinear saddle determines which opposing corners connect.
+   if(edges.length===4&&(a-h)*(c-h)<(b-h)*(d-h))edges.push(edges.shift())
+   for(let n=0;n<edges.length;n+=2)emit(h,edges[n],edges[n+1])
+  }
+ }
+}
+
+function drawContours(ctx,heights,width,height,interval){
+ const paths=[new Path2D(),new Path2D()],labels=[]
+ const sx=width/600,sy=height/525
+ contourSegments(heights,600,525,interval,(h,[x,y],[u,v])=>{
+  const major=h%(5*interval)===0
+  const path=paths[Number(major)]
+  const a=(x+.5)*sx,b=(y+.5)*sy
+  path.moveTo(a,b);path.lineTo((u+.5)*sx,(v+.5)*sy)
+  if(major&&a>55&&a<width-55&&b>35&&b<height-35&&labels.length<35&&
+     !labels.some(([px,py])=>Math.abs(a-px)<240&&Math.abs(b-py)<130))labels.push([a,b,h])
+ })
+ ctx.save()
+ ctx.lineCap='round'
+ for(const [i,path] of paths.entries()){
+  ctx.strokeStyle=i?'#48280cdc':'#42250990';ctx.lineWidth=i?2.6:1.25;ctx.stroke(path)
+ }
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 17px system-ui'
+ ctx.strokeStyle='#fff6db';ctx.lineWidth=4;ctx.fillStyle='#48280c'
+ for(const [x,y,h] of labels){
+  ctx.strokeText(h+' m',x,y);ctx.fillText(h+' m',x,y)
+ }
+ ctx.restore()
 }

@@ -11,7 +11,7 @@ const foods={
  'world-foods':['OpenFoodFacts.sqlite','Open Food Facts'],
  'food-images':['FoodImages.sqlite','Product photos']
 }
-const names=[...Object.keys(foods),'outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
+const names=[...Object.keys(foods),'overture','outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn,device=process.env.FIELD_DEVICE_ID){
  let worker,active='',message=''
  const job=join(root,'Updates','business-job.json')
@@ -52,6 +52,13 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
     data.factbook={updated:!!stat,date:stat?.mtimeMs||0}
     continue
    }
+   if(name==='overture'){
+    if(existsSync(join(root,'Businesses'))&&existsSync(join(root,'US','stores.sqlite'))){
+     const dates=states.map(st=>statSync(join(root,'Overture',st+'.sqlite'),{throwIfNoEntry:false})?.mtimeMs).filter(Boolean)
+     data.overture={count:dates.length,date:Math.max(0,...dates)}
+    }
+    continue
+   }
    if(name==='business'){
     if(existsSync(join(root,'Businesses'))){
      const dates={}
@@ -86,7 +93,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   const args=['-IB','scripts/importers.py',name,root]
   if(name==='business')args.push(scope)
   const importPython=join(resolve('runtime/reader/bin'),'python-import')
-  const exe=name==='food-images'&&process.platform==='darwin'&&existsSync(importPython)?importPython:readerPath
+  const exe=['food-images','overture'].includes(name)&&process.platform==='darwin'&&existsSync(importPython)?importPython:readerPath
   const child=launch(exe,args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
@@ -117,6 +124,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
      message=prefix+count.toLocaleString()+' listings indexed'+(eta||(minutes>0?' · about '+minutes+' min left in state':''))
     }
    }
+   if(name==='overture'&&line.startsWith('Directory '))message=line.slice(10)
    if(foods[name]&&line.startsWith('Food '))message=line.slice(5)
    if(name==='food-images'&&/^\d+ processed;/.test(line))message=Number(line.split(' ')[0]).toLocaleString()+' product photo records checked…'
    if(name==='ifixit'&&/^(iFixit |ifixit_)/.test(line))message=line.replace(/^ifixit_\S+/, 'Indexing iFixit')
@@ -138,6 +146,12 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    active=''
    if(name==='ifixit'){
     message=code===0&&status().data.ifixit.ready?'iFixit is ready. Reopen Fieldbook to refresh the library.':'iFixit setup incomplete. Check your connection and drive space, then retry to resume.'
+    return
+   }
+   if(name==='overture'){
+    reload(name)
+    if(code!==0)message=busy?'Another directory update is running.':space?'Free more space and retry.':'Directory update interrupted. Verified states are saved. Retry to resume.'
+    else if(!message.startsWith('Already up to date'))message='Overture places and addresses updated.'
     return
    }
    if(foods[name]&&!busy){

@@ -20,12 +20,13 @@ def unpack(archive, dest):
 
 def install_whisper(core, target):
     source = repo / '.build/whisper' / target
-    name = 'whisper-cli.exe' if target.startswith('win-') else 'whisper-cli'
+    suffix = '.exe' if target.startswith('win-') else ''
     dest = core / 'runtime/bin'
-    if not (source/name).exists():
-        raise FileNotFoundError(f'Run scripts/build-whisper.py {target} on its build host and stage {source}')
-    shutil.copy2(source/name, dest/name)
-    (dest/name).chmod(0o755)
+    for name in ('whisper-cli'+suffix, 'whisper-map'+suffix):
+        if not (source/name).exists():
+            raise FileNotFoundError(f'Run scripts/build-whisper.py {target} on its build host and stage {source}')
+        shutil.copy2(source/name, dest/name)
+        (dest/name).chmod(0o755)
     shutil.copy2(source/'whisper-LICENSE', dest)
 
 
@@ -99,7 +100,7 @@ def refresh(app):
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):
             out = core / src.relative_to(repo)
-            if out.exists() or src.name in ('router-runner.js', 'router-worker.py', 'pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
+            if out.exists() or src.name in ('overture.js', 'overture.py', 'overture-download.py', 'update-overture.py', 'unify-places.py', 'map-corrections.js', 'router-runner.js', 'router-worker.py', 'pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
                                             'update-food.py', 'food-catalog.py', 'open-food-facts.py', 'food-images.py', 'food-wheels.json',
                                             'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js'):
                 shutil.copy2(src, out)
@@ -183,7 +184,7 @@ def verify_windows(dest):
             verify_windows_imports(folder, objdump, 0x8664 if folder.name in ('roads', 'reader') else machine)
         for file in [parent / 'Fieldbook.exe', core / 'node.exe', core / 'FieldbookStartup.exe',
                      core / 'runtime/bin/llama-completion.exe', core / 'runtime/bin/llama-mtmd-cli.exe',
-                     core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/mtmd.dll',
+                     core / 'runtime/bin/whisper-cli.exe', core / 'runtime/bin/whisper-map.exe', core / 'runtime/bin/mtmd.dll',
                      core / 'runtime/roads/valhalla_service.exe', core / 'runtime/roads/valhalla_build_tiles.exe']:
             if not file.is_file():
                 raise FileNotFoundError(file)
@@ -255,7 +256,7 @@ def assemble(template, dest):
     install_whisper(source/'core', 'mac-arm64')
     camera_support(arm)
     subprocess.run(['plutil', '-replace', 'NSMicrophoneUsageDescription', '-string',
-                    'Fieldbook uses the microphone for offline dictation and live Morse decoding.', arm/'Contents/Info.plist'], check=True)
+                    'Fieldbook uses the microphone for offline dictation, Hey Map voice commands and live Morse decoding.', arm/'Contents/Info.plist'], check=True)
     # Keep the runtime interpreter intact. Import workers load third-party wheels.
     reader = source / 'core/runtime/reader/bin'
     shutil.copy2(reader/'python3', reader/'python-import')

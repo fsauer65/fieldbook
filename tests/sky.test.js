@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {navigationNight} from '../public/atlas.js'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {almanac,eventLabel,skyAt,livePoint,project} from '../public/sky.js'
@@ -107,4 +108,20 @@ test('a waning Moon well above half illumination is still gibbous',()=>{
  const a=almanac([33,-112],new Date('2026-12-29T02:00Z'),true)
  assert(a.percent>60&&a.percent<75)
  assert.equal(a.phase,'Waning gibbous')
+})
+
+test('navigation follows Sky at both horizons even when sunset comes first in UTC',()=>{
+ const point=[33.68,-112.03]
+ const {sunrise,sunset}=almanac(point,new Date('2026-12-30T12:00Z'),true)
+ assert.ok(sunset<sunrise)
+ for(const [event,before] of [[sunrise,true],[sunset,false]]){
+  assert.equal(navigationNight(point,new Date(+event-5000)),before)
+  assert.equal(navigationNight(point,new Date(+event+5000)),!before)
+ }
+})
+test('navigation uses the fix in polar day and night and yields to the host without GPS',()=>{
+ const date=new Date('2026-06-21T00:00Z')
+ assert.equal(navigationNight([80,0],date),false)
+ assert.equal(navigationNight([-80,0],date),true)
+ for(const point of [null,[NaN,0],[91,0],[0,181]])assert.equal(navigationNight(point,date),undefined)
 })

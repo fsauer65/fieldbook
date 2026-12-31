@@ -124,7 +124,7 @@ class Preparation(unittest.TestCase):
             host('Linux','i386',{})
 
     def test_dispatch(self):
-        for name in ('places','business','stores','dailymed','outdoors','wikimed','factbook','naip','ifixit'):
+        for name in ('places','business','overture','stores','dailymed','outdoors','wikimed','factbook','naip','ifixit'):
             for initial in (True,False):
                 script,*args = command(name,repo,'CO',initial=initial,cache=repo)
                 self.assertTrue((repo/script).is_file(),script)

@@ -10,6 +10,34 @@ from map_workers import adjust,capacity
 from regions import CODES,FIPS,selection,county_order,nationwide_order
 
 class MapSettings(unittest.TestCase):
+    def test_base_map_shapes_and_road_metadata(self):
+        from basemap import encode,area_kind
+        outer=[(0,0),(2,0),(2,2),(0,0)]
+        hole=[(.5,.1),(.8,.1),(.8,.3),(.5,.1)]
+        park,road=encode([(7,None,area_kind({'leisure':'park'}),[outer,hole],None,None),
+                          (8,0,'Exit',[outer[:2]],2,'ramp')])
+        self.assertEqual(park[1][:2],(7,'park'))
+        self.assertEqual(json.loads(park[1][2]),json.loads(json.dumps([outer,hole])))
+        self.assertEqual(park[2],(7,0,2,0,2))
+        self.assertEqual(area_kind({'natural':'water'}),'water')
+        self.assertIsNone(area_kind({'natural':'rock'}))
+        self.assertEqual(road[1][4:],(2,'ramp',None))
+        self.assertEqual(json.loads(road[1][3]),[[0,0],[2,0]])
+
+    def test_offline_map_feature_tags(self):
+        from basemap import road_style,landmark,area_kind
+        self.assertEqual(area_kind({'building':'yes'}),'building')
+        self.assertEqual(area_kind({'landuse':'forest'}),'wood')
+        self.assertEqual(area_kind({'amenity':'parking'}),'parking')
+        self.assertEqual(area_kind({'natural':'wetland'}),'wetland')
+        self.assertEqual(landmark({'highway':'motorway_junction','ref':'7'}),('exit','Exit 7'))
+        self.assertEqual(landmark({'natural':'spring'})[0],'sources')
+        self.assertEqual(landmark({'emergency':'defibrillator'})[0],'emergency')
+        self.assertEqual(landmark({'barrier':'gate'})[0],'obstacles')
+        self.assertEqual(landmark({'tourism':'camp_site'})[0],'backcountry')
+        style=road_style({'oneway':'-1','layer':'2','bridge':'yes','access':'private','surface':'dirt'})
+        self.assertEqual(json.loads(style),dict(one=-1,layer=2,bridge=1,restricted=1,dirt=1))
+
     def test_scratch_reserve(self):
         with patch('map_stage.sys.platform','darwin'),patch.dict(os.environ,FIELD_MAP_SCRATCH='1'),patch('map_stage.Path.stat',side_effect=[Mock(st_dev=1),Mock(st_dev=2)]),patch('map_stage.shutil.disk_usage',return_value=Mock(free=RESERVE+GIB)):
             self.assertIsNone(local_scratch(Path('test.sqlite'),[]))
@@ -84,7 +112,8 @@ class Scheduling(unittest.TestCase):
             (root/'state-CT').mkdir()
             self.assertEqual(self.maps['pending'](['CA','CT','TX','VT','VT'],root,root),['TX','VT'])
 
-    def test_route_overlaps_independent_state_and_validates_after_graph(self):
+    @patch('routing_storage.prepare_route_cache')
+    def test_route_overlaps_independent_state_and_validates_after_graph(self,prepare_cache):
         from threading import Barrier
         pipeline=self.maps['pipeline']
         pair=Barrier(2,timeout=3)
@@ -97,6 +126,7 @@ class Scheduling(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
                 state_tasks=state,build_graph=build,run=lambda *args:events.append('check')):
             pipeline(['VT'],Path(tmp),Path(tmp),'node',2,graph=True)
+            prepare_cache.assert_called_once_with(Path(tmp))
             self.assertEqual(events,['graph','check'])
 
     def test_dependency_failure_blocks_only_descendants(self):
@@ -140,7 +170,8 @@ class Scheduling(unittest.TestCase):
             pipeline(['VT'],root,root,'node',2)
             pipeline.__globals__['acquire'].assert_called_once()
 
-    def test_resumed_pack_runs_terrain_while_routing(self):
+    @patch('routing_storage.prepare_route_cache')
+    def test_resumed_pack_runs_terrain_while_routing(self,prepare_cache):
         from threading import Event
         pipeline=self.maps['pipeline']
         ready=Event()
@@ -155,13 +186,16 @@ class Scheduling(unittest.TestCase):
                 build_graph=graph,run=lambda *a:events.append('check'),terrain=terrain,
                 metadata=lambda *a:events.append('metadata'),overview=lambda *a:events.append('overview')):
             pipeline([],Path(tmp),Path(tmp),'node',2,graph=True,full=True)
+            prepare_cache.assert_called_once_with(Path(tmp))
             self.assertEqual(events,['overview','metadata','graph','check'])
 
-    def test_graph_only_skips_states_and_terrain(self):
+    @patch('routing_storage.prepare_route_cache')
+    def test_graph_only_skips_states_and_terrain(self,prepare_cache):
         pipeline=self.maps['pipeline']
         with tempfile.TemporaryDirectory() as tmp,patch.dict(pipeline.__globals__,
                 build_graph=Mock(),run=Mock(),terrain=Mock(),state_tasks=Mock()):
             pipeline([],Path(tmp),Path(tmp),'node',1,graph=True)
+            prepare_cache.assert_called_once_with(Path(tmp))
             pipeline.__globals__['build_graph'].assert_called_once()
             pipeline.__globals__['state_tasks'].assert_not_called()
             pipeline.__globals__['terrain'].assert_not_called()
