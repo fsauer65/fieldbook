@@ -4,9 +4,15 @@
 
 Fieldbook is designed for days in the backcountry, extended power outages and even a total infrastructure collapse. As long as you can power your computer, you can use the information and maps you saved ahead of time.
 
+## Get started
+
+**Have a ready-to-use drive?** Plug it in and open **Fieldbook.app** on Mac or **Start Fieldbook.cmd** on Windows. On Linux, run `sh "Start Fieldbook.sh"` from the drive folder. [Try your first question](USER_GUIDE.md#get-started) or open **Help** in the app.
+
+**Have just the apps?** Open **Prepare Fieldbook** on the USB and choose **L** to [build the library and maps on that drive](USER_GUIDE.md#set-up-a-runtime-only-drive).
+
 ## Build a universal USB drive
 
-Prepare one drive on **macOS, Windows or Linux**. Every drive includes apps for all three systems on x64 and ARM64, with one shared offline library. See [supported systems and limitations](docs/portable-preview.md) for the preview.
+Prepare one drive on **macOS, Windows or Linux**. Every drive includes apps for all three systems on x64 and ARM64, with one shared offline library. See [supported systems and limitations](docs/portable-preview.md).
 
 Start with Git, Python 3.9 or newer, curl, a reliable internet connection and an empty **exFAT** drive. We recommend a 1 TB or larger external SSD. Allow about 10 GB on the computer for the runtime cache, hundreds of GB on the drive and several days for a nationwide build.
 
@@ -20,7 +26,7 @@ On Windows, run `py -3 init.py` for the last step. Setup downloads and verifies 
 
 Choose **B** for the full build, enter the drive path and type **BUILD**. Setup downloads the models, maps and collections and builds the offline indexes. **S** is an optional test with miniature data. Skip it for a full drive.
 
-**Preview status** — Small test builds passed on all six platforms. The full nationwide build remains experimental and has not been verified end to end with this installer.
+**Build status** — Small test builds passed on all six platforms. The full nationwide build remains experimental and has not been verified end to end with this installer.
 
 - **[Build Guide](BUILD.md)** — Find your drive path, resume an interrupted build and check the finished USB.
 - **[User Guide](USER_GUIDE.md)** — Already have a Fieldbook drive? Follow the illustrated walkthrough from first launch to planning a route. You can also open **Help** in the app while offline.

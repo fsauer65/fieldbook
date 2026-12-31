@@ -56,6 +56,7 @@ def main(argv):
                         help='Maximum concurrent full-build stages (default 4, use 1 for serial)')
     parser.add_argument('--data-only',action='store_true',help='Smoke-test data generation without copying binaries')
     parser.add_argument('--resume',action='store_true',help='Resume this kit’s unfinished data build')
+    parser.add_argument('--in-place',action='store_true',help='Build on the existing runtime drive without copying the apps')
     parser.add_argument('--dry-run',action='store_true',help='Inspect a copy without writing it')
     # Earlier Prepare launchers accepted SOURCE DESTINATION without "copy".
     if argv and not argv[0].startswith('-') and argv[0] not in ('copy','plan','check','build','smoke'):
@@ -63,7 +64,10 @@ def main(argv):
     args = parser.parse_intermixed_args(argv)
     if args.data_only and args.action!='smoke':
         parser.error('--data-only requires smoke')
-    if args.action in ('build','smoke') and len(args.paths)!=1:
+    if args.in_place:
+        if args.action not in ('build','smoke') or args.paths or args.kit is None or args.data_only:
+            parser.error('Use build or smoke --in-place with the bundled installer or an explicit --kit and no destination')
+    elif args.action in ('build','smoke') and len(args.paths)!=1:
         parser.error('build and smoke require one destination')
     if args.action in ('plan','check') and args.paths:
         parser.error('plan and check take no paths')
@@ -84,28 +88,43 @@ def main(argv):
     if Path(sys.executable).resolve() != binaries['python'].resolve():
         forwarded = [args.action] if args.action else []
         forwarded.extend(map(str,args.paths))
-        for flag in ('data_only','resume','dry_run'):
+        for flag in ('data_only','resume','dry_run','in_place'):
             if getattr(args,flag):
                 forwarded.append('--'+flag.replace('_','-'))
         # Use the checkout's scheduler even when the pinned desktop release predates it.
-        if not packaged:
+        if not packaged or kit != default:
             forwarded.extend(['--kit',str(kit)])
         return subprocess.call([binaries['python'],'-IB',home/'init.py','--jobs',str(args.jobs),*forwarded])
     print(f'Fieldbook · {system} {arch}',flush=True)
     if not args.action:
         has_library = (kit/'Archives').is_dir()
-        choices = 'Copy this library [C], ' if has_library else ''
-        answer = input(choices+'build from sources [B] or create a small offline sample [S]? ').strip().upper()
+        local = packaged and kit == default and not has_library
+        if local:
+            args.resume = (kit/'.fieldbook-init/build.json').is_file()
+            print('[L] Resume library on this drive' if args.resume else '[L] Build library on this drive')
+        if has_library:
+            print('[C] Copy this library')
+        print('[B] Build library on a separate empty drive')
+        print('[S] Create a small offline sample on a separate empty drive')
+        answer = input('Choose an option (blank cancels): ').strip().upper()
         if not answer:
             return 0
-        if answer not in ('B','S') and not (has_library and answer=='C'):
+        if answer not in ('B','S') and not (has_library and answer=='C') and not (local and answer=='L'):
             parser.error('Choose one of the listed actions')
-        args.action = {'B':'build','S':'smoke','C':'copy'}[answer]
-        if args.action in ('build','smoke'):
+        args.action = {'L':'build','B':'build','S':'smoke','C':'copy'}[answer]
+        args.in_place = answer=='L'
+        args.resume = args.in_place and args.resume
+        if args.in_place:
+            print(f'Library destination: {kit}')
+            if input('Large online build. Type BUILD to continue: ')!='BUILD':
+                return 0
+        elif args.action in ('build','smoke'):
             value = input('Empty destination drive path (blank cancels): ').strip().strip('"')
             if not value or (args.action=='build' and input('Large online build. Type BUILD to start: ')!='BUILD'):
                 return 0
             args.paths = [Path(value)]
+    if args.in_place:
+        args.paths = [kit]
     if args.action=='copy':
         # A pinned runtime may predate the checkout's copy exclusions.
         copier = tools/'prepare-drive.py' if packaged else home/'scripts/prepare-drive.py'

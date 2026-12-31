@@ -1,4 +1,8 @@
-# Portable preview
+# Fieldbook platform compatibility
+
+## Build on a runtime-only USB
+
+Use [the bundled setup menu](../USER_GUIDE.md#set-up-a-runtime-only-drive) or run the preparation launcher with `build --in-place` and no destination. For example, on Linux run `sh "Prepare Fieldbook/Prepare.sh" build --in-place` from the drive root. Add `--resume` to continue an interrupted build. For a disposable test kit, `smoke --in-place` creates a small sample library.
 
 ## Starting from a fresh clone
 
@@ -17,19 +21,19 @@ Choose **S** to create a small offline sample or **B** for the large online buil
 - If a cached kit fails verification, move the affected version directory aside and rerun. Keep the kit version unchanged while resuming a data build. The runtime and its importer scripts come from the pinned release, so a source change to an importer requires repackaging.
 - Packaging a new kit still requires the [developer setup](#developer-packaging). Full online collections are separate from the runtime release.
 
-The preview uses one exFAT partition. The universal Mac app and the Windows and Linux runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
+Fieldbook uses one exFAT partition. The universal Mac app and the Windows and Linux runtimes share the same Archives folder. Quit Fieldbook and safely eject before switching computers. Leave the original drive unchanged. Test only with a disposable copy.
 
 | Host | Open | Validation |
 | --- | --- | --- |
 | Apple silicon, macOS 15+ | Fieldbook.app | Local app and fixture tested |
 | Intel, macOS 13.5+ | Fieldbook.app | Tested under Rosetta on a newer Mac |
-| Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned preview tested under x64 emulation. Native x64 PC validation pending. |
+| Windows 10/11 x64 | Start Fieldbook.cmd | Unsigned app tested under x64 emulation. Native x64 PC validation pending. |
 | Windows 11 on Arm | Start Fieldbook.cmd | Native ARM64 Electron, Node, AI and startup helper. Verified automatic launch and AI version in UTM from exFAT. Python and Valhalla use x64 emulation. |
 | Debian 13 | Start Fieldbook.sh | ARM64 desktop, routing and preparation help tested on a virtual exFAT disk under Xvfb. |
 | Ubuntu 24.04 | Start Fieldbook.sh | ARM64 desktop tested on virtual exFAT after optional setup. Route, Personal unlock, page, RTF preview, relock and uninstall passed. Browser fallback HTTP response tested. |
 | Red Hat Enterprise Linux 10 | Start Fieldbook.sh | UBI 10 container checks only. ARM64 served the offline page. ARM64 and emulated x64 read the example route. Desktop unverified. |
 
-## Linux preview
+## Linux setup
 
 Open a terminal in the USB root and run `sh "Start Fieldbook.sh"`. The launcher selects x64 or ARM64. Use a trusted drive on a mount that permits execution. A desktop needs GTK 3, NSS, ALSA, GBM and support for sandboxed Chromium. AI uses libgomp. Speech uses espeak-ng and updates use curl. Linux startup is manual.
 
@@ -48,8 +52,8 @@ On Mac, open the single **Fieldbook.app**. macOS selects the native Electron bin
 Use **Prepare Fieldbook → Copy** for distribution. A whole-drive clone also copies private developer backups and can include deleted data. Review the shared library and Phone Library for any files added by hand. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
 
 1. Format the destination separately. Use a new, empty exFAT partition. Never select the backup or source partition as the destination.
-2. From a complete preview drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Choose C and enter the destination path, check the space estimate and type COPY. Copy mode uses local files and does not format the drive.
-3. For a separate legacy library and preview kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only the shared Archives content and Phone Library come from the library. Copy skips Personal, Inventory, activity, settings, saved places, trips, danger zones, PDF annotations, update overlays, NAIP imagery, optional iFixit files and user-added Gutenberg editions. It keeps the six bundled reference books and the searchable catalog.
+2. From a complete Fieldbook drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Choose C and enter the destination path, check the space estimate and type COPY. Copy mode uses local files and does not format the drive.
+3. For a separate legacy library and runtime kit, pass `copy` followed by the library root and destination as arguments to the same command. Add `--dry-run` to inspect first. Only the shared Archives content and Phone Library come from the library. Copy skips Personal, Inventory, activity, settings, saved places, trips, danger zones, PDF annotations, update overlays, NAIP imagery, optional iFixit files and user-added Gutenberg editions. It keeps the six bundled reference books and the searchable catalog.
 4. Keep the source unchanged during the copy. On interruption, rerun with the same paths. Each completed file is compared with the source. A different destination file stops the copy. Temporary files use space on the destination. The space estimate excludes filesystem allocation overhead.
 5. Quit the preparation program before testing the result. Use Settings to opt in to startup independently on each computer. The Windows helper uses a per-user Startup shortcut and a locally stored drive serial number and hash of the Windows runtime. Switching the option off removes that enrollment. After changing runtime versions or architecture, re-enable startup to register the new checksum.
 

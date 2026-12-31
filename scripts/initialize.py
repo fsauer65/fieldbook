@@ -280,21 +280,33 @@ def initialize(kit, binaries, py_target, args):
             build.work=Path(tmp)
             build.run('scripts/check_imports.py')
         return
-    if not target.is_dir() or target==kit or kit in target.parents or target in kit.parents:
+    in_place = getattr(args,'in_place',False)
+    if in_place and target != kit:
+        raise ValueError('An in-place build must use the runtime drive')
+    if not target.is_dir() or (target==kit and not in_place) or kit in target.parents or target in kit.parents:
         raise ValueError('Select a separate formatted destination')
     prep = runpy.run_path(str(tools/'prepare-drive.py'))
-    manifest = digest(kit/prep['MANIFEST'])
+    manifest_path = kit/prep['MANIFEST']
+    prep['check'](manifest_path)
+    manifest = digest(manifest_path)
     marker = work/'build.json'
     identity = dict(kit=manifest,mode=args.action,data_only=args.data_only)
+    if in_place:
+        identity['in_place'] = True
     if any(os.path.lexists(target/name) for name in ('Personal.sqlite','Personal Documents','Fieldbook Personal.sparsebundle')):
         raise FileExistsError('Personal already exists at destination')
     if args.resume:
         prep['check'](work)
         prep['check'](marker)
     else:
-        for name in (*prep['KIT'],*prep['DATA'],prep['MANIFEST']):
+        for name in prep['DATA'] if in_place else (*prep['KIT'],*prep['DATA'],prep['MANIFEST']):
             if os.path.lexists(target/name):
                 raise FileExistsError(target/name)
+    if in_place:
+        print('Checking the existing runtime…',flush=True)
+        if json.loads(manifest_path.read_text(encoding='utf8')) != prep['kit_hashes'](kit):
+            raise ValueError('Runtime checksum mismatch. Use a trusted, intact kit.')
+    if not args.resume:
         work.mkdir()
         state = dict(identity,completed=[])
         marker.write_text(json.dumps(state))
@@ -303,7 +315,11 @@ def initialize(kit, binaries, py_target, args):
         state = json.loads(marker.read_text())
         if any(state.get(k)!=v for k,v in identity.items()):
             raise ValueError('Resume with the same kit and mode')
-        if not args.data_only:
+        if in_place:
+            for name in prep['DATA']:
+                if os.path.lexists(target/name) and name not in state['completed'] and state.get('publishing')!=name:
+                    raise FileExistsError(target/name)
+        elif not args.data_only:
             prep['prepare'](kit,kit,target,kit_only=True)
         def finish(name):
             state['completed'].append(name)

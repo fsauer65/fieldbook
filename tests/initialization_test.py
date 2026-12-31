@@ -197,6 +197,92 @@ class Preparation(unittest.TestCase):
             self.assertEqual(json.loads((dest/'.fieldbook-init/build.json').read_text())['completed'].count('Archives'),1)
 
 
+class InPlaceBuild(unittest.TestCase):
+    def setUp(self):
+        import runpy
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.kit = Path(temp.name).resolve()/'kit'
+        self.tools = self.kit/'Prepare Fieldbook'
+        self.tools.mkdir(parents=True)
+        for name in ('Fieldbook.app','Runtime'):
+            (self.kit/name).mkdir()
+        for name in ('Start Fieldbook.cmd','Start Fieldbook.sh'):
+            (self.kit/name).write_text('launcher')
+        for src in (repo/'init.py',repo/'scripts/prepare-drive.py'):
+            (self.tools/src.name).write_bytes(src.read_bytes())
+        self.prep = runpy.run_path(str(self.tools/'prepare-drive.py'))
+        self.prep['write_manifest'](self.kit)
+        self.args = SimpleNamespace(action='build',paths=[self.kit],resume=False,
+                                    data_only=False,in_place=True)
+        self.bins = dict.fromkeys(['core','python','builder','router','node'],self.kit)
+
+    @patch.dict(os.environ)
+    def start(self):
+        initialize(self.kit,self.bins,'linux-x64',self.args)
+
+    def test_full_build_reuses_runtime_and_resumes_after_interruption(self):
+        before = self.prep['kit_hashes'](self.kit)
+        calls = []
+        def stages(build,smoke):
+            self.assertFalse(smoke)
+            yield 'dependencies',lambda:calls.append('checked')
+            yield 'foundation',build.root.mkdir
+            def phone():
+                if not self.args.resume:
+                    raise InterruptedError()
+                (build.work/'Phone Library').mkdir()
+            yield 'phone-library',phone
+        with patch.object(Build,'stages',stages):
+            with self.assertRaises(InterruptedError):
+                self.start()
+            self.assertFalse((self.kit/'Archives').exists())
+            self.args.resume = True
+            self.start()
+        self.assertEqual(calls,['checked'])
+        self.assertEqual(before,self.prep['kit_hashes'](self.kit))
+        for name in self.prep['DATA']:
+            self.assertTrue((self.kit/name).is_dir())
+
+    def test_refuses_existing_data_and_mismatched_runtime(self):
+        for name in ('Personal.sqlite','Personal Documents','Fieldbook Personal.sparsebundle',
+                     'Archives','Phone Library'):
+            path = self.kit/name
+            path.write_text('keep')
+            with self.assertRaises(FileExistsError):
+                self.start()
+            self.assertEqual(path.read_text(),'keep')
+            path.unlink()
+        self.args.in_place = False
+        with self.assertRaisesRegex(ValueError,'separate'):
+            self.start()
+        self.args.in_place = True
+        (self.kit/'Start Fieldbook.sh').write_text('changed')
+        with self.assertRaisesRegex(ValueError,'checksum'):
+            self.start()
+        self.assertFalse((self.kit/'.fieldbook-init').exists())
+
+    def test_bundled_menu_uses_kit_and_confirms_resume(self):
+        import init
+        self.bins['python'] = Path(sys.executable)
+        with patch.object(init,'__file__',str(self.tools/'init.py')), \
+             patch.object(init,'runtime',return_value=self.bins), \
+             patch('initialize.initialize') as run, \
+             patch('builtins.input',side_effect=['L','','L','BUILD','L','BUILD']):
+            self.assertEqual(init.main([]),0)
+            run.assert_not_called()
+            init.main([])
+            args = run.call_args.args[-1]
+            self.assertEqual(args.paths,[self.kit.resolve()])
+            self.assertTrue(args.in_place)
+            self.assertFalse(args.resume)
+            marker = self.kit/'.fieldbook-init/build.json'
+            marker.parent.mkdir()
+            marker.write_text('{}')
+            init.main([])
+            self.assertTrue(run.call_args.args[-1].resume)
+
+
 class InventoryUpdates(unittest.TestCase):
     def setUp(self):
         import runpy

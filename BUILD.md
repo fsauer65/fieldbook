@@ -2,9 +2,19 @@
 
 [Fieldbook overview](README.md) · [User guide](USER_GUIDE.md) · [Platform compatibility](docs/portable-preview.md) · [Data and software credits](NOTICE.md)
 
+Already have the apps? [Open a prepared drive](USER_GUIDE.md#get-started) or [set up a runtime-only drive](USER_GUIDE.md#set-up-a-runtime-only-drive).
+
+## Build on a drive that already has the apps
+
+Open **Prepare Fieldbook** on the USB and launch **Prepare.command** (Mac), **Prepare.cmd** (Windows) or `sh Prepare.sh` (Linux). Choose **L** for **Build library on this drive**, check the destination and type **BUILD**. Setup verifies the existing runtime and downloads the library and maps alongside it. Allow several days online and use a fast exFAT drive of 1 TB or larger. Wait for **Data published** before opening Fieldbook.
+
+If interrupted, run the same launcher, choose **L** again and confirm with **BUILD**. Keep the runtime and `.fieldbook-init` folder unchanged. Setup refuses to replace an existing library or personal files.
+
+## Start from a checkout
+
 Use **B** to build a full offline library on an empty exFAT drive. You can prepare it from macOS, Windows or Linux. The installer detects the host, downloads the prebuilt apps for all six system and processor combinations, then builds one shared collection. You do not need a compiler or a separate build for each computer.
 
-**Preview status** — The [published runtime tests](https://github.com/fsauer65/fieldbook/actions/runs/52237557613) used small datasets on all six platforms. The full nationwide build is experimental. Peak space, elapsed time and availability of every live data source remain unverified for a complete run.
+**Build status** — The [published runtime tests](https://github.com/fsauer65/fieldbook/actions/runs/52237557613) used small datasets on all six platforms. The full nationwide build is experimental. Peak space, elapsed time and availability of every live data source remain unverified for a complete run.
 
 ## Requirements and time
 
@@ -73,8 +83,8 @@ Open the launcher from the finished drive. Each system selects the appropriate p
 | System | How to open Fieldbook |
 | --- | --- |
 | macOS | Open `Fieldbook.app`. |
-| Windows | Run `Start Fieldbook.cmd`. The preview is unsigned. Windows on Arm uses x64 emulation for Python and routing. |
-| Linux | Open a terminal at the drive root and run `sh "Start Fieldbook.sh"`. See [Linux setup](docs/portable-preview.md#linux-preview) for desktop dependencies. Personal requires the desktop app. |
+| Windows | Run `Start Fieldbook.cmd`. The Windows app is unsigned. Windows on Arm uses x64 emulation for Python and routing. |
+| Linux | Open a terminal at the drive root and run `sh "Start Fieldbook.sh"`. See [Linux setup](docs/portable-preview.md#linux-setup) for desktop dependencies. Personal requires the desktop app. |
 
 Disconnect from the internet, open a Wikipedia article, search for a nearby address and plan a short route. For [live GPS navigation](USER_GUIDE.md#gps-and-compass), connect a compatible receiver. Quit Fieldbook and safely eject before moving the drive to another computer.
 
@@ -105,7 +115,7 @@ Run these commands from the checkout. On Windows substitute `py -3` for `python3
 
 For new Fieldbooks, use **Copy** with an empty destination. It leaves private developer backups, personal records, activity, settings, saved routes and places, PDF annotations, NAIP tiles, optional iFixit downloads and extra Gutenberg books behind. The six bundled books stay available. Check both shared library folders for files added manually. Whole-drive cloning bypasses these exclusions. See [copying an offline collection](docs/portable-preview.md#copy-an-existing-offline-collection).
 
-For local runtime archives or developer packaging, see the [portable preview guide](docs/portable-preview.md). The [historical build notes](https://github.com/fsauer65/fieldbook/blob/c9d8c69ec3d1fda1c2d22b55adbc673befeae555/BUILD.md) preserve the original performance measurements and tuning experiments. Those commands predate the universal installer.
+For local runtime archives or developer packaging, see the [platform guide](docs/portable-preview.md). The [historical build notes](https://github.com/fsauer65/fieldbook/blob/c9d8c69ec3d1fda1c2d22b55adbc673befeae555/BUILD.md) preserve the original performance measurements and tuning experiments. Those commands predate the universal installer.
 
 ## Map coverage
 

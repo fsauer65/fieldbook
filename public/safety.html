@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safety notice • Fieldbook</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
+<header><strong><i>⌖</i> Fieldbook</strong><small>OFFLINE</small></header>
+<main id="safetyNotice">
+ <section>
+  <h1>Safety notice</h1>
+  {{notice}}
+  <form method="post" action="/accept-safety" autocomplete="off">
+   <input type="hidden" name="version" value="{{version}}">
+   <label><input type="checkbox" name="accept" value="yes" required> I have read and accept this safety notice.</label>
+   <button class="primary" type="submit">Accept and continue</button>
+  </form>
+  <small>If you disagree, close Fieldbook. Acceptance is saved locally for this computer account. You can review this notice in Help.</small>
+ </section>
+</main>
+</html>

@@ -1,5 +1,6 @@
 """Build a connected Valhalla graph. Keep executable code in the runtime."""
 import fcntl,valhalla,json,subprocess,sys,shutil,os
+import tempfile
 from routing_guard import run_stage,restore
 from pathlib import Path
 from routing_storage import thread_count,staged_build,RESERVE,prepare_route_cache
@@ -8,6 +9,15 @@ def engine(runtime):
     (runtime/'roads').mkdir(parents=True,exist_ok=True)
     shutil.copy2(binary/'valhalla_service',runtime/'roads/router')
     shutil.copytree(binary.parent/'.dylibs',runtime/'.dylibs',dirs_exist_ok=True)
+
+def mac_tag_rules(builder,stage):
+    # Hardened macOS rejects LuaJIT's generated pages. Use the same Valhalla
+    # tag rules in interpreter mode without changing the signed executable.
+    rules, = (block for block in Path(builder).read_bytes().split(b'\0')
+              if b'function ways_proc' in block and b'function nodes_proc' in block)
+    with tempfile.NamedTemporaryFile(dir=stage,suffix='.lua',delete=False) as script:
+        script.write(b'if jit then jit.off() end\n'+rules)
+    return Path(script.name)
 
 def build(folder,files,external):
     # Older, unguarded stages mutated their inputs in place. Leave them intact.
@@ -39,6 +49,9 @@ def build(folder,files,external):
             ('restrictions','elevation'),('validate','validate'),('cleanup','cleanup')] if external else [('initialize','cleanup')]
     # Older builds only saved the ends of larger groups of stages.
     completed=max((i for i,(_,end) in enumerate(stages) if (stage/('.done-'+end)).is_file()),default=-1)
+    builder=os.getenv('FIELD_TILE_BUILDER') or binary/'valhalla_build_tiles'
+    if sys.platform=='darwin' and os.getenv('FIELD_TILE_BUILDER'):
+        cfg['mjolnir']['graph_lua_name']=str(mac_tag_rules(builder,stage))
     for first,last in stages[completed+1:]:
         marker=stage/('.done-'+last)
         if marker.exists():continue
@@ -48,12 +61,14 @@ def build(folder,files,external):
         cfg['mjolnir']['concurrency']=jobs
         config.write_text(json.dumps(cfg))
         print('Building road network',first,last,'threads',jobs,flush=True)
-        cmd=[os.getenv('FIELD_TILE_BUILDER') or binary/'valhalla_build_tiles','-c',config,'-j',str(jobs),'-s',first,'-e',last,*files]
+        cmd=[builder,'-c',config,'-j',str(jobs),'-s',first,'-e',last,*files]
         if external and sys.platform=='darwin' and not os.getenv('FIELD_IMPORT_WORKER'):
             run_stage(cmd,stage,marker)
         else:
             subprocess.run(cmd,cwd=stage,check=True)
             marker.touch()
+    if sys.platform=='darwin' and os.getenv('FIELD_TILE_BUILDER'):
+        Path(cfg['mjolnir'].pop('graph_lua_name')).unlink()
     if not next(tiles.rglob('*.gph'),None):raise RuntimeError('Empty road network')
     cfg['mjolnir'].update(tile_dir='tiles',admin='admins.sqlite',timezone='timezones.sqlite')
     config.write_text(json.dumps(cfg))
