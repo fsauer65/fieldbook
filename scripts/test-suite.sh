@@ -14,6 +14,8 @@ if [[ ${2:-} == --require-all ]]; then
     echo 'Expected the complete suite to run. Check skipped tests and dataset paths.' >&2
     exit 1
   }
+elif [[ ${2:-} == --tap ]]; then
+  "${1:-node}" --test --test-reporter=tap tests/*.test.js
 else
   "${1:-node}" --test tests/*.test.js
 fi

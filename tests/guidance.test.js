@@ -8,6 +8,8 @@ import {area as region} from '../data-paths.js'
 import {distance,guidance,tracker,speaker} from '../guidance.js'
 import {plan} from '../regional.js'
 
+const router=process.env.FIELD_TILE_ROUTER||'runtime/roads/router'
+const phoenixRouting={skip:!region?.states.includes('AZ')?'Arizona map unavailable':!existsSync(router)&&'Missing router at '+router}
 const path=[[0,0],[0,.005],[.005,.005]]
 const steps=['Drive east.','Turn left onto Pine.','Destination.'].map((instruction,shape)=>({instruction,shape,departure:shape===0,arrival:shape===2}))
 const route={path,steps}
@@ -124,7 +126,7 @@ test('guidance uses English by default and keeps the chosen language through GPS
  }
  await assert.rejects(plan({mode:'auto',points:[[0,0],[1,1]],language:'constructor'}),/Unsupported/)
 })
-test('real Phoenix maneuvers across two legs',{skip:!region?.states.includes('AZ')||!existsSync(process.env.FIELD_TILE_ROUTER||'runtime/roads/router')},async()=>{
+test('real Phoenix maneuvers across two legs',phoenixRouting,async()=>{
  const trip=await plan({points:[[33.4484,-112.074],[33.465,-112.06],[33.472,-112.07]],mode:'auto'})
  assert.ok(trip.steps.some(s=>s.seconds>0))
  const track=tracker(trip,'auto')
@@ -214,7 +216,7 @@ test('speed limits follow driving segments, including via points, without leakin
   assert.equal(nav.status().limitKph,undefined)
  }
 })
-test('offline routing localizes turns without changing the route',{skip:!region?.states.includes('AZ')||!existsSync(process.env.FIELD_TILE_ROUTER||'runtime/roads/router')},async()=>{
+test('offline routing localizes turns without changing the route',phoenixRouting,async()=>{
  const options={points:[[33.4484,-112.074],[33.465,-112.06]],mode:'auto'}
  const english=await plan(options)
  assert.equal(english.language,'en')

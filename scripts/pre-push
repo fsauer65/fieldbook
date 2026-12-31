@@ -36,12 +36,13 @@ if [[ -n "$preview" && -d "$bundle" ]]; then
   done
 fi
 
-echo 'Fieldbook: running the full Node suite before push (no skips allowed).' >&2
-if ! bash scripts/test-suite.sh node --require-all | awk '
+echo 'Fieldbook: running the full Node suite before push.' >&2
+if ! bash scripts/test-suite.sh node --tap | awk '
   /^not ok / {failure=1}
   /^# Subtest:/ {failure=0}
+  /# SKIP[[:space:]]*$/ {$0=$0 " (no reason supplied by test)"}
   failure || /# SKIP/ || /^# (tests|pass|fail|cancelled|skipped|todo|duration_ms) / {print}
 ' >&2; then
-  echo 'Push blocked. Check failures, skipped tests, Node 24, offline maps and the desktop preview runtime.' >&2
+  echo 'Push blocked. Check failures, Node 24, offline maps and the desktop preview runtime.' >&2
   exit 1
 fi

@@ -14,7 +14,9 @@ import {parsePoint,laneArrows,spokenPlace} from '../public/atlas.js'
 const phoenix=[33.4484,-112.074], flagstaff=[35.1983,-111.6513]
 const states=area?.states??[]
 const hasAZ=states.includes('AZ')
-const regional={skip:!hasAZ||!existsSync('runtime/roads/router')}
+const missingAZ=!hasAZ&&'Arizona map unavailable'
+const regional={skip:missingAZ||(!existsSync('runtime/roads/router')&&'Missing runtime/roads/router')}
+const shoppingSkip=regional.skip||(!existsSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','Businesses','AZ.sqlite'))&&'Missing Businesses/AZ.sqlite')
 test('coordinate range and order',()=>{
  assert.deepEqual(parsePoint('33.4484, -112.074'),phoenix)
  assert.ok(!valid([-112,33])&&!parsePoint('30,')&&!parsePoint('90.01,10'))
@@ -27,13 +29,13 @@ test('model limits fall with memory pressure',()=>{
 test('declination outside supported dates is unavailable',()=>{
  assert.equal(declination([phoenix],new Date('2031-01-01')),null)
 })
-test('southwest terrain and declination',{skip:!hasAZ||!existsSync(join(mapsRoot,'elevation'))},()=>{
+test('southwest terrain and declination',{skip:missingAZ||(!existsSync(join(mapsRoot,'elevation'))&&'Missing elevation data')},()=>{
  const [first,last]=profile([phoenix,flagstaff],1)
  assert.ok(first>270&&first<460&&last>1900&&last<2300)
  const [dec]=declination([phoenix],new Date('2026-12-23'))
  assert.ok(dec>8&&dec<12)
 })
-test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync(join(data,'library'))},()=>{
+test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync(join(data,'library'))&&'Missing PDF library'},()=>{
  const db=collections()
  const hit=db.search('bowline knot').find(r=>r.page)
  assert.ok(hit)
@@ -43,12 +45,12 @@ test('indexed original PDFs resolve to exact paragraphs',{skip:!existsSync(join(
  assert.ok(section.includes(fragment))
  assert.ok(!db.pdf('../a'))
 })
-test('regional tile and town lookup',{skip:!hasAZ||!existsSync(join(mapsRoot,area?.nationwide?'AZ/map.sqlite':'map.sqlite'))},()=>{
+test('regional tile and town lookup',{skip:missingAZ||(!existsSync(join(mapsRoot,area?.nationwide?'AZ/map.sqlite':'map.sqlite'))&&'Missing Arizona map database')},()=>{
  const db=maps()
  assert.equal(db.places('phoenix')[0].name,'Phoenix')
  assert.ok(db.draw({box:[-112.08,33.445,-112.069,33.454]}).roads.length)
 })
-test('cross state routes reach Utah and New Mexico',{skip:regional.skip||!states.includes('UT')||!states.includes('NM')},async()=>{
+test('cross state routes reach Utah and New Mexico',{skip:regional.skip||(!states.includes('UT')&&'Utah map unavailable')||(!states.includes('NM')&&'New Mexico map unavailable')},async()=>{
  for(const [end,min,max] of [[[40.76,-111.89],950,1300],[[35.0853,-106.6056],600,850]]){
   const trip=await plan({points:[phoenix,end],mode:'auto'})
   assert.ok(trip.km>min&&trip.km<max)
@@ -223,7 +225,7 @@ test('address stops use the street or a trip nickname without losing business ma
 })
 
 test('named shopping stops keep their pins and use verified storefront sides', {
- skip:regional.skip||!existsSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','Businesses','AZ.sqlite'))
+ skip:shoppingSkip
 },async()=>{
  const geo=geocoder()
  try{
@@ -257,7 +259,7 @@ test('prefer Union Hills into Albertsons and a right exit onto Cave Creek',regio
 })
 
 test('WinCo on Bell Road uses a mapped parking exit instead of a median U-turn',{
- skip:regional.skip||!existsSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','Businesses','AZ.sqlite'))
+ skip:shoppingSkip
 },async()=>{
  const geo=geocoder(),pin=[33.640339,-112.07873],place={name:'WinCo',address:'330 W Bell Rd, Phoenix'}
  try{

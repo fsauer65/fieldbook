@@ -9,7 +9,7 @@ import {matchesSample} from '../scripts/address-match.mjs'
 import {geocoder} from '../geocode.js'
 const dir=join(process.env.FIELD_ARCHIVES||'runtime/archives','US')
 const available=existsSync(join(dir,'places.sqlite'))
-const offline={skip:!available}
+const offline={skip:!available&&'Missing US/places.sqlite'}
 const us=available?nationwide(dir):null
 test('one edit and transposed letters, no fuzzy street numbers',()=>{
  assert.ok(similar('broadway','brodway')&&similar('broadway','braodway'))
@@ -53,7 +53,7 @@ test('geocoder handles US city and ZIP lookups outside detailed maps',offline,()
   assert.ok(r&&['Address point','Estimated street location'].includes(r.accuracy),query)
  }
 })
-test('USDA retailer search uses the ZIP and returns a named business',{skip:!existsSync(join(dir,'stores.sqlite'))},()=>{
+test('USDA retailer search uses the ZIP and returns a named business',{skip:!existsSync(join(dir,'stores.sqlite'))&&'Missing US/stores.sqlite'},()=>{
  const db=new DatabaseSync(join(dir,'stores.sqlite'),{readOnly:true})
  const sample=db.prepare("select k,zip from stores where length(k)>7 and zip='86324' limit 1").get()||db.prepare('select k,zip from stores where length(k)>7 limit 1').get()
  const rows=us.search(sample.k+' '+sample.zip)
@@ -67,7 +67,7 @@ test('TIGER numeric range and parity reject a false house number',offline,()=>{
  db.close()
  assert.ok(!us.search('99999 N Broadway 86324').some(r=>r.source==='Census TIGER/Line'))
 })
-test('DOT address points are queried independently of Census interpolation',{skip:!existsSync(join(dir,'points-MA.sqlite'))},()=>{
+test('DOT address points are queried independently of Census interpolation',{skip:!existsSync(join(dir,'points-MA.sqlite'))&&'Missing US/points-MA.sqlite'},()=>{
  const db=new DatabaseSync(join(dir,'points-MA.sqlite'),{readOnly:true})
  const rows=db.prepare("select * from points where num>0 and length(street)>4 limit 100").all()
  db.close()

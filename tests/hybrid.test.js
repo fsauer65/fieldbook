@@ -19,7 +19,7 @@ test('app omits build controls and the old map',()=>{
  assert.doesNotMatch(html,/data-tab="map"|Index coverage|Street demo/)
  assert.match(html,/data-tab="atlas"/)
 })
-test('active map pack supplies a routed example',{skip:!area},async()=>{
+test('active map pack supplies a routed example',{skip:!area&&'No active map pack'},async()=>{
  const region=area
  const requested=JSON.parse(readFileSync('fieldbook.json')).detailedMaps.map(s=>s.trim().toUpperCase())
  const mode=existsSync('runtime/.mode')?readFileSync('runtime/.mode','utf8').trim():'development'
@@ -37,7 +37,7 @@ test('active map pack supplies a routed example',{skip:!area},async()=>{
   assert.ok(result.km>1)
  }
 })
-test('semantic hits resolve to original passages',{skip:!coverage().some(s=>s.name.includes('knots')&&s.count)},async()=>{
+test('semantic hits resolve to original passages',{skip:!coverage().some(s=>s.name.includes('knots')&&s.count)&&'Missing knots semantic index'},async()=>{
  const lib=collections()
  const answer=await retrieve('bowline knot',lib)
  assert.match(answer.mode,/Hybrid/)
@@ -48,7 +48,7 @@ test('semantic hits resolve to original passages',{skip:!coverage().some(s=>s.na
  assert.ok(text.includes(fragment))
 })
 
-test('summary index resolves back to the original Wikipedia article',{skip:!coverage().some(s=>/^wikipedia_en_(100|all)/.test(s.name)&&s.count)},async()=>{
+test('summary index resolves back to the original Wikipedia article',{skip:!coverage().some(s=>/^wikipedia_en_(100|all)/.test(s.name)&&s.count)&&'Missing Wikipedia summary index'},async()=>{
  const result=await retrieve('African Americans',{search:()=>[],resolveVector:h=>h.collection?null:h})
  const h=result.hits.find(h=>Array.isArray(h.doc)&&h.match.includes('emantic')&&h.doc[0].startsWith('wikipedia_'))
  assert.ok(h)
