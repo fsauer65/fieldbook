@@ -3,7 +3,8 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {leg} from './public/route.js'
-import {cashInfo} from './business.js'
+import {cashInfo,mergeBusinesses,placeMatches} from './business.js'
+import {nearestMatches} from './nationwide.js'
 import {norm} from './geocode.js'
 
 const source='Overture'
@@ -22,9 +23,10 @@ function cells([w,s,e,n],bucket=Math.trunc){
 }
 function unique(rows){
  const out=[]
- for(const row of rows){
+ for(const row of mergeBusinesses(rows)){
+  if(row.business||row.kind==='landmark'){out.push(row);continue}
   const key=norm(row.business||row.label||'')
-  if(out.some(p=>norm(p.business||p.label||'')===key&&distance([p.lat,p.lon],row)<(row.business?70:15)))continue
+  if(out.some(p=>!p.business&&p.kind===row.kind&&norm(p.label||'')===key&&distance([p.lat,p.lon],row)<15))continue
   out.push(row)
  }
  return out
@@ -69,10 +71,15 @@ export function overture(root=process.env.FIELD_ARCHIVES||'runtime/archives'){
    const index=get(state)
    if(index)found.push(...index.search(q,origin,[]))
   }
-  if(!found.length)return existing
+  if(!found.length&&(!origin||!existing.some(r=>r.business)))return existing
+  // Rank retailer and mapped landmark matches alongside directory listings.
+  if(origin){
+   for(const r of existing)if(r.business||r.kind==='landmark')found.push(r.business?r:{...r,business:r.label})
+   existing=existing.filter(r=>!r.business&&r.kind!=='landmark')
+  }
   if(origin)found.sort((a,b)=>distance(origin,a)-distance(origin,b))
   const house=/^\d+[a-z]? /i.test(norm(q.street||''))
-  const businesses=unique(found.filter(r=>r.business)).slice(0,6)
+  const businesses=placeMatches(unique(found.filter(r=>r.business)),q.street||'').slice(0,6)
   const addresses=unique([...found,...existing].filter(r=>r.kind==='address'))
   const first=house&&businesses.length>1?addresses.splice(0,1):[]
   return unique([...first,...businesses,...addresses,...existing]).slice(0,12)
@@ -145,15 +152,10 @@ function shard(file,code){
   const rank=(a,b)=>origin?distance(origin,a)-distance(origin,b):0
   const prefix=unified?k.slice(0,house?8:7):k
   const select='select '+fields+' from '+table
-  const places=[]
   const rows=house?db.prepare(select+' where addr=?').iterate(prefix):
    db.prepare(select+' where k>=? and k<?').iterate(prefix,prefix+'~')
-  for(const row of rows){
-   if(unified&&(house?norm(row.address)!==k:!norm(row.business).startsWith(k)))continue
-   if(ok(row))places.push(row)
-   if(places.length>=200)break
-  }
-  places.sort(rank)
+  const places=nearestMatches(rows,origin,200,row=>ok(row)&&
+   (!unified||(house?norm(row.address)===k:norm(row.business).startsWith(k))))
   const points=[]
   if(house&&house[2].length>=2){
    const q=house[2]

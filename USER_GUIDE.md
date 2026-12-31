@@ -434,6 +434,7 @@ Navigation uses WGS 84. Grid conversions cover 80°S to 84°N. Outside that rang
 
 Zoom to street level in **Navigation** and right-click a road or intersection. On a Mac you can also Control-click. The editor works in full screen. Dragging still pans. With GPS connected, wait for two seconds of stationary readings. Moving closes the editor without saving. Losing GPS while moving keeps edits locked until a stop is confirmed. You can also edit offline without a receiver.
 
+- **Crosswalks** can be added from **Map changes → Add crosswalk**. Click one curb, then the opposite curb. Check the striped line between A and B and select **Save crosswalk**. You can also right-click the first curb and choose **Add crosswalk**. To remove a local crossing, right-click the line, select **Remove crosswalk**, and confirm the highlighted endpoints. Local crossings appear at street level in Walk mode. They can help choose between existing walking routes, but drawing a line cannot create a missing connection in the offline routing network.
 - **Stop signs & traffic lights** lists each approach by road and direction of travel. A car coming from the east is westbound. Choose **Stop sign** or **Traffic light** for that approach. Leave other approaches at **Map default** or use **All stop** or **All lights**. Select **Save**. During driving guidance, only controls that apply to your approach are shown.
 - **Street name** lets you select a block by the direction it extends from the intersection. Enter the missing or corrected name. Choose **This block only** or **Connected street**. The latter follows connected sections with the same original name and replaces individual block edits. For unnamed roads it follows clear continuations. Newly planned directions use corrected names. The address search index stays unchanged.
 - To undo an edit, right-click again. Set an approach back to **Map default** and save, or select **Remove correction** to restore the map defaults for the intersection or selected street scope.
@@ -585,7 +586,7 @@ In **Navigation → Layers → Places**, select one or more categories, such as 
 
 ![Gas stations and restaurants along Bell Road with both categories enabled in Places](docs/screenshots/map-places.png)
 
-Hover over a marker for its name or select it to see the available address. Choose **Set destination** or, with a route already set, **Add stop** to insert it before the destination. Plan the updated route. Markers use the offline OpenStreetMap business index. Some locations may be missing, and a marker does not confirm current hours or availability.
+Hover over a marker for its name or select it to see the available address. Choose **Set destination** or, with a route already set, **Add stop** to insert it before the destination. Plan the updated route. Fieldbook combines matching OpenStreetMap and Overture listings when displaying results. The original records stay in the offline databases. A store and its pharmacy can appear separately, so you can still search for the pharmacy. Some locations may be missing, and a marker does not confirm current hours or availability.
 
 In **Navigation**, drag the map to move around. Scroll or pinch to zoom. Click **Fit** to bring the trip back into view. Choose **Hide controls** for a larger map.
 
@@ -627,8 +628,8 @@ An unfinished download can resume when you reopen Fieldbook. **Stop** keeps it p
 
 Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafruit.com/product/4279). You’ll need room to plug in both the drive and the receiver. Use a cable that carries data as well as power.
 
-1. Plug in the receiver. In **Settings → Navigation → GPS receiver**, choose it from **USB serial port**. If you’re unsure which entry to pick, look for the one that appears when you plug in the receiver.
-2. **Baud rate** is the receiver’s connection speed. Leave it at **9600** unless your receiver’s instructions say otherwise. Click **Connect**. Fieldbook remembers the port and speed on the drive until you click **Disconnect**. If the port has a different name on another computer, select it again.
+1. Plug in the receiver before or after opening Fieldbook. You can leave Settings closed. It checks the saved port first. If that port is missing, or this is your first connection, Fieldbook checks a single available USB serial port. It tries common speeds and remembers the port and speed on the drive once it receives GPS data, even before a satellite fix.
+2. If several ports are available or the receiver does not connect, open **Settings → Navigation → GPS receiver → Troubleshooting**. Choose the **USB serial port** that appears when you plug in the receiver, set **Baud rate** (usually **9600**) and click **Connect**. **Disconnect** forgets the receiver and pauses automatic connection across restarts until you click **Connect**.
 3. Wait outside with a clear view of the sky. Look for a blue marker in **Navigation**. It becomes an arrow when Fieldbook has a direction of travel. Leave **From** blank to start at your current position. Choose a destination and click **Plan route**.
 4. Before leaving, plan a short route from your location with Wi-Fi off and listen for the first instruction. Check your computer’s volume if you hear nothing.
 5. Guidance starts automatically when a driving, cycling or walking route and a fresh GPS fix are available. You can plan with a fixed start first and connect GPS later. The map shows estimated arrival in your device time zone, time remaining and distance to the end of the mapped route. These update with GPS progress. Estimates use planned travel times without live traffic or scheduled breaks. They disappear when the fix goes stale or you leave the route. During driving guidance, a speed limit sign appears at the top right when the current route segment has a mapped limit. It follows your distance units. Limits may be missing or outdated and may omit temporary or conditional restrictions. Follow roadside signs. Keep Fieldbook open and the computer awake. Use the computer’s volume or mute keys for sound. Clearing the route or reaching the destination ends guidance.
@@ -647,7 +648,11 @@ For a U-turn, look for the curved arrow in the recommended lane. The smaller **T
 
 ![A white U-turn arrow in the recommended lane and three shaded straight arrows on the approach to West Deer Valley Road](docs/screenshots/uturn.png)
 
-At street-level zoom, look for red **STOP** signs and traffic lights along your driving route. A stop sign marks a mapped approach in your direction of travel. Nearby signal heads within 30 meters share a symbol. All three colors appear together because the map does not know the current signal phase.
+In **Walk** mode, Fieldbook can suggest a sidewalk at the start or when two turns go the same way. The suggestion helps you line up for the next turn and avoid extra crossings. It does not confirm a sidewalk exists or tell you to cross.
+
+Zoom to street level in **Walk** mode to see striped crossings drawn across the road. Stripes mark mapped pedestrian crossings, including those without confirmed pavement markings. A small striped badge marks a pedestrian signal or call button when only its location is known. Older offline maps may lack these tags. Coverage varies. Standard walks favor sidewalks and footpaths. When a similar route uses a mapped crossing and reduces walking on the roadway, Fieldbook can choose it. Least climb still prioritizes elevation gain.
+
+At street-level zoom, look for red **STOP** signs and traffic lights along your driving or cycling route. On a driving or cycling route, a stop sign marks the approach in your direction of travel. Walk mode and map browsing show nearby controls for all approaches. Compass mode hides them. Nearby signal heads within 30 meters share a symbol. All three colors appear together because the map does not know the current signal phase.
 
 The turn banner and spoken directions can say “At the next stop sign, turn left onto Pine Street” or “At the next light, turn right.” If there’s another stop sign before your turn, you may hear “At the second stop sign.” The banner still shows the distance. When the approach is unclear, Fieldbook uses distance alone. Offline maps can miss signs and signals. Always follow posted controls.
 
@@ -684,7 +689,13 @@ In **Settings → Speech**, choose the language you want to customize. Your choi
 1. Select a supported language in **Settings → Speech** and choose **Piper** as the speech engine.
 2. Choose **Accent** and **Voice pack**. Cori is one named voice. In a pack like VCTK, **Speaker** identifies a particular voice within that pack. For Irish English try VCTK speaker 97. For Indian English try VCTK speaker 87. Both use the same pack.
 3. Check the size and select **Download pack**. Fieldbook downloads the model and its configuration from Hugging Face, verifies them, and saves them in `Archives/Voices/Piper`. You can cancel a download. Downloading leaves your saved voice unchanged. Packs travel with the drive and work without an internet connection.
-4. Browsing installed voices plays short samples. Select **Use this voice** to save the choice shown under **Preview only**. Use **Preview voice** to repeat it. Live guidance takes priority over previews and translated playback. Test the voices offline before you travel.
+4. Browsing installed voices plays short samples. Select **Use this voice** to save the choice shown under **Preview only**. Use **Preview voice** to repeat it. You can preview voices between navigation prompts. The next prompt interrupts the sample. Stop live guidance to play a translation. Test the voices offline before you travel.
+
+### Listen to library text
+
+Choose **▶ Listen** on a search passage, AI answer, article, or book. Highlight text first to hear only that selection. **Listen from here** starts at the matching passage in a document. In the PDF viewer, **Listen to page** reads the current page or selection. Scans without a text layer need an extracted text version.
+
+English passages use your saved English voice regardless of the navigation language. Translated answers use their own language. Reading stays offline and stops when you leave the text, press **Stop**, or a navigation prompt interrupts.
 
 Whisper listens for map commands independently of Piper. Fieldbook starts loading the selected Piper voice when you plan a route. During quiet GPS updates it prepares the next turn in memory. Only the current instruction can play, and GPS determines when it is due. Guidance skips a stalled Piper prompt if playback has not started within three seconds. GPS reception, computer load and audio devices can still affect timing.
 

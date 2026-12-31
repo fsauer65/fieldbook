@@ -48,6 +48,19 @@ class NearbyTest(unittest.TestCase):
         self.assertEqual(self.lookup('nearest place to buy camping supplies'),['Mountain Store'])
         self.assertEqual(self.lookup('medicines'),['Pharmacy'])
 
+    def test_pharmacies_include_named_counters_and_category_only_listings(self):
+        directory=self.root/'Overture'
+        directory.mkdir()
+        db=sqlite3.connect(directory/'WA.sqlite')
+        db.executescript('''create table metadata(version);
+            insert into metadata values(1);
+            create table place(name,address,city,lat,lon,category);
+            insert into place values('Market Pharmacy','','Seattle',47000080,-122000000,'pharmacy_and_drug_store'),
+             ('Drug Mart','','Seattle',47000150,-122000000,'pharmacy_and_drug_store');''')
+        db.close()
+        for query in ('pharmacy','pharmacies','find nearby pharmacies'):
+            self.assertEqual(self.lookup(query)[:2],['Market Pharmacy','Drug Mart'])
+
     def test_resume_and_changed_source(self):
         def unexpected(_):raise AssertionError('Re-encoded completed source')
         build(self.root,self.path,'WA',unexpected)

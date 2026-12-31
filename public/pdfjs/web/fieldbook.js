@@ -34,6 +34,15 @@ async function start(app){
  app.open=async()=>{} // Never let a dropped or local file replace this manual.
  await open({data,url:location.origin+url})
  const pdf=app.pdfDocument
+ if(!personal)import('/read-aloud.js').then(({listen,stopReading})=>{
+  const control=listen(button.parentElement,async()=>{
+   const page=await pdf.getPage(app.page)
+   const {items}=await page.getTextContent()
+   return items.map(item=>item.str||'').join(' ')
+  },{root:document.getElementById('viewer'),label:'▶ Listen to page'})
+  button.before(control)
+  app.eventBus.on('pagechanging',stopReading)
+ }).catch(()=>{})
  const hash=()=>pdf.annotationStorage.serializable.hash
  let saved='',pending=false,writing=false,conflict=false,timer
  button.title=personal?'Annotations are saved with the attachment in Personal. Click to save now.':'Notes are saved unencrypted in Archives / PDF Annotations on this drive. Click to save now.'

@@ -23,8 +23,8 @@ def extra_places(root,lat,lon,query,branches,state,dx):
         identity='null' if version==(1,) else 'osm'
         cur=db.execute(f'''select name,address,city,?,lat/1e6,lon/1e6,category,{identity},null
             from {table} where lat between ? and ? and lon between ? and ?
-            and (instr(lower(name),?) or replace(category,'_',' ')=?)''',
-            (state,int((lat-.37)*1e6),int((lat+.37)*1e6),int((lon-dx)*1e6),int((lon+dx)*1e6),query,query))
+            and (instr(lower(name),?) or replace(category,'_',' ')=? or (?='pharmacy' and category='pharmacy_and_drug_store'))''',
+            (state,int((lat-.37)*1e6),int((lat+.37)*1e6),int((lon-dx)*1e6),int((lon+dx)*1e6),query,query,query))
         while rows:=cur.fetchmany(1024):
             yield rows,'Overture'
     except sqlite3.Error:
@@ -80,6 +80,7 @@ def candidates(root,lat,lon,query):
 
 def search(root,query,lat,lon):
     query=re.sub(r'^(?:(?:where can i|find|the|nearest|nearby|closest|a|place to|buy|get)\s+)+|\s+near me$','',query.lower().strip()).strip(' ?.!')
+    if query=='pharmacies':query='pharmacy'
     if len(query)<2:return dict(results=[],partial=False)
     human=not re.search(r'\b(animal|pet|vet|veterinary)\b',query)
     emergency=human and bool(re.search(r'\b(emergency (medical|room|department|care|hospital)|er)\b',query))
@@ -107,7 +108,7 @@ def search(root,query,lat,lon):
             text=name.lower()
             tags=kind.replace('_',' ').lower() if kind not in ('Landmark','landmark','Town','retailer') else ''
             desc=text+' '+tags
-            exact=query in text
+            exact=query in text or (query=='pharmacy' and kind in ('pharmacy','pharmacy_and_drug_store','amenity=pharmacy','healthcare=pharmacy'))
             if care:
                 if re.search(r'animal|veterinar|\b(pet|pets|dog|cat|bird|vet|equine|canine|feline)\b|dedication|heliport|helipad|aeroway=|parking|garage|bus stop|museum|historical|cemetery|dental|gift shop|pharmacy|closed|hospitality',desc):continue
                 if not re.search(r'\bhospital\b|emergency (room|department|center|medical center)|urgent care|medical center|clinic|healthcare',desc):continue

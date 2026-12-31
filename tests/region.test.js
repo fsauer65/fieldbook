@@ -4,13 +4,13 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {area,data,mapsRoot} from '../data-paths.js'
-import {maps,plan,motorwayThroughAdvice,routerFailure,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
+import {maps,plan,crosswalks,preferCrosswalk,visibleControls,motorwayThroughAdvice,routerFailure,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
 import {geocoder} from '../geocode.js'
 import {storefrontPoint,storefrontSide} from '../business.js'
-import {parsePoint,laneArrows,spokenPlace} from '../public/atlas.js'
+import {drawCrosswalks,parsePoint,laneArrows,spokenPlace} from '../public/atlas.js'
 const phoenix=[33.4484,-112.074], flagstaff=[35.1983,-111.6513]
 const states=area?.states??[]
 const hasAZ=states.includes('AZ')
@@ -349,4 +349,90 @@ test('southbound Cave Creek takes the Beardsley left before the Costco ATM, then
  assert.ok(!trip.steps.some(s=>s.shape<stop.shape&&[12,13].includes(s.type)))
  assert.ok(!left.lane.directions.flat().includes('uturn'))
  assert.ok(trip.steps.some(s=>s.shape>stop.shape&&s.instruction.includes('AZ 101 Loop East')))
+})
+
+test('bicycle routes show directional stops and signals without driving attributes',regional,async()=>{
+ const north=[33.67726,-112.035411],east=[33.676823,-112.0344]
+ const box=[-112.05,33.64,-112.01,33.70]
+ const waitFor=async read=>{
+  for(let i=0;i<100;i++){
+   const indices=read()
+   if(indices.length)return indices
+   await new Promise(resolve=>setTimeout(resolve,50))
+  }
+  return []
+ }
+ const bike=await plan({mode:'bicycle',points:[north,east]})
+ assert.equal(bike.speedLimit,undefined)
+ assert.deepEqual(await waitFor(()=>bike.stopSigns(box)),[bike.steps[1].shape])
+ const trip=await plan({mode:'bicycle',points:[[33.690605,-112.034138],[33.653478,-112.029561]]})
+ assert.ok((await waitFor(()=>trip.trafficSignals(box))).length)
+ assert.deepEqual(trip.trafficSignals([0,0,1,1]),[])
+})
+
+test('walking map includes nearby signs and signals without a driving route',regional,async()=>{
+ const box=[-112.047,33.65,-112.022,33.695]
+ const rows=await visibleControls(box)
+ assert.ok(rows.some(c=>c.kind==='light'))
+ assert.ok(rows.some(c=>c.kind==='stop'&&Math.abs(c.point[0]-33.676822)<.0001&&Math.abs(c.point[1]+112.035395)<.0001))
+ assert.ok(rows.every(({point:[y,x]})=>x>=box[0]&&y>=box[1]&&x<=box[2]&&y<=box[3]))
+ assert.deepEqual(await visibleControls([-180,-90,180,90]),[])
+})
+
+test('walking paths follow the mapped crossing on both sides of a Phoenix street',regional,async()=>{
+ const a=[33.690215,-112.022038],b=[33.690168,-112.022044],c=[33.690117,-112.022042]
+ const paths=await crosswalks([-112.02205,33.69011,-112.02203,33.69022])
+ assert.equal(paths.length,2)
+ assert.ok(paths.some(p=>p.join()===[a,b].join()))
+ assert.ok(paths.some(p=>p.join()===[b,c].join()))
+ assert.deepEqual((await plan({mode:'pedestrian',points:[a,c]})).path,[a,b,c])
+ assert.deepEqual(await crosswalks([-180,-90,180,90]),[])
+})
+
+test('crosswalk stripes follow projected bends and leave the walking route visible in either direction',()=>{
+ const strokes=[],points=[]
+ const cx={save(){},restore(){},beginPath(){},lineTo(x,y){points.push([x,y])},
+  setLineDash(d){this.dash=d},stroke(){strokes.push([this.strokeStyle,this.lineWidth,this.dash])}}
+ const path=[[1,2],[2,3],[2,6]]
+ drawCrosswalks(cx,[path],([y,x])=>[-10*y,10*x],90000,path.slice().reverse())
+ assert.deepEqual(points,[[-10,20],[-20,30],[-20,60]])
+ assert.equal(strokes.length,1)
+ assert.equal(strokes[0][0],'#fff')
+ assert.ok(strokes[0][1]<8&&strokes[0][2].every(n=>n>0))
+ drawCrosswalks(cx,[path],p=>p,90000)
+ assert.equal(strokes.length,3)
+ assert.deepEqual(strokes[1][2],[])
+ assert.ok(strokes[2][2].length)
+})
+
+test('standard walking favors a comparable crossing route with less roadway exposure',async()=>{
+ const base={shape:'??gE?',summary:{time:100,length:.1}}
+ const alt={shape:'??cBcBcBbB',summary:{time:105,length:.105}}
+ const choose=(changes={},boxes=[],roadway=10)=>preferCrosswalk(base,[{...alt,...changes}],boxes,
+  shape=>shape===base.shape?{roadway:20,crossing:false}:{roadway,crossing:true})
+ assert.equal((await choose()).shape,alt.shape)
+ assert.equal(await choose({},[],18),base)
+ assert.equal(await choose({summary:{time:120,length:.12}}),base)
+ assert.equal(await choose({shape:'??cBcB'}),base)
+ assert.equal(await choose({},[[[.00004,.00004],[.00006,.00006]]]),base)
+})
+
+test('walking to the Deer Valley Starbucks gives one left turn at 22nd and favors the inside sidewalk',regional,async()=>{
+ const trip=await plan({mode:'pedestrian',points:[[33.690605,-112.034138],[33.688053,-112.031869]]})
+ const i=trip.steps.findIndex(s=>s.instruction.includes('East Deer Valley Road'))
+ assert.ok(i>0)
+ assert.equal(trip.steps[i].type,15)
+ assert.match(trip.steps[i-1].instruction,/North 22nd Street.*left sidewalk/)
+ assert.match(trip.steps[i].instruction,/left sidewalk/)
+ assert.ok(!trip.steps.some(s=>/ramp/i.test(s.instruction+' '+s.paired)))
+})
+
+test('Reach 11 walk retains the 22nd Street turn correction through the parking aisle at arrival',regional,async()=>{
+ const trip=await plan({mode:'pedestrian',points:[[33.690605,-112.034138],[33.686640,-112.028442]]})
+ const index=trip.steps.findIndex(s=>s.instruction.includes('East Deer Valley Road'))
+ assert.ok(index>0)
+ assert.match(trip.steps[index-1].instruction,/North 22nd Street.*left sidewalk/)
+ assert.equal(trip.steps[index].type,15)
+ assert.ok(!trip.steps.some(s=>/ramp/i.test(s.instruction+' '+s.paired)))
+ assert.equal(trip.steps.at(-1).shape,trip.path.length-1)
 })

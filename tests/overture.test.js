@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
 import {overture} from '../overture.js'
-import {businessResults,matchWaypoint} from '../business.js'
+import {businessResults,matchWaypoint,placeMatches,placeSuggestions} from '../business.js'
 
 function pilot(t){
  const root=mkdtempSync(join(tmpdir(),'overture-'))
@@ -123,4 +123,76 @@ test('directory reload discovers new states and searches across a state line',t=
  assert.deepEqual(dir.search({street:'bank',state:'MD'},[38.9,-77],[]).map(r=>r.business),['Bank MD'])
  assert.equal(dir.search({street:'bank'},[38.9,-77],[]).length,2)
  assert.equal(dir.search({street:'bank'},[33,-112],[]).length,0)
+})
+
+test('place search merges nearby branch pins but keeps different branches and departments',t=>{
+ const dir=pilot(t)
+ const osm={kind:'landmark',source:'OpenStreetMap',label:'Cafe',osm:'n12',state:'AZ',lat:33.68285,lon:-112.0801}
+ const results=dir.search({street:'Cafe'},null,[osm])
+ assert.equal(results.length,1)
+ assert.equal(results[0].osm,osm.osm)
+ assert.equal(results[0].address,'10 W Pine St')
+ const store={kind:'landmark',business:'Albertsons',address:'18411 North Cave Creek Road',lat:33.65,lon:-112.03,state:'AZ',source:'Overture'}
+ const mapped={...store,business:"Albertson’s",address:'18411 N Cave Creek Rd',lat:33.6515,source:'OpenStreetMap',osm:'w123'}
+ const rows=businessResults([store,mapped,{...store,business:'Albertsons Pharmacy'},
+  {...store,address:'18417 N Cave Creek Rd'},{...store,lat:33.7}],null,tmpdir())
+ assert.equal(rows.length,4)
+ assert.equal(rows[0].osm,'w123')
+ assert.equal(rows[1].business,'Albertsons Pharmacy')
+ assert.equal(rows[2].address,'18417 N Cave Creek Rd')
+ assert.equal(rows[3].lat,33.7)
+ const numbered={...store,source:'USDA',business:'Albertsons 0025',lat:33.6525}
+ const suite={...store,address:store.address+' #76'}
+ assert.equal(businessResults([numbered,suite]).length,1)
+ assert.equal(businessResults([suite,{...store,address:store.address+' Suite 77'}]).length,2)
+ const branch={...store,lat:33.65008}
+ const department=rows[1]
+ const other={...department,address:'18417 N Cave Creek Rd'}
+ assert.deepEqual(placeMatches([department,branch,other],'Albertsons'),[branch,other])
+ assert.deepEqual(placeMatches([department,branch],'Albertsons Ph'),[department,branch])
+ assert.deepEqual(placeMatches([department,branch],'18411 N Cave Creek Rd'),[department,branch])
+})
+
+test('business name searches rank the entire prefix before limiting and merging branches',t=>{
+ const root=mkdtempSync(join(tmpdir(),'branch-ranking-'))
+ t.after(()=>rmSync(root,{force:true,recursive:true}))
+ mkdirSync(join(root,'Overture'))
+ const db=new DatabaseSync(join(root,'Overture','AZ.sqlite'))
+ db.exec(`create table metadata(version);insert into metadata values(2);
+  create table place(pid integer primary key,id,name,address,city,zip,category,lat,lon,k,addr);
+  create table feature(pid integer primary key,osm,category,details);
+  with recursive seq(i) as (select 1 union all select i+1 from seq where i<850)
+  insert into place select i,i,'Example Coffee Company',i||' Main St','Phoenix','85032','coffee_shop',33000000+i*300,-112000000,'example','' from seq;
+  insert into place values
+   (851,851,'Example Coffee Company','42 Park St','Phoenix','85032','coffee_shop',33688000,-112032000,'example',''),
+   (852,null,'Example','','','','amenity=cafe',33688010,-112032010,'example',''),
+   (853,853,'Example Motors','2 Park St','Phoenix','85032','auto',33688100,-112032000,'example','');
+  insert into feature values(852,'n1','amenity=cafe','{}')`)
+ db.close()
+ const index=overture(root)
+ t.after(()=>index.close())
+ const origin=[33.6881,-112.032]
+ const rows=index.search({street:'Example'},origin,[])
+ assert.equal(rows[0].business,'Example Motors')
+ assert.equal(rows[1].osm,'n1')
+ assert.equal(rows[1].address,'42 Park St')
+ assert.equal(rows.filter(r=>r.lat>33.6).length,2)
+ assert.equal(index.search({street:'Example Coffee',city:'Phoenix'},origin,[])[0].address,'42 Park St')
+ assert.equal(index.search({street:'Example'},[33.0003,-112],[])[0].address,'1 Main St')
+})
+
+test('autocomplete ranks local businesses ahead of distant towns and retains explicit town searches',()=>{
+ const origin=[33.69,-112.03]
+ const cafe={business:'Starbucks',address:'2350 E Deer Valley Dr',lat:33.688,lon:-112.032}
+ const towns=[{name:'Starbuck',region:'MN',lat:45.61445,lon:-95.53111},
+  {name:'Starbuck',region:'WA',lat:46.51959,lon:-118.12884}]
+ const region={places:()=>towns}
+ const geo={search:()=>[cafe,...towns.map(t=>({...t,kind:'Town',k:'starbuck'}))]}
+ for(const prefix of ['starbu','starbuck']){
+  const rows=placeSuggestions(prefix,origin,geo,region)
+  assert.equal(rows[0].address,cafe.address)
+  assert.deepEqual(rows.slice(1).map(t=>t.region).sort(),['MN','WA'])
+ }
+ assert.equal(placeSuggestions('Starbuck, MN',origin,geo,region)[0].region,'MN')
+ assert.equal(placeSuggestions('Starbuck',[45.61,-95.53],geo,region)[0].region,'MN')
 })

@@ -62,13 +62,14 @@ export function mapEditGuard(){
   return ''
  }
 }
+const rates=['9600','4800','38400','115200']
 export function receiver(){
  const guard=mapEditGuard()
  const editLock=()=>guard(!!port,fix)
- let child,fix,port='',error=''
+ let child,fix,port='',error='',nmea=false
  function connect(name,baud){
-  if(name&&(!devices().includes(name)||!['4800','9600','38400','115200'].includes(baud)))throw Error('Choose a connected USB serial port and baud rate.')
-  child?.kill();child=null;fix=null;port='';error=''
+  if(name&&(!devices().includes(name)||!rates.includes(baud)))throw Error('Choose a connected USB serial port and baud rate.')
+  child?.kill();child=null;fix=null;port='';error='';nmea=false
   if(!name)return
   const path='/dev/'+name
   if(!useSerial)execFileSync('/bin/stty',['-f',path,baud,'raw','-echo'],{timeout:2500})
@@ -79,37 +80,81 @@ export function receiver(){
    const lines=(buf+data).split('\n');buf=lines.pop().slice(-256)
    for(const line of lines){
     const result=parse(line)
-    if(result!==undefined){fix=gpsFix(fix,result,Date.now());editLock()}
+    if(result!==undefined){nmea=true;fix=gpsFix(fix,result,Date.now());editLock()}
    }
   })
-  function closed(){if(child===c){error='Receiver disconnected';port='';fix=null}}
+  function closed(){if(child===c){error='Receiver disconnected';port='';fix=null;nmea=false}}
   c.on('close',closed);c.on('error',closed)
  }
- return {connect,editLock,position:()=>fix,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
+ return {connect,editLock,position:()=>fix,status:()=>({devices:devices(),port,error,nmea,fix,live:!!fix&&Date.now()-fix.time<10000})}
 }
 
-// Only reopen a port explicitly selected for this drive.
-export function receiverPoll(gps,file){
- let saved,retryAt=0
+// A saved null is an explicit Disconnect. A missing preference enables discovery.
+export function receiverPoll(gps,file,clock=Date.now){
+ let saved,probe
  if(file)try{saved=JSON.parse(readFileSync(file,'utf8'))}catch{}
+ function remember(value){
+  saved=value
+  if(!file)return
+  mkdirSync(dirname(file),{recursive:true})
+  const temp=file+'.'+process.pid
+  writeFileSync(temp,JSON.stringify(saved),{mode:0o600})
+  renameSync(temp,file)
+ }
  return (device,baud)=>{
   if(device!==undefined){
    gps.connect(device,baud)
-   saved=device?{device,baud}:null
-   if(file){
-    mkdirSync(dirname(file),{recursive:true})
-    const temp=file+'.'+process.pid
-    writeFileSync(temp,JSON.stringify(saved),{mode:0o600})
-    renameSync(temp,file)
-   }
-   retryAt=Date.now()+10000
+   probe=null
+   remember(device?{device,baud}:null)
   }
   let current=gps.status()
-  if(!current.port&&saved&&current.devices.includes(saved.device)&&Date.now()>=retryAt){
-   retryAt=Date.now()+10000
-   try{gps.connect(saved.device,saved.baud);current=gps.status()}
-   catch{current.error='Could not reconnect GPS. Retrying shortly.'}
+  const result=(message='')=>({...current,remembered:saved?.device,baud:probe?.baud??saved?.baud,message})
+  if(saved===null)return {...result('Disconnected · Choose Connect to resume automatic GPS'),paused:true}
+  if(!file&&!saved)return result()
+  if(current.port&&!probe)return result()
+  const now=clock()
+  if(probe&&current.port){
+   // A checksum-valid no-fix sentence also identifies a receiver indoors.
+   if(current.nmea){
+    const {device,baud}=probe
+    probe=null
+    if(device!==saved?.device||baud!==saved?.baud){
+     try{remember({device,baud})}catch{return result('GPS detected · Could not save receiver settings')}
+    }
+    return result()
+   }
+   if(now<probe.until)return result('Checking for GPS data…')
+   gps.connect('')
+   current=gps.status()
   }
-  return {...current,remembered:saved?.device,baud:saved?.baud}
+  const ports=current.devices
+  const candidate=ports.includes(saved?.device)?saved.device:ports.length===1?ports[0]:null
+  if(!candidate){
+   probe=null
+   return result(ports.length?'Multiple USB ports · Choose your GPS in Troubleshooting':'No USB serial receiver detected')
+  }
+  if(probe?.device===candidate&&current.error&&!probe.failure){
+   probe.remaining=[]
+   probe.retryAt=now+30000
+   probe.failure='Receiver disconnected · Retrying shortly'
+  }
+  if(candidate!==probe?.device||now>=probe.retryAt&&!probe.remaining.length){
+   const first=rates.includes(saved?.baud)?saved.baud:rates[0]
+   probe={device:candidate,remaining:[first,...rates.filter(rate=>rate!==first)]}
+  }
+  if(!probe.remaining.length)return result(probe.failure||'No GPS data · Check the receiver or use Troubleshooting')
+  probe.baud=probe.remaining.shift()
+  probe.until=now+4000
+  probe.retryAt=candidate===saved?.device?probe.until+60000:Infinity
+  try{
+   gps.connect(candidate,probe.baud)
+   current=gps.status()
+   return result('Checking for GPS data…')
+  }catch{
+   probe.remaining=[]
+   probe.retryAt=now+30000
+   probe.failure='Cannot open the GPS port · Check the receiver or use Troubleshooting'
+   return result(probe.failure)
+  }
  }
 }

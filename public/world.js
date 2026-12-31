@@ -1,3 +1,4 @@
+import {listen} from './read-aloud.js'
 import {countryBounds,mapPoint,indicators,values,number,ranking,matching} from './world-data.js'
 
 function svg(parent,tag,attrs){
@@ -304,6 +305,7 @@ export async function atlasView(root,api,add,q,ids){
      add(panel,'summary',name)
      panel.ontoggle=()=>{
       if(!panel.open||panel.children.length>1)return
+      listen(panel,()=>Object.entries(fields).map(([field,value])=>field+'. '+value).join('\n'))
       for(const [field,value] of Object.entries(fields)){
        add(panel,'strong',field)
        add(panel,'p',value)

@@ -1,7 +1,7 @@
 import {area,mapsRoot} from './data-paths.js'
 import {join} from 'node:path'
 import {leg} from './public/route.js'
-import {nationwide,streetParts,match,numberedStreet} from './nationwide.js'
+import {nationwide,nearestMatches,streetParts,match,numberedStreet} from './nationwide.js'
 import {DatabaseSync} from 'node:sqlite'
 import {existsSync} from 'node:fs'
 const abbrev={avenue:'ave',street:'st',str:'st',road:'rd',drive:'dr',boulevard:'blvd',lane:'ln',court:'ct',highway:'hwy',parkway:'pkwy',circle:'cir',place:'pl',terrace:'ter',trail:'trl',north:'n',east:'e',south:'s',west:'w'}
@@ -62,7 +62,7 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
   function search(raw,places=[],origin=null){
    const parsed=us?.parse(raw)
    if(parsed?.invalid)return []
-   const national=us?.search(raw,parsed)||[]
+   const national=us?.search(raw,parsed,true,origin)||[]
    const states=new Set(parsed?.state?[parsed.state]:[...(parsed?.loc||[]).map(p=>p.state),...national.map(p=>p.region),...places.map(p=>p.region)])
    const local=[]
    // Without a locality the national ZIP index cannot select a state.
@@ -72,13 +72,21 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
    const ordinal=parts&&numberedStreet(parts.name)
    const unqualified=parsed&&!parsed.state&&!parsed.city&&!parsed.zip&&
     (ordinal||/^\d+ (?:[nsew]{1,2} )?[a-z0-9]{3}/.test(norm(parsed.street)))
-   const targets=unqualified?area.states:[...states].slice(0,5)
+   // A partial business name can match towns in unrelated states. Search
+   // the local map shards even when the national index has no matching town.
+   const localName=origin&&parsed&&!parsed.state&&!parsed.city&&!parsed.zip&&!address&&
+    /^[a-z].{2}/.test(norm(parsed.street))&&!/[&@/]/.test(parsed.street)
+   const nearbyStates=localName?area.states.filter((st,i)=>{
+    const [w,s,e,n]=area.boxes[i]
+    return origin[0]>=s-.35&&origin[0]<=n+.35&&origin[1]>=w-.35&&origin[1]<=e+.35
+   }):[]
+   const targets=unqualified?area.states:nearbyStates.length?nearbyStates:[...states].slice(0,5)
    const distance=r=>origin?leg(origin,[r.lat,r.lon]).meters:0
    for(const st of targets){
     // Search the numeric prefix, then require the entire street number.
     const prefix=ordinal?[address[1],parts.dir.split('/')[0],parts.name].filter(Boolean).join(' '):parsed?.street||raw
     const query=[prefix,parsed?.city,st].filter(Boolean).join(', ')
-    for(const r of shard(st)?.search(query,places,!!ordinal)||[]){
+    for(const r of shard(st)?.search(query,places,origin,!!ordinal)||[]){
      if(ordinal&&(r.kind!=='address'||!Number.isFinite(match(parts,streetParts(r.label.replace(/^\d+ /,''))))))continue
      if(parsed?.zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))continue
      if(/^\d+\s/.test(raw)&&r.kind==='address'&&r.label.split(' ')[0]!==raw.trim().split(' ')[0])continue
@@ -94,7 +102,7 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
      for(const st of targets){
       const short=[house[1],target.dir.split('/')[0],target.name.slice(0,1)].filter(Boolean).join(' ')
       const query=[short,parsed.city,st].filter(Boolean).join(', ')
-      for(const r of shard(st)?.search(query,places,true)||[]){
+      for(const r of shard(st)?.search(query,places,null,true)||[]){
        if(r.kind!=='address'||r.label.split(' ')[0]!==house[1])continue
        if(parsed.zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))continue
        const parts=streetParts(r.label.replace(/^\d+ /,''))
@@ -104,6 +112,7 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
      }
     }
    }
+   if(localName)local.sort((a,b)=>distance(a)-distance(b))
    if(unqualified){
     const key=norm(parsed.street)
     const rank=r=>Number(!keys(r.label,r.kind).includes(key))*2+Number(!r.city)
@@ -131,14 +140,16 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
  if(!existsSync(file))return
  const db=new DatabaseSync(file,{readOnly:true})
  if(!us)db.exec('PRAGMA cache_size=-128')
- const find=db.prepare('select p.rowid,p.* from aliases a join points p on p.rowid=a.id where a.k>=? and a.k<? limit 500')
+ const prefixSql='select p.rowid,p.* from aliases a join points p on p.rowid=a.id where a.k>=? and a.k<?'
+ const find=db.prepare(prefixSql+' limit 500')
+ const named=db.prepare(prefixSql)
  const around=db.prepare('select p.* from nearby n join points p on p.rowid=n.id where n.a<=? and n.b>=? and n.c<=? and n.d>=?')
  function near([lat,lon]){
   const rows=around.all(lon+.003,lon-.003,lat+.002,lat-.002)
   for(const r of rows)r.distance=Math.round(111195*Math.hypot(r.lat-lat,(r.lon-lon)*Math.cos(lat*Math.PI/180)))
   return rows.filter(r=>r.distance<=200).sort((a,b)=>a.distance-b.distance)[0]
  }
- function regional(raw,places=[],wide=false){
+ function regional(raw,places=[],wide=false,origin=null){
   const [street,...rest]=raw.slice(0,120).split(',')
   const [a,b]=street.split(/\s*(?:&|@|\/|\band\b)\s*/i)
   const prefix=norm(a)
@@ -148,8 +159,11 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
   const ref=city?places.find(p=>norm(p.name)===city):null
   const seen=new Set(),out=[]
   const start=b===undefined?prefix:prefix+' & '+norm(b)
-  for(const row of find.all(start,start+'~')){
-   if(seen.has(row.lat+','+row.lon+row.label)||state&&state!==row.state.toLowerCase()||city&&row.city&&!norm(row.city).startsWith(city))continue
+  const nearby=origin&&!wide&&b===undefined&&/^[a-z].{2}/.test(prefix)
+  const matches=row=>(!state||state===row.state.toLowerCase())&&(!city||!row.city||norm(row.city).startsWith(city))
+  const rows=nearby?nearestMatches(named.iterate(start,start+'~'),origin,500,matches):find.all(start,start+'~')
+  for(const row of rows){
+   if(seen.has(row.lat+','+row.lon+row.label)||!matches(row))continue
    if(b!==undefined&&(row.kind!=='intersection'||!keys(row.label,row.kind).some(k=>k.startsWith(prefix)&&k.split(' & ')[1]?.startsWith(norm(b)))))continue
    if(ref&&!row.city){
     row.km=Math.round(111*Math.hypot(row.lat-ref.lat,(row.lon-ref.lon)*Math.cos(ref.lat*Math.PI/180)))
@@ -158,24 +172,25 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
    seen.add(row.lat+','+row.lon+row.label)
    out.push({...row,name:[row.label,row.city||(row.km!=null?row.km+' km from '+ref.name:'')].filter(Boolean).join(', '),region:row.state})
   }
+  if(nearby)return out.slice(0,10)
   return out.sort((a,b)=>Number(!a.city)-Number(!b.city)||(a.km||0)-(b.km||0)||a.label.length-b.label.length).slice(0,wide?500:10)
  }
- function search(raw,places=[],wide=false){
-  if(!us)return regional(raw,places,wide)
+ function search(raw,places=[],origin=null,wide=false){
+  if(!us)return regional(raw,places,wide,origin)
   const parsed=us.parse(raw)
   if(parsed.invalid)return []
   const {street,state,city,zip}=parsed
   const house=street.match(/^(\d+)\s+/)?.[1]
   if(zip&&!street)return us.search(raw,parsed)
   const query=[street,city,state].filter(Boolean).join(', ')
-  const regionalRows=regional(query,places).filter(r=>{
+  const regionalRows=regional(query,places,false,origin).filter(r=>{
    if(house&&r.kind==='address'&&r.label.split(' ')[0]!==house)return false
    if(zip&&house&&r.kind==='address'&&!r.city)return false
    if(zip&&!parsed.loc.some(p=>Math.hypot(p.lat-r.lat,p.lon-r.lon)<.35))return false
    return true
   }).map(r=>({...r,source:'OpenStreetMap',name:r.name+(r.kind==='address'?' · Mapped point':'')}))
   const strong=house&&!zip&&city&&regionalRows.some(r=>r.kind==='address'&&norm(r.label)===norm(street)&&norm(r.city)===norm(city))
-  const national=us.search(raw,parsed,!strong)
+  const national=us.search(raw,parsed,!strong,origin)
   if(zip&&house&&national.length)return national
   const points=national.filter(r=>r.kind==='Town'&&r.k===street.toLowerCase()+' city'||r.kind==='retailer'||r.accuracy==='Address point'&&r.score<10||r.name.split(' · ')[0].toLowerCase()===street.toLowerCase())
   return [...points,...regionalRows,...national.filter(r=>!points.includes(r))].slice(0,10)

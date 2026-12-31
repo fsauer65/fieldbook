@@ -38,7 +38,8 @@ Choose **B** for the full build, enter the drive path and type **BUILD**. Setup 
 - **[Offline AI](USER_GUIDE.md#ask)** — Ask questions in your own words and check the answers against the original passages. The AI runs on your computer.
 - **[US routes and nearby places](USER_GUIDE.md#navigation)** — Plan driving, walking and cycling trips across all 50 states and DC. Show gas stations, restaurants and other places on the map, add stops and let Fieldbook look for easier parking entrances and exits.
 - **[Maps and aerial imagery](USER_GUIDE.md#map-layers)** — Explore elevation and nationwide satellite imagery at 10-meter resolution where available. Download detailed aerial photos of selected areas in the lower 48 states before a trip.
-- **[GPS and compass](USER_GUIDE.md#gps-and-compass)** — Connect a USB GPS receiver for automatic turn-by-turn guidance in your chosen language. Follow lane arrows and upcoming turns in full screen, or use compass bearings beyond the road.
+- **[Listen to library text](USER_GUIDE.md#listen-to-library-text)** — Hear a passage, article, PDF page or selected text offline in your saved voice, including English without translation.
+- **[GPS and compass](USER_GUIDE.md#gps-and-compass)** — Plug in a USB GPS receiver and Fieldbook connects automatically for turn-by-turn guidance in your chosen language. Follow lane arrows in Drive, see mapped crossings in Walk or use compass bearings beyond the road.
 - **[Sky](USER_GUIDE.md#sky)** — See the stars for your location and time, check sunrise, sunset and lunar phase, or find north with Polaris. Switch to red light to preserve night vision.
 - **[Personal fieldbook](USER_GUIDE.md#personal)** — Create a private wiki, attach photos and documents, and summarize files with the offline AI. Use folders to organize notes and add password protection to selected pages, files or folders. Personal starts unencrypted.
 

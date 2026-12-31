@@ -1,12 +1,17 @@
 import {createHash} from 'node:crypto'
 import {mkdirSync,readFileSync,renameSync,writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {leg} from './public/route.js'
+import {leg,hitsArea} from './public/route.js'
 
 const compass=['North','Northeast','East','Southeast','South','Southwest','West','Northwest']
 const direction=b=>compass[Math.round(b/45)%8]
 const angle=(a,b)=>Math.abs((a-b+540)%360-180)
 const valid=p=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180
+function validCrosswalk(path){
+ if(!Array.isArray(path)||path.length!==2||!path.every(valid))return false
+ const {meters}=leg(...path)
+ return meters>=2&&meters<=150
+}
 const reverse=([x,y])=>[y,x]
 const near=(a,b,r)=>Math.abs(a[0]-b[0])<r/110000&&leg(a,b).meters<=r
 
@@ -190,6 +195,11 @@ function changes(data){
   })
   if(lines.length)add('Intersection',point,point,lines.join(' '))
  }
+ for(const [a,b] of data.crosswalks){
+  const center=a.map((v,i)=>(v+b[i])/2)
+  const coords=p=>p.map(v=>v.toFixed(6)).join(', ')
+  add('Crosswalk',[a,b],center,'A pedestrian crossing connects '+coords(a)+' and '+coords(b)+'.')
+ }
  const groups=new Set()
  for(const street of data.streets){
   const key=street.group||street.key||street.id
@@ -220,11 +230,13 @@ export async function sendMapNote([lat,lon],text,request=fetch){
 
 export function mapCorrections(dir,region){
  const file=join(dir,'map-corrections.json')
- let data={controls:[],streets:[],places:[]},unreadable=false
+ let data={controls:[],streets:[],places:[],crosswalks:[]},unreadable=false
  try{
   const value=JSON.parse(readFileSync(file,'utf8'))
   if(!value.controls.every(c=>valid(c.point)&&Array.isArray(c.arms)&&c.arms.length&&c.arms.every(a=>Number.isFinite(a.bearing)&&['stop','light',null].includes(a.kind)))||
      !value.streets.every(s=>typeof s.name==='string'&&Array.isArray(s.path)&&s.path.length>1&&s.path.every(p=>Array.isArray(p)&&valid(reverse(p)))))throw Error()
+  value.crosswalks??=[]
+  if(!value.crosswalks.every(validCrosswalk))throw Error()
   value.places??=[]
   if(!value.places.every(p=>valid(p.point)&&validType(p.type)&&(!p.osm||validOsm(p.osm))&&validName(p.name)))throw Error()
   data=value
@@ -235,9 +247,18 @@ export function mapCorrections(dir,region){
   const name=placeNames.get(placeKey({osm:row.osm,point:[row.lat,row.lon],type:row.type}))
   return name?{...row,originalName:row.name||'',name}:row
  }
- function edit({point,radius=18,action='inspect',kinds,key,name,scope='block',osm,type,original}){
+ function edit({point,radius=18,action='inspect',end,kinds,key,name,scope='block',osm,type,original}){
   if(unreadable)throw Error('Map corrections could not be read. Check the drive.')
   if(!valid(point)||!Number.isFinite(radius)||radius<1||radius>40)throw Error('Invalid map location.')
+  if(action==='crosswalk'||action==='removeCrosswalk'){
+   if(!validCrosswalk([point,end]))throw Error('Choose two curbs between 2 and 150 meters apart.')
+   const remove=action==='removeCrosswalk',tolerance=remove ? .001 : 2
+   const matches=([a,b])=>near(a,point,tolerance)&&near(b,end,tolerance)
+   const crosswalks=data.crosswalks.filter(path=>!matches(path)&&!matches([path[1],path[0]]))
+   if(remove&&crosswalks.length===data.crosswalks.length)throw Error('Crosswalk no longer found. Reopen the map editor.')
+   if(!remove)crosswalks.push([point,end])
+   return persist({...data,crosswalks})
+  }
   if(action==='place'){
    if(!validType(type)||osm!=null&&!validOsm(osm)||!validName(name))throw Error('Check the place and its name.')
    const entry={point,type,osm,original:validName(original)?original:undefined,name:name.trim()},id=placeKey(entry)
@@ -258,7 +279,11 @@ export function mapCorrections(dir,region){
    const block=blocks.find(b=>b.id===arm.id&&arm.index>=b.start&&arm.index<b.end)
    if(block?.saved)arm.name=block.saved
   }
-  if(action==='inspect')return {junction,blocks:blocks.map(({key,name,saved,toward})=>({key,name,saved,toward}))}
+  if(action==='inspect'){
+   const distance=path=>distanceTo(point,reverse(path[0]),reverse(path[1]))
+   const crosswalk=data.crosswalks.filter(p=>distance(p)<=radius).sort((a,b)=>distance(a)-distance(b))[0]
+   return {junction,crosswalk,blocks:blocks.map(({key,name,saved,toward})=>({key,name,saved,toward}))}
+  }
   const next={...data}
   if(action==='controls'){
    if(!junction||!Array.isArray(kinds)||kinds.length!==junction.arms.length||!kinds.every(k=>[null,'light','stop'].includes(k)))throw Error('Check the approaches and try again.')
@@ -292,6 +317,8 @@ export function mapCorrections(dir,region){
   return {saved:true}
  }
  function draw(view,[w,s,e,n]){
+  if(e-w>.35)return view
+  if(data.crosswalks.length)view.localCrossings=data.crosswalks.filter(([a,b])=>hitsArea(a,b,[[s,w],[n,e]]))
   if(e-w>.2)return view
   view.controls=data.controls.filter(({point:[y,x]})=>x>=w&&x<=e&&y>=s&&y<=n)
   if(!data.streets.length)return view
@@ -318,6 +345,30 @@ export function mapCorrections(dir,region){
   })
   view.roads.unshift(...renamed)
   return view
+ }
+ // Only credit a path the walking router actually returned. A signal
+ // node needs a pedestrian edge. For drawn crossings match both curbs,
+ // not a road passing under the middle of the stripes.
+ function usesCrossing(path,edges){
+  for(let start=0;start<path.length-1;start+=48){
+   const part=path.slice(start,start+49),xs=part.map(p=>p[1]),ys=part.map(p=>p[0])
+   const box=[Math.min(...xs)-.00005,Math.min(...ys)-.00005,Math.max(...xs)+.00005,Math.max(...ys)+.00005]
+   const mapped=region?.crossingPaths?.(box)||[]
+   for(const line of mapped){
+    if(line.length!==1)continue
+    const index=part.findIndex(p=>near(p,line[0],1.5))
+    if(index>=0&&edges.some(e=>['footway','sidewalk','path','pedestrian'].includes(e.use)&&
+      e.begin_shape_index<=start+index&&e.end_shape_index>=start+index))return true
+   }
+   for(const line of [...data.crosswalks,...mapped]){
+    if(line.length<2)continue
+    const a=line[0],b=line.at(-1),mid=a.map((x,i)=>(x+b[i])/2)
+    const tolerance=Math.min(3,leg(a,b).meters/4)
+    const matches=p=>part.some((q,i)=>i&&distanceTo(p,reverse(part[i-1]),reverse(q))<tolerance)
+    if(matches(a)&&matches(b)&&matches(mid))return true
+   }
+  }
+  return false
  }
  function apply(route){
   attachControls(route,()=>data.controls)
@@ -351,5 +402,5 @@ export function mapCorrections(dir,region){
    throw Error('Could not confirm delivery. Check OpenStreetMap for a duplicate before retrying.')
   }finally{submitting=false}
  }
- return {edit,draw,apply,place,pending,submit,count:()=>unreadable?0:pending().length}
+ return {edit,draw,apply,place,pending,submit,usesCrossing,count:()=>unreadable?0:pending().length}
 }

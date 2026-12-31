@@ -21,7 +21,7 @@ import {guidance,speaker} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
 import {liveDirectory} from './overture.js'
-import {businessResults,groceryStores,waypointName,mapPlaces,nearbyATMs,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
+import {businessResults,placeSuggestions,groceryStores,waypointName,mapPlaces,nearbyATMs,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
 import {Worker} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
@@ -62,7 +62,7 @@ import {existsSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {collections} from './collections.js'
 import {warmRouter} from './router-runner.js'
-import {maps,plan} from './regional.js'
+import {maps,plan,visibleControls,crosswalks} from './regional.js'
 import {createReadStream} from 'node:fs'
 import {answer,modelName,inferNavigation} from './library.js'
 import {receiver,parse,receiverPoll} from './gps.js'
@@ -105,6 +105,7 @@ const files={
  ...Object.fromEntries(gridModules.map(name=>['/vendor/geodesy/'+name+'.js','vendor/geodesy/'+name+'.js'])),
  '/supplies.js':'supplies.js','/shopping.js':'shopping.js','/stores.js':'stores.js','/stock.js':'stock.js','/food-storage.js':'food-storage.js','/barcode.js':'barcode.js','/vendor/zxing.js':'vendor/zxing.js',
  '/coordinates.js':'coordinates.js',
+ '/read-aloud.js':'read-aloud.js',
  '/speech-settings.js':'speech-settings.js',
  '/map-voice.js':'map-voice.js',
  '/morse-listener.js':'morse-listener.js','/field-tools.js':'field-tools.js','/field-math.js':'field-math.js','/markdown.js':'markdown.js','/vendor/prosemirror.js':'vendor/prosemirror.js','/vendor/prosemirror.css':'vendor/prosemirror.css','/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
@@ -390,13 +391,7 @@ const server=http.createServer(async(req,res)=>{
    const data=await nearby(q,body.origin)
    return send({...data,results:businessResults(data.results,geo)})
   }
-  if(req.url==='/places'){
-   const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')
-   const results=geo?.search(q,city?region?.places(city):[],valid(body.origin)?body.origin:null)||[]
-   const towns=/^\d/.test(q.trim())||q.includes(',')?[]:(region?.places(q)||[]).slice(0,4)
-   const exact=results.filter(r=>r.kind==='Town'&&r.k===q.trim().toLowerCase())
-   return send([...exact,...towns.filter(t=>!exact.some(r=>Math.abs(r.lat-t.lat)+Math.abs(r.lon-t.lon)<.03)),...businessResults(results.filter(r=>!exact.includes(r)),geo)])
-  }
+  if(req.url==='/places')return send(placeSuggestions(q,valid(body.origin)?body.origin:null,geo,region))
   if(req.url==='/building-addresses'){
    const [w,s,e,n]=Array.isArray(body.box)?body.box:[]
    if(!valid([s,w])||!valid([n,e])||e<=w||n<=s||e-w>.03||n-s>.03)throw Error('Invalid building bounds')
@@ -430,6 +425,8 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/trips')return send(trips(body))
   if(req.url==='/favorites')return send(favorites(body))
+  if(req.url==='/crosswalks')return send(await crosswalks(body.box))
+  if(req.url==='/road-controls')return send(await visibleControls(body.box))
   if(req.url==='/roads'||req.url==='/road-names'){
    const key=JSON.stringify(body.box)
    if(req.url==='/road-names'){
@@ -459,7 +456,7 @@ const server=http.createServer(async(req,res)=>{
     return send({path:body.points,direct:true,decl:declination(body.points),terrain:profile(body.points)})
    }
    if(!fuel)playback.narration.prepare(routeLanguage)
-   const options={...body,language:routeLanguage,resolveStore:(pin,place)=>storefrontPoint(pin,place,geo),resolveSide:(path,place)=>storefrontSide(path,place,geo)}
+   const options={...body,usesCrossing:corrections.usesCrossing,language:routeLanguage,resolveStore:(pin,place)=>storefrontPoint(pin,place,geo),resolveSide:(path,place)=>storefrontSide(path,place,geo)}
    const improve=body.mode==='auto'&&body.preferEasyParking===true
    options.preferEasyParking=false
    let result

@@ -1,5 +1,5 @@
 import {open} from 'node:fs/promises'
-import {directionLanguage,laneAdvice,arrivalPrompt,stopReached} from './direction-languages.js'
+import {directionLanguage,sidewalkPrompt,laneAdvice,arrivalPrompt,stopReached} from './direction-languages.js'
 import {profile} from './terrain.js'
 import {routerPath} from './runtime-paths.js'
 import {area,mapsRoot} from './data-paths.js'
@@ -12,16 +12,18 @@ export function valid(p){
  return Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&Math.abs(p[0])<=90&&Math.abs(p[1])<=180
 }
 export function decode(line){
+ // Graph tile shapes use binary seven-bit groups, route strings use five.
+ const binary=Buffer.isBuffer(line),bits=binary?7:5,more=1<<bits
  const path=[]
  let i=0,a=0,b=0
  function delta(){
   let value=0,shift=0,c
   do{
    if(i>=line.length||shift>30)throw Error('Invalid geometry')
-   c=line.charCodeAt(i++)-63
-   value|=(c&31)<<shift
-   shift+=5
-  }while(c>=32)
+   c=binary?line[i++]:line.charCodeAt(i++)-63
+   value|=(c&(more-1))<<shift
+   shift+=bits
+  }while(c>=more)
   return (value&1)?~(value>>>1):value>>>1
  }
  while(i<line.length){a+=delta();b+=delta();path.push([a/1e6,b/1e6])}
@@ -108,7 +110,7 @@ export function incrementalMaps(base,archives,regional,now=Date.now){
   }
   return {roads,areas,features,labels:labels.slice(0,130),limited}
  }
- return {draw,places:q=>base?.places(q)||[],close(){
+ return {draw,crossingPaths:box=>base?.crossingPaths?.(box)||[],places:q=>base?.places(q)||[],close(){
   for(const item of open.values())item.close()
   open.clear()
   base?.close()
@@ -178,7 +180,14 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
    }}
    return national
   }
-  return {draw,places(q){
+  function crossingPaths(box){
+   const [w,s,e,n]=box
+   return area.states.flatMap((state,i)=>{
+    const [a,b,c,d]=area.boxes[i]
+    return a>e||b>n||c<w||d<s?[]:shard(state).crossingPaths(box)
+   })
+  }
+  return {draw,crossingPaths,places(q){
    overview()
    return national?.places?.(q)||[]
   }}
@@ -225,7 +234,13 @@ function singleMap(path){
    return row
   })}
  }
- return {draw,places,close(){db.close();overview?.close()}}
+ function crossingPaths([w,s,e,n]){
+  if(!enriched)return []
+  return db.prepare(`select path from feature_bounds cross join features using(id)
+   where maxX>=? and minX<=? and maxY>=? and minY<=? and kind='pedestrianCrossing'`)
+   .all(w,e,s,n).map(row=>JSON.parse(row.path).map(([lon,lat])=>[lat,lon]))
+ }
+ return {draw,places,crossingPaths,close(){db.close();overview?.close()}}
 }
 export {hitsArea as intersectsBox}
 export function exclusions(boxes,points){
@@ -293,17 +308,21 @@ function shortLink(link,turn){
   [10,15].includes(turn?.type)&&link.end_shape_index===turn.begin_shape_index
 }
 const localClasses=new Set(['secondary','tertiary','unclassified','residential','service_other'])
-export function localTurns(maneuvers,edges,start=0){
+export function localTurns(maneuvers,edges,start=0,walking=false){
  const result=[]
  for(let i=0;i<maneuvers.length;i++){
   const link=maneuvers[i],turn=maneuvers[i+1]
   if(i>0&&shortLink(link,turn)){
    const j=edges.findIndex(edge=>edge.begin_shape_index+start===link.begin_shape_index)
    const [before,ramp,lane,after]=j>0?edges.slice(j-1,j+3):[]
+   // A walker can go straight from the connector onto the named road
+   // without traversing the car turn channel.
+   const direct=walking&&lane?.use==='road'&&ramp.end_shape_index===lane.begin_shape_index
+   const road=direct?lane:after
    if(before?.use==='road'&&ramp?.use==='ramp'&&!ramp.names?.length&&
-      lane?.use==='turn_channel'&&lane.begin_shape_index+start===turn.begin_shape_index&&
-      after?.use==='road'&&after.names?.some(name=>turn.street_names?.includes(name))&&
-      [before,ramp,lane,after].every(edge=>localClasses.has(edge.road_class))){
+      (direct||lane?.use==='turn_channel')&&lane.begin_shape_index+start===turn.begin_shape_index&&
+      road?.use==='road'&&road.names?.some(name=>turn.street_names?.includes(name))&&
+      [before,ramp,lane,road].every(edge=>localClasses.has(edge.road_class))){
     // Keep the localized turn and start it at the entrance to the lane.
     // Do not announce the removed link in the preceding combined cue.
     const prior=result.at(-1)
@@ -317,6 +336,37 @@ export function localTurns(maneuvers,edges,start=0){
   result.push(link)
  }
  return result
+}
+
+// At departure the next turn determines the convenient side. Between
+// turns only recommend the inside of two same-direction corners. Alternating
+// turns may require a crossing, so leave that decision to the walker.
+export function walkingTurns(maneuvers,edges,language){
+ const turns=localTurns(maneuvers,edges,0,true)
+ const side=type=>type===15?'left':type===10?'right':null
+ let first=0
+ return turns.map((turn,i)=>{
+  const next=turns[i+1],preferred=side(next?.type)
+  if(!preferred||(i>0&&side(turn.type)!==preferred)||!turn.street_names?.length||
+     turn.length<.05||turn.verbal_multi_cue)return turn
+  while(first<edges.length&&edges[first].begin_shape_index<turn.begin_shape_index)first++
+  let start=first
+  if(edges[start]?.use==='ramp'&&edges[start].begin_shape_index===turn.begin_shape_index)start++
+  if(edges[start]?.use==='turn_channel')start++
+  const road=edges[start]
+  if(!road||edges[first].begin_shape_index!==turn.begin_shape_index||road.begin_shape_index>=next.begin_shape_index)return turn
+  for(let j=start;j<edges.length&&edges[j].begin_shape_index<next.begin_shape_index;j++){
+   const e=edges[j]
+   if(e.use!=='road'||e.roundabout||!localClasses.has(e.road_class)||
+      !e.names?.some(n=>turn.street_names.includes(n)))return turn
+   // Valhalla stores sidewalk tags relative to the original OSM way.
+   if(e.sidewalk==='left'||e.sidewalk==='right'){
+    if(typeof e.forward!=='boolean'||(e.sidewalk===preferred)!==e.forward)return turn
+   }
+  }
+  const sidewalk=sidewalkPrompt(language,preferred)
+  return {...turn,sidewalk,instruction:turn.instruction+' '+sidewalk}
+ })
 }
 
 // Some intersections have a signal on the incoming road, before the
@@ -342,12 +392,9 @@ export function parkingExit(edges,maneuvers){
  return {shape,side,signal:approach.end_node?.traffic_signal===true||approach.traffic_signal===true}
 }
 
-// Valhalla 3.9.3 stores stop signs on incoming DirectedEdges. trace_attributes
-// gives us their GraphIds, but does not expose the stop bit. Read only the
-// relevant records, rejecting other layouts and partial edges at window ends.
-export async function mappedStops(folder,edges,points){
- const handles=new Map(),indices=[]
- const tileSize=2**25
+const tileSize=2**25
+function roadTiles(folder){
+ const handles=new Map()
  async function tile(key){
   if(handles.has(key))return handles.get(key)
   const level=key%8
@@ -366,10 +413,128 @@ export async function mappedStops(folder,edges,points){
   const start=272+nodes*32+(h.readUInt32LE(48)&0x3fffff)*8
   if(h.toString('latin1',16,22)!=='3.9.3\0'||h.readUIntLE(0,6)%2**46!==key||
      h.readUInt32LE(224)!==(await file.stat()).size||start+count*48>h.readUInt32LE(96))throw Error('Unknown road tile')
-  const info={file,read,nodes,count,start,lat:h.readFloatLE(12),lon:h.readFloatLE(8)}
+  const info={file,read,nodes,count,start,edgeInfo:h.readUInt32LE(104),text:h.readUInt32LE(108),lat:h.readFloatLE(12),lon:h.readFloatLE(8)}
   handles.set(key,info)
   return info
  }
+ return {tile,close:()=>Promise.allSettled([...handles.values()].map(({file})=>file.close()))}
+}
+
+function nodePoint(tile,buf,i=0){
+ return [tile.lat+(buf.readUInt32LE(i)&0x3fffff)*1e-6,tile.lon+((buf.readUInt32LE(i+3)>>>2)&0x3fffff)*1e-6]
+}
+
+// Valhalla 3.9.3 stores footway=crossing as Use::kPedestrianCrossing
+// on local edges. Opposite directions share an EdgeInfo shape.
+const crossingTiles=new Map()
+async function tileCrossings(folder,key){
+ const cacheKey=join(folder,String(key))
+ if(crossingTiles.has(cacheKey))return crossingTiles.get(cacheKey)
+ async function scan(){
+  const {tile,close}=roadTiles(folder)
+  try{
+   const t=await tile(key),offsets=new Set()
+   for(let i=0;i<t.count;i+=16384){
+    const edges=await t.read(t.start+i*48,Math.min(16384,t.count-i)*48)
+    for(let j=0;j<edges.length;j+=48){
+     if((edges[j+21]&63)===32)offsets.add(edges.readUInt32LE(j+8)&0x1ffffff)
+    }
+   }
+   if(!offsets.size||t.text<=t.edgeInfo||t.text-t.edgeInfo>2**25)return []
+   const data=await t.read(t.edgeInfo,t.text-t.edgeInfo),paths=[]
+   for(const offset of offsets){
+    if(offset+12>data.length)continue
+    const flags=data.readUInt32LE(offset+8)
+    const start=offset+12+(flags&15)*4,end=start+((flags>>>4)&65535)
+    if(end>data.length)continue
+    const path=decode(data.subarray(start,end))
+    if(path.length>=2&&path.every(valid))paths.push(path)
+   }
+   return paths
+  }finally{await close()}
+ }
+ const pending=scan().catch(()=>{crossingTiles.delete(cacheKey);return []})
+ if(crossingTiles.size>=4)crossingTiles.delete(crossingTiles.keys().next().value)
+ crossingTiles.set(cacheKey,pending)
+ return pending
+}
+export async function crosswalks(box,folder=join(mapsRoot,'roads')){
+ if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))return []
+ const [w,s,e,n]=box
+ if(e<=w||n<=s||e-w>.35||n-s>.35||!valid([s,w])||!valid([n,e]))return []
+ const found=new Map(),rect=outline([[s,w],[n,e]])
+ for(let y=Math.floor((s+90)*4);y<=Math.floor((n+90)*4);y++){
+  for(let x=Math.floor((w+180)*4);x<=Math.floor((e+180)*4);x++){
+   for(const path of await tileCrossings(folder,(y*1440+x)*8+2)){
+    if(path.some(([lat,lon],i)=>lat>=s&&lat<=n&&lon>=w&&lon<=e||
+      i&&hitsArea(path[i-1],path[i],rect)))found.set(path.join(),path)
+   }
+  }
+ }
+ return [...found.values()]
+}
+
+// With no road approach (walking or browsing), show locations,
+// never instructions. Cache only the control points, not the graph buffers.
+const controlTiles=new Map()
+async function tileControls(folder,key){
+ const cacheKey=join(folder,String(key))
+ if(controlTiles.has(cacheKey))return controlTiles.get(cacheKey)
+ async function scan(){
+  const {tile,close}=roadTiles(folder)
+  try{
+   const t=await tile(key)
+   const nodes=await t.read(272,t.nodes*32),signs=new Map()
+   // NodeInfo.traffic_signal, bit 61 in the second word.
+   for(let i=0;i<t.nodes;i++)if(nodes[i*32+15]&32)signs.set(i,'light')
+   // Scan directed edges in bounded blocks. Each flag belongs at the
+   // destination node, not the start of the road segment.
+   for(let i=0;i<t.count;i+=16384){
+    const edges=await t.read(t.start+i*48,Math.min(16384,t.count-i)*48)
+    for(let j=0;j<edges.length;j+=48){
+     const flags=edges[j+30]
+     if(!(flags&136))continue
+     const id=edges.readUIntLE(j,6)%2**46,index=Math.floor(id/tileSize)
+     if(id%tileSize!==key||index>=t.nodes)continue
+     if(flags&8)signs.set(index,'light')
+     else if(!(edges[j+31]&1)&&!signs.has(index))signs.set(index,'stop')
+    }
+   }
+   return [...signs].map(([index,kind])=>({point:nodePoint(t,nodes,index*32),kind}))
+  }finally{await close()}
+ }
+ const pending=scan().catch(()=>{controlTiles.delete(cacheKey);return []})
+ if(controlTiles.size>=12)controlTiles.delete(controlTiles.keys().next().value)
+ controlTiles.set(cacheKey,pending)
+ return pending
+}
+
+export async function visibleControls(box,folder=join(mapsRoot,'roads')){
+ if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))return []
+ const [w,s,e,n]=box
+ if(e<=w||n<=s||e-w>.35||n-s>.35||!valid([s,w])||!valid([n,e]))return []
+ const found=new Map()
+ for(const [level,size] of [4,1,.25].entries()){
+  for(let y=Math.floor((s+90)/size);y<=Math.floor((n+90)/size);y++){
+   for(let x=Math.floor((w+180)/size);x<=Math.floor((e+180)/size);x++){
+    const key=(y*(360/size)+x)*8+level
+    for(const row of await tileControls(folder,key)){
+     const [lat,lon]=row.point
+     if(lat<s||lat>n||lon<w||lon>e)continue
+     const id=row.point.join(',')
+     if(!found.has(id)||row.kind==='light')found.set(id,row)
+    }
+   }
+  }
+ }
+ return [...found.values()]
+}
+
+// Valhalla 3.9.3 stores stop signs on incoming DirectedEdges. trace_attributes
+// gives us their GraphIds, but does not expose the stop bit. Read only the
+// relevant records, rejecting other layouts and partial edges at window ends.
+export async function mappedStops(folder,edges,points){
+ const {tile,close}=roadTiles(folder),indices=[]
  try{
   for(const edge of edges){
    const {id,end_shape_index:end}=edge
@@ -383,25 +548,24 @@ export async function mappedStops(folder,edges,points){
    const target=await tile(node%tileSize),i=Math.floor(node/tileSize)
    if(i>=target.nodes)return
    const coord=await target.read(272+i*32,8)
-   const lat=target.lat+(coord.readUInt32LE(0)&0x3fffff)*1e-6
-   const lon=target.lon+((coord.readUInt32LE(3)>>>2)&0x3fffff)*1e-6
-   if(leg(points[end],[lat,lon]).meters<=1)indices.push(end)
+   if(leg(points[end],nodePoint(target,coord)).meters<=1)indices.push(end)
   }
   return indices
  }catch{
   // Missing tiles or an unsupported version leave distance guidance intact.
  }finally{
-  await Promise.allSettled([...handles.values()].map(({file})=>file.close()))
+  await close()
  }
 }
 
-async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,signal){
+async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,signal,costing='auto'){
+ const driving=costing==='auto'
  // Validate the approach to each stop. Other windows stay lazy.
  const limits=new Uint8Array(paths.reduce((n,p)=>n+p.length,0)),windows=[]
  let offset=0
  for(const [i,path] of paths.entries()){
   const leg=legs[i]
-  const links=leg.maneuvers.filter((m,j)=>j>0&&shortLink(m,leg.maneuvers[j+1]))
+  const links=driving?leg.maneuvers.filter((m,j)=>j>0&&shortLink(m,leg.maneuvers[j+1])):[]
   for(let end=path.length-1;end>0;end-=255){
    const start=Math.max(0,end-255)
    const points=path.slice(start,end+1)
@@ -414,7 +578,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
  async function load(window){
   const {path,start,end,offset}=window
   const points=path.slice(start,end+1)
-  const request={shape:points.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',units:'kilometers',
+  const request={shape:points.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing,units:'kilometers',
    filters:{action:'include',attributes:['edge.id','edge.names','edge.use','edge.road_class','edge.speed_limit','edge.traffic_signal','node.traffic_signal','edge.begin_shape_index','edge.end_shape_index','shape']}}
   try{
    const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
@@ -428,6 +592,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
    window.junctions=trace.edges.filter(e=>signalAtJunction(e,points))
     .map(e=>offset+start+e.end_shape_index)
    window.stops=(await mappedStops(folder,trace.edges,points))?.map(i=>offset+start+i)
+   if(!driving)return
    if(window.checkTurns)window.leg.maneuvers=localTurns(window.leg.maneuvers,trace.edges,start)
    if(start===0){
     window.leg.exit=parkingExit(trace.edges,window.leg.maneuvers)
@@ -445,7 +610,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
 
  let access
  for(const window of windows){
-  const arrival=window.end===window.path.length-1&&(includeArrival||window!==last)
+  const arrival=driving&&window.end===window.path.length-1&&(includeArrival||window!==last)
   const departure=window.start===0&&(checkExits||window.previous?.parking)
   if(!window.checkTurns&&!arrival&&!departure)continue
   window.requested=true
@@ -500,7 +665,8 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
   }
   return indices.sort((a,b)=>a-b)
  }
- return {access,speedLimit,trafficSignals,signalsBetween,stopSigns:box=>trafficSignals(box,'stops'),stopsBetween}
+ const controls={trafficSignals,signalsBetween,stopSigns:box=>trafficSignals(box,'stops'),stopsBetween}
+ return driving?{access,speedLimit,...controls}:controls
 }
 let routing=false
 export function bikeOptions(preference='direct'){
@@ -565,6 +731,71 @@ function walkGain(segment){
  // Use comparable sampling density on detours and the standard walk.
  return ascent(profile(decode(segment.shape),Math.min(5000,Math.max(1,Math.ceil(segment.summary.length*10)))))
 }
+// Edge walking can add a tiny snapped segment at either end of a leg.
+// Trim only redundant endpoint samples. Every retained vertex must still
+// match the planned shape, and every edge must cover a valid index range.
+export function walkingEdges(trace,path){
+ if(!trace.shape||path.length<2)return
+ const points=decode(trace.shape)
+ const extra=points.length-path.length
+ if(!extra)return mappedLimits(trace,path)?trace.edges:undefined
+ if(extra<0||extra>2||!mappedLimits(trace,points))return
+ for(const start of [0,1]){
+  const tail=extra-start
+  if(tail<0||tail>1)continue
+  if(start&&leg(points[0],path[0]).meters>1||tail&&leg(points.at(-1),path.at(-1)).meters>1)continue
+  if(path.some((p,i)=>leg(p,points[i+start]).meters>1))continue
+  const index=i=>Math.max(0,Math.min(path.length-1,i-start))
+  return trace.edges.map(e=>({...e,begin_shape_index:index(e.begin_shape_index),
+   end_shape_index:index(e.end_shape_index)})).filter(e=>e.begin_shape_index<e.end_shape_index)
+ }
+}
+
+// Compare complete pedestrian paths only. Never snap a walker to a nearby
+// crossing pin or assume a signal provides a pedestrian connection.
+async function walkingTrace(folder,shape,signal){
+ const request={encoded_polyline:shape,shape_match:'edge_walk',costing:'pedestrian',
+  filters:{action:'include',attributes:['edge.use','edge.names','edge.road_class','edge.sidewalk','edge.forward','edge.roundabout','edge.begin_shape_index','edge.end_shape_index','shape']}}
+ try{
+  const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
+   {cwd:folder,signal,timeout:3000,maxBuffer:1024*1024})
+  const trace=JSON.parse(stdout),path=decode(shape)
+  const edges=walkingEdges(trace,path)
+  if(edges)return {edges,path}
+ }catch{signal?.throwIfAborted()}
+}
+async function walkingSurface(folder,shape,signal,usesCrossing){
+ const trace=await walkingTrace(folder,shape,signal)
+ if(!trace)return
+ const {edges,path}=trace
+ let roadway=0,crossing=false
+ for(const edge of edges){
+  if(edge.use==='pedestrian_crossing')crossing=true
+  if(edge.use==='road')for(let j=edge.begin_shape_index;j<edge.end_shape_index;j++){
+   roadway+=leg(path[j],path[j+1]).meters
+  }
+ }
+ if(!crossing&&usesCrossing)crossing=usesCrossing(path,edges)
+ return {roadway,crossing}
+}
+
+export async function preferCrosswalk(base,alternatives,boxes,surface){
+ const path=decode(base.shape),{time,length}=base.summary
+ let best=base,original
+ for(const alt of alternatives){
+  if(!alt||alt.shape===base.shape||alt.summary.time>time+Math.min(45,time*.1)||
+     alt.summary.length>length+Math.min(.06,length*.1))continue
+  const points=decode(alt.shape)
+  if(points.length<2||leg(path[0],points[0]).meters>1||leg(path.at(-1),points.at(-1)).meters>1)continue
+  if(points.some((p,j)=>j&&boxes.some(box=>hitsArea(points[j-1],p,box))))continue
+  original??=await surface(base.shape)
+  if(!original||original.crossing||original.roadway<5)break
+  const next=await surface(alt.shape)
+  if(next?.crossing&&next.roadway<=original.roadway-5&&(best===base||alt.summary.time<best.summary.time))best=alt
+ }
+ return best
+}
+
 export async function walkingRoute(trip,req,compare,calculate,boxes,measure=walkGain){
  const gains=trip.legs.map(measure)
  if(gains.includes(null))return compare?{gainStatus:'missing'}:{}
@@ -577,7 +808,7 @@ export async function walkingRoute(trip,req,compare,calculate,boxes,measure=walk
   const locations=req.locations.slice(i,i+2)
   let response
   try{
-   const result=await calculate({...req,locations,alternates:2,costing_options:{pedestrian:{use_hills:0}}},i===legs.length-1)
+   const result=await calculate({...req,locations,alternates:2,costing_options:{pedestrian:{...req.costing_options?.pedestrian,use_hills:0}}},i===legs.length-1)
    response=JSON.parse(result.stdout)
   }catch{unavailable=true;continue}
   for(const candidate of [response,...(response.alternates??[])]){
@@ -754,7 +985,7 @@ export function routerFailure(err){
  if(err.signal)return 'The routing engine stopped unexpectedly. Restart Fieldbook and try again.'
  return 'No connected route found. Check map coverage, distance to mapped paths, exclusions and travel mode.'
 }
-export async function plan({points,places,resolveSide,resolveStore,preferEasyParking=false,mode,language='en',bikePreference,drivePreference,walkPreference='standard',avoid4wd=false,avoid=[],boxes=[],landPin=false},folder=join(mapsRoot,'roads'),signal){
+export async function plan({points,places,usesCrossing,resolveSide,resolveStore,preferEasyParking=false,mode,language='en',bikePreference,drivePreference,walkPreference='standard',avoid4wd=false,avoid=[],boxes=[],landPin=false},folder=join(mapsRoot,'roads'),signal){
  if(!['auto','pedestrian','bicycle'].includes(mode)||!Array.isArray(points)||points.length<2||points.length>10||!points.every(valid)||!Array.isArray(avoid)||avoid.length>12||!avoid.every(valid))throw Error('Check coordinates and mode.')
  const loc=([lat,lon])=>({lat,lon,search_cutoff:500})
  const locale=directionLanguage(language)
@@ -762,6 +993,10 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
  const cautious=mode==='auto'&&avoid4wd===true
  if(mode==='auto')req.costing_options={auto:driveOptions(drivePreference,cautious)}
  if(mode==='pedestrian'&&!['standard','gain'].includes(walkPreference))throw Error('Invalid walking preference.')
+ if(mode==='pedestrian'){
+  req.costing_options={pedestrian:{sidewalk_factor:.9,walkway_factor:.95}}
+  if(walkPreference==='standard'&&points.length===2)req.alternates=2
+ }
  if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
  if(!existsSync(folder+'/config.json')||!existsSync(routerPath))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
@@ -774,7 +1009,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
    ['config.json','route',JSON.stringify(request)],{cwd:folder,signal,timeout:90000,maxBuffer:24*1024*1024})
   })
   const {stdout}=await (cautious?driveRoute(req,calculate):calculate(req))
-  let {trip,error,error_code}=JSON.parse(stdout)
+  let {trip,error,error_code,alternates}=JSON.parse(stdout)
   if(!trip?.legs?.length)throw Error(error ? `Valhalla ${error_code??''} ${error}` : 'No route legs returned')
   // Directory pins can land on the opposite carriageway. Compare a verified
   // storefront only at intermediate stops, keeping the saved address intact.
@@ -811,7 +1046,28 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
     }
    }
   }
+  if(mode==='pedestrian'&&walkPreference==='standard'){
+   for(const [i,base] of trip.legs.entries()){
+    let options=alternates
+    if(points.length>2){
+     try{
+      const result=await calculate({...req,locations:req.locations.slice(i,i+2),alternates:2},i===trip.legs.length-1)
+      const response=JSON.parse(result.stdout)
+      options=[response,...(response.alternates||[])]
+     }catch{signal?.throwIfAborted();continue}
+    }
+    if(!options?.length)continue
+    trip.legs[i]=await preferCrosswalk(base,options.map(o=>o.trip?.legs?.[0]),boxes,
+     shape=>walkingSurface(folder,shape,signal,usesCrossing))
+   }
+   for(const key of ['length','time'])trip.summary[key]=trip.legs.reduce((sum,l)=>sum+l.summary[key],0)
+  }
   const walking=mode==='pedestrian'?await walkingRoute(trip,req,walkPreference==='gain',calculate,boxes):{}
+  if(mode==='pedestrian')for(const l of trip.legs){
+   if(!l.maneuvers.some(m=>m.type===10||m.type===15))continue
+   const trace=await walkingTrace(folder,l.shape,signal)
+   if(trace)l.maneuvers=walkingTurns(l.maneuvers,trace.edges,language)
+  }
   const paths=trip.legs.map(l=>decode(l.shape))
   if(paths.length!==points.length-1||paths.some(path=>path.length<2))throw Error()
   if(boxes.length){
@@ -825,6 +1081,9 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
   let [attributes,advice]=mode==='auto'?await Promise.all([
    roadAttributes(folder,paths,!remote,trip.legs,preferEasyParking,signal),routeLanes(routed,folder,paths,language,signal)
   ]):[{},[]]
+  // Trace the actual bicycle path, including paths a car cannot follow.
+  // Only load visible windows. Keep car lanes, speed limits and parking separate.
+  if(mode==='bicycle')attributes=await roadAttributes(folder,paths,false,trip.legs,false,signal,mode)
   if(mode==='auto'&&await easierParking({trip,paths,advice,request:routed,calculate,folder,language,boxes,cautious,signal,preferEasyParking})){
    // Changed shapes shift subsequent speed, signal and entrance indices.
    for(const leg of trip.legs){delete leg.parking;delete leg.exitShape}
@@ -836,7 +1095,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
    for(const lane of advice[i]?.through??[])through.push({...lane,shape:offset+lane.shape})
    const rows=l.maneuvers.map((m,j)=>({
     type:m.type,lane:j&&j<l.maneuvers.length-1?laneAdvice(advice[i]?.lanes.get(m.begin_shape_index),language,m,l.maneuvers[j+1]):undefined,
-    instruction:m.instruction,names:[...(m.street_names||[]),...(m.begin_street_names||[])],road:m.street_names?.find(n=>/^(I|US|Interstate)[ -]?[0-9]/i.test(n)),km:m.length,point:paths[i][m.begin_shape_index],
+    instruction:m.instruction,sidewalk:m.sidewalk,names:[...(m.street_names||[]),...(m.begin_street_names||[])],road:m.street_names?.find(n=>/^(I|US|Interstate)[ -]?[0-9]/i.test(n)),km:m.length,point:paths[i][m.begin_shape_index],
     paired:m.verbal_multi_cue&&m.time<=5?(m.verbal_succinct_transition_instruction||m.verbal_pre_transition_instruction):undefined,
     // Ramp straight/right/left and exit right/left start at the router's
     // branch point. Keep the local street turn after turn-lane cleanup.

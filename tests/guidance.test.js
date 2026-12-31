@@ -1069,3 +1069,46 @@ test('a quiet GPS update prepares the exact final prompt without advancing its t
  assert.deepEqual(played.at(-1),prepared.at(-1))
  assert.equal(played.length,3)
 })
+
+test('stationary drift does not reroute, advance or repeat the opening cue on return',()=>{
+ for(const mode of ['pedestrian','bicycle','auto']){
+  const heard=[]
+  const nav=guidance({stop(){},say:t=>heard.push(t)})
+  let plans=0
+  nav.setRoute(route,mode,async()=>{plans++;throw Error('unexpected detour')})
+  const update=(t,lon,lat,speedMps)=>nav.update({...fix(t,lon,lat),speedMps},t)
+  update(0,0,0,0)
+  const first=nav.status()
+  assert.equal(heard.length,1)
+  for(let t=1000;t<=65000;t+=1000)update(t,.0004,.0006,t%3000?.35:0)
+  update(66000,0,0,.1)
+  update(67000,0,0,1.4)
+  assert.equal(nav.status().covered,first.covered)
+  assert.equal(nav.status().index,first.index)
+  assert.equal(plans,0)
+  assert.equal(heard.length,1)
+  for(let t=68000;t<=79000;t+=1000)update(t,.0004,.0006,1.4)
+  assert.equal(plans,1)
+ }
+})
+test('an unmatched stationary start waits for movement or a valid match',()=>{
+ const heard=[]
+ const nav=guidance({stop(){},say:t=>heard.push(t)})
+ nav.setRoute(route,'pedestrian',()=>heard.push('replanned'))
+ for(let t=0;t<=20000;t+=1000)nav.update({...fix(t,0,.001),speedMps:0},t)
+ assert.deepEqual(heard,[])
+ nav.update({...fix(21000,0),speedMps:0},21000)
+ assert.equal(heard.length,1)
+ assert.match(heard[0],/Drive east/)
+})
+
+test('sidewalk advice is visible in advance and spoken at the walking turn',()=>{
+ const sidewalk='Use the left sidewalk if available.'
+ const track=tracker({...route,steps:[steps[0],{...steps[1],sidewalk,instruction:steps[1].instruction+' '+sidewalk},steps[2]]},'pedestrian')
+ const first=track(fix(0,.0046),0)
+ assert.ok(first.turn.instruction.endsWith(sidewalk))
+ assert.doesNotMatch(first.voiceText??first.text,/sidewalk/)
+ const turn=track(fix(12000,.00498),12000)
+ assert.ok(turn.speak)
+ assert.match(turn.voiceText??turn.text,/left sidewalk/)
+})
