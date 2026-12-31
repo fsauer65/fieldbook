@@ -46,6 +46,9 @@ def main():
     env.pop('FIELD_TEST_SOURCE',None)
     def run(*cmd):
         subprocess.run(cmd,check=True,cwd=repo,env=env,timeout=600)
+    worker = binaries['core'] / 'piper-worker.py'
+    if args.candidate or worker.is_file():
+        run(binaries['python'], '-IB', worker, '--check')
     with tempfile.TemporaryDirectory() as folder:
         run(binaries['python'],'-IB',kit/'Prepare Fieldbook/init.py','smoke',folder,'--data-only')
         if not (Path(folder)/'Archives/Data/roads/config.json').is_file():

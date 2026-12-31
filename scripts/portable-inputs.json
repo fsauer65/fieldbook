@@ -433,6 +433,82 @@
     "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
     "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip"
   },
+  "piper/common/pathvalidate-3.3.1-py3-none-any.whl": {
+    "sha256": "5263baab691f8e1af96092fa5137ee17df5bdfbd6cff1fcac4d6ef4bc2e1735f",
+    "url": "https://files.pythonhosted.org/packages/9a/70/875f4a23bfc4731703a5835487d0d2fb999031bd415e7d17c0ae615c18b7/pathvalidate-3.3.1-py3-none-any.whl"
+  },
+  "piper/common/pycparser-2.23-py3-none-any.whl": {
+    "sha256": "e5c6e8d3fbad53479cab09ac03729e0a9faf2bee3db8208a550daf5af81a5934",
+    "url": "https://files.pythonhosted.org/packages/a0/e3/59cd50310fc9b59512193629e1984c1f95e5c8ae6e5d8c69532ccc65a7fe/pycparser-2.23-py3-none-any.whl"
+  },
+  "piper/linux-arm64/cffi-2.0.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl": {
+    "sha256": "b21e08af67b8a103c71a250401c78d5e0893beff75e28c53c98f4de42f774062",
+    "url": "https://files.pythonhosted.org/packages/d5/72/12b5f8d3865bf0f87cf1404d8c374e7487dcf097a1c91c436e72e6badd83/cffi-2.0.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+  },
+  "piper/linux-arm64/miniaudio-1.73-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "57fa5ef71d67810729528c030ea839c1a242c2a96e9516360ff7b3fa4b495524",
+    "url": "https://files.pythonhosted.org/packages/69/f5/7bc5268f3d900f41f34d9aa96a3a244f349ff9e3cc2025db7cc1b05d0366/miniaudio-1.73-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "piper/linux-arm64/piper_tts-1.9.3-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.manylinux_2_28_aarch64.whl": {
+    "sha256": "4081591d23ca56b4d70be43216dc1541d32cad3dd13ef6b38f1bba7b23ef65df",
+    "url": "https://files.pythonhosted.org/packages/72/54/b60982f9899e73e26a7525276ab134a445386efc9ab0d6e8809c48d70337/piper_tts-1.9.3-cp39-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "piper/linux-x64/cffi-2.0.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": {
+    "sha256": "3e17ed538242334bf70832644a32a7aae3d83b57567f9fd60a26257e992b79ba",
+    "url": "https://files.pythonhosted.org/packages/78/2d/7fa73dfa841b5ac06c7b8855cfc18622132e365f5b81d02230333ff26e9e/cffi-2.0.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  "piper/linux-x64/miniaudio-1.73-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl": {
+    "sha256": "fea93a0babce4142f4f4aedc53ddf8a444a094aab101f6900e0849c05539a3b2",
+    "url": "https://files.pythonhosted.org/packages/66/b0/43acc83d395c1780de84ada2b94776a3b7fabd79f2de398f9057cd609446/miniaudio-1.73-cp312-cp312-manylinux_2_24_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  "piper/linux-x64/piper_tts-1.9.3-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl": {
+    "sha256": "f84d62c0135feead44764c4c01c4c16c6808dff6494318f77002213ed72d6002",
+    "url": "https://files.pythonhosted.org/packages/52/a0/4c6cbb48f649325f6085671316030e9cf359f21a8d57956735169aa00bc8/piper_tts-1.9.3-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl"
+  },
+  "piper/mac-arm64/cffi-2.0.0-cp312-cp312-macosx_11_0_arm64.whl": {
+    "sha256": "8eca2a813c1cb7ad4fb74d368c2ffbbb4789d377ee5bb8df98373c2cc0dee76c",
+    "url": "https://files.pythonhosted.org/packages/df/a2/781b623f57358e360d62cdd7a8c681f074a71d445418a776eef0aadb4ab4/cffi-2.0.0-cp312-cp312-macosx_11_0_arm64.whl"
+  },
+  "piper/mac-arm64/miniaudio-1.73-cp312-cp312-macosx_11_0_arm64.whl": {
+    "sha256": "cbce1b8d95c20781d161c229ae8d7f5b6bbc649cd1b2c72823f9f2c883787a8e",
+    "url": "https://files.pythonhosted.org/packages/f7/ac/359fc3e924f8a58f4a507a288abd842bbc669f02831899c13ee87725aa8d/miniaudio-1.73-cp312-cp312-macosx_11_0_arm64.whl"
+  },
+  "piper/mac-arm64/piper_tts-1.9.3-cp39-abi3-macosx_11_0_arm64.whl": {
+    "sha256": "8b45d4c01c5e1489333de5a980e3083015aac380b6b1025083fb032baa195df3",
+    "url": "https://files.pythonhosted.org/packages/c7/53/d6566fd0ee6785ee499dc1987dace709b37673ac29a604a28be1dacd2ac7/piper_tts-1.9.3-cp39-abi3-macosx_11_0_arm64.whl"
+  },
+  "piper/mac-x64/cffi-2.0.0-cp312-cp312-macosx_10_13_x86_64.whl": {
+    "sha256": "6d02d6655b0e54f54c4ef0b94eb6be0607b70853c45ce98bd278dc7de718be5d",
+    "url": "https://files.pythonhosted.org/packages/ea/47/4f61023ea636104d4f16ab488e268b93008c3d0bb76893b1b31db1f96802/cffi-2.0.0-cp312-cp312-macosx_10_13_x86_64.whl"
+  },
+  "piper/mac-x64/miniaudio-1.73-cp312-cp312-macosx_10_13_x86_64.whl": {
+    "sha256": "5293bc60310dfca5c97f1f83f08ed32eb06baf20a50e3fad885ea709700ecdcf",
+    "url": "https://files.pythonhosted.org/packages/c6/c2/fbb2210a3aee1d0d56951a46e6f8d21804427795f213f6f6c585c51cc969/miniaudio-1.73-cp312-cp312-macosx_10_13_x86_64.whl"
+  },
+  "piper/mac-x64/piper_tts-1.9.3-cp39-abi3-macosx_10_9_x86_64.whl": {
+    "sha256": "6d513cd25408d510900cecc6341c7ee9ce0d8fac6df25714ba265267b5d546c8",
+    "url": "https://files.pythonhosted.org/packages/e8/1a/66d95bd0cf8b7ae5bbc89ba538c03583021b6ed06c3a458fdf291fb87b12/piper_tts-1.9.3-cp39-abi3-macosx_10_9_x86_64.whl"
+  },
+  "piper/source/espeak-ng-724808c5a83f9ef95fdd0db886ba7ba537ff224a.tar.gz": {
+    "sha256": "7d8ebd78201923a443245362a928999977d1721c3eeba596eafc6ea8db7e243c",
+    "url": "https://codeload.github.com/espeak-ng/espeak-ng/tar.gz/724808c5a83f9ef95fdd0db886ba7ba537ff224a"
+  },
+  "piper/source/piper_tts-1.9.3.tar.gz": {
+    "sha256": "f058bbda4dcba0ef028ca924208e5405cde32c96b44fe3b29ba06026a28dd4ba",
+    "url": "https://files.pythonhosted.org/packages/5e/6b/47f2ec511db55c47905481a57e4c299d259bb12aa52061adc0cc5201f8f2/piper_tts-1.9.3.tar.gz"
+  },
+  "piper/win-x64/cffi-2.0.0-cp312-cp312-win_amd64.whl": {
+    "sha256": "da68248800ad6320861f129cd9c1bf96ca849a2771a59e0344e88681905916f5",
+    "url": "https://files.pythonhosted.org/packages/f8/ed/13bd4418627013bec4ed6e54283b1959cf6db888048c7cf4b4c3b5b36002/cffi-2.0.0-cp312-cp312-win_amd64.whl"
+  },
+  "piper/win-x64/miniaudio-1.73-cp312-cp312-win_amd64.whl": {
+    "sha256": "08d06c1e799e481b1527bbd1f7270135261c18dce48a349068a1bb9c87d79f15",
+    "url": "https://files.pythonhosted.org/packages/cb/1c/29309e07c90c9dd048f8a1a87f2d7be1ab36a0ebd3123cddb919a1af4155/miniaudio-1.73-cp312-cp312-win_amd64.whl"
+  },
+  "piper/win-x64/piper_tts-1.9.3-cp39-abi3-win_amd64.whl": {
+    "sha256": "afa19c21053251dfbcacf803b8ec56c34c905a25b75b65e7a5216ac6d711bf7c",
+    "url": "https://files.pythonhosted.org/packages/3e/01/8554117faaccb410c6010df0ab1f5e4ed0d754b1127a6d531b80cdfbb855/piper_tts-1.9.3-cp39-abi3-win_amd64.whl"
+  },
   "python-3.12.10-embed-amd64.zip": {
     "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3",
     "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip"

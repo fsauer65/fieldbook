@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
 import {area,data,mapsRoot} from '../data-paths.js'
-import {maps,plan,routerFailure,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
+import {maps,plan,motorwayThroughAdvice,routerFailure,dedicatedLeft,valid,bikeOptions,driveOptions,walkingRoute,ascent} from '../regional.js'
 import {profile,declination} from '../terrain.js'
 import {memoryTier} from '../library.js'
 import {collections} from '../collections.js'
@@ -320,4 +320,31 @@ test('westbound Deer Valley approach to the emissions station calls out the medi
  const turn=trip.steps.find(s=>s.type===13)
  assert.match(turn.instruction,/U-turn onto West Deer Valley Road/)
  assert.deepEqual(turn.lane.directions[0],['uturn'])
+})
+
+test('Loop 101 parallel left split produces no through lane arrow or spoken lane change',()=>{
+ const lanes=[{indications:['slight left'],active:false,valid:false},
+  ...Array.from({length:3},()=>({indications:['straight'],valid_indication:'straight',active:true,valid:true}))]
+ const split={classes:['motorway'],entry:[true,true,false],out:1,in:2,bearings:[70,78,258],lanes}
+ assert.equal(motorwayThroughAdvice(split,'en'),undefined)
+ assert.equal(motorwayThroughAdvice({...split,bearings:[356,4,184]},'en'),undefined)
+ assert.equal(motorwayThroughAdvice({...split,bearings:[40,78,258]},'en').text,'Stay in the right 3 lanes.')
+ const right={...split,lanes:[...lanes.slice(1),{indications:['slight right'],active:false,valid:false}],bearings:[86,78,258]}
+ assert.equal(motorwayThroughAdvice(right,'en').text,'Stay in the left 3 lanes.')
+ const exit=laneAdvice(lanes.map((l,i)=>({...l,active:i===0,valid:i===0})), 'en',{type:21})
+ assert.equal(exit.text,'Use the left lane.')
+ assert.deepEqual(exit.directions[0],['slight left'])
+})
+
+test('southbound Cave Creek takes the Beardsley left before the Costco ATM, then rejoins Loop 101',regional,async()=>{
+ const points=[[33.676953,-112.03115],[33.670891,-112.028633],[33.658262,-111.963608]]
+ const trip=await plan({mode:'auto',points,places:[null,{name:'ATM Costco'},null]})
+ const stop=trip.steps.find(s=>s.arrival)
+ const left=trip.steps.find(s=>s.instruction.includes('East Beardsley Road'))
+ assert.equal(left.type,15)
+ assert.ok(left.shape<stop.parking.shape)
+ assert.equal(stop.parking.side,'left')
+ assert.ok(!trip.steps.some(s=>s.shape<stop.shape&&[12,13].includes(s.type)))
+ assert.ok(!left.lane.directions.flat().includes('uturn'))
+ assert.ok(trip.steps.some(s=>s.shape>stop.shape&&s.instruction.includes('AZ 101 Loop East')))
 })

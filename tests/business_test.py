@@ -8,9 +8,15 @@ scripts=(Path(app)/'core' if app else Path(__file__).resolve().parents[1])/'scri
 sys.path.insert(0,str(scripts))
 from businesses import feature
 place=runpy.run_path(str(scripts/'place-vectors.py'))
-from business_vectors import enrich,np
+from business_vectors import enrich,np,attributes
 
 class BusinessTest(unittest.TestCase):
+    def test_drive_through_without_atm(self):
+        item=feature(dict(name='Branch',amenity='bank',atm='no',drive_through='yes'))
+        tags=attributes(item[4],item[5])
+        self.assertIn('atm=no',tags)
+        self.assertIn('drive_through=yes',tags)
+
     def test_features(self):
         self.assertEqual(feature({'name':'Mountain','natural':'peak'})[4],'natural=peak')
         item=feature({'shop':'outdoor','name':'Trail','addr:housenumber':'10',

@@ -9,7 +9,7 @@ def attributes(category,details):
     tags=[category]
     for group in ('services','accessibility'):
         for k,v in data.get(group,{}).items():
-            if v not in ('no','none','false','0') and k not in ('operator','brand'):
+            if k=='atm' or (v not in ('no','none','false','0') and k not in ('operator','brand')):
                 tags.append(k+'='+v)
     return ' '.join(tags)
 

@@ -555,6 +555,8 @@ During live driving guidance, tap the **⛽ gas pump** beside the ETA to add a s
 
 During driving guidance, tap **🏧** beside the ETA (above the gas pump in fullscreen) or say **“Hey Map, add an ATM”** to route to a nearby ATM ahead and keep the remaining stops. You can also say “Hey Map, I need money” or “Hey Map, I need cash”. If Fieldbook confuses “cash” with “gas”, try “money”. The offline map cannot verify hours, access or cash availability.
 
+The **ATMs & banks** layer and nearby ATM search include banks and credit unions. 🏧 means **ATM confirmed**. Fieldbook counts explicit ATM listings and drive-through branches as confirmed. The details show when this is inferred from a branch drive-through, which can be a teller lane. 🏦 means **ATM unconfirmed**. You can choose those branches manually. Automatic ATM stops use only confirmed results. Locations marked as having no ATM are excluded.
+
 ## Map layers
 
 ### Navigation voice commands
@@ -579,7 +581,7 @@ Use your chosen phrase in place of “Hey Map” in these examples. Say “Hey M
 
 ### Show places on the map
 
-In **Navigation → Layers → Places**, select one or more categories, such as gas stations, restaurants, groceries and **ATMs**. During guidance, say “Hey Map, show ATMs” or “Hey Map, hide ATMs” with voice commands enabled. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use the round **Places** pin above the ETA. The red badge counts selected categories. Full screen shows larger place icons and names where space allows. Tap an icon for details. When stopped, tap a name in full screen or choose **Rename** in the details card to correct that location on this device. **Restore original** removes the correction. Tap a large tile to add that category or tap a checked tile to hide it. The picker closes after each tap and keeps your other selections. **Clear all** hides the markers and **Cancel** keeps your current selection.
+In **Navigation → Layers → Places**, select one or more categories, such as gas stations, restaurants, groceries and **ATMs & banks**. During guidance, say “Hey Map, show ATMs” or “Hey Map, hide ATMs” with voice commands enabled. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use the round **Places** pin above the ETA. The red badge counts selected categories. Full screen shows larger place icons and names where space allows. Tap an icon for details. When stopped, tap a name in full screen or choose **Rename** in the details card to correct that location on this device. **Restore original** removes the correction. Tap a large tile to add that category or tap a checked tile to hide it. The picker closes after each tap and keeps your other selections. **Clear all** hides the markers and **Cancel** keeps your current selection.
 
 ![Gas stations and restaurants along Bell Road with both categories enabled in Places](docs/screenshots/map-places.png)
 
@@ -663,13 +665,30 @@ With guidance active, completed sections turn gray and the remaining route stays
 
 ![Navigation settings with language, units, automatic zoom, road preferences and voice commands](docs/screenshots/settings-navigation.png)
 
-Choose **Settings → Navigation → Directions language** before planning. Selecting English sets **Units** to Imperial (mi, ft). Selecting any other language sets them to Metric (km, m). You can override this choice under **Units of measurement** just below the language selector. Your choice is saved until you change the language again. The offline router provides English (the default), German, Spanish, French, Italian, Dutch and Portuguese directly. Fieldbook remembers the language on this drive. Switching languages recalculates an open road or trail route.
+Choose **Settings → Speech → Speech and navigation language** for both written and spoken directions. Choose miles and feet or kilometers and meters separately under **Settings → Navigation → Units of measurement**. Switching languages keeps your units. The offline router provides English (the default), German, Spanish, French, Italian, Dutch and Portuguese directly. Fieldbook remembers the language on this drive. Switching languages recalculates an open road or trail route.
 
 The other 44 languages are marked **AI**. Once a route is planned, Fieldbook translates the full list offline in the background. The counter shows how many turns are ready. Guidance does not wait for translation. Upcoming turns get priority, and any cue that isn’t ready plays in English. The English text stays alongside each translation so you can check it against the map. AI can misinterpret turns or road signs. Replanning clears the old translations.
 
-Spoken directions require an installed voice for the selected language. One voice reads the whole instruction, including the street name. Fieldbook expands numbered street names for speech and keeps the original spelling on the map. If the computer lacks that voice, you can still follow the written directions.
+The **Language and voice** button in Navigation opens the same Speech settings. One voice reads the whole instruction, including the street name. Fieldbook expands numbered street names for speech and keeps the original spelling on the map. If the computer lacks that voice, you can still follow the written directions.
 
 If the location is more than ten seconds old, wait for a fresh reading before planning. Spoken instructions pause if the receiver goes five seconds without a new position.
+
+### Speech and optional Piper voices
+
+In **Settings → Speech**, choose the language you want to customize. Your choice applies to both spoken directions and **Tools → Translate → Listen** whenever they speak that language. Changing the language updates navigation immediately. Browsing voices leaves the saved voice unchanged. The translation target stays independent. Each language has its own saved choice on the drive. If a translated direction falls back to English, Fieldbook uses your English voice.
+
+**System** uses voices installed on the computer. Under **All accents**, choose **Automatic** for the default or pick a specific voice. On macOS, Fieldbook hides novelty voices and prefers Premium, then Enhanced, then standard voices. Restart Fieldbook after adding a system voice.
+
+**Piper** is bundled with Fieldbook on macOS, Windows and Linux. Its speech engine and audio tools run from the drive. Download a voice pack once while online and use it offline on the other computers you use with that drive.
+
+1. Select a supported language in **Settings → Speech** and choose **Piper** as the speech engine.
+2. Choose **Accent** and **Voice pack**. Cori is one named voice. In a pack like VCTK, **Speaker** identifies a particular voice within that pack. For Irish English try VCTK speaker 97. For Indian English try VCTK speaker 87. Both use the same pack.
+3. Check the size and select **Download pack**. Fieldbook downloads the model and its configuration from Hugging Face, verifies them, and saves them in `Archives/Voices/Piper`. You can cancel a download. Downloading leaves your saved voice unchanged. Packs travel with the drive and work without an internet connection.
+4. Browsing installed voices plays short samples. Select **Use this voice** to save the choice shown under **Preview only**. Use **Preview voice** to repeat it. Live guidance takes priority over previews and translated playback. Test the voices offline before you travel.
+
+Whisper listens for map commands independently of Piper. Fieldbook starts loading the selected Piper voice when you plan a route. During quiet GPS updates it prepares the next turn in memory. Only the current instruction can play, and GPS determines when it is due. Guidance skips a stalled Piper prompt if playback has not started within three seconds. GPS reception, computer load and audio devices can still affect timing.
+
+If your selected voice is unavailable, Fieldbook keeps your choice and reports the problem. Follow the written directions until you restore that voice or explicitly choose another one. **System → Automatic** lets Fieldbook pick an available system voice. Voice changes affect speech output only. Dictation and wake phrases use separate microphone settings.
 
 ### If you miss a turn
 
@@ -719,7 +738,7 @@ Choose **Tools → Translate**. Type, paste, dictate or use **Read photo**. Chec
 
 ![English to Spanish translation of a question about a campground, with Dictate, Read photo, Listen and Reply](docs/screenshots/translate.png)
 
-**Dictate** uses the microphone. Stop recording and correct the text before translating. **Listen** uses an installed voice on this computer. If playback is unavailable, install a local voice for the target language before leaving home and test it offline. **Reply** clears the text and reverses the languages for the next speaker. The swap button puts the translation back in the input. **Use in Ask** copies a short translation to the question box without submitting it. **Save to Personal** lets you choose a page for both versions.
+**Dictate** uses the microphone. Stop recording and correct the text before translating. **Listen** uses the target language’s voice from **Settings → Speech**. Choose a system voice or download a Piper pack and test it offline before leaving home. **Reply** clears the text and reverses the languages for the next speaker. The swap button puts the translation back in the input. **Use in Ask** copies a short translation to the question box without submitting it. **Save to Personal** lets you choose a page for both versions.
 
 Ask detects the language of longer questions automatically. For short questions choose **Settings → Ask language**. Library searches use an English translation when available. Ask AI translates the answer back and keeps the English version available. Original sources stay in their original language. Use **Translate** beside a result or **Translate selection** while reading a library passage.
 

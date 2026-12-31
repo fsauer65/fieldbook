@@ -143,13 +143,39 @@
 <button id="autoLaunch" role="switch" aria-label="Open Fieldbook when this USB connects" aria-checked="false" disabled>Off</button>
 </div><button id="removeLaunch" hidden>Remove previous helper</button></article>
 <p><small>Installs a background helper for your account. It checks this drive and app files before opening. Turn it off to remove the helper.</small></p>
+<h2 id="speechHeading" tabindex="-1">Speech</h2>
+<article id="speechSettings" aria-labelledby="speechHeading">
+<div class="setting">
+<div><strong><label for="speechLanguage">Speech and navigation language</label></strong>
+<p>Changes written and spoken directions and recalculates an open route. Navigation and Translate share the saved voice for each language.</p>
+<small id="directionsStatus" role="status"></small></div>
+<select id="speechLanguage"></select>
+</div>
+<div id="speechSaved"><strong id="speechCurrent"></strong><p id="speechAvailability"></p></div>
+<div class="setting">
+<div><strong><label for="speechEngine">Speech engine</label></strong>
+<p id="speechHint"></p></div>
+<select id="speechEngine" disabled><option value="system">System</option><option value="piper">Piper</option></select>
+</div>
+<div class="setting" id="speechOptions" hidden>
+<label>Accent<select id="speechAccent"></select></label>
+<label><span id="speechVoiceLabel">Voice</span><select id="speechVoice"></select></label>
+<label id="speakerField" hidden>Speaker<select id="speechSpeaker"></select></label>
+</div>
+<div class="setting" id="speechActions">
+<div><strong id="speechCandidate"></strong><p id="speechStatus" role="status"></p></div>
+<button id="speechDownload" hidden></button>
+<button id="speechCancel" hidden>Cancel</button>
+<button id="speechPreview" disabled>Preview voice</button>
+<button id="speechUse" class="primary" hidden>Use this voice</button>
+</div>
+</article>
 <h2 id="navigationSettings" tabindex="-1">Navigation</h2>
 <article id="navigationPreferences">
 <div class="setting">
-<div><strong><label for="directionsLanguage">Directions language</label></strong>
-<p>Applies to written and spoken directions. Choosing English sets units to Imperial. Other languages set them to Metric.</p>
-<small id="directionsStatus" role="status"></small></div>
-<select id="directionsLanguage"></select>
+<div><strong>Spoken and written directions</strong>
+<p>Navigation uses the language and voice saved in Speech.</p></div>
+<button id="editSpeech">Language and voice</button>
 </div>
 <div class="setting">
 <div><strong><label for="navigationUnits">Units of measurement</label></strong>

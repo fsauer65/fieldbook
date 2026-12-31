@@ -1,3 +1,4 @@
+import {mountSpeechSettings} from './speech-settings.js'
 import {mountSupplies} from './supplies.js'
 import {answerInventory,inventoryIntent,readInventory} from './stock.js'
 import {mountFieldTools,toolRequest} from './field-tools.js'
@@ -6,7 +7,7 @@ import {mountTools} from './tools.js'
 import {mountDictation} from './dictation.js'
 import {outdoorIntent} from './outdoor-map.js'
 import {encyclopedia} from './wiki.js'
-import {atlas} from './atlas.js'
+import {atlas,atmStatus} from './atlas.js'
 const $=id=>document.getElementById(id)
 if(window.fieldbookAppearance){
  const selector=$('appearance'),hint=$('appearanceHint'),help=hint.textContent
@@ -829,7 +830,7 @@ async function routeQuestion(intent,token,q){
     list=data.results
     nearby=true
     const named=list.filter(p=>key(p.business||p.name).startsWith(key(term)))
-    if(named.length)list=named
+    if(named.length&&list[0]?.atmConfirmed==null)list=named
     if(nearest)list.sort((a,b)=>a.meters-b.meters)
    }
    if(!active())return
@@ -839,7 +840,7 @@ async function routeQuestion(intent,token,q){
    if(nearby)add(panel,'small','Possible matches by straight-line distance. Services are unverified.')
    for(const p of list){
     const detail=p.meters!=null?showVoice.distance(p.meters):[p.lat,p.lon].map(v=>v.toFixed(5)).join(', ')
-    option([p.name,p.region,detail].filter(Boolean).join(' · '),()=>pick(p))
+    option([p.name,atmStatus(p),p.region,detail].filter(Boolean).join(' · '),()=>pick(p))
    }
   }
   const input=add(panel,'input','')
@@ -1090,10 +1091,11 @@ $('verify').onclick=async()=>{
  const r=await api('sample')
  $('sim').textContent='Simulation only · '+r.lat.toFixed(5)+', '+r.lon.toFixed(5)+' · live fix unchanged'
 }
+const speechSettings=mountSpeechSettings(api,initial.routeLanguage,initial.routeLanguages)
 const showVoice=atlas(api,initial.regional,initial.area,initial.units,record,pin=>{
  tab('tools')
  showTool('Morse code',{pin})
-},initial)
+},{...initial,speechSettings})
 $('mapSearch').onclick=()=>{
  if($('q').value.trim())return ask(false,true)
  tab('atlas');showVoice.findNearby('')

@@ -16,11 +16,12 @@ import {startup} from './startup.js'
 import {mapCorrections} from './map-corrections.js'
 import {zones} from './zones.js'
 import {updates} from './updates.js'
-import {guidance} from './guidance.js'
+import {fieldSpeech} from './field-speech.js'
+import {guidance,speaker} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
 import {liveDirectory} from './overture.js'
-import {businessResults,groceryStores,waypointName,mapPlaces,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
+import {businessResults,groceryStores,waypointName,mapPlaces,nearbyATMs,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
 import {Worker} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
@@ -36,6 +37,7 @@ async function nearby(q,origin){
  if(finding)throw Error('A nearby search is already running.')
  finding=true
  try{
+  if(/^(?:(?:find|where can i find|the|nearest|closest|nearby|an?)\s+)*(?:atms?|cash machines?)(?:\s+(?:near me|nearby))?[?.!]*$/i.test(q.trim()))return await nearbyATMs(origin,area,localPlaces)
   return await new Promise((resolve,reject)=>{
    const child=spawn(readerPath,['-IB','nearby.py'],{stdio:['pipe','pipe','ignore'],timeout:30000})
    const failed=()=>reject(Error('Nearby search unavailable. Check that the drive is connected.'))
@@ -82,7 +84,8 @@ const routeLanguages=Object.fromEntries(Object.entries(directions).map(([code,it
 for(const [code,name] of Object.entries(languages)){
  if(!directions[code])routeLanguages[code]=name+' · AI'
 }
-const voice=guidance(undefined,()=>units)
+const playback=fieldSpeech(process.env.FIELD_ARCHIVES||'runtime/archives')
+const voice=guidance(speaker(playback.narration),()=>units)
 const refresh=updates(name=>{
  if(name==='overture')extra.reload()
  else if(['usda','world-foods','food-images'].includes(name))pantry=null
@@ -102,6 +105,7 @@ const files={
  ...Object.fromEntries(gridModules.map(name=>['/vendor/geodesy/'+name+'.js','vendor/geodesy/'+name+'.js'])),
  '/supplies.js':'supplies.js','/shopping.js':'shopping.js','/stores.js':'stores.js','/stock.js':'stock.js','/food-storage.js':'food-storage.js','/barcode.js':'barcode.js','/vendor/zxing.js':'vendor/zxing.js',
  '/coordinates.js':'coordinates.js',
+ '/speech-settings.js':'speech-settings.js',
  '/map-voice.js':'map-voice.js',
  '/morse-listener.js':'morse-listener.js','/field-tools.js':'field-tools.js','/field-math.js':'field-math.js','/markdown.js':'markdown.js','/vendor/prosemirror.js':'vendor/prosemirror.js','/vendor/prosemirror.css':'vendor/prosemirror.css','/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
@@ -275,9 +279,9 @@ const server=http.createServer(async(req,res)=>{
    return res.end(readFileSync('public/'+f))
   }
   if(req.method!=='POST'||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json')throw Error('Invalid request')
-  if(['/vision','/translate','/map-corrections','/map-changes'].includes(req.url))req.setEncoding('utf8')
+  if(['/vision','/translate','/map-corrections','/map-changes','/speech'].includes(req.url))req.setEncoding('utf8')
   let data=''
-  for await(const part of req){data+=part;if(data.length>(req.url==='/vision'?7*1024*1024:req.url==='/activity'?1048576:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
+  for await(const part of req){data+=part;if(data.length>(req.url==='/vision'?7*1024*1024:req.url==='/activity'?1048576:req.url==='/speech'?32768:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
   const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
   if(req.url==='/translate'){
@@ -327,6 +331,10 @@ const server=http.createServer(async(req,res)=>{
    mapWake=saveWakePhrase(settingsDir,body.phrase)
    return send({mapWake})
   }
+  if(req.url==='/speech')return send(await playback.request(body,()=>{
+   const state=voice.status()
+   return state.active&&state.live
+  }))
   if(req.url==='/auto-zoom'){
    if(typeof body.autoZoom!=='boolean')throw Error('Choose automatic zoom on or off.')
    autoZoom=saveNavigation(settingsDir,routeLanguage,units,body.autoZoom).autoZoom
@@ -335,7 +343,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/directions-language'||req.url==='/units'){
    const switching=req.url==='/directions-language'
    if(!switching&&body.units===undefined)throw Error('Choose navigation units.')
-   const saved=switching?saveNavigation(settingsDir,body.language):saveNavigation(settingsDir,routeLanguage,body.units)
+   const saved=saveNavigation(settingsDir,switching?body.language:routeLanguage,switching?units:body.units,autoZoom)
    if(switching)voice.setRoute(null)
    routeLanguage=saved.routeLanguage
    units=saved.units
@@ -450,6 +458,7 @@ const server=http.createServer(async(req,res)=>{
     if(!Array.isArray(body.points)||body.points.length<2||body.points.length>10||!body.points.every(valid))throw Error('Check endpoints.')
     return send({path:body.points,direct:true,decl:declination(body.points),terrain:profile(body.points)})
    }
+   if(!fuel)playback.narration.prepare(routeLanguage)
    const options={...body,language:routeLanguage,resolveStore:(pin,place)=>storefrontPoint(pin,place,geo),resolveSide:(path,place)=>storefrontSide(path,place,geo)}
    const improve=body.mode==='auto'&&body.preferEasyParking===true
    options.preferEasyParking=false
@@ -492,7 +501,7 @@ const server=http.createServer(async(req,res)=>{
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
 try{cleanupVision()}catch{}
-process.on('exit',()=>{stopTranslation();stopVision();refresh.stop();voice.setRoute(null);gps.connect('')})
+process.on('exit',()=>{stopTranslation();stopVision();refresh.stop();voice.setRoute(null);playback.close();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1'){

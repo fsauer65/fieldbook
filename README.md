@@ -46,6 +46,8 @@ Choose **B** for the full build, enter the drive path and type **BUILD**. Setup 
 
 Open the [launcher for your system](BUILD.md#install-and-verify) from the drive. You’ll need internet access to update collections or download extra books and imagery. Once saved, they travel with the drive.
 
+Choose system voices or download [voice packs for the bundled Piper engine](USER_GUIDE.md#speech-and-optional-piper-voices) in **Settings → Speech**. Navigation and Translate use the same voice for each language.
+
 For live navigation, connect the [Adafruit USB GPS receiver](USER_GUIDE.md#live-gps-and-voice) where it can receive satellite signals. You can browse maps and plan routes without a receiver.
 
 ## GPS cases

@@ -9,6 +9,9 @@ repo = Path(__file__).resolve().parents[1]
 build = repo / '.build/portable'
 build.mkdir(parents=True, exist_ok=True)
 inputs = json.loads((repo / 'scripts/portable-inputs.json').read_text())
+if __name__ == '__main__' and len(sys.argv) == 3 and sys.argv[1] == '--piper':
+    targets = ('common', 'source', sys.argv[2])
+    inputs = {k: v for k, v in inputs.items() if k.startswith('piper/') and k.split('/')[1] in targets}
 for name, spec in inputs.items():
     out = build / name
     out.parent.mkdir(parents=True, exist_ok=True)

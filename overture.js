@@ -3,12 +3,13 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {leg} from './public/route.js'
+import {cashInfo} from './business.js'
 import {norm} from './geocode.js'
 
 const source='Overture'
 const legacyFields="name as business,name as label,address,city,zip,category,lat/1e6 lat,lon/1e6 lon,'AZ' state,'AZ' region,'landmark' kind,'Overture' source"
 const overlay=new Map(Object.entries({
- atm:'atm',restaurant:'food',coffee_shop:'coffee',gas_station:'fuel',convenience_store:'groceries',
+ atm:'atm',bank:'atm',credit_union:'atm',bank_or_credit_union:'atm',restaurant:'food',coffee_shop:'coffee',gas_station:'fuel',convenience_store:'groceries',
  ev_charging_station:'charging',pharmacy_and_drug_store:'pharmacy',hospital:'hospital',
  general_hospital:'hospital',campground:'camp',hotel:'lodging',motel:'lodging'
 }))
@@ -123,7 +124,7 @@ function shard(file,code){
  const fields=unified?`name business,name label,address,city,zip,category,lat/1e6 lat,lon/1e6 lon,
   '${code}' state,'${code}' region,'landmark' kind,osm,
   case when osm is not null then 'OpenStreetMap' when id is not null then 'Overture' else 'USDA' end source`:legacyFields.replaceAll("'AZ'","'"+code+"'")
- const table=unified?'(select p.*,f.osm from place p left join feature f using(pid))':'place'
+ const table=unified?'(select p.*,f.osm,f.category osmTags,f.details osmDetails from place p left join feature f using(pid))':'place'
  function details(row){
   if(!unified||row.state!==code)return
   const sql='select p.name,p.address,p.city,p.zip,f.* from feature f join place p using(pid) where '
@@ -171,9 +172,10 @@ function shard(file,code){
   const categories=types&&[...overlay].filter(([,type])=>types.includes(type)).map(([k])=>k)
   if(categories&&!categories.length)return []
   const namedATM=types?.includes('atm')
-  const sql='select '+fields+' from '+table+' where cell in ('+keys.map(()=>'?')+') and lat between ? and ? and lon between ? and ?'+
+  const cashFields=namedATM&&unified?',osmTags,osmDetails':''
+  const sql='select '+fields+cashFields+' from '+table+' where cell in ('+keys.map(()=>'?')+') and lat between ? and ? and lon between ? and ?'+
    (categories?' and (category in ('+categories.map(()=>'?')+')'+
-    (namedATM?" or (category in ('bank_or_credit_union','financial_service') and (' '||lower(name)||' ') like '% atm %')":'')+')':'')
+    (namedATM?" or category='financial_service'"+(unified?" or osmTags in ('amenity=bank','amenity=atm','amenity=credit_union','office=credit_union')":""):'')+')':'')
   return db.prepare(sql).all(...keys,s*1e6,n*1e6,w*1e6,e*1e6,...categories||[])
  }
  function buildings(box){
@@ -191,14 +193,31 @@ function shard(file,code){
   }
   const osm=new Map(rows.filter(r=>r.osm).map(r=>[r.osm,r]))
   for(const r of inBox(box,types)){
-   if(osm.has(r.osm)){
-    Object.assign(osm.get(r.osm),{name:r.business,address:r.address,city:r.city})
-    continue
+   const {osmTags,osmDetails,...place}=r
+   const row={...place,name:r.business,type:overlay.get(r.category)??'atm'}
+   if(row.type==='atm'){
+    const services=JSON.parse(osmDetails||'{}').services||{}
+    const tags=[osmTags,r.category==='atm'?'amenity=atm':'','atm='+services.atm,'drive_through='+services.drive_through].join(' ')
+    const info=cashInfo(row.name,tags)
+    if(!info)continue
+    if((!info.atmConfirmed||info.atmInferred)&&!overlay.has(r.category)&&!/(amenity|office)=(bank|credit_union)\b/.test(tags)&&
+       !/\b(bank|credit union)\b/i.test(row.name))continue
+    Object.assign(row,info)
    }
-   const row={...r,name:r.business,type:overlay.get(r.category)??'atm'}
    const k=key(row)
    if(!known.has(k))known.set(k,[])
-   if(known.get(k).some(p=>distance([p.lat,p.lon],row)<80))continue
+   const match=osm.get(row.osm)||known.get(k).find(p=>distance([p.lat,p.lon],row)<80)
+   if(match){
+    if(row.osm&&match.osm===row.osm)Object.assign(match,{name:r.business,address:r.address,city:r.city})
+    if(row.type==='atm'&&match.type==='atm'){
+     if(row.atmConfirmed&&(!match.atmConfirmed||!row.atmInferred)){
+      match.atmConfirmed=true
+      match.atmInferred=row.atmInferred
+     }
+     match.driveThrough??=row.driveThrough
+    }
+    continue
+   }
    known.get(k).push(row)
    rows.push(row)
   }

@@ -148,9 +148,44 @@ const mapKinds={
  charging:['amenity=charging_station'],pharmacy:['amenity=pharmacy','healthcare=pharmacy'],
  hospital:['amenity=hospital','healthcare=hospital'],water:['amenity=drinking_water'],
  lodging:['tourism=hotel','tourism=motel','tourism=hostel'],camp:['tourism=camp_site','tourism=caravan_site'],
- atm:['amenity=atm'],toilets:['amenity=toilets'],repair:['shop=car_repair','shop=tyres']
+ atm:['amenity=atm','amenity=bank','amenity=credit_union','office=credit_union','atm=yes'],toilets:['amenity=toilets'],repair:['shop=car_repair','shop=tyres']
 }
 const byTag=new Map(Object.entries(mapKinds).flatMap(([key,tags])=>tags.map(tag=>[tag,key])))
+
+const cryptoKiosk=/bitcoin|crypto|coinflip|coin cloud|coinstar|\bbtc\b/i
+export function cashInfo(name,tags){
+ if(cryptoKiosk.test(name)||/\batm=(no|false|0)\b/.test(tags))return null
+ const machine=/\bamenity=atm\b/.test(tags)
+ const explicit=machine||/\batm=yes\b/.test(tags)||/\batm\b/i.test(name)
+ const driveThrough=/\bdrive_through=yes\b/.test(tags)?(machine?'atm':'branch'):undefined
+ if(!explicit&&/\b(mortgage|investments?|wealth management)\b/i.test(name))return null
+ return {atmConfirmed:explicit||!!driveThrough,atmInferred:!explicit&&!!driveThrough,driveThrough}
+}
+
+// Use the same merged markers and confidence rules as the map. Start small
+// in cities, and tile larger searches to stay within the map query bounds.
+export async function nearbyATMs([lat,lon],area,lookup){
+ for(const radius of [5000,40000]){
+  const dy=radius/110000,dx=dy/Math.max(.25,Math.cos((Math.abs(lat)+dy)*Math.PI/180))
+  const results=new Map()
+  let partial=false
+  for(let s=Math.max(-90,lat-dy);s<Math.min(90,lat+dy);s+=.34){
+   for(let w=Math.max(-180,lon-dx);w<Math.min(180,lon+dx);w+=.34){
+    const box=[w,s,Math.min(w+.34,lon+dx,180),Math.min(s+.34,lat+dy,90)]
+    // Let navigation and GPS requests run between tiles.
+    await new Promise(resolve=>setImmediate(resolve))
+    const data=lookup(box,['atm'],area)
+    partial||=data.partial
+    for(const row of data.results){
+     const meters=Math.round(leg([lat,lon],[row.lat,row.lon]).meters)
+     if(meters<=radius)results.set(row.osm||[row.name,row.lat,row.lon].join(','),{
+      ...row,business:row.name,meters,source:row.source||'OpenStreetMap'})
+    }
+   }
+  }
+  if(results.size>=8||radius===40000)return {results:[...results.values()].sort((a,b)=>a.meters-b.meters).slice(0,8),partial}
+ }
+}
 
 // Use indexed map cells and OSM tags. No embeddings or network needed.
 export function mapPlaces(box,types,area,root=process.env.FIELD_ARCHIVES||'runtime/archives'){
@@ -158,7 +193,7 @@ export function mapPlaces(box,types,area,root=process.env.FIELD_ARCHIVES||'runti
     !Array.isArray(types)||types.length>byTag.size||!types.every(t=>Object.hasOwn(mapKinds,t)))throw Error('Invalid place filters.')
  const [w,s,e,n]=box
  if(w>=e||s>=n||w< -180||e>180||s< -90||n>90||e-w>.35||n-s>.35)throw Error('Zoom in to see places.')
- const cells=[],results=[],wanted=new Set(types),seen=new Set()
+ const cells=[],results=[],wanted=new Set(types),seen=new Map()
  for(let a=Math.floor(s*10);a<=Math.floor(n*10);a++)
   for(let b=Math.floor(w*10);b<=Math.floor(e*10);b++)cells.push(a*10000+b)
  let partial=false,covered=false
@@ -177,10 +212,17 @@ export function mapPlaces(box,types,area,root=process.env.FIELD_ARCHIVES||'runti
    for(const row of query.iterate(...cells,s,n,w,e)){
     const type=row.kind?.split(' ').map(tag=>byTag.get(tag)).find(t=>wanted.has(t))
     if(!type)continue
+    const info=type==='atm'?cashInfo(row.name,row.kind):{}
+    if(!info)continue
     const key=[row.lat,row.lon,type].join(',')
-    if(seen.has(key))continue
-    seen.add(key)
-    results.push({type,osm:row.osm,lat:row.lat,lon:row.lon,name:row.name,address:row.address,city:row.city,state:row.state})
+    const place={type,osm:row.osm,lat:row.lat,lon:row.lon,name:row.name,address:row.address,city:row.city,state:row.state,...info}
+    const prior=seen.get(key)
+    if(prior){
+     if(info.atmConfirmed&&(!prior.atmConfirmed||prior.atmInferred&&!info.atmInferred))Object.assign(prior,place)
+     continue
+    }
+    seen.set(key,place)
+    results.push(place)
    }
    covered=true
   }catch{partial=true}finally{db?.close()}
@@ -208,8 +250,8 @@ export function fuelCandidates({origin,path,covered,end,remaining},area,lookup=m
  const box=[lon+(w-side)/scale,lat+(s-side)/111195,lon+(e+side)/scale,lat+(n+side)/111195]
  const candidates=[]
  for(const row of lookup(box,[type],area).results){
-  // A cryptocurrency kiosk cannot be assumed to dispense cash.
-  if(type==='atm'&&/bitcoin|crypto|coinflip|coin cloud|coinstar|\bbtc\b/i.test(row.name))continue
+  // Unconfirmed branches can be selected manually, never by an automatic detour.
+  if(type==='atm'&&(row.atmConfirmed===false||cryptoKiosk.test(row.name)))continue
   const a=(row.lon-lon)*scale,b=(row.lat-lat)*111195
   const scheduled=remaining.findIndex(([u,v])=>Math.hypot((v-row.lon)*scale,(u-row.lat)*111195)<35)
   if(scheduled===0)throw Error(type==='atm'?'An ATM is already at the next stop.':'A gas station is already the next stop.')
@@ -252,6 +294,6 @@ export async function planFuelStop(context,options,candidates,plan,type='fuel'){
   const cost=drive+Math.max(0,extra)
   if(!best||cost<best.cost)best={result,points,places,station:row,cost}
  }
- if(!best)throw Error(type==='atm'?'No nearby ATM found ahead. Route unchanged.':'No nearby gas stop found ahead. Route unchanged.')
+ if(!best)throw Error(type==='atm'?'No nearby ATM confirmed ahead. Check banks in Places. Route unchanged.':'No nearby gas stop found ahead. Route unchanged.')
  return best
 }
