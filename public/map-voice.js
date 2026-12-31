@@ -24,7 +24,7 @@ export function mapCommands(labels,trigger='Hey Map'){
   if(/^re ?[cs]ent(?:er|re)(?: (?:the )?map)?$/.test(phrase))return {view:'recenter'}
   const orientation=/^(?:(?:switch|set|change)(?: the map)? to )?(north|direction|heading|course) ?up$/.exec(phrase)
   if(orientation)return {view:orientation[1]==='north'?'north':'course'}
-  if(phrase==='i need cash'||/^(add|i need) an a ?t ?m$/.test(phrase))return {atmStop:true}
+  if(phrase==='i need cash'||phrase==='i need money'||/^(add|i need) an a ?t ?m$/.test(phrase))return {atmStop:true}
   if(phrase==='i need gas')return {gasStop:true}
   if(phrase==='stop listening')return {stop:true}
   if(/^(clear|hide) (all )?places$/.test(phrase))return {clear:true}

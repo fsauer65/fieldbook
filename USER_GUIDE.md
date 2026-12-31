@@ -553,7 +553,7 @@ If Fieldbook won’t accept a shape, try a smaller area or fewer corners. You ca
 
 During live driving guidance, tap the **⛽ gas pump** beside the ETA to add a station as your next stop. This works offline even with Places turned off. Fieldbook looks up to 10 miles ahead or as far as your next stop, within half a mile of the route. It checks driving distance and detour for up to three candidates and keeps your remaining stops in order. If none qualifies, your route stays unchanged. The full-screen button is at the bottom right. The offline map cannot confirm fuel availability or opening hours.
 
-During driving guidance, tap **🏧** beside the ETA (above the gas pump in fullscreen) or say **“Hey Map, add an ATM”** to route to a nearby ATM ahead and keep the remaining stops. “I need cash” also works, but can sound like “I need gas”. The offline map cannot verify hours, access or cash availability.
+During driving guidance, tap **🏧** beside the ETA (above the gas pump in fullscreen) or say **“Hey Map, add an ATM”** to route to a nearby ATM ahead and keep the remaining stops. You can also say “Hey Map, I need money” or “Hey Map, I need cash”. If Fieldbook confuses “cash” with “gas”, try “money”. The offline map cannot verify hours, access or cash availability.
 
 ## Map layers
 
@@ -574,7 +574,7 @@ Use your chosen phrase in place of “Hey Map” in these examples. Say “Hey M
 | “North up” or “Direction up” | Change the map orientation. |
 | “Show speedometer” or “Hide speedometer” | Toggle the speed dial in full screen. |
 | “I need gas” | During driving guidance, add a nearby gas station as your next stop. |
-| “Add an ATM” | During driving guidance, add a nearby ATM as your next stop. |
+| “I need money”, “Add an ATM” or “I need cash” | During driving guidance, add a nearby ATM as your next stop. |
 | “Stop listening” | Switch off the microphone. Tap it to listen again. |
 
 ### Show places on the map

@@ -168,12 +168,14 @@ test('spelled NAIP, Whisper letter groupings and photos control only the aerial 
 
 test('ATM stops require an explicit request and stay distinct from markers and gas',()=>{
  const parse=mapCommands({atm:'ATMs'})
- for(const phrase of ['add an ATM','add an A.T.M.','I need an ATM','I need cash']){
+ for(const phrase of ['add an ATM','add an A.T.M.','I need an ATM','I need cash','I need money']){
   assert.deepEqual(parse('Hey Map, '+phrase),{atmStop:true})
   assert.equal(parse(phrase),null)
  }
+ assert.deepEqual(mapCommands({},'Computer')('Computer, I need money!'),{atmStop:true})
+ assert.deepEqual(parse('I need money',true),{atmStop:true})
  assert.deepEqual(parse('I need gas',true),{gasStop:true})
  assert.deepEqual(parse('show ATMs',true),{id:'atm',show:true})
- for(const phrase of ['I need','I need cash later','I need gas or cash','I need a bank'])
+ for(const phrase of ['I need','I need cash later','I need money later','I need gas or money','I need gas or cash','I need a bank'])
   assert.deepEqual(parse(phrase,true),{unknown:true})
 })
