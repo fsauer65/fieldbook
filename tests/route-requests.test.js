@@ -47,6 +47,14 @@ test('map pin dragging picks the nearest stop and preserves the grab offset',()=
  assert.equal(routePinAt([],xy,[10,0]),null)
 })
 
+test('a hidden GPS reroute origin cannot be dragged and later stops keep their index',()=>{
+ const stops=[[0,0],[50,0],[100,0]]
+ const project=(p,i)=>i===0?null:p
+ assert.equal(routePinAt(stops,project,[0,0]),null)
+ assert.equal(routePinAt(stops,project,[50,0]).index,1)
+ assert.equal(routePinAt(stops,project,[100,0]).index,2)
+})
+
 test('blue line selects the dragged leg, including a long segment with both ends offscreen',()=>{
  const path=[[-100,20],[200,20],[200,40],[30,40],[30,80],[90,80]]
  const steps=[{departure:true,shape:0},{shape:1},{departure:true,shape:2},{departure:true,shape:4}]

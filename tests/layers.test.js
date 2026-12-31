@@ -145,3 +145,18 @@ test('fullscreen with a fixed eastbound heading retains photos and fills clipped
  await map.load([.016,-.085,.085,.095],{span:.18,latSpan:.069,fullscreen:true})
  assert.equal(requests.length,before,'a small GPS movement stays within the buffer')
 })
+
+test('contours interpolate slopes, separate saddle branches and skip missing elevations',async()=>{
+ const {contourSegments,contourInterval}=await import('../public/layers.js')
+ const segments=grid=>{
+  const lines=[]
+  contourSegments(grid,2,2,10,(...args)=>lines.push(args))
+  return lines
+ }
+ assert.deepEqual(segments([5,15,5,15]),[[10,[.5,0],[.5,1]]])
+ assert.deepEqual(segments([-5,5,-5,5]),[[0,[.5,0],[.5,1]]])
+ assert.equal(segments([5,15,15,5]).length,2)
+ assert.deepEqual(segments([5,NaN,15,5]),[])
+ assert.equal(contourInterval(.01,110),10)
+ assert.ok(contourInterval(1,4000)>100)
+})

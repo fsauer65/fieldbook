@@ -128,3 +128,28 @@ test('Inventory updates report progress, serialize and invalidate only successfu
  assert.match(app.status().message,/preserved/)
  assert.deepEqual(reloaded,['usda','world-foods','food-images'])
 })
+
+test('Overture refresh is independent, tracks installed states and supports retry',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-directory-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const reloads=[]
+ let worker
+ const u=updates(name=>reloads.push(name),root,(_,args)=>{
+  assert.deepEqual(args,['-IB','scripts/importers.py','overture',root])
+  return worker=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
+ })
+ assert.throws(()=>u.start('overture'))
+ for(const path of ['US','Businesses','Overture'])mkdirSync(join(root,path))
+ writeFileSync(join(root,'US/stores.sqlite'),'stores')
+ assert.equal(u.start('overture').data.overture.count,0)
+ worker.stdout.write('Directory Building DC · 1 of 51\n')
+ assert.match(u.status().message,/Building DC/)
+ assert.throws(()=>u.start('business','US'))
+ writeFileSync(join(root,'Overture/DC.sqlite'),'verified')
+ worker.emit('close',1)
+ assert.match(u.status().message,/resume/)
+ assert.equal(u.start('overture').data.overture.count,1)
+ worker.emit('close',0)
+ assert.deepEqual(reloads,['overture','overture'])
+ assert.match(u.status().message,/updated/)
+})

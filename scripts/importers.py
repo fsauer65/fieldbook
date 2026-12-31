@@ -12,6 +12,7 @@ def command(name, root, scope=None, *, initial=False, cache=None):
         'wikimed': ('medications.py', root, '--wiki' if initial else '--update-wiki'),
         'outdoors': ('scripts/outdoor_release.py', root),
         'ifixit': ('scripts/install-ifixit.py', root),
+        'overture': ('scripts/update-overture.py', root),
         'business': ('scripts/update_business.py', root, scope),
         'stores': ('scripts/update-data.py', root, 'stores'),
         'places': ('scripts/update-data.py', root, 'places'),
@@ -21,6 +22,7 @@ def command(name, root, scope=None, *, initial=False, cache=None):
         return ('scripts/update-food.py', name, str(root))
     if initial:
         commands.update(
+            overture=('scripts/update-overture.py', root, '--build'),
             business=('scripts/businesses.py', root, cache/'us-maps'),
             stores=('scripts/us-stores.py', cache/'us', root/'US'),
             places=('scripts/us-places.py', cache/'us', root/'US'),

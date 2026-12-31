@@ -38,7 +38,7 @@ export function businessLabel(row,geo){
  const streetLine=[street,row.city,[row.state,row.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ')
  return {...row,business,streetLine,name:[business,streetLine].filter(Boolean).join(', ')}
 }
-export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide()){
+export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),extra){
  if(area?.nationwide&&file===join(mapsRoot,'addresses.sqlite')){
   const open=new Map()
   function shard(state){
@@ -109,7 +109,8 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
     const rank=r=>Number(!keys(r.label,r.kind).includes(key))*2+Number(!r.city)
     local.sort((a,b)=>rank(a)-rank(b)||distance(a)-distance(b)||a.label.length-b.label.length)
    }
-   return [...national.slice(0,4),...local.slice(0,6),...national.slice(4)].slice(0,12)
+   const results=[...national.slice(0,4),...local.slice(0,6),...national.slice(4)].slice(0,12)
+   return extra&&parsed?extra.search(parsed,origin,results):results
   }
   function landmarks([lat,lon]){
    const rows=[]
@@ -118,7 +119,14 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
    })
    return rows
   }
-  return {near,search,landmarks,street:(lat,lon,state)=>shard(state)?.street(lat,lon),reload(){for(const item of open.values())item.close();open.clear();us?.close();us=nationwide()}}
+  function addressPoints(box){
+   const [w,s,e,n]=box
+   const rows=area.boxes.flatMap(([a,b,c,d],i)=>a>e||c<w||b>n||d<s?[]:shard(area.states[i])?.addressPoints(box)||[])
+   if(!extra)return rows
+   const known=new Set(rows.map(r=>norm(r.label)))
+   return rows.concat(extra.buildings(box).filter(r=>!known.has(norm(r.label))))
+  }
+  return {extra,near,search,landmarks,addressPoints,street:(lat,lon,state)=>shard(state)?.street(lat,lon),reload(){for(const item of open.values())item.close();open.clear();us?.close();us=nationwide()}}
  }
  if(!existsSync(file))return
  const db=new DatabaseSync(file,{readOnly:true})
@@ -178,7 +186,12 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide())
  function landmarks([lat,lon]){
   return around.all(lon+.003,lon-.003,lat+.002,lat-.002).filter(r=>r.kind==='landmark')
  }
- return {search,near,street,landmarks,close(){db.close()},reload(){
+ const addresses=db.prepare(`select p.label,p.city,p.state,p.lat,p.lon from nearby n cross join points p on p.rowid=n.id
+  where n.a<=? and n.b>=? and n.c<=? and n.d>=? and p.kind='address'`)
+ function addressPoints([w,s,e,n]){
+  return addresses.all(e,w,n,s)
+ }
+ return {search,near,street,landmarks,addressPoints,close(){db.close()},reload(){
   const next=nationwide()
   if(!next)throw Error('Missing US data')
   us?.close?.()

@@ -10,7 +10,7 @@ function close(text,target,tolerance=1){
  assert.ok(leg(result,target).meters<tolerance,text+' gave '+result)
 }
 
-test('Routes and the converter accept all six formats for the same point',()=>{
+test('Navigation and the converter accept all six formats for the same point',()=>{
  const phoenix=[33.5,-112-5/60]
  for(const text of ['33.5, -112.083333','33° 30′ N, 112° 5′ W','N33 30 W112 5','N 33° 30′ W 112° 5′',
   '33°30\'0"N 112°5\'0"W','12 N 399371.82 3707244.33','UTM 12N 399372 E 3707244 N',

@@ -81,7 +81,7 @@ export function storeProducts(items,{mode='avoid',favorites=[]},nearby=[]){
 
 import {leg} from './route.js'
 const distance=(a,b)=>leg([a.lat,a.lon],[b.lat,b.lon]).meters
-// Estimate the visit order offline. Routes computes actual roads and travel times.
+// Estimate the visit order offline. Navigation computes actual roads and travel times.
 export function shoppingStops(start,stores,roundTrip){
  const left=[...new Map(stores.map(s=>[s.chain,s])).values()]
  const route=[start]

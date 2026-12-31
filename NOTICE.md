@@ -3,6 +3,7 @@
 Fieldbook’s source code is available under the MIT License. The software and data listed below have their own terms. This build is intended for personal use. Keep the collected manuals private until redistribution rights have been verified for each collection.
 
 OpenStreetMap contributors, ODbL 1.0. https://www.openstreetmap.org/copyright
+The US offline directory uses [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) Places and Addresses, filtered and indexed locally. Places include contributions from Foursquare (Apache 2.0), AllThePlaces (CC0) and other providers (CDLA Permissive 2.0). US address data includes the US Department of Transportation National Address Database. See [Places sources](https://docs.overturemaps.org/guides/places/) and [address attribution](https://docs.overturemaps.org/attribution/).
 Nationwide and regional extracts from Geofabrik. https://download.geofabrik.de/north-america/us.html
 Mapzen Terrain Tiles via AWS Open Data, Terrarium zoom 9. https://github.com/tilezen/joerd/blob/master/docs/attribution.md
 NOAA WMM2025 implemented by geomagnetism 0.2.0 (Apache 2.0). Computed bearings are estimates.

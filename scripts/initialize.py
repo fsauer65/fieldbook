@@ -178,6 +178,7 @@ class Build:
             yield 'sentinel',lambda:self.run('scripts/sentinel.py',self.cache/'sentinel',self.root)
             yield 'maps',self.maps
             yield 'archives',self.collections
+            yield 'overture-download',lambda:self.run('scripts/update-overture.py',self.root,'--download')
             yield 'address-downloads',self.address_sources
             yield 'models',self.models
             yield 'world-download',self.world_download
@@ -185,6 +186,7 @@ class Build:
             yield 'book-downloads',self.book_downloads
             yield 'nationwide',self.country
             yield 'business',lambda:self.initial('business')
+            yield 'overture',lambda:self.initial('overture')
             yield 'usda',lambda:self.run('scripts/food-catalog.py',self.cache/'usda.zip',self.root/'BrandedFoods.sqlite')
             yield 'world-foods',lambda:self.run('scripts/open-food-facts.py',self.cache/'products.tsv.gz',self.root/'OpenFoodFacts.sqlite')
             yield 'satellite',lambda:self.run('scripts/satellite.py',self.cache/'nasa',self.root)
@@ -203,6 +205,7 @@ class Build:
 REQUIRES = {
     'nationwide': {'address-downloads'},
     'business': {'maps','nationwide'},
+    'overture': {'business','overture-download'},
     'usda': {'usda-download'},
     'world-foods': {'world-download'},
     'manuals': {'models'},
@@ -213,7 +216,7 @@ REQUIRES = {
 }
 # These create large random-write databases or build memory-heavy indexes.
 # Keep them serial while the network stages stream and batch their writes.
-INDEXERS = {'maps','nationwide','business','usda','world-foods','search','books',
+INDEXERS = {'maps','nationwide','business','overture','usda','world-foods','search','books',
             'satellite','outdoors','wikimed','dailymed'}
 
 

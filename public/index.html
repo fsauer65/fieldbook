@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="ftSupplies" hidden>Inventory</button><button data-tab="atlas">Routes</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="ftSupplies" hidden>Inventory</button><button data-tab="atlas">Navigation</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
 <main>
 
 <section id="ask">
@@ -143,7 +143,61 @@
 <button id="autoLaunch" role="switch" aria-label="Open Fieldbook when this USB connects" aria-checked="false" disabled>Off</button>
 </div><button id="removeLaunch" hidden>Remove previous helper</button></article>
 <p><small>Installs a background helper for your account. It checks this drive and app files before opening. Turn it off to remove the helper.</small></p>
-<h2>GPS receiver</h2>
+<h2 id="navigationSettings" tabindex="-1">Navigation</h2>
+<article id="navigationPreferences">
+<div class="setting">
+<div><strong><label for="directionsLanguage">Directions language</label></strong>
+<p>Applies to written and spoken directions. Choosing English sets units to Imperial. Other languages set them to Metric.</p>
+<small id="directionsStatus" role="status"></small></div>
+<select id="directionsLanguage"></select>
+</div>
+<div class="setting">
+<div><strong><label for="navigationUnits">Units of measurement</label></strong>
+<p>Applies to maps, directions, voice guidance and printouts.</p>
+<small id="navigationUnitsStatus" role="status"></small></div>
+<select id="navigationUnits"><option value="imperial">Imperial (mi, ft)</option><option value="metric">Metric (km, m)</option></select>
+</div>
+<div class="setting">
+<div><strong><label for="autoZoom">Automatic zoom</label></strong>
+<p>Zoom out at higher driving speeds and back in before turns. After zooming manually, tap the blue arrow at the bottom right of the map to resume automatic zoom.</p>
+<small id="autoZoomStatus" role="status"></small></div>
+<input type="checkbox" id="autoZoom" checked>
+</div>
+<div class="setting">
+<div><strong><label for="easyParking">Prefer easier parking entrances and exits</label></strong>
+<p>Check for easier ways into and out of parking lots when planning a drive.</p></div>
+<input type="checkbox" id="easyParking" checked>
+</div>
+<div class="setting">
+<div><strong><label for="avoid4wd">Avoid 4WD roads</label></strong>
+<p>Also avoids unpaved roads where possible. Road data may be incomplete.</p></div>
+<input type="checkbox" id="avoid4wd">
+</div>
+</article>
+<form id="mapWakeForm" hidden>
+<div class="setting">
+<div><strong><label for="mapWake">Voice command wake phrase</label></strong>
+<p>Use one to five English words, such as “Hey Map” or “Computer”. During guidance, tap the microphone in the ETA box to listen. Blue means listening is on.</p>
+<input id="mapWake" required maxlength="40" autocomplete="off" spellcheck="false" value="Hey Map">
+<small id="mapWakeStatus" role="status"></small></div>
+<div><button type="submit" class="primary">Save</button> <button type="button" id="resetMapWake">Use default</button></div>
+</div>
+<div id="mapCommandGuide">
+<strong>Available voice commands</strong>
+<p>Speak in English. Start with your wake phrase, then give one command. You can pause after the wake phrase and wait for the pulsing microphone.</p>
+<div class="commandGroups">
+<div><strong>Places</strong><p>“<span>Hey Map</span>, show restaurants”<br>“<span>Hey Map</span>, hide restaurants”</p><small id="commandPlaces"></small></div>
+<div><strong>Map layers</strong><p>“<span>Hey Map</span>, turn on elevation”<br>“<span>Hey Map</span>, turn off satellite”<br>“<span>Hey Map</span>, show photos” or “<span>Hey Map</span>, hide photos” for NAIP</p><small id="commandLayers"></small></div>
+</div>
+<p>Use show / hide, turn on / turn off, switch on / switch off or enable / disable with any name above.</p>
+<p><strong>Map view</strong><br>“<span>Hey Map</span>, zoom in” · “<span>Hey Map</span>, zoom out” · “<span>Hey Map</span>, recenter the map”<br>“<span>Hey Map</span>, north up” · “<span>Hey Map</span>, direction up”</p>
+<p><strong>Full-screen speedometer</strong><br>“<span>Hey Map</span>, show speedometer” · “<span>Hey Map</span>, hide speedometer”</p>
+<p>“<span>Hey Map</span>, I need gas” adds a nearby gas station as your next stop during driving guidance. “<span>Hey Map</span>, show gas stations” only shows markers.</p>
+<p>“<span>Hey Map</span>, add an ATM” or “<span>Hey Map</span>, I need cash” adds a nearby ATM as your next stop. Say “add an ATM” to distinguish it from “I need gas”.</p>
+<p>“<span>Hey Map</span>, clear places” hides all selected categories.<br>“<span>Hey Map</span>, stop listening” switches off the microphone.</p>
+</div>
+</form>
+<h3>GPS receiver</h3>
 <article id="receiver">
 <div class="setting"><div><strong id="status" role="status">Disconnected</strong><p id="fix"></p></div>
 <div><button id="connect" class="primary" disabled>Connect</button> <button id="stop" disabled>Disconnect</button></div></div>
@@ -162,6 +216,7 @@
 <p>Refresh Find nearby from OpenStreetMap via Geofabrik. Each state downloads a full extract. Allow 10 GiB free and keep the drive connected. Interrupted updates resume when Fieldbook opens.</p>
 <select id="businessScope" aria-label="Business update area"><option value="">Choose an area</option><option value="US">Nationwide (50 states and DC)</option></select>
 <small id="businessDate"></small></div><button data-update="business" disabled>Update businesses</button></div>
+<div class="setting"><div><strong>Overture places &amp; addresses</strong><p>Refresh businesses and address points across all 50 states and DC. Coverage varies. Allow 24 GiB free and keep the drive connected. Retry to resume interrupted downloads.</p><small id="overtureDate"></small></div><button data-update="overture" disabled>Update Overture</button></div>
 <div class="setting"><div><strong>USDA branded foods</strong><p>US barcodes, package sizes, nutrients, ingredients and brand owners. Allow 3 GiB free.</p><small id="usdaDate"></small></div><button data-update="usda" disabled>Update USDA foods</button></div>
 <div class="setting"><div><strong>Open Food Facts</strong><p>Worldwide barcode and ingredient lookup for products missing from USDA. Allow 8 GiB free.</p><small id="world-foodsDate"></small></div><button data-update="world-foods" disabled>Update Open Food Facts</button></div>
 <div class="setting"><div><strong>Product photos &amp; labels</strong><p>Refresh Open Food Facts photos and label readings separately. A first download can take hours and use about 80 GB. Keep at least 25 GiB free for updates.</p><small id="food-imagesDate"></small></div><button data-update="food-images" disabled>Update product photos</button></div>
@@ -178,7 +233,7 @@
 <p><small>Street address search, road names, routing, maps and other library archives come from the original build. Listings cannot confirm opening hours or availability.</small></p>
 <article id="navigationTests" hidden aria-labelledby="navigationTestsHeading">
 <h3 id="navigationTestsHeading">Navigation tests</h3>
-<div class="setting"><div><strong>Example trip</strong><p>Open a sample driving route in Routes.</p></div><button id="sampleTrip" disabled>Load example</button></div>
+<div class="setting"><div><strong>Example trip</strong><p>Open a sample driving route in Navigation.</p></div><button id="sampleTrip" disabled>Load example</button></div>
 <div class="setting"><div><strong>Voice guidance</strong><p id="testAudio" role="status">Play a sample turn instruction.</p></div><button id="voiceTest" disabled>Test voice</button></div>
 <div class="setting"><div><strong>GPS parser test</strong><p id="sim" role="status">Check the GPS parser without changing your live fix.</p></div><button id="verify">Test parser</button></div>
 </article>

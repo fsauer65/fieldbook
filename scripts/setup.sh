@@ -20,7 +20,7 @@ for name,row in json.load(open("scripts/models.json")).items():
     if "Qwen3VL-" in name or name=="models/ggml-base.bin": print(row["url"],name,row["sha256"])')
 
 python3 scripts/build-whisper.py mac-arm64
-cp .build/whisper/mac-arm64/whisper-{cli,LICENSE} runtime/bin/
+cp .build/whisper/mac-arm64/whisper-{cli,map,LICENSE} runtime/bin/
 
 base=https://huggingface.co/Xenova/bge-small-en-v1.5/resolve/ea104dacec62c0de699686887e3f920caeb4f3e3
 fetch "$base/tokenizer.json" runtime/embed/tokenizer.json d241a60d5e8f04cc1b2b3e9ef7a4921b27bf526d9f6050ab90f9267a1f9e5c66

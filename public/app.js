@@ -788,7 +788,7 @@ async function routeQuestion(intent,token,q){
   const i=rows.length
   if(i===names.length){
    const plan=async()=>{
-    panel.textContent='Opening Routes…'
+    panel.textContent='Opening Navigation…'
     await showVoice.planRequest(mode,rows,()=>tab('atlas'))
     panel.textContent=''
     option('Plan route',plan)
@@ -1122,6 +1122,12 @@ async function showUpdates(dataset){
    button.disabled=!!active||!info
    if(['usda','world-foods','food-images'].includes(name)){
     $(name+'Date').textContent=active===name?message:info?.updated?'Saved '+new Date(info.date).toLocaleString():'Not installed'
+    continue
+   }
+   if(name==='overture'){
+    $('overtureDate').textContent=!info?'Requires the US business and retailer archives':active===name?message:
+     info.count?info.count+' of 51 areas installed · Last saved '+new Date(info.date).toLocaleString():'Not installed'
+    button.textContent=active===name?'Updating…':'Update Overture'
     continue
    }
    if(name==='ifixit'&&info){

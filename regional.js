@@ -1,3 +1,4 @@
+import {open} from 'node:fs/promises'
 import {directionLanguage,laneAdvice,arrivalPrompt,stopReached} from './direction-languages.js'
 import {profile} from './terrain.js'
 import {routerPath} from './runtime-paths.js'
@@ -64,9 +65,11 @@ export function incrementalMaps(base,archives,regional,now=Date.now){
   if(e<=w||n<=s)throw Error('Empty area')
   refresh()
   const overlaps=([a,b,c,d])=>a<=e&&b<=n&&c>=w&&d>=s
-  const roads=[],labels=[],used=new Set()
+  const roads=[],labels=[],areas=[],features=[],used=new Set()
   let limited=false
   function append(view){
+   areas.push(...(view.areas||[]))
+   features.push(...(view.features||[]))
    labels.push(...view.labels)
    limited||=view.limited
    roads.push(...view.roads.slice(0,16000-roads.length))
@@ -103,7 +106,7 @@ export function incrementalMaps(base,archives,regional,now=Date.now){
    old.labels=old.labels.filter(p=>!names.has(p.name))
    append(old)
   }
-  return {roads,labels:labels.slice(0,130),limited}
+  return {roads,areas,features,labels:labels.slice(0,130),limited}
  }
  return {draw,places:q=>base?.places(q)||[],close(){
   for(const item of open.values())item.close()
@@ -144,7 +147,7 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
   }
   function draw({box}){
    if(!Array.isArray(box)||box.length!==4||!box.every(Number.isFinite))throw Error('Invalid bounds')
-   const [w,s,e,n]=box,roads=[],labels=[]
+   const [w,s,e,n]=box,roads=[],labels=[],areas=[],features=[]
    if(e<=w||n<=s)throw Error('Empty area')
    const wide=e-w>7
    let limited=false
@@ -156,11 +159,13 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
      if(view)return view.draw(box)
     }
     const result=shard(state).draw({box})
+    areas.push(...result.areas)
+    features.push(...result.features)
     labels.push(...result.labels);limited||=result.limited
     roads.push(...result.roads.slice(0,16000-roads.length))
     if(roads.length>=16000){limited=true;break}
    }
-   return {roads,labels:labels.slice(0,130),limited}
+   return {roads,areas,features,labels:labels.slice(0,130),limited}
   }
   let national
   function overview(){
@@ -180,9 +185,13 @@ export function maps(path=join(mapsRoot,'map.sqlite')){
  }
  return singleMap(path)
 }
+const areaPriority={farm:0,park:1,wood:2,wetland:3,water:4,parking:5}
+const areaOrder=kind=>areaPriority[kind]??0
 function singleMap(path){
  if(!existsSync(path))return null
  const db=new DatabaseSync(path,{readOnly:true})
+ const detailed=db.prepare("select 1 from sqlite_master where name='area_bounds'").get()
+ const enriched=db.prepare("select 1 from sqlite_master where name='feature_bounds'").get()
  const overviewFile=join(dirname(path),'overview.sqlite')
  const overview=existsSync(overviewFile)?new DatabaseSync(overviewFile,{readOnly:true}):null
  function places(q){
@@ -194,9 +203,27 @@ function singleMap(path){
   if(span<=0||n<=s)throw Error('Empty area')
   const level=span>.022?4:5
   const wide=span>.065
-  const roads=wide?(overview?overview.prepare('select level,name,path from layer not indexed where z=? and maxx>=? and minx<=? and maxy>=? and miny<=?').all(span>4?0:span>.65?1:2,w,e,s,n):[]):db.prepare('select id,level,name,path from bounds cross join roads using(id) where maxX>=? and minX<=? and maxY>=? and minY<=? and level<=? order by level limit 6500').all(w,e,s,n,level)
+  const roads=wide?(overview?overview.prepare('select level,name,path from layer not indexed where z=? and maxx>=? and minx<=? and maxy>=? and miny<=?').all(span>4?0:span>.65?1:2,w,e,s,n):[]):db.prepare('select id,level,name,path'+(enriched?',lanes,kind,style':detailed?',lanes,kind':'')+' from bounds cross join roads using(id) where maxX>=? and minX<=? and maxY>=? and minY<=? and level<=? order by level limit 6500').all(w,e,s,n,level)
   const labels=db.prepare('select name,lat,lon from places where lon between ? and ? and lat between ? and ? order by level limit 80').all(w,e,s,n)
-  return {labels,limited:wide?!overview:roads.length===6500,roads:roads.map(r=>[r.level,r.name,JSON.parse(r.path),r.id])}
+  const bounds='maxX>=? and minX<=? and maxY>=? and minY<=?'
+  const areas=detailed&&span<=.25?db.prepare(`select kind,rings from area_bounds cross join areas using(id)
+   where ${bounds} and (kind!='parking' or ?<=.06)
+   order by (maxX-minX)*(maxY-minY) desc limit 1500`).all(w,e,s,n,span)
+   .sort((a,b)=>areaOrder(a.kind)-areaOrder(b.kind)).map(r=>[r.kind,JSON.parse(r.rings)]):[]
+  if(enriched&&span<=.032){
+   for(const r of db.prepare(`select rings from building_bounds cross join buildings using(id)
+      where ${bounds} limit 4500`).iterate(w,e,s,n))areas.push(['building',JSON.parse(r.rings)])
+  }
+  const features=enriched&&span<=.25?db.prepare(`select kind,name,path from feature_bounds cross join features using(id)
+    where ${bounds} and (?<=.065 or kind not in ('ditch','drain','crossing'))
+    order by kind='obstacles',kind in ('ditch','drain','stream') limit 3500`).all(w,e,s,n,span)
+    .map(r=>[r.kind,r.name,JSON.parse(r.path)]):[]
+  return {labels,areas,features,limited:wide?!overview:roads.length===6500,roads:roads.map(r=>{
+   const row=[r.level,r.name,JSON.parse(r.path),r.id]
+   if(r.lanes||r.kind||r.style)row.push(r.lanes,r.kind)
+   if(r.style)row.push(JSON.parse(r.style))
+   return row
+  })}
  }
  return {draw,places,close(){db.close();overview?.close()}}
 }
@@ -315,6 +342,59 @@ export function parkingExit(edges,maneuvers){
  return {shape,side,signal:approach.end_node?.traffic_signal===true||approach.traffic_signal===true}
 }
 
+// Valhalla 3.9.3 stores stop signs on incoming DirectedEdges. trace_attributes
+// gives us their GraphIds, but does not expose the stop bit. Read only the
+// relevant records, rejecting other layouts and partial edges at window ends.
+export async function mappedStops(folder,edges,points){
+ const handles=new Map(),indices=[]
+ const tileSize=2**25
+ async function tile(key){
+  if(handles.has(key))return handles.get(key)
+  const level=key%8
+  if(level>2)throw Error('Not a road tile')
+  const digits=String(key>>3).padStart(level===2?9:6,'0')
+  const parts=digits.match(/.../g)
+  const file=await open(join(folder,'tiles',String(level),...parts.slice(0,-1),parts.at(-1)+'.gph'),'r')
+  handles.set(key,{file})
+  async function read(pos,size){
+   const buf=Buffer.alloc(size)
+   if((await file.read(buf,0,size,pos)).bytesRead!==size)throw Error('Incomplete road tile')
+   return buf
+  }
+  const h=await read(0,272)
+  const nodes=h.readUInt32LE(40)&0x1fffff,count=(h.readUInt32LE(42)>>>5)&0x1fffff
+  const start=272+nodes*32+(h.readUInt32LE(48)&0x3fffff)*8
+  if(h.toString('latin1',16,22)!=='3.9.3\0'||h.readUIntLE(0,6)%2**46!==key||
+     h.readUInt32LE(224)!==(await file.stat()).size||start+count*48>h.readUInt32LE(96))throw Error('Unknown road tile')
+  const info={file,read,nodes,count,start,lat:h.readFloatLE(12),lon:h.readFloatLE(8)}
+  handles.set(key,info)
+  return info
+ }
+ try{
+  for(const edge of edges){
+   const {id,end_shape_index:end}=edge
+   if(!Number.isSafeInteger(id)||id<0||id>=2**46)return
+   const source=await tile(id%tileSize),index=Math.floor(id/tileSize)
+   if(index>=source.count)return
+   const record=await source.read(source.start+48*index,32)
+   // Fourth 64-bit word, bit 55. Do not confuse a yield or signal with a stop.
+   if(!(record[30]&128)||record[30]&8||record[31]&1||edge.end_node?.traffic_signal||edge.traffic_signal)continue
+   const node=record.readUIntLE(0,6)%2**46
+   const target=await tile(node%tileSize),i=Math.floor(node/tileSize)
+   if(i>=target.nodes)return
+   const coord=await target.read(272+i*32,8)
+   const lat=target.lat+(coord.readUInt32LE(0)&0x3fffff)*1e-6
+   const lon=target.lon+((coord.readUInt32LE(3)>>>2)&0x3fffff)*1e-6
+   if(leg(points[end],[lat,lon]).meters<=1)indices.push(end)
+  }
+  return indices
+ }catch{
+  // Missing tiles or an unsupported version leave distance guidance intact.
+ }finally{
+  await Promise.allSettled([...handles.values()].map(({file})=>file.close()))
+ }
+}
+
 async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,signal){
  // Validate the approach to each stop. Other windows stay lazy.
  const limits=new Uint8Array(paths.reduce((n,p)=>n+p.length,0)),windows=[]
@@ -335,7 +415,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
   const {path,start,end,offset}=window
   const points=path.slice(start,end+1)
   const request={shape:points.map(([lat,lon])=>({lat,lon})),shape_match:'edge_walk',costing:'auto',units:'kilometers',
-   filters:{action:'include',attributes:['edge.names','edge.use','edge.road_class','edge.speed_limit','edge.traffic_signal','node.traffic_signal','edge.begin_shape_index','edge.end_shape_index','shape']}}
+   filters:{action:'include',attributes:['edge.id','edge.names','edge.use','edge.road_class','edge.speed_limit','edge.traffic_signal','node.traffic_signal','edge.begin_shape_index','edge.end_shape_index','shape']}}
   try{
    const {stdout}=await run(resolve(routerPath),['config.json','trace_attributes',JSON.stringify(request)],
     {cwd:folder,signal,timeout:3000,maxBuffer:1024*1024})
@@ -347,6 +427,7 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
     .map(e=>offset+start+e.end_shape_index)
    window.junctions=trace.edges.filter(e=>signalAtJunction(e,points))
     .map(e=>offset+start+e.end_shape_index)
+   window.stops=(await mappedStops(folder,trace.edges,points))?.map(i=>offset+start+i)
    if(window.checkTurns)window.leg.maneuvers=localTurns(window.leg.maneuvers,trace.edges,start)
    if(start===0){
     window.leg.exit=parkingExit(trace.edges,window.leg.maneuvers)
@@ -384,12 +465,12 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
  // Reuse the validated speed-limit traces. Fetch at most one extra visible
  // window per poll, without delaying a route or scanning distant highways.
  let pending=false
- function trafficSignals([w,s,e,n]){
+ function trafficSignals([w,s,e,n],kind='signals'){
   const indices=[]
   for(const window of windows){
    const [west,south,east,north]=window.bounds
    if(west>e||east<w||south>n||north<s)continue
-   if(window.signals)indices.push(...window.signals)
+   if(window.signals)indices.push(...(window[kind]||[]))
    else if(!window.requested&&!pending){
     window.requested=pending=true
     void load(window).finally(()=>{pending=false})
@@ -410,7 +491,16 @@ async function roadAttributes(folder,paths,includeArrival,legs,checkExits=false,
   }
   if(confirmed)return indices.sort((a,b)=>a-b)
  }
- return {access,speedLimit,trafficSignals,signalsBetween}
+ function stopsBetween(first,last){
+  const indices=[]
+  for(const window of windows){
+   if(window.offset+window.end<=first||window.offset+window.start>=last)continue
+   if(!window.stops)return
+   indices.push(...window.stops.filter(i=>i>first&&i<=last))
+  }
+  return indices.sort((a,b)=>a-b)
+ }
+ return {access,speedLimit,trafficSignals,signalsBetween,stopSigns:box=>trafficSignals(box,'stops'),stopsBetween}
 }
 let routing=false
 export function bikeOptions(preference='direct'){
@@ -661,7 +751,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
     if(!places[i]?.address||!earlyReversal(trip.legs[i]))continue
     const previous=routed
     try{
-     const store=resolveStore(points[i],places[i])
+     const store=resolveStore(points[i],{...places[i],name:places[i].storeName||places[i].name})
      if(!store||leg(store,points[i]).meters<10)continue
      const locations=previous.locations.slice()
      locations[i]=loc(store)
@@ -729,7 +819,7 @@ export async function plan({points,places,resolveSide,resolveStore,preferEasyPar
     arrival.reached=stopReached(language,name,final)
     if(name)arrival.placeName=name
     const side=arrival.type===5?'right':arrival.type===6?'left':
-     !l.parking&&name&&resolveSide?.(paths[i],{name,address:place.address})
+     !l.parking&&name&&resolveSide?.(paths[i],{name:place.storeName||name,address:place.address})
     if(l.parking||side||name){
      if(l.parking)arrival.parking={...l.parking,exitShape:trip.legs[i+1]?.exitShape}
      arrival.approach=arrivalPrompt(language,final,!!l.parking,l.parking?l.parking.side:side,name)

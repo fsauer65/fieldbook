@@ -33,8 +33,8 @@ const numberedLane={
  it:'Usa la corsia numero # da sinistra.',pt:'Use a faixa número # a partir da esquerda.'
 }
 function turnSide(type){
- if([9,10,11,18,20,23].includes(type))return 'right'
- if([14,15,16,19,21,24].includes(type))return 'left'
+ if([9,10,11,12,18,20,23].includes(type))return 'right'
+ if([13,14,15,16,19,21,24].includes(type))return 'left'
 }
 export function laneAdvice(lanes,language='en',turn,following){
  if(!Array.isArray(lanes)||lanes.length<2)return
@@ -61,6 +61,11 @@ export function laneAdvice(lanes,language='en',turn,following){
  // valid_indication only describes the route. Preserve all painted arrows,
  // including shared lanes and lanes the driver should not take.
  const directions=lanes.map(l=>l.indications?.length?l.indications:l.valid_indication?[l.valid_indication]:[])
+ // A painted left/right arrow alone can hide the routed U-turn. Keep the
+ // other lanes as mapped and show the actual maneuver in recommended lanes.
+ if(turn?.type===12||turn?.type===13){
+  for(let i=first;i<=last;i++)directions[i]=[turn.type===12?'uturn right':'uturn']
+ }
  const edge=Math.min(first,lanes.length-1-first)
  if(side===null&&phrases===lanePhrases.en&&edge<=3){
   const ordinal=['','second','third','fourth'][edge]
@@ -95,16 +100,35 @@ export function lightPrompt(language,instruction,pass){
  return prompts[Number(pass)]+instruction.replace(/^./,c=>c.toLowerCase())
 }
 
+const stopPrompts={
+ en:['At the next stop sign, ','At the second stop sign, '],
+ nl:['Bij het volgende stopbord, ','Bij het tweede stopbord, '],
+ de:['Am nächsten Stoppschild, ','Am zweiten Stoppschild, '],
+ es:['En la próxima señal de stop, ','En la segunda señal de stop, '],
+ fr:['Au prochain panneau stop, ','Au deuxième panneau stop, '],
+ it:['Al prossimo segnale di stop, ','Al secondo segnale di stop, '],
+ pt:['Na próxima placa de parada, ','Na segunda placa de parada, ']
+}
+export function stopPrompt(language,instruction,second){
+ const prefix=stopPrompts[language]?.[Number(second)]
+ if(!prefix)return
+ if(language==='nl'&&instruction.startsWith('Sla ')){
+  return (second?'Sla bij het tweede stopbord ':'Sla bij het volgende stopbord ')+instruction.slice(4)
+ }
+ return prefix+instruction.replace(/^./,c=>c.toLowerCase())
+}
+
 // Keep translated maneuver wording intact. English turns can fold the
 // lane and landmark into the same sentence without touching road names.
-export function approachPrompt(language,maneuver,lead,pass,hint){
- const signal=pass==null?null:lightPrompt(language,maneuver,pass)
+export function approachPrompt(language,maneuver,lead,pass,hint,stop){
+ const signal=stop!=null?stopPrompt(language,maneuver,stop):pass==null?null:lightPrompt(language,maneuver,pass)
  const cue=signal||lead+maneuver
  if(!hint)return cue
- if(language!=='en'||!(signal?/^Turn (left|right)\b/:/^(Turn|Keep|Take|Bear|Merge|Exit)\b/).test(maneuver))return cue+' '+hint
+ if(language!=='en'||!(signal?/^Turn (left|right)\b/:/^(Turn|Keep|Take|Bear|Merge|Exit|Make)\b/).test(maneuver))return cue+' '+hint
  const use=hint.replace(/^Stay in /,'Use ').replace(/\.$/,'')
   .replace(/\b([2-5]) lanes/,(_,n)=>['','','two','three','four','five'][n]+' lanes')
- const action=signal?maneuver.replace(/^Turn (left|right)\b/,'Turn $1 at the next light'):maneuver
+ const landmark=stop==null?'next light':stop?'second stop sign':'next stop sign'
+ const action=signal?maneuver.replace(/^Turn (left|right)\b/,'Turn $1 at the '+landmark):maneuver
  const before=signal?(pass?'Go past this light, then ':''):lead
  return before+(before?use.replace(/^Use/,'use'):use)+' to '+action[0].toLowerCase()+action.slice(1)
 }

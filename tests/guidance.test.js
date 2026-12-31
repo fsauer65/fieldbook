@@ -710,10 +710,13 @@ test('signals replace only the advance audio, keep the lane and ignore duplicate
 })
 test('visible signal requests are scoped to the current route and valid viewport',()=>{
  const nav=guidance({say(){},stop(){}})
- const id=nav.setRoute({...route,trafficSignals:()=>[1,2]},'auto')
+ const id=nav.setRoute({...route,trafficSignals:()=>[1,2],stopSigns:()=>[3]},'auto')
  assert.equal(nav.status(0,id-1,0,[1,2,3,4]).signals,undefined)
  assert.equal(nav.status(0,id,0,[1,2,3,NaN]).signals,undefined)
  assert.deepEqual(nav.status(0,id,0,[1,2,3,4]).signals,[1,2])
+ assert.deepEqual(nav.status(0,id,0,[1,2,3,4]).stopSigns,[3])
+ assert.equal(nav.status(0,id-1,0,[1,2,3,4]).stopSigns,undefined)
+ assert.equal(nav.status(0,id,0,[1,2,3,NaN]).stopSigns,undefined)
 })
 
 test('next-light voice cue keeps the departure, paired follow-up and final turn',()=>{
@@ -740,6 +743,7 @@ test('parking arrival targets the entrance and waits for entry, not a nearby str
  assert.equal(track(fix(12000,.0019),12000).text,'Now, enter the parking lot for your destination on your left.')
  assert.equal(track(fix(13000,.002),13000).status,'tracking')
  const arrived=track(fix(14000,.002,.00008),14000,true)
+ assert.equal(arrived.covered,path.length-1)
  assert.equal(arrived.status,'arrived')
  assert.equal(arrived.speak,true)
  assert.equal(arrived.queue,true)
@@ -750,10 +754,16 @@ test('a via lot counts as visited before the pin and skips subsequent aisle dire
   instruction:shape===5?'Turn left onto Main Street.':'Aisle.'}))
  steps[2].parking={shape:1,side:'left',exitShape:5}
  steps[2].approach=arrivalPrompt('en',false,true,'left')
- const track=tracker({path,steps},'auto')
+ const track=tracker({path,steps,seconds:140},'auto')
  assert.match(track(fix(0,.0006),0).text,/parking lot for your stop on your left/)
- assert.equal(track(fix(15000,.002,.0001),15000).text,'You have arrived at your stop.')
- assert.equal(track(fix(17000,.002,.0003),17000).speak,false)
+ const arrival=track(fix(15000,.002,.0001),15000)
+ assert.equal(arrival.text,'You have arrived at your stop.')
+ assert.equal(arrival.covered,2)
+ assert.equal(Math.round(arrival.eta.meters),556)
+ const parked=track(fix(17000,.002,.0003),17000)
+ assert.equal(parked.speak,false)
+ assert.equal(parked.covered,2)
+ assert.equal(parked.eta.seconds,arrival.eta.seconds)
  const leaving=track(fix(40000,.0024,.001),40000)
  assert.match(leaving.text,/Main Street/)
  assert.doesNotMatch(leaving.text,/Aisle/)
@@ -859,5 +869,119 @@ test('new trips, driving and detours cancel unfinished parking without changing 
   assert.equal(nav.status().revision,0)
   assert.equal(nav.status().optimizing,false)
   nav.setRoute(null)
+ }
+})
+
+test('stop signs guide the approach, preserve lanes and distance, then give way to the final cue',()=>{
+ const lane={active:[true,false],text:'Use the left lane.'}
+ const turn={...steps[1],streetTurn:true,lane}
+ const track=tracker({...route,steps:[steps[0],turn,steps[2]],stopsBetween:()=>[1]},'auto')
+ const approach=track({...fix(0,.0024),speedMps:12},0)
+ assert.equal(approach.voiceText,'Use the left lane to turn left at the next stop sign onto Pine.')
+ assert.equal(approach.turn.instruction,'At the next stop sign, turn left onto Pine.')
+ assert.ok(approach.turn.meters>280&&approach.turn.meters<300)
+ assert.deepEqual(approach.turn.lanes,lane.active)
+ const next=track({...fix(1000,.0025),speedMps:12},1000)
+ assert.equal(next.speak,false)
+ assert.equal(next.turn.instruction,approach.turn.instruction)
+ const final=track({...fix(25000,.00495),speedMps:12},25000)
+ assert.equal(final.text,'Now, turn left onto Pine.')
+ assert.equal(final.turn.instruction,turn.instruction)
+})
+test('a second stop sign is distinct from a light and unclear approaches retain distance cues',()=>{
+ const path=[[0,0],[0,.0033],[0,.004],[0,.005],[.005,.005]]
+ function drive(signs,light=false,language='en'){
+  const turn={...steps[1],streetTurn:true,shape:3}
+  if(language==='nl')turn.instruction='Sla linksaf naar Pine.'
+  const track=tracker({path,language,steps:[steps[0],turn,{...steps[2],shape:4}],
+   stopsBetween:()=>signs,signalsBetween:()=>light?[3]:undefined},'auto')
+  return track({...fix(0,.0024),speedMps:12},0)
+ }
+ assert.equal(drive([1,3]).voiceText,'At the second stop sign, turn left onto Pine.')
+ assert.equal(drive([3],false,'nl').voiceText,'Sla bij het volgende stopbord linksaf naar Pine.')
+ assert.match(drive([3],true).turn.instruction,/next light/)
+ for(const signs of [[],undefined,[1],[1,2,3]]){
+  const result=drive(signs)
+  assert.equal(result.turn.instruction,steps[1].instruction)
+  assert.match(result.text,/meters/)
+  assert.equal(result.voiceText,undefined)
+ }
+})
+
+test('a U-turn is explicit in both the advance lane instruction and the final cue',()=>{
+ const turn={...steps[1],type:13,instruction:'Make a left U-turn onto West Deer Valley Road.',
+  lane:{active:[true,false],directions:[['uturn'],['straight']],text:'Use the left lane.'}}
+ const drive=tracker({...route,steps:[steps[0],turn,steps[2]]},'auto')
+ const first=drive({...fix(0,.0024),speedMps:12},0)
+ assert.match(first.voiceText,/use the left lane to make a left U-turn onto West Deer Valley Road/)
+ assert.equal(first.turn.type,13)
+ assert.deepEqual(first.turn.directions[0],['uturn'])
+ const now=drive({...fix(25000,.00495),speedMps:12},25000)
+ assert.match(now.text,/Now, make a left U-turn/)
+})
+
+test('gas stops require the current live driving route and skip completed stops',()=>{
+ const voice=guidance({stop(){},say(){}})
+ const trip={path,seconds:90,steps:steps.map((s,i)=>({...s,arrival:i>0}))}
+ const id=voice.setRoute(trip,'auto',null,path)
+ assert.throws(()=>voice.fuelContext(id,0))
+ const time=Date.now()
+ voice.update(fix(time-1000,.0048))
+ voice.update(fix(time,.005,.0004))
+ const context=voice.fuelContext(id,0)
+ assert.deepEqual(context.remaining,[path.at(-1)])
+ assert.deepEqual(context.origin,[.0004,.005])
+ assert.throws(()=>voice.fuelContext(id,1))
+ voice.setRoute(null)
+ assert.throws(()=>voice.fuelContext(id,0))
+})
+
+test('map reporting stays unavailable across loss of a fix until navigation ends',()=>{
+ const voice=guidance({stop(){},say(){}})
+ voice.setRoute({...route,seconds:90},'auto')
+ assert.equal(voice.status().navigating,false)
+ voice.update(fix(1000,0),1000)
+ assert.equal(voice.status().navigating,true)
+ voice.update(null,7000)
+ assert.equal(voice.status().navigating,true)
+ voice.setRoute(null)
+ assert.equal(voice.status().navigating,false)
+})
+
+test('a turn 75 feet from departure speaks once, then the next close turn still speaks',()=>{
+ const trip={path:[[0,0],[0,.000207],[-.0007,.000207],[-.0007,0]],steps:[
+  steps[0],{shape:1,type:10,instruction:'Turn right onto North 22nd Way.'},
+  {shape:2,type:10,instruction:'Turn right onto East Robin Lane.'},{shape:3,arrival:true}]}
+ for(const speedMps of [0,11]){
+  const track=tracker(trip,'auto',()=>'imperial')
+  const first=track({...fix(0,0),speedMps},0)
+  assert.ok(first.speak)
+  assert.match(first.text,/North 22nd Way/)
+  const now=track({...fix(1000,.0001),speedMps:11},1000)
+  assert.match(now.text,/Now, turn right/)
+  assert.equal(now.speak,false)
+  const following=track({...fix(7000,.000207,-.00058),speedMps:11},7000)
+  assert.match(following.text,/East Robin Lane/)
+  assert.ok(following.speak)
+ }
+})
+test('parking refresh keeps an announced turn quiet even if its name gains a compass prefix',async()=>{
+ for(const type of [10,15]){
+  const calls=[],audio={speaking:false,say(t){calls.push(t);this.speaking=true},stop(){}}
+  const nav=guidance(audio)
+  const corner=[0,.000207]
+  const trip={path:[path[0],corner,path[2]],steps:[steps[0],
+   {shape:1,point:corner,type:10,streetTurn:true,instruction:'Turn right onto 22nd Way.'},steps[2]]}
+  const revised={path:[path[0],corner,[.005,.004]],steps:[steps[0],
+   {...trip.steps[1],type,instruction:type===10?'Turn right onto North 22nd Way.':'Turn left onto Elm.'},steps[2]]}
+  nav.setRoute(trip,'auto',async()=>revised,[path[0],path[2]],true)
+  nav.update({...fix(Date.now(),0),speedMps:0})
+  await new Promise(setImmediate)
+  assert.equal(nav.status().revision,1)
+  audio.speaking=false
+  const time=Date.now()+1000
+  nav.update({...fix(time,.0001),speedMps:11},time)
+  assert.equal(calls.length,type===10?1:2)
+  assert.equal(nav.status().turn.instruction,revised.steps[1].instruction)
  }
 })

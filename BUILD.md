@@ -76,7 +76,7 @@ Open the launcher from the finished drive. Each system selects the appropriate p
 | Windows | Run `Start Fieldbook.cmd`. The preview is unsigned. Windows on Arm uses x64 emulation for Python and routing. |
 | Linux | Open a terminal at the drive root and run `sh "Start Fieldbook.sh"`. See [Linux setup](docs/portable-preview.md#linux-preview) for desktop dependencies. Personal requires the desktop app. |
 
-Disconnect from the internet, open a Wikipedia article, search for a nearby address and plan a short route. For [live GPS navigation](USER_GUIDE.md#navigation), connect a compatible receiver. Quit Fieldbook and safely eject before moving the drive to another computer.
+Disconnect from the internet, open a Wikipedia article, search for a nearby address and plan a short route. For [live GPS navigation](USER_GUIDE.md#gps-and-compass), connect a compatible receiver. Quit Fieldbook and safely eject before moving the drive to another computer.
 
 ## Maintenance
 

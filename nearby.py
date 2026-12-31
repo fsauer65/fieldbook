@@ -4,7 +4,35 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from embedding import np, encoder, MODEL
 
-def candidates(root,lat,lon):
+def extra_places(root,lat,lon,query,branches,state,dx):
+    # Literal matches avoid a second set of 384-byte vectors.
+    if not re.fullmatch('[A-Z]{2}',state):return
+    file=root/'Overture'/(state+'.sqlite')
+    if not file.is_file():return
+    db=sqlite3.connect(file.as_uri()+'?mode=ro',uri=True)
+    try:
+        db.execute('pragma trusted_schema=off')
+        version=db.execute('select version from metadata').fetchone()
+        if version not in ((1,),(2,)):return
+        if version==(2,) and not (root/'Updates/stores.sqlite').exists():
+            for name,x,y,title,a,b,osm in db.execute('''select r.name,r.lat,r.lon,p.name,p.lat/1e6,p.lon/1e6,f.osm
+                    from retailer r join place p using(pid) left join feature f using(pid)
+                    where r.lat between ? and ? and r.lon between ? and ?''',(lat-.4,lat+.4,lon-.5,lon+.5)):
+                branches[name,x,y]=(title,a,b,osm)
+        table='place' if version==(1,) else '(select p.*,f.osm from place p left join feature f using(pid) where id is not null)'
+        identity='null' if version==(1,) else 'osm'
+        cur=db.execute(f'''select name,address,city,?,lat/1e6,lon/1e6,category,{identity},null
+            from {table} where lat between ? and ? and lon between ? and ?
+            and (instr(lower(name),?) or replace(category,'_',' ')=?)''',
+            (state,int((lat-.37)*1e6),int((lat+.37)*1e6),int((lon-dx)*1e6),int((lon+dx)*1e6),query,query))
+        while rows:=cur.fetchmany(1024):
+            yield rows,'Overture'
+    except sqlite3.Error:
+        yield None,False
+    finally:db.close()
+
+def candidates(root,lat,lon,query):
+    branches={}
     dy=40/110
     dx=dy/max(.01,math.cos(math.radians(lat-dy if lat<0 else lat+dy)))
     area=json.loads((root/'Maps/region.json').read_text())
@@ -12,6 +40,8 @@ def candidates(root,lat,lon):
     if area.get('nationwide'):
         keys.extend(k for k,(w,s,e,n) in zip(area['states'],area['boxes'])
                     if w-dx<=lon<=e+dx and s-dy<=lat<=n+dy)
+    for state in keys[2:]:
+        yield from extra_places(root,lat,lon,query,branches,state,dx)
     cells=[a*10000+(b+1800)%3600-1800 for a in range(math.floor((lat-dy)*10),math.floor((lat+dy)*10)+1)
            for b in range(math.floor((lon-dx)*10),math.floor((lon+dx)*10)+1)]
     for key in keys:
@@ -40,6 +70,11 @@ def candidates(root,lat,lon):
             cur=db.execute(sql,cells)
             source={'stores':'USDA','places':'GeoNames'}.get(key,'OpenStreetMap')
             while rows:=cur.fetchmany(2048):
+                if key=='stores' and branches:
+                    for i,(name,address,city,state,x,y,kind,osm,vector) in enumerate(rows):
+                        if (name,x,y) in branches:
+                            title,a,b,ref=branches[name,x,y]
+                            rows[i]=(title,address,city,state,a,b,kind,ref,vector)
                 yield rows,source
         finally:db.close()
 
@@ -57,14 +92,17 @@ def search(root,query,lat,lon):
     partial=False
     hits=[]
     vector=None
-    for rows,source in candidates(root,lat,lon):
+    for rows,source in candidates(root,lat,lon,query):
         if rows is None:
             partial|=not source
             continue
-        if vector is None:
-            vector=encoder(2)([query])[0]
-        matrix=np.frombuffer(b''.join(r[-1] for r in rows),dtype=np.int8).reshape(-1,384).astype('f')
-        scores=(matrix@vector)/np.maximum(np.linalg.norm(matrix,axis=1),1)
+        if source=='Overture':
+            scores=[1.0]*len(rows)
+        else:
+            if vector is None:
+                vector=encoder(2)([query])[0]
+            matrix=np.frombuffer(b''.join(r[-1] for r in rows),dtype=np.int8).reshape(-1,384).astype('f')
+            scores=(matrix@vector)/np.maximum(np.linalg.norm(matrix,axis=1),1)
         for (name,address,city,state,x,y,kind,osm,_),score in zip(rows,scores):
             text=name.lower()
             tags=kind.replace('_',' ').lower() if kind not in ('Landmark','landmark','Town','retailer') else ''
@@ -88,10 +126,10 @@ def search(root,query,lat,lon):
             # matches within the same distance band for descriptive queries.
             rank=meters if exact or care or shopping or water else meters+40000+90000*(1-float(score))
             if named and exact and text.startswith(query):rank-=40001
-            hits.append((rank,dict(name=', '.join(filter(None,[name,address,city,state])),business=name if source!='GeoNames' or kind!='Town' else '',address=address,city=city,state=state,osm=osm,lat=x,lon=y,meters=meters,source=source)))
+            hits.append((rank,dict(name=', '.join(filter(None,[name,address,city,state])),business=name if source!='GeoNames' or kind!='Town' else '',address=address,city=city,state=state,osm=osm,lat=x,lon=y,meters=meters,source="OpenStreetMap" if osm else source)))
     output=[]
     for _,row in sorted(hits,key=lambda pair:pair[0]):
-        if any(math.hypot(row['lat']-p['lat'],row['lon']-p['lon'])<.0015 and row['name'].split(',')[0].lower()==p['name'].split(',')[0].lower() for p in output):continue
+        if any((row['osm'] and row['osm']==p['osm']) or math.hypot(row['lat']-p['lat'],row['lon']-p['lon'])<.0015 and row['name'].split(',')[0].lower()==p['name'].split(',')[0].lower() for p in output):continue
         output.append(row)
         if len(output)==8:break
     return dict(results=output,partial=partial)

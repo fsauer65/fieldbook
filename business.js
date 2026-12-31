@@ -13,6 +13,12 @@ export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runti
    if(!title||row.source!=='OpenStreetMap'||!/^[A-Z]{2}$/.test(row.state))return businessLabel(row,geo)
    const updated=join(root,'Updates','business-'+row.state+'.sqlite')
    const path=existsSync(updated)?updated:join(root,'Businesses',row.state+'.sqlite')
+   const merged=!existsSync(updated)&&geo?.extra?.details(row)
+   if(merged){
+    const info=JSON.parse(merged.details||'{}'),address=merged.address||row.address
+    return businessLabel({...row,business:merged.name,osm:merged.osm,category:merged.category,info,
+     address:address&&info.unit?address+' #'+info.unit:address,city:merged.city||row.city,zip:merged.zip||row.zip},geo)
+   }
    if(!existsSync(path))return businessLabel(row,geo)
    if(!opened.has(path))opened.set(path,new DatabaseSync(path,{readOnly:true}))
    const db=opened.get(path)
@@ -33,7 +39,7 @@ export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runti
 // beyond the top eight. Group all branches by chain, nearest first.
 import {chainFor,branchKey} from './public/stores.js'
 import {leg} from './public/route.js'
-export function groceryStores(origin,miles,root=process.env.FIELD_ARCHIVES||'runtime/archives'){
+export function groceryStores(origin,miles,root=process.env.FIELD_ARCHIVES||'runtime/archives',extra){
  if(!Array.isArray(origin)||origin.length!==2||!origin.every(Number.isFinite)||Math.abs(origin[0])>90||Math.abs(origin[1])>180||
     !Number.isFinite(miles)||miles<=0)throw Error('Choose a position and a positive radius in miles.')
  const updated=join(root,'Updates','stores.sqlite')
@@ -45,7 +51,15 @@ export function groceryStores(origin,miles,root=process.env.FIELD_ARCHIVES||'run
   db.exec('PRAGMA trusted_schema=OFF')
   const dy=Math.min(180,miles*1609.344/110000)
   const query=db.prepare('SELECT name,address,city,state,lat,lon FROM stores WHERE lat BETWEEN ? AND ?')
-  for(const row of query.iterate(origin[0]-dy,origin[0]+dy)){
+  function* branches(){
+   const dx=dy/Math.max(.001,Math.cos(Math.min(90,Math.abs(origin[0])+dy)*Math.PI/180))
+   const merged=!existsSync(updated)&&extra?.branches?.([origin[1]-dx,origin[0]-dy,origin[1]+dx,origin[0]+dy])
+   for(const row of query.iterate(origin[0]-dy,origin[0]+dy)){
+    if(!merged||!merged.has(row.state))yield row
+   }
+   if(merged)for(const rows of merged.values())yield* rows
+  }
+  for(const row of branches()){
    if(!Number.isFinite(row.lon))continue
    const distance=leg(origin,[row.lat,row.lon]).meters/1609.344
    if(distance>miles)continue
@@ -78,8 +92,9 @@ export function matchWaypoint(point,rows){
  return best
 }
 
-export function waypointName(point,geo,root=process.env.FIELD_ARCHIVES||'runtime/archives'){
+export function waypointName(point,geo,root=process.env.FIELD_ARCHIVES||'runtime/archives',extra){
  const rows=geo?.landmarks?.(point)||[]
+ if(extra)rows.push(...extra.landmarks(point))
  const updated=join(root,'Updates','search-stores.sqlite')
  const file=existsSync(join(root,'Updates','stores.sqlite'))?updated:join(root,'PlaceSearch','stores.sqlite')
  if(existsSync(file)){
@@ -92,7 +107,7 @@ export function waypointName(point,geo,root=process.env.FIELD_ARCHIVES||'runtime
     for(let b=Math.floor((lon-dx)*10);b<=Math.floor((lon+dx)*10);b++)cells.push(a*10000+b)
    }
    const query=db.prepare('SELECT name,address,city,state,lat,lon,kind FROM poi WHERE cell IN ('+cells.map(()=>'?').join(',')+') AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?')
-   rows.push(...query.all(...cells,lat-.0006,lat+.0006,lon-dx,lon+dx))
+   rows.push(...query.all(...cells,lat-.0006,lat+.0006,lon-dx,lon+dx).filter(r=>!extra?.covers?.(r.state)||existsSync(updated)))
   }catch{}finally{db?.close()}
  }
  const best=matchWaypoint(point,rows)
@@ -133,7 +148,7 @@ const mapKinds={
  charging:['amenity=charging_station'],pharmacy:['amenity=pharmacy','healthcare=pharmacy'],
  hospital:['amenity=hospital','healthcare=hospital'],water:['amenity=drinking_water'],
  lodging:['tourism=hotel','tourism=motel','tourism=hostel'],camp:['tourism=camp_site','tourism=caravan_site'],
- toilets:['amenity=toilets'],repair:['shop=car_repair','shop=tyres']
+ atm:['amenity=atm'],toilets:['amenity=toilets'],repair:['shop=car_repair','shop=tyres']
 }
 const byTag=new Map(Object.entries(mapKinds).flatMap(([key,tags])=>tags.map(tag=>[tag,key])))
 
@@ -157,17 +172,86 @@ export function mapPlaces(box,types,area,root=process.env.FIELD_ARCHIVES||'runti
   let db
   try{
    db=new DatabaseSync(file,{readOnly:true})
-   const query=db.prepare('SELECT name,address,city,state,lat,lon,kind FROM poi WHERE cell IN ('+cells.map(()=>'?').join(',')+') AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?')
+   const osm=db.prepare('PRAGMA table_info(poi)').all().some(c=>c.name==='osm')?'osm':'NULL AS osm'
+   const query=db.prepare('SELECT name,address,city,state,lat,lon,kind,'+osm+' FROM poi WHERE cell IN ('+cells.map(()=>'?').join(',')+') AND lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?')
    for(const row of query.iterate(...cells,s,n,w,e)){
     const type=row.kind?.split(' ').map(tag=>byTag.get(tag)).find(t=>wanted.has(t))
     if(!type)continue
     const key=[row.lat,row.lon,type].join(',')
     if(seen.has(key))continue
     seen.add(key)
-    results.push({type,lat:row.lat,lon:row.lon,name:row.name,address:row.address,city:row.city,state:row.state})
+    results.push({type,osm:row.osm,lat:row.lat,lon:row.lon,name:row.name,address:row.address,city:row.city,state:row.state})
    }
    covered=true
   }catch{partial=true}finally{db?.close()}
  }
  return {results,partial:partial||!covered}
+}
+
+// Search only the upcoming leg. Project onto segments so sparse highway
+// geometry works as well as a city street with a vertex at every corner.
+export function fuelCandidates({origin,path,covered,end,remaining},area,lookup=mapPlaces,type='fuel'){
+ const [lat,lon]=origin,scale=111195*Math.cos(lat*Math.PI/180)
+ const segments=[]
+ let x=0,y=0,distance=0,w=0,e=0,s=0,n=0
+ const side=type==='atm'?1609:805,reach=Math.min(16093,.349*scale-2*side)
+ for(let i=Math.floor(covered)+1;i<=end&&distance<reach;i++){
+  const dx=(path[i][1]-lon)*scale-x,dy=(path[i][0]-lat)*111195-y
+  const length=Math.hypot(dx,dy)
+  if(!length)continue
+  const span=Math.min(length,reach-distance)
+  segments.push({x,y,distance,ux:dx/length,uy:dy/length,span})
+  x+=dx*span/length;y+=dy*span/length;distance+=span
+  w=Math.min(w,x);e=Math.max(e,x);s=Math.min(s,y);n=Math.max(n,y)
+ }
+ if(!segments.length)return []
+ const box=[lon+(w-side)/scale,lat+(s-side)/111195,lon+(e+side)/scale,lat+(n+side)/111195]
+ const candidates=[]
+ for(const row of lookup(box,[type],area).results){
+  // A cryptocurrency kiosk cannot be assumed to dispense cash.
+  if(type==='atm'&&/bitcoin|crypto|coinflip|coin cloud|coinstar|\bbtc\b/i.test(row.name))continue
+  const a=(row.lon-lon)*scale,b=(row.lat-lat)*111195
+  const scheduled=remaining.findIndex(([u,v])=>Math.hypot((v-row.lon)*scale,(u-row.lat)*111195)<35)
+  if(scheduled===0)throw Error(type==='atm'?'An ATM is already at the next stop.':'A gas station is already the next stop.')
+  if(scheduled>0)continue
+  let best=Infinity,along=0
+  for(const seg of segments){
+   const dx=a-seg.x,dy=b-seg.y
+   const t=Math.min(seg.span,Math.max(0,dx*seg.ux+dy*seg.uy))
+   const offset=Math.hypot(dx-t*seg.ux,dy-t*seg.uy)
+   if(offset<best){best=offset;along=seg.distance+t}
+  }
+  // An ATM inside a shopping center can lie just beyond the snapped
+  // parking entrance. Let the road-distance check decide on that detour.
+  const atEnd=type==='atm'&&along===distance&&distance<reach&&best<=350
+  if(best<=side&&along>0&&(along<distance||atEnd))candidates.push({row,score:along+2*best,direct:Math.hypot(a,b)})
+ }
+ return candidates.sort((a,b)=>a.score-b.score)
+}
+
+// Check actual driving distance for the leading candidates. A station on
+// the opposite carriageway may require driving miles to the next exit.
+export async function planFuelStop(context,options,candidates,plan,type='fuel'){
+ const {origin,remaining,meters}=context
+ if(remaining.length>8)throw Error('Route full. Remove a stop before adding another stop.')
+ const tail=options.places?.slice(-remaining.length)||remaining.map(()=>null)
+ let best
+ for(const {row,direct} of candidates.slice(0,type==='atm'?6:3)){
+  if(best&&direct>=best.cost)continue
+  const points=[origin,[row.lat,row.lon],...remaining]
+  const places=[null,{name:row.name||(type==='atm'?'ATM':'Gas station'),address:row.address},...tail]
+  let result
+  try{result=await plan({...options,points,places})}catch{continue}
+  const extra=result.km*1000-meters
+  if(result.snaps[0]>40||result.snaps[1]>120||extra>3219)continue
+  let drive=0
+  for(const step of result.steps){
+   if(step.arrival)break
+   drive+=step.km*1000
+  }
+  const cost=drive+Math.max(0,extra)
+  if(!best||cost<best.cost)best={result,points,places,station:row,cost}
+ }
+ if(!best)throw Error(type==='atm'?'No nearby ATM found ahead. Route unchanged.':'No nearby gas stop found ahead. Route unchanged.')
+ return best
 }

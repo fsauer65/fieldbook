@@ -39,7 +39,32 @@ export function gpsFix(previous,point,time){
  }
  return fix
 }
+// Use receiver timestamps, not poll counts. Position-only messages and
+// a disconnected receiver must never turn motion into a confirmed stop.
+export function mapEditGuard(){
+ let moving=false,stillSince,last
+ return (connected,fix,now=Date.now())=>{
+  const time=fix?.speedTime??fix?.time
+  if(!Number.isFinite(fix?.speedMps)||!Number.isFinite(time)||time>now||now-time>=2000){
+   stillSince=last=undefined
+   return connected||moving?'Wait for GPS to confirm you’re stopped before editing the map.':''
+  }
+  if(fix.speedMps>=.5){
+   moving=true
+   stillSince=undefined
+   return 'Stop moving before editing the map.'
+  }
+  if(last==null||time<last||time-last>=2000)stillSince=undefined
+  last=time
+  stillSince??=time
+  if(time-stillSince<2000)return 'Waiting for GPS to confirm you’re stopped.'
+  moving=false
+  return ''
+ }
+}
 export function receiver(){
+ const guard=mapEditGuard()
+ const editLock=()=>guard(!!port,fix)
  let child,fix,port='',error=''
  function connect(name,baud){
   if(name&&(!devices().includes(name)||!['4800','9600','38400','115200'].includes(baud)))throw Error('Choose a connected USB serial port and baud rate.')
@@ -54,13 +79,13 @@ export function receiver(){
    const lines=(buf+data).split('\n');buf=lines.pop().slice(-256)
    for(const line of lines){
     const result=parse(line)
-    if(result!==undefined)fix=gpsFix(fix,result,Date.now())
+    if(result!==undefined){fix=gpsFix(fix,result,Date.now());editLock()}
    }
   })
   function closed(){if(child===c){error='Receiver disconnected';port='';fix=null}}
   c.on('close',closed);c.on('error',closed)
  }
- return {connect,position:()=>fix,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
+ return {connect,editLock,position:()=>fix,status:()=>({devices:devices(),port,error,fix,live:!!fix&&Date.now()-fix.time<10000})}
 }
 
 // Only reopen a port explicitly selected for this drive.

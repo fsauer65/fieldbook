@@ -211,6 +211,17 @@ test('spoken stops omit coordinate and GPS placeholders',()=>{
  assert.equal(spokenPlace('Trailhead · Arizona').name,'Trailhead')
  assert.equal(spokenPlace('Costco · 2450 E Beardsley Rd','Costco').name,'Costco')
 })
+test('address stops use the street or a trip nickname without losing business matching data',()=>{
+ const address='501 W Deer Valley Rd, Phoenix, AZ 85027'
+ const label=address+' · Estimated street location'
+ assert.equal(spokenPlace(label).name,'501 W Deer Valley Rd')
+ assert.equal(spokenPlace('Phoenix, AZ',undefined,address).name,'501 W Deer Valley Rd')
+ assert.equal(spokenPlace(label,undefined,address,'Emissions station').name,'Emissions station')
+ assert.deepEqual(spokenPlace(label,'ADEQ',address,'Car test'),{name:'Car test',address,storeName:'ADEQ'})
+ assert.equal(spokenPlace(label,'Smith, Jones & Co.',address).name,'Smith, Jones & Co.')
+ assert.equal(spokenPlace('33.68374, -112.08037'),undefined)
+})
+
 test('named shopping stops keep their pins and use verified storefront sides', {
  skip:regional.skip||!existsSync(join(process.env.FIELD_ARCHIVES||'runtime/archives','Businesses','AZ.sqlite'))
 },async()=>{
@@ -276,4 +287,37 @@ test('a failed router launch is distinct from a disconnected road network',()=>{
  assert.match(routerFailure({signal:'SIGILL'}),/unexpectedly/)
  assert.match(routerFailure({signal:'SIGTERM',killed:true}),/timed out/)
  assert.match(routerFailure({code:1,stdout:'{"error_code":442}'}),/No connected route/)
+})
+
+test('North 22nd Street stops at Rose Garden Lane, but the cross street does not',regional,async()=>{
+ const north=[33.67726,-112.035411],east=[33.676823,-112.0344]
+ const box=[-112.04,33.67,-112.03,33.68]
+ const southbound=await plan({mode:'auto',points:[north,east]})
+ const turn=southbound.steps[1].shape
+ assert.deepEqual(southbound.stopSigns(box),[turn])
+ assert.deepEqual(southbound.stopsBetween(0,turn),[turn])
+ assert.deepEqual(southbound.stopSigns([0,0,1,1]),[])
+ const westbound=await plan({mode:'auto',points:[east,north]})
+ assert.deepEqual(westbound.stopSigns(box),[])
+})
+
+test('recommended lane shows the routed U-turn even when lane paint says left or right',()=>{
+ for(const [type,side,symbol] of [[13,'left','uturn'],[12,'right','uturn right']]){
+  const lanes=[{active:true,valid:true,indications:[side]},{active:false,valid:false,indications:['straight']}]
+  if(type===12)lanes.reverse()
+  const advice=laneAdvice(lanes,'en',{type})
+  assert.deepEqual(advice.directions[advice.active.indexOf(true)],[symbol])
+  assert.deepEqual(advice.directions[advice.active.indexOf(false)],['straight'])
+  assert.ok(laneArrows([symbol]))
+  assert.notEqual(laneArrows([symbol]),laneArrows([side]))
+ }
+})
+
+test('westbound Deer Valley approach to the emissions station calls out the median U-turn',regional,async()=>{
+ const trip=await plan({mode:'auto',points:[[33.68759,-112.038],[33.68374053,-112.08036745]],
+  places:[null,spokenPlace('501 W Deer Valley Rd, Phoenix, AZ',undefined,undefined,'Emissions station')]})
+ assert.equal(trip.steps.at(-1).reached,'You have arrived at Emissions station.')
+ const turn=trip.steps.find(s=>s.type===13)
+ assert.match(turn.instruction,/U-turn onto West Deer Valley Road/)
+ assert.deepEqual(turn.lane.directions[0],['uturn'])
 })
