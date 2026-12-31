@@ -4,25 +4,44 @@
 
 ## Get started
 
-This portable preview targets Apple silicon Macs running macOS 15 or later, Intel Macs running macOS 13.5 or later, Windows 10/11 x64, and Windows 11 on Arm. Start Fieldbook.cmd selects the native Windows app automatically. On Arm, Python and Valhalla still run under x64 emulation. Use a separate exFAT drive for the preview.
+If you received a ready-to-use Fieldbook drive, the library and maps are already on it. You can start offline.
 
-**Linux preview** — From a terminal in the drive folder, run `sh "Start Fieldbook.sh"`. It chooses x64 or ARM64 automatically. The USB must allow execution. If the desktop sandbox or libraries are unavailable, the launcher can open the offline site in your browser. Personal and Inventory require the desktop app. On Ubuntu 24.04, see **Prepare Fieldbook → Ubuntu.txt** for optional one-time desktop installation. Repeat it when the kit changes. In browser mode, press Ctrl+C in that terminal before ejecting. Start manually each time on Linux.
+1. Plug in the drive and open it.
+2. On **Mac**, open **Fieldbook.app**. On **Windows**, double-click **Start Fieldbook.cmd**. On **Linux**, open a terminal in the drive folder and run `sh "Start Fieldbook.sh"`.
+3. On first launch, read the [Safety notice](#safety-notice). If you agree, check the box and select **Accept and continue**. Otherwise close Fieldbook.
+4. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
 
-**How much space do I need?** For a full build, use a fast **1 TB or larger** drive. Allow room for temporary setup files, updates and your own data. The worldwide product photos alone can take about 75–85 GB. Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).
+**Only have the app, without the library or maps?** [Set up a runtime-only drive](#set-up-a-runtime-only-drive) first.
 
-1. Plug in the drive and open it in your file manager.
-2. Open **Fieldbook.app** on either Mac architecture, **Start Fieldbook.cmd** on Windows, or **Start Fieldbook.sh** on Linux. The Windows preview is unsigned. Only use a trusted copy. Keep **Archives** and **Runtime** beside the app. Intel Macs use components in **Runtime/mac-x64**. Copy the complete kit when moving Fieldbook to another drive.
-3. Open **Ask**, type “What is a bowline knot?” and click **Ask AI**. Click a title below the answer to read the original passage.
+When you’re done, save your work, quit Fieldbook and eject the drive before unplugging it. If you’re using a browser on Linux, press **Ctrl+C** in the terminal first.
 
-**Before you leave home**, turn off Wi-Fi and try the things you’ll need on your trip. Open a book in **Library** and [plan a route](#navigation) near your destination. Test each computer you plan to use. Check microphone permissions, try **Tools → Translate → Listen** and scan a familiar package in **Inventory**. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
+Fieldbook saves the notice version and acceptance time locally for this computer account, outside the USB drive. A different account or a revised notice requires fresh acceptance. If the computer cannot save the record, acceptance lasts only until the app exits.
 
-You can plan trips without GPS. To see your position on the map or hear spoken directions, connect a [USB GPS receiver](#live-gps-and-voice).
+### Safety notice
 
-**When do I need the internet?** You can use what’s already on the drive offline. Connect to get updates, download aerial photos or save files from websites. Some guides open on the publisher’s website. Save what you need before leaving home.
+**Navigation.** Fieldbook uses third-party maps and location data. Maps and directions can be wrong, incomplete or outdated. Offline routes may miss closures and hazards. Live positioning needs a GPS signal. Follow signs and actual conditions over directions. Stop safely before using the screen.
 
-**Before unplugging the drive**, save your notes, [lock any protected folder or item](#backups-and-privacy), and quit Fieldbook. In Finder, click the eject symbol beside the drive. Wait for its name to disappear.
+**Land access.** Boundaries are approximate. A route or overlay does not grant permission to enter or hunt. Verify access, permits and restrictions with the landowner or managing agency.
 
-Open **Help** in Fieldbook to read this walkthrough offline. Search for a topic such as “voice guidance” or “aerial imagery”, or open **Contents** to jump to a section.
+**AI and identification.** Answers, translations and photo identifications can be wrong. Never rely on an identification to eat a plant or mushroom or approach an animal.
+
+**Health and first aid.** References cannot replace professional medical advice. Seek qualified care and contact emergency services in an emergency.
+
+**Water.** Treatment instructions cannot guarantee safe drinking water. Check local advisories and use a verified safe source.
+
+**Supplies.** Stock duration, nutrition and expiration estimates can be wrong. Check actual quantities, labels, allergens and condition before use.
+
+**Emergency planning.** Fieldbook cannot guarantee safety or survival or replace emergency services. Carry backup maps and supplies and plan another way to call for help.
+
+**Liability.** To the extent permitted by law, Fieldbook disclaims liability for harm or loss caused by inaccurate data, directions or other guidance. You retain all rights that cannot legally be waived.
+
+### Before a trip
+
+Turn off Wi-Fi and try the things you’ll need on each computer you plan to use. Open a book in **Library** and [plan a route](#navigation) near your destination. For live positioning and spoken directions, plug in a [USB GPS receiver](#live-gps-and-voice).
+
+You can use anything saved on the drive offline. Connect to the internet for updates, aerial photos or guides hosted on a publisher’s website. Save what you need before leaving home.
+
+Open **Help** to search this guide offline. If Fieldbook won’t open, check [computer requirements](#computer-requirements).
 
 ## Ask
 
@@ -409,6 +428,8 @@ The suggested visit order uses straight-line distances. Choose **Open in Navigat
 For a single stop, use **Find grocery store** or **Find gas station** below Nutrition when the corresponding shortage appears. These search offline listings. Call ahead if you need to confirm stock.
 
 ## Navigation
+
+**Check your route.** Third-party maps and directions can be wrong or outdated. Follow posted signs, closures and local conditions. Verify land access and carry a backup map. See the [Safety notice](#safety-notice).
 
 ![A round trip in Navigation with named stops at Costco and Albertsons and a return to the map center](docs/screenshots/shopping-drive.png)
 
@@ -864,3 +885,25 @@ Lock any open protected item, quit Fieldbook and copy these items to a separate 
 | Trips, preferences and history | Included in **Archives**. Copy any separately exported files too. |
 
 Eject the original drive, turn off Wi-Fi and open the backup by itself. Check that you can read a book, open a note, check your stock and plan a route. Before sharing a drive, remember that saved places, photos and danger zones can reveal locations.
+
+## Set up a runtime-only drive
+
+The runtime includes the apps for Mac, Windows and Linux. If your drive came with just the runtime, you’ll need to download the library and maps once before using Fieldbook offline.
+
+Allow several days on a reliable internet connection for the full US collection. Use a fast **1 TB or larger** exFAT drive and keep the computer awake and plugged in.
+
+1. Open **Prepare Fieldbook** on the USB drive. On Mac, open **Prepare.command**. On Windows, open **Prepare.cmd**. On Linux, open a terminal in that folder and run `sh Prepare.sh`.
+2. Choose **L** for **Build library on this drive**. Check the drive shown and type **BUILD** to confirm. Leave the apps where they are.
+3. Keep the drive connected and the setup window open. When you see **Data published**, [open Fieldbook](#get-started).
+
+**Interrupted download?** Run the same setup again, choose **L** for **Resume library on this drive** and type **BUILD**. Setup keeps completed stages. Leave the hidden `.fieldbook-init` folder in place.
+
+If you only see options for a separate drive, check whether your drive already has a library. Older installers need an updated runtime to build on the same drive. The [Build Guide](BUILD.md) also covers preparing a separate USB.
+
+## Computer requirements
+
+- **Mac** — Apple silicon requires macOS 15 or later. Intel requires macOS 13.5 or later. If macOS blocks the app, leave its security checks on and ask whoever prepared the drive for help.
+- **Windows** — Use Windows 10 or 11 on x64, or Windows 11 on Arm. The launcher selects the app automatically. The Windows app is unsigned. Only run a copy you trust.
+- **Linux** — The launcher supports x64 and ARM64. The drive must allow execution. If the desktop app can’t start, the launcher may open Fieldbook in your browser. Personal and Inventory require the desktop app. For optional Ubuntu 24.04 setup, see **Prepare Fieldbook → Ubuntu.txt**. Repeat the setup when the kit changes.
+
+Keep **Archives** and **Runtime** beside the app. If you move Fieldbook to another drive, [copy the complete kit](#make-a-backup).

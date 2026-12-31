@@ -13,6 +13,7 @@ import {aerial,displayNAIP,previewNAIP,locate,folder as aerialFolder} from "./na
 import {area,mapsRoot} from './data-paths.js'
 import {inflateSync} from 'node:zlib'
 import {startup} from './startup.js'
+import {safetyNotice} from './safety-notice.js'
 import {mapCorrections} from './map-corrections.js'
 import {zones} from './zones.js'
 import {updates} from './updates.js'
@@ -128,12 +129,15 @@ function pantryProducts(){
   worker.once('exit',()=>reject(Error('Catalog scan stopped')))
  }).catch(err=>{pantry=null;throw err})
 }
+// The hidden packaging check must not create an acceptance record.
+const notice=checking?null:safetyNotice()
 const server=http.createServer(async(req,res)=>{
  const host='127.0.0.1:'+server.address().port
  res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'")
  res.setHeader('Cache-Control','no-store')
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
+  if(notice&&await notice(req,res,'http://'+host))return
   if(req.method==='GET'&&req.url==='/guide'){
    const text=readFileSync('USER_GUIDE.md','utf8')
     .replace(' Starting with an empty drive? See [How to prepare a Fieldbook drive](BUILD.md).','')
