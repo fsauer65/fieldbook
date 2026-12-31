@@ -73,3 +73,9 @@ An AirTag clips into the base beside the GPS receiver. If your Duo already has t
 | [![AirTag beside the GPS receiver with the GPS lid removed](hardware/GPS4279-Duo/DuoPushReceiver.png)](hardware/GPS4279-Duo/DuoPushReceiver.png) | [![Overhead view of the Duo with the 19-hole acoustic grille inside the empty AirTag cradle](hardware/GPS4279-Duo/DuoPushBase.png)](hardware/GPS4279-Duo/DuoPushBase.png) |
 
 [Data sources and licenses](NOTICE.md) · [Project license](LICENSE)
+
+## Before pushing
+
+Run the complete Node test suite before every push. Install the Git hook once per checkout with `install -m 755 scripts/pre-push "$(git rev-parse --git-path hooks)/pre-push"`. If you already have a pre-push hook, call `bash scripts/pre-push` from it and propagate failures.
+
+The hook runs `bash scripts/test-suite.sh node --require-all` and blocks a push on any failure or skip. Run `bash scripts/pre-push` to check manually. Use Node 24 and connect the offline data drive. On macOS the hook can use the latest desktop preview for missing runtime components and maps. It respects `FIELD_ARCHIVES` and removes any temporary runtime links on exit.
