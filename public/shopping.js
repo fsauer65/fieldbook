@@ -83,8 +83,9 @@ export function pantryItem(p){
  const name=(p.name.toLowerCase().includes(p.brand.toLowerCase())?'':p.brand+' ')+p.name
  const raw=p.ingredients?.trim()
  const ingredients=raw&&!/^(?:unknown|none|n\/?a|not available|not provided|unavailable|null|[-.]+)$/i.test(raw)?raw:''
- const signals=foodSignals(name,group,ingredients+' '+(p.warnings||''))
- return {code:p.code,name,group,variety,ingredients,signals,pack:size.size+' '+size.unit,claim:glutenFree.test(p.name),plain:plainStaple(p,group),
+ const {originalIngredients,ingredientTags}=p
+ const signals=foodSignals(name,group,[ingredients,originalIngredients,ingredientTags,p.warnings].join(' '))
+ return {code:p.code,name,group,variety,ingredients,originalIngredients,ingredientTags,signals,pack:size.size+' '+size.unit,claim:glutenFree.test(p.name),plain:plainStaple(p,group),
   values:Object.fromEntries(keys.map(k=>[k,servings*facts[k]]))}
 }
 
@@ -138,7 +139,7 @@ export function allowed(item,{groups=[],noPork=false,diet='',allergies=[],noGlut
  if(allergies.some(k=>signals.includes(k)))return false
  if(allergies.length&&!item.ingredients&&!allowUnknown)return false
  if(!exclude.trim())return true
- const text=(item.name+' '+(item.ingredients||'')).toLowerCase()
+ const text=[item.name,item.ingredients,item.originalIngredients,item.ingredientTags].join(' ').toLowerCase()
  return !exclude.toLowerCase().split(',').some(s=>s.trim()&&text.includes(s.trim()))
 }
 export function gaps(nutrition,rows){
@@ -266,7 +267,7 @@ export function shoppingNote(rows,nutrition,other,options={}){
  const shops=new Set(active.map(r=>r.store||''))
  for(const shop of shops){
   if(shop||shops.size>1)lines.push('\n**'+(shop||'Any store')+'**')
-  for(const r of active.filter(r=>(r.store||'')===shop))lines.push('- '+r.count+' × '+r.pack+' · '+r.name.replace(/[\r\n]/g,' ').replace(/[\\*_`[\]<>]/g,'\\$&')+' · '+pantryGroups[r.group][1]+(options.noGluten?' · '+glutenLabel(r):'')+(options.allergies?.length&&!r.ingredients?' · Ingredients missing':''))
+  for(const r of active.filter(r=>(r.store||'')===shop))lines.push('- '+r.count+' × '+r.pack+' · '+r.name.replace(/[\r\n]/g,' ').replace(/[\\*_`[\]<>]/g,'\\$&')+' · '+pantryGroups[r.group][1]+(options.noGluten?' · '+glutenLabel(r):'')+(options.allergies?.length&&!r.ingredients?' · English ingredients unavailable':''))
  }
  if(other.length&&active.some(r=>r.store))lines.push('\n**Other supplies**')
  if(other.length)lines.push(shoppingText(other))

@@ -1046,7 +1046,7 @@ export function mountSupplies(root,context){
    })
    const strict=choice('Require explicit gluten-free claim',allergyPanel)
    strict.checked=!!dietary.claimOnly
-   const unknown=choice('Include products with missing ingredients',allergyPanel)
+   const unknown=choice('Include products without a confirmed English ingredient list',allergyPanel)
    add(allergyPanel,'small','Shellfish includes crustaceans and mollusks. Fish and shellfish are separate exclusions.')
    const groups=add(form,'div','','stockPlaces')
    const choices=[]
@@ -1060,7 +1060,7 @@ export function mountSupplies(root,context){
     dietary={diet:['','vegetarian','vegan'][diet.selectedIndex],noPork:pork.checked,noGluten,allergies,claimOnly:strict.checked,exclude:exclude.value}
     options={...dietary,allowUnknown:unknown.checked,groups:choices.filter(b=>b.ariaPressed==='true').map(b=>b.value)}
     const missing=items.filter(item=>!item.ingredients).length
-    const coverage=allergies.length&&missing?(unknown.checked?'Products without ingredients included. ':missing.toLocaleString()+' products without ingredients excluded. '):''
+    const coverage=allergies.length&&missing?(unknown.checked?'Products without a confirmed English ingredient list included. ':missing.toLocaleString()+' products without a confirmed English ingredient list excluded. '):''
     guidance.textContent=coverage+(allergies.length?'Catalog screening cannot confirm allergy safety. Check package ingredients and cross-contact warnings.':'Filters use names and available ingredients. Check package labels before buying.')
     all.ariaPressed=String(!options.groups.length)
     build()
@@ -1137,10 +1137,10 @@ export function mountSupplies(root,context){
   function showScreening(parent,item){
    if(options.noGluten)add(parent,'small',glutenLabel(item))
    if(!options.allergies?.length&&!options.diet&&!options.noPork)return
-   if(!item.ingredients){add(parent,'small','Ingredients unavailable');return}
+   if(!item.ingredients&&!item.originalIngredients){add(parent,'small','Ingredients unavailable');return}
    const info=add(parent,'details')
-   add(info,'summary','Ingredients')
-   add(info,'small',item.ingredients)
+   add(info,'summary',item.ingredients?'Ingredients':'Original ingredients · English unconfirmed')
+   add(info,'small',item.ingredients||item.originalIngredients)
   }
   function choose(original){
    const picker=add(root,'dialog','','swap')

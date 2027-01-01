@@ -194,7 +194,7 @@ curl -fL https://static.openfoodfacts.org/data/en.openfoodfacts.org.products.csv
 python3 scripts/open-food-facts.py .build/supplies/off.tsv.gz .build/supplies/OpenFoodFacts.sqlite
 ```
 
-Package Archives/OpenFoodFacts.sqlite with OpenFoodFacts-NOTICE.txt alongside it. Fieldbook checks USDA first, so the two archives can be replaced independently when the app is closed. The index includes reported stores, English ingredient text, allergen and trace warnings where available, and image availability flags. The photos live in a separate archive. No network or API keys are required at runtime.
+Package Archives/OpenFoodFacts.sqlite with OpenFoodFacts-NOTICE.txt alongside it. Fieldbook checks USDA first, so the two archives can be replaced independently when the app is closed. The index includes reported stores, ingredient text, allergen and trace warnings where available, and image availability flags. Only an explicit English field or language marker qualifies a list for English screening. When the TSV omits the language, Fieldbook keeps the original text and uses English taxonomy tags for exclusions. Products without a confirmed English list remain excluded by default when allergy filters are active. The photos live in a separate archive. No network or API keys are required at runtime.
 
 ### Offline inventory photos
 

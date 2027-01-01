@@ -197,3 +197,13 @@ test('allergy filters reject missing ingredients by default and apply to swaps, 
  assert.equal(rows[0].ingredients,'Rice')
  assert.match(shoppingNote(rows,n,[],options),/Vegan\nAvoid Peanuts, Shellfish/)
 })
+
+test('unconfirmed labels and English tags can exclude products without clearing the unknown list filter',()=>{
+ const item=pantryItem({...example,originalIngredients:'Riz, lait entier',ingredientTags:'rice, whole milk'})
+ assert(!allowed(item,{allergies:['egg']}))
+ assert(allowed(item,{allergies:['egg'],allowUnknown:true}))
+ assert(!allowed(item,{allergies:['milk'],allowUnknown:true}))
+ assert(!allowed(item,{diet:'vegan'}))
+ assert(!allowed(item,{exclude:'lait'}))
+ assert(!allowed(item,{exclude:'whole milk'}))
+})

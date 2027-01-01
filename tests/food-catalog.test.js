@@ -102,3 +102,19 @@ with zipfile.ZipFile(sys.argv[1],'w') as z:
  assert.equal(product.ingredients,'White rice')
  assert.equal(product.calories,350)
 })
+
+test('worldwide TSV without lang preserves labels and keeps English tags separate',t=>{
+ const dir=mkdtempSync(join(tmpdir(),'fb-labels-'))
+ t.after(()=>rmSync(dir,{recursive:true,force:true}))
+ const header='code product_name brands quantity main_category_en serving_quantity serving_size energy-kcal_100g proteins_100g carbohydrates_100g fat_100g image_url image_ingredients_url image_nutrition_url ingredients_text ingredients_tags ingredients_text_en'.split(' ')
+ const rows=[header,...[['027000500118',''],['3017620422003','Rice, whole milk']].map(([code,en])=>
+  [code,'Rice','Test','500 g','Rice','50','50 g','350','7','80','0','','ingredients_en.1.jpg','','Riz, lait entier','en:rice,fr:lait-entier,en:whole-milk',en])]
+ const source=join(dir,'test.gz')
+ writeFileSync(source,gzipSync(rows.map(r=>r.join('\t')).join('\n')))
+ execFileSync('python3',['scripts/open-food-facts.py',source,join(dir,'OpenFoodFacts.sqlite')])
+ const {product}=lookupProduct(dir,'00027000500118')
+ assert.equal(product.ingredients,null)
+ assert.equal(product.originalIngredients,'Riz, lait entier')
+ assert.equal(product.ingredientTags,'rice, whole milk')
+ assert.equal(lookupProduct(dir,'03017620422003').product.ingredients,'Rice, whole milk')
+})
