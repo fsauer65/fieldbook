@@ -3,6 +3,7 @@ import argparse
 import os
 from pathlib import Path
 import platform
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -48,7 +49,15 @@ def main():
         subprocess.run(cmd,check=True,cwd=repo,env=env,timeout=600)
     if args.candidate:
         core = binaries['core']
-        run(binaries['python'], '-IB', core/'scripts/runtime_update.py', 'validate', kit)
+        # Simulate the trial journal for a kit with no installed collections.
+        work = kit/'.fieldbook-update'
+        work.mkdir()
+        try:
+            shutil.copyfile(args.candidate/'manifest.json', work/'manifest.json')
+            (work/'ready.json').write_text('[]')
+            run(binaries['python'], '-IB', core/'scripts/runtime_update.py', 'validate', kit)
+        finally:
+            shutil.rmtree(work)
         run(binaries['node'], '--input-type=module', '-e', 'await import(process.argv[1])',
             (core/'runtime-updates.js').as_uri())
     worker = binaries['core'] / 'piper-worker.py'
