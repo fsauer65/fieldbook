@@ -1,38 +1,56 @@
 {
+  "apple_team": "9BADX7984Y",
   "assets": {
     "linux-arm64.zip": {
-      "expanded": 1084302841,
-      "sha256": "ecac84dcd3e694cd1a7964faaf86758c575672a1d49784721524fe41425c84cf",
-      "size": 395609081
+      "expanded": 1157608176,
+      "sha256": "8691319041a18d109d7fae2f7cbf747ff90e0ae0b00dbac1547ddc84c5abecc4",
+      "size": 447224763
     },
     "linux-x64.zip": {
-      "expanded": 1610695569,
-      "sha256": "ac62ba7c81e5d887ec1c08051f6951f365f8b572582a6f8050cca77e8d44a617",
-      "size": 503636863
+      "expanded": 1684071881,
+      "sha256": "1d0c4ddaf3f0d227a63c8b90a330722143061f0e8a56bf3d73cd4e476410841a",
+      "size": 555302242
     },
     "mac-universal.zip": {
-      "expanded": 2119845917,
-      "sha256": "8ab12966437bc943d46be7226aaa9dad173be22e26d95db64851f6a64e9eb35c",
-      "size": 736214596
+      "expanded": 2335718124,
+      "sha256": "7e7fa0cbcd610ab252ac5964140c82e5ebb25034b3b141c3bf162dc0e524259c",
+      "size": 861936475
     },
     "preparation-tools.zip": {
-      "expanded": 48184164,
-      "sha256": "919bfda241a242cc14e820416ad92ceb3387a04565e68ddddcc6a909fcb159cd",
-      "size": 15212110
+      "expanded": 92803451,
+      "sha256": "f5abb79a1633bdead7157471ff277fd00c5884cadc426980f45073a4f778617e",
+      "size": 59132142
     },
     "windows-arm64.zip": {
-      "expanded": 896454354,
-      "sha256": "7f33fdfefb4fd1f7046241ca7c7425b513af959c2106eaa52fa6ae6ff764fda0",
-      "size": 355900845
+      "expanded": 966477427,
+      "sha256": "7f27579e0e334df3f4d28ffeae4d1a95b60f791d8de7b44e76689d258e20d77c",
+      "size": 406200536
     },
     "windows-x64.zip": {
-      "expanded": 943213071,
-      "sha256": "d2336a2f3cec52775896f63226e05a71db357bc4896219fe6be359d27c210339",
-      "size": 374277314
+      "expanded": 1013739952,
+      "sha256": "f00df34eb048ede06ceff5175d319d445ed99c081796d987a7c8d93d00978a88",
+      "size": 424766697
     }
   },
+  "candidate_sha256": "sha256:777b77cf96b9e4f317c0037159d6c5109483eb555ef314dd1184631ffa9b0c33",
   "format": 1,
-  "index_sha256": "b94497745d1e586a47b65f149a19f541efc15dfea4a35a20a59fc65095fe44f4",
-  "layout_sha256": "351969253e1bac5cbd918b833bd6e3685a87d46757ca838d4c9011159e5f58c0",
-  "tag": "runtime-v0.1.0-preview.52347530725"
+  "index_sha256": "4927731ddd099d605799e32cfac1ff62a832840875911de25ba1b0271a63781f",
+  "layout_sha256": "f3c93082593b60b7bf52e2e4afed517c8cbb1c6d4f4d63cd165c7055740bbe04",
+  "notarization_id": "1c500c70-1e3d-4b2d-a575-03a9f9fd74cc",
+  "requirements": {
+    "dailymed": {
+      "action": "reindex",
+      "format": 2
+    },
+    "usda": {
+      "action": "download",
+      "format": 4
+    },
+    "world-foods": {
+      "action": "download",
+      "format": 3
+    }
+  },
+  "source": "f3d315f558f00c41180b1ca963b5a1893bb9be14",
+  "tag": "runtime-v0.1.0-preview.53187845642"
 }
