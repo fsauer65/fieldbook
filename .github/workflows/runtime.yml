@@ -84,25 +84,40 @@ jobs:
         if: needs.build.result == 'success' && (needs.build.outputs.changed == 'true' || inputs.rehearse)
         run: python tests/released_runtime.py --candidate .build/candidate --expect ${{ matrix.target }}
 
-      - name: Report Apple silicon test failure
-        if: failure() && matrix.target == 'mac-arm64'
-        run: |
-          echo "::warning::Native Apple silicon checks failed. Inspect the failing step before promoting this preview."
-          echo "### Apple silicon validation failed" >> "$GITHUB_STEP_SUMMARY"
-          echo "Fix this failure before requesting a local release." >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm Apple silicon tests passed
+        if: success() && matrix.target == 'mac-arm64'
+        run: echo "Native Apple silicon checks passed"
 
-  # The owner checks this result before signing locally.
+  # The required result job below distinguishes queue timeouts from failures.
   apple-silicon:
     name: Apple silicon
     needs: build
     if: "!cancelled()"
     runs-on: macos-15
+    continue-on-error: true
     timeout-minutes: 30
     strategy:
       matrix:
         include:
           - {target: mac-arm64, arch: arm64}
     steps: *runtime_checks
+
+  apple-result:
+    name: Apple silicon result
+    needs: apple-silicon
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      checks: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: python3 .github/release/apple_runner.py
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   detect:
     if: github.repository == 'fsauer65/fieldbook' && (github.event_name == 'push' || inputs.rehearse)
