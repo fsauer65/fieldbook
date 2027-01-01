@@ -100,14 +100,15 @@ function prepared(t){
  mkdirSync(join(next,'Archives'),{recursive:true})
  const names=['Runtime','Fieldbook.app','Start Fieldbook.sh','Start Fieldbook.cmd','Prepare Fieldbook',
               'Fieldbook.sha256.json','Fieldbook.release.json','Archives/DailyMed.sqlite']
+ const contents=(name,value)=>name==='Fieldbook.release.json'?JSON.stringify({tag:value}):value
  for(const name of names){
-  writeFileSync(join(drive,name),'old')
-  writeFileSync(join(next,name),'new')
+  writeFileSync(join(drive,name),contents(name,'old'))
+  writeFileSync(join(next,name),contents(name,'new'))
  }
  writeFileSync(join(drive,'Personal.sqlite'),'personal')
  writeFileSync(join(tx.work,'ready.json'),'["DailyMed.sqlite"]')
  function verify(value){
-  for(const name of names)assert.equal(readFileSync(join(drive,name),'utf8'),value)
+  for(const name of names)assert.equal(readFileSync(join(drive,name),'utf8'),contents(name,value))
   assert.equal(readFileSync(join(drive,'Personal.sqlite'),'utf8'),'personal')
  }
  return {drive,tx,next,verify}
@@ -261,4 +262,52 @@ test('a cached preview must still match GitHub when approved',async t=>{
  assert.equal(f.calls.length,1)
  assert.equal(u.request({}).ready,false)
  assert.match(u.request({}).message,/again/)
+})
+
+test('platform selection locks the host, requires removal confirmation and forwards only the approved set',async t=>{
+ const f=fixture(t),u=f.start()
+ u.request({})
+ f.finish(report)
+ await settle()
+ const {host,installedPlatforms}=u.request({})
+ const install={action:'install',version:report.pin.tag}
+ for(const platforms of [[],['other'],[host,host],installedPlatforms.filter(p=>p!==host)]){
+  assert.throws(()=>u.request({...install,platforms,confirmRemoval:true}),/computer/)
+ }
+ assert.throws(()=>u.request({...install,platforms:[host]}),/Confirm/)
+ u.request({...install,platforms:[host],confirmRemoval:true})
+ assert.deepEqual(JSON.parse(f.calls.at(-1).child.stdin.read()).platforms,[host])
+ f.finish({})
+ await settle()
+})
+test('adding or removing macOS restores the exact old platform set after a failed launch',t=>{
+ for(const adding of [true,false]){
+  const {drive,tx,next}=prepared(t)
+  const partial=adding?drive:next
+  writeFileSync(join(partial,'Fieldbook.release.json'),JSON.stringify({platforms:['linux-x64']}))
+  rmSync(join(partial,'Fieldbook.app'))
+  tx.activate()
+  assert.equal(existsSync(join(drive,'Fieldbook.app')),adding)
+  tx.activate()
+  assert.equal(existsSync(join(drive,'Fieldbook.app')),!adding)
+  assert.equal(readFileSync(join(drive,'Runtime'),'utf8'),'old')
+ }
+})
+test('a deferred update must activate on an included host',t=>{
+ const {drive,next}=prepared(t)
+ writeFileSync(join(next,'Fieldbook.release.json'),JSON.stringify({platforms:[activation.host==='mac'?'win-x64':'mac']}))
+ assert.equal(activation.intercept(drive,''),false)
+ assert.equal(readFileSync(join(drive,'Runtime'),'utf8'),'old')
+})
+test('retain the committed marker until startup registration has finished',async t=>{
+ const {tx}=prepared(t)
+ tx.activate()
+ tx.commit()
+ let done
+ const cleanup=tx.cleanup(new Promise(resolve=>{done=resolve}))
+ for(let i=0;i<100&&existsSync(join(tx.work,'previous'));i++)await delay(10)
+ assert.ok(existsSync(tx.committed))
+ done()
+ await cleanup
+ assert.ok(!existsSync(tx.committed))
 })

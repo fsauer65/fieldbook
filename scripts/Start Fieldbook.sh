@@ -7,6 +7,10 @@ case "$(uname -m)" in
   *) echo "Fieldbook needs 64-bit Intel/AMD or ARM Linux." >&2; exit 1 ;;
 esac
 app="./Runtime/linux-$arch/Fieldbook"
+if [ ! -f "$app" ]; then
+  echo "Linux $arch is missing. On a supported computer, open Settings > Fieldbook updates > Check now to add it." >&2
+  exit 1
+fi
 local_app=/opt/fieldbook/runtime
 if [ -x "$local_app/Fieldbook" ] && [ -r "$local_app/kit.sha256" ] && [ -r Fieldbook.sha256.json ]; then
   kit=$(sha256sum < Fieldbook.sha256.json)

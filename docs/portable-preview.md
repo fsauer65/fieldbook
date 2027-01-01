@@ -164,6 +164,10 @@ The preparation archive includes `Fieldbook.release.json` with the release tag, 
 
 The updater reads the stable manifest from `runtime-stable.json` on main. Its initial value is JSON null until the first stable release. Preview users also check `runtime-release.json`. Only a higher version qualifies. For example, 1.1.0-preview.2 follows 1.0.0 and precedes 1.1.0. Use the [local owner release command](#releasing-a-universal-kit) for either channel. After a stable release is available, use `python3 init.py --stable` to prepare a drive from the stable pin.
 
+New drives start with every platform. Updating defaults to the installed set and always includes the current host. macOS uses a single archive for both architectures. The other choices are Windows and Linux, each with x64 and ARM64 archives. A smaller selection requires confirmation. The updater keeps the previous platform set for rollback until startup and data validation succeed.
+
+On a partial drive, Settings can also offer additional platforms when the selected feed still lists the exact installed tag and index digest. The updater stages copies of the retained platforms, downloads the additions and shared tools, and checks the combined files against the universal index. If a newer release is offered, include any missing platforms in that update. A partial drive records its selection in `Fieldbook.release.json`. The original index stays intact.
+
 ### Data rules and checks
 
 Keep the format requirements in `scripts/runtime-data.json` in sync with the importers. Each rule applies when its collection is installed. For example, `"dailymed": {"format": 2, "action": "reindex"}` asks the target importer to rebuild an older sections index on a copy. The USDA and world food catalogs use SQLite's user version and a full download if incompatible. Unsupported conversions block installation. Add a reader, safe conversion and corresponding recovery paths before declaring a new requirement.

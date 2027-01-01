@@ -6,6 +6,9 @@ import {readerPath} from './runtime-paths.js'
 import activation from './activate.cjs'
 
 const day=86400000
+const archivesByPlatform={mac:'mac-universal.zip','win-x64':'windows-x64.zip','win-arm64':'windows-arm64.zip',
+ 'linux-x64':'linux-x64.zip','linux-arm64':'linux-arm64.zip'}
+const all=Object.keys(archivesByPlatform)
 const intervals={daily:day,weekly:7*day,startup:Infinity,manual:Infinity}
 const read=file=>JSON.parse(readFileSync(file,'utf8'))
 function save(file,value){
@@ -19,10 +22,11 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
  const t=activation.transaction(drive)
  const settings=join(archives,'Settings'),file=join(settings,'runtime-updates.json')
  const failed=join(t.work,'failed'),pending=join(t.work,'optional.json')
- let installed,localBuild
+ let installed,localBuild,installedPlatforms
  try{
   const release=read(stamp)
   installed=release.tag
+  installedPlatforms=release.platforms??all
   localBuild=release.localBuild
   if(typeof installed!=='string')throw Error()
  }catch{
@@ -32,16 +36,22 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
  let prefs={channel:installed.includes('-preview.')?'preview':'stable',schedule:'daily',last:0}
  try{prefs={...prefs,...read(file)}}catch{}
  let report=prefs.report||{},cached=!!report.pin
- if(report.pin?.tag===installed){report={data:report.data};prefs.report=report;cached=false}
+ if(report.pin?.tag===installed&&(!report.sameVersion||installedPlatforms.length===all.length)){
+  report={data:report.data};prefs.report=report;cached=false
+ }
  let message='',task='',worker,started=false,ready=false,attempt=0,queue=[]
  let validating=existsSync(t.trial),cleaning=false
+ const deferred=!validating&&!existsSync(t.committed)&&existsSync(join(t.work,'ready.json'))
+ if(deferred)message='A platform update is ready. Open this drive on the computer that prepared it to finish.'
  function persist(){
   mkdirSync(settings,{recursive:true})
   save(file,prefs)
  }
  function status(){
   const {pin,...details}=report
+  const parts=pin&&Object.fromEntries(Object.entries(archivesByPlatform).map(([key,name])=>[key,pin.assets[name]]))
   return {enabled:true,schedule:prefs.schedule,channel:prefs.channel,last:prefs.last,...details,installed,localBuild,message,task,ready,queued:queue.length,
+   host:activation.host,installedPlatforms,parts,shared:pin?.assets['preparation-tools.zip'],deferred,
    version:pin?.tag,bytes:pin&&Object.values(pin.assets).reduce((n,a)=>n+a.size,0)}
  }
  function run(mode,input){
@@ -99,7 +109,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
   }catch(error){message=error.message}
   finally{task='';optional()}
  }
- async function prepare(){
+ async function prepare(platforms){
   task='preparing'
   message='Preparing the update…'
   try{
@@ -112,13 +122,14 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
     report=fresh
     cached=false
    }
-   await run('stage',report)
+   await run('stage',{...report,platforms})
    ready=true
    message='Ready to restart.'
   }catch(error){message=error.message}
   finally{task='';optional()}
  }
  async function initialize(){
+  if(deferred)return
   if(validating){
    task='validating'
    try{
@@ -136,10 +147,10 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
    cleaning=true
    // The host pins the installed runtime. Never enroll a new drive or
    // change that pin before a trial has passed validation.
-   if(refreshStartup)void Promise.resolve().then(refreshStartup).catch(()=>{
+   const startupDone=Promise.resolve().then(refreshStartup).catch(()=>{
     message='Could not refresh automatic startup. Check Settings → Startup.'
    })
-   void t.cleanup().catch(error=>{
+   void t.cleanup(startupDone).catch(error=>{
     message='Cleanup will resume next launch ('+(error.code||'unknown error')+').'
    }).finally(()=>{cleaning=false})
   }
@@ -156,7 +167,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
   tick(true)
  }
  function tick(startup=false){
-  if(!started||task||ready||validating)return
+  if(!started||task||ready||validating||deferred)return
   if(queue.length)return optional()
   if(prefs.schedule==='manual')return
   if((startup&&prefs.schedule==='startup')||
@@ -164,12 +175,13 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
  }
  const timer=setInterval(tick,60000)
  timer.unref()
- function request({action='status',schedule,channel,version,selected=[]}){
+ function request({action='status',schedule,channel,version,selected=[],platforms=installedPlatforms,confirmRemoval=false}){
   if(!started){
    started=true
    void initialize().catch(error=>{message=error.message})
   }
   if(action==='status')return status()
+  if(deferred)throw Error(message)
   if(task||validating)throw Error('An update is in progress.')
   if(action==='restart'&&ready){
    setTimeout(restart,150)
@@ -190,13 +202,22 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
    if(refresh.status().active||queue.length)throw Error('Wait for the current data update to finish.')
    if(!Array.isArray(selected)||selected.some(n=>report.data?.[n]!=='available'||report.required?.[n]))throw Error('Check for updates again.')
    if(version&&(version!==report.pin?.tag||report.blocked))throw Error('Check the runtime requirements again.')
+   if(version){
+    if(!Array.isArray(platforms)||!platforms.includes(activation.host)||new Set(platforms).size!==platforms.length||
+       platforms.some(p=>!all.includes(p)))throw Error('Include this computer and select valid platforms.')
+    if(installedPlatforms.some(p=>!platforms.includes(p))){
+     if(report.sameVersion)throw Error('Keep installed platforms when adding to this release.')
+     if(confirmRemoval!==true)throw Error('Confirm platform removal first.')
+    }
+    if(report.sameVersion&&!platforms.some(p=>!installedPlatforms.includes(p)))throw Error('Select a platform to add.')
+   }
    if(!version&&!selected.length)throw Error('Choose an update.')
    queue=[...new Set(selected)]
    if(queue.length){mkdirSync(t.work,{recursive:true});save(pending,queue)}
-   if(version)void prepare()
+   if(version)void prepare(platforms)
    else optional()
   }else throw Error('Unknown update action.')
   return status()
  }
- return {request,busy:()=>ready||validating||task==='preparing',stop(){clearInterval(timer);worker?.kill()}}
+ return {request,busy:()=>deferred||ready||validating||task==='preparing',stop(){clearInterval(timer);worker?.kill()}}
 }

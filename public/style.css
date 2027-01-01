@@ -191,7 +191,10 @@ main:has(#help:not([hidden])){max-width:1200px;width:94%}
 #runtimeBanner:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;padding:10px 16px;background:#144e46;color:white}
 #runtimeBanner button,#updateBadge{color:#133d36;background:#dcf8e9;border-radius:20px;padding:5px 13px}
 #updateBadge{font-size:12px;margin-left:6px;padding:1px 6px}
-#runtimeOptions label{display:block;padding:5px 0}
-#runtimeOptions input{width:auto;margin-right:8px}
+#runtimePlan fieldset{margin:10px 0;padding:12px;border:1px solid currentColor;border-radius:10px;min-width:0}
+#runtimePlan button{margin:6px 8px 6px 0}
+#runtimePlan small{display:block}
+#runtimePlan label,#runtimeOptions label{display:block;padding:5px 0}
+#runtimePlan input,#runtimeOptions input{width:auto;margin-right:8px}
 #runtimeDetails{flex:1 1 320px;overflow-wrap:anywhere}
 #runtimePanel{scroll-margin-top:85px}

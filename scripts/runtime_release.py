@@ -24,6 +24,18 @@ PARTS = {
     'linux-arm64.zip': ('Runtime/linux-arm64',),
     'preparation-tools.zip': ('Prepare Fieldbook', 'Start Fieldbook.cmd', 'Start Fieldbook.sh', INDEX),
 }
+PLATFORMS = list(PREP['PLATFORMS'])
+ARCHIVES = {n: ('mac-universal' if n=='mac' else n.replace('win-', 'windows-'))+'.zip' for n in PLATFORMS}
+
+
+def selected_parts(platforms):
+    return [ARCHIVES[n] for n in PREP['platform_set'](platforms)] + ['preparation-tools.zip']
+
+
+def kit_name(platforms):
+    return 'kit' if platforms == PLATFORMS else 'kit-'+''.join(str(PLATFORMS.index(p)) for p in platforms)
+
+
 LIMIT = 2 * 1024**3
 BASE = 'https://github.com/fsauer65/fieldbook/releases/download'
 BLOCK = 1024**2
@@ -38,18 +50,21 @@ def check_tag(tag):
         raise ValueError('Expected a runtime-vX.Y.Z tag')
 
 
-def verify(kit, index_hash):
+def verify(kit, index_hash, platforms=PLATFORMS):
     index = kit/INDEX
     PREP['check'](index)
-    if sha(index) != index_hash or json.loads(index.read_text(encoding='utf8')) != PREP['kit_hashes'](kit):
+    if sha(index) != index_hash or PREP['expected_hashes'](kit,platforms) != PREP['kit_hashes'](kit,platforms):
         raise ValueError(f'Runtime checksum mismatch in {kit}')
     tools = kit/'Prepare Fieldbook'
     required = [tools/name for name in ('init.py','prepare-drive.py','Prepare.cmd','Prepare.sh',
                 'Prepare.command','source/scripts/initialize.py')]
-    required.append(kit/'Fieldbook.app/Contents/MacOS/Electron')
+    if 'mac' in platforms:
+        required.append(kit/'Fieldbook.app/Contents/MacOS/Electron')
     runtime = runpy.run_path(str(ROOT/'init.py'))['runtime']
     for system in ('mac','win','linux'):
         for cpu in ('arm64','x64'):
+            if ('mac' if system=='mac' else system+'-'+cpu) not in platforms:
+                continue
             paths = runtime(kit,system,cpu)
             required.extend(paths[k] for k in ('python','node','router','builder'))
             if system != 'mac':
@@ -205,15 +220,22 @@ def extract(asset, meta, kit):
                     path.chmod(0o755 if mode & 0o111 else 0o644)
 
 
-def install(pin, cache, local=None):
+def install(pin, cache, local=None, *, platforms=PLATFORMS, reuse=None):
     """The checkout pins the tag and every digest. Never run a remote manifest."""
     manifest = json.loads(pin.read_text(encoding='utf8'))
     validate_manifest(manifest)
     tag = manifest['tag']
     folder = cache/tag
     folder.mkdir(parents=True,exist_ok=True)
-    kit = folder/'kit'
-    print(f'Fieldbook universal runtime {tag}',flush=True)
+    platforms = PREP['platform_set'](platforms)
+    parts = selected_parts(platforms)
+    retained = set()
+    if reuse:
+        if sha(reuse/INDEX) != manifest['index_sha256']:
+            raise ValueError('Cannot reuse a different release')
+        retained = {ARCHIVES[n] for n in PREP['installed_platforms'](reuse) if n in platforms}
+    kit = folder/kit_name(platforms)
+    print(f'Fieldbook {tag} · {", ".join(platforms)}',flush=True)
     with (folder/'setup.lock').open('a+b') as lock:
         if os.name=='nt':
             import msvcrt
@@ -224,27 +246,37 @@ def install(pin, cache, local=None):
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if kit.exists():
             print('Checking cached runtime files',flush=True)
-            verify(kit,manifest['index_sha256'])
+            verify(kit,manifest['index_sha256'],platforms)
             return kit
-        assets = manifest['assets']
+        assets = {name:manifest['assets'][name] for name in parts}
         needed = sum(a['expanded'] for a in assets.values())
         if local is None:
             needed += sum(max(0,a['size']-max((p.stat().st_size for p in
                            (folder/name,folder/(name+'.part')) if p.is_file()),default=0))
-                          for name,a in assets.items())
+                          for name,a in assets.items() if name not in retained)
         if shutil.disk_usage(folder).free < needed:
             raise OSError(f'Need at least {needed:,} bytes free in {folder}')
-        for name in PARTS:
-            if local is None:
+        for name in parts:
+            if local is None and name not in retained:
                 fetch(f'{BASE}/{tag}/{name}',folder/name,assets[name])
         with tempfile.TemporaryDirectory(dir=folder) as tmp:
             stage = Path(tmp)/'kit'
             stage.mkdir()
-            for name in PARTS:
+            for name in parts:
+                if name in retained:
+                    print('Reusing installed files for',name,flush=True)
+                    for top in PARTS[name]:
+                        shutil.copytree(reuse/top,stage/top,symlinks=True,copy_function=shutil.copy,
+                                        ignore=shutil.ignore_patterns('._*','.DS_Store'))
+                    continue
                 print('Unpacking',name,flush=True)
                 extract((local or folder)/name,assets[name],stage)
-            print('Checking all six runtimes',flush=True)
-            verify(stage,manifest['index_sha256'])
+            print('Checking runtime files',flush=True)
+            verify(stage,manifest['index_sha256'],platforms)
+            if platforms != PLATFORMS:
+                stamp = json.loads((stage/STAMP).read_text())
+                stamp['platforms'] = platforms
+                (stage/STAMP).write_text(json.dumps(stamp))
             stage.rename(kit)
         return kit
 

@@ -10,6 +10,7 @@ import stat
 import unicodedata
 
 KIT = ('Fieldbook.app', 'Runtime', 'Start Fieldbook.cmd', 'Start Fieldbook.sh', 'Prepare Fieldbook')
+PLATFORMS = ('mac','win-x64','win-arm64','linux-x64','linux-arm64')
 DATA = ('Archives', 'Phone Library')
 RESERVED = re.compile(r'^(?:CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(?:\.|$)', re.I)
 BLOCK = 4 * 1024**2
@@ -78,9 +79,36 @@ def inventory(source, target, *, mount=None, archive_root=None):
 MANIFEST = 'Fieldbook.sha256.json'
 
 
-def kit_hashes(kit):
+def platform_set(names):
+    if not isinstance(names, list) or not names or any(n not in PLATFORMS for n in names) or len(set(names)) != len(names):
+        raise ValueError('Invalid runtime platforms')
+    return [n for n in PLATFORMS if n in names]
+
+
+def kit_entries(platforms):
+    return [name for name in KIT if name != 'Fieldbook.app' or 'mac' in platforms]
+
+
+def expected_hashes(kit, platforms):
+    index = json.loads((kit/MANIFEST).read_text(encoding='utf8'))
+    omitted = tuple(prefix for name in PLATFORMS if name not in platforms
+                    for prefix in (('Fieldbook.app/', 'Runtime/mac-x64/') if name == 'mac' else ('Runtime/'+name+'/',)))
+    if 'mac' not in platforms and os.path.lexists(kit/'Fieldbook.app'):
+        raise ValueError('Unexpected Mac application')
+    return {path: value for path,value in index.items() if not path.startswith(omitted)}
+
+
+def installed_platforms(kit):
+    stamp = kit/'Fieldbook.release.json'
+    if not stamp.exists():
+        return list(PLATFORMS)
+    check(stamp)
+    return platform_set(json.loads(stamp.read_text()).get('platforms',list(PLATFORMS)))
+
+
+def kit_hashes(kit, platforms=PLATFORMS):
     return {src.relative_to(kit).as_posix(): digest(src).hex()
-            for name in KIT for src, _ in inventory(kit / name, Path(name)) if src.is_file()}
+            for name in kit_entries(platforms) for src, _ in inventory(kit / name, Path(name)) if src.is_file()}
 
 
 def write_manifest(kit):
@@ -93,7 +121,8 @@ def prepare(kit, library, target, dry=False, *, kit_only=False):
         if target == root or target in root.parents or root in target.parents:
             raise ValueError('Use a separate destination')
     check(kit / MANIFEST)
-    if json.loads((kit / MANIFEST).read_text(encoding='utf8')) != kit_hashes(kit):
+    platforms = installed_platforms(kit)
+    if expected_hashes(kit, platforms) != kit_hashes(kit, platforms):
         raise ValueError('Runtime checksum mismatch. Use a trusted, intact kit.')
     entries = [(kit / MANIFEST, target / MANIFEST)]
     stamp = kit/'Fieldbook.release.json'
@@ -102,7 +131,7 @@ def prepare(kit, library, target, dry=False, *, kit_only=False):
         if json.loads(stamp.read_text())['index_sha256'] != digest(kit/MANIFEST).hex():
             raise ValueError('Release does not match the runtime')
         entries.append((stamp, target/stamp.name))
-    for root, names in ((library, () if kit_only else DATA), (kit, KIT)):
+    for root, names in ((library, () if kit_only else DATA), (kit, kit_entries(platforms))):
         for name in names:
             if name == 'Phone Library' and not (root / name).exists():
                 continue
