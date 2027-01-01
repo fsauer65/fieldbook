@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {EventEmitter} from 'node:events'
+import {execFileSync} from 'node:child_process'
 import {PassThrough} from 'node:stream'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -119,6 +120,20 @@ test('a failed first launch restores matching files and data',t=>{
  tx.activate()
  verify('old')
  assert.ok(!tx.hasUpdate())
+})
+test('Mac restart rechecks the staged kit with the old reader before moving files',{skip:process.platform!=='darwin'},t=>{
+ const {drive,tx}=prepared(t)
+ const arm=process.arch==='arm64'
+ rmSync(join(drive,arm?'Fieldbook.app':'Runtime'))
+ const core=join(drive,arm?'Fieldbook.app/Contents/Resources/app/core':'Runtime/mac-x64/resources/app/core')
+ const bin=join(core,'runtime/reader/bin')
+ mkdirSync(bin,{recursive:true})
+ writeFileSync(join(bin,'python3'),'#!/bin/sh\necho "$3" > checked\nexit 1\n',{mode:0o755})
+ execFileSync(process.execPath,['activate.cjs',drive,'0'],{timeout:10000})
+ assert.equal(readFileSync(join(core,'checked'),'utf8').trim(),'preactivate')
+ assert.ok(existsSync(join(tx.work,'failed')))
+ assert.ok(!existsSync(tx.trial))
+ assert.equal(readFileSync(join(drive,'Archives/DailyMed.sqlite'),'utf8'),'old')
 })
 test('power loss mid-swap restores only the files already moved',t=>{
  const {drive,tx,next,verify}=prepared(t)

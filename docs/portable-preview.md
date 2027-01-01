@@ -172,6 +172,10 @@ Freshness checks compare publisher metadata with installed source versions. Each
 
 ### Interrupted activation
 
+On macOS, Fieldbook checks the Developer ID team, notarization and signed inventory of the external Intel runtime before using the new importer and again before activation. The owner release command applies the same checks to the repackaged release.
+
+On first launch, Fieldbook hashes the installed runtime files against the approved release index. This can take several minutes on a USB drive. Each database listed in the activation journal must be present and compatible, even if the collection is normally optional. Keep the drive connected until validation finishes.
+
 Keep the drive connected and close other copies of Fieldbook. Reopen it normally first. During activation, `.fieldbook-update/previous` holds the working files. The next launch restores them if the previous launch stopped before confirmation. After a successful startup, the committed marker lets cleanup resume safely.
 
 If power was lost while a launcher was being moved and it no longer opens, use the same computer and open a terminal in the drive root. Find the most recent `runner-*` directory inside `.fieldbook-update`. Only use the helper on your own trusted drive. Replace `runner-XXXXXX` below with that directory name. The last argument tells the helper that Fieldbook has already exited.

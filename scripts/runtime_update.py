@@ -21,6 +21,50 @@ FILES = {'dailymed':'DailyMed.sqlite', 'usda':'BrandedFoods.sqlite',
          'food-images':'FoodImages.sqlite', 'world-foods':'OpenFoodFacts.sqlite',
          'wikimed':'WikiMed.sqlite', 'ifixit':'ifixit_en_all_2026-12.zim'}
 GIB = 1024**3
+MAC_REQUIREMENT = ('=anchor apple generic and certificate leaf[subject.OU] = "9BADX7984Y" '
+                   'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and notarized')
+
+
+def verify_mac(kit):
+    app = kit/'Fieldbook.app'
+    try:
+        subprocess.run(['/usr/bin/codesign', '--verify', '--strict', '--deep', '--all-architectures',
+                        '-R', MAC_REQUIREMENT, app], check=True)
+    except subprocess.CalledProcessError as error:
+        raise ValueError('Cannot verify Fieldbook Developer ID and notarization.') from error
+    # The Intel importer lives outside the app. Its inventory is sealed inside it.
+    intel = kit/'Runtime/mac-x64/resources/app'
+    expected = json.loads((app/'Contents/Resources/app/mac-x64.json').read_text())
+    actual = {rel.as_posix(): release.sha(src)
+              for src, rel in release.PREP['inventory'](intel, Path()) if src.is_file()}
+    if not actual or expected != actual:
+        raise ValueError('Intel runtime differs from the signed inventory.')
+
+
+def verify_stamp(kit, pin):
+    stamp = json.loads((kit/release.STAMP).read_text())
+    if any(stamp[k] != pin[k] for k in ('tag','requirements','index_sha256')):
+        raise ValueError('Release metadata mismatch')
+
+
+def validate(drive):
+    work = drive/'.fieldbook-update'
+    pin = json.loads((work/'manifest.json').read_text())
+    release.validate_manifest(pin)
+    verify_stamp(drive, pin)
+    release.verify(drive, pin['index_sha256'])
+    # Uninstalled optional collections remain optional. Every replacement in
+    # the activation journal must still exist before we discard its backup.
+    files = json.loads((work/'ready.json').read_text())
+    rules = pin['requirements'].copy()
+    targets = {FILES[name]: name for name in rules}
+    if not isinstance(files, list) or any(file not in targets for file in files):
+        raise ValueError('Invalid update inventory')
+    for file in files:
+        name = targets[file]
+        rules[name] = dict(rules[name], required=True)
+    if changes(drive/'Archives', rules):
+        raise ValueError('Incompatible installed data')
 
 
 def metadata(url, limit=4*1024**2):
@@ -202,9 +246,9 @@ def stage(drive, request):
     pinfile = work/'manifest.json'
     pinfile.write_text(json.dumps(pin))
     kit = release.install(pinfile, work/'cache')
-    stamp = json.loads((kit/release.STAMP).read_text())
-    if any(stamp[k]!=pin[k] for k in ('tag','requirements','index_sha256')):
-        raise ValueError('Release metadata mismatch')
+    verify_stamp(kit, pin)
+    if sys.platform == 'darwin':
+        verify_mac(kit)
     # Use the target importer, which knows how to build its own schema.
     init = runpy.run_path(str(HERE.parent/'init.py'))
     import platform
@@ -236,7 +280,7 @@ def stage(drive, request):
 if __name__ == '__main__':
     mode, folder = sys.argv[1:]
     drive = Path(folder).resolve()
-    request = {} if mode=='validate' else json.load(sys.stdin)
+    request = json.load(sys.stdin) if mode in ('stage','check') else {}
     try:
         if mode == 'check':
             print(json.dumps(check(drive, request['channel'])))
@@ -249,9 +293,11 @@ if __name__ == '__main__':
                 fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 stage(drive, request)
         elif mode == 'validate':
-            stamp = json.loads((drive/release.STAMP).read_text())
-            if release.sha(drive/release.INDEX)!=stamp['index_sha256'] or changes(drive/'Archives',stamp['requirements']):
-                raise ValueError('Runtime or data validation failed')
+            validate(drive)
+        elif mode == 'preactivate':
+            verify_mac(drive/'.fieldbook-update/next')
+        else:
+            raise ValueError('Unknown update mode')
     except Exception as error:
         print(str(error),file=sys.stderr)
         sys.exit(1)

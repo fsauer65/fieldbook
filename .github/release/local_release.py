@@ -164,8 +164,9 @@ def notarize(kit, temp, profile):
 
 
 def verify_signed(kit):
+    from runtime_update import verify_mac
     app = kit/'Fieldbook.app'
-    command('codesign','--verify','--strict','--deep','--all-architectures','-R',REQUIREMENT,app)
+    verify_mac(kit)
     command('xcrun','stapler','validate',app)
     command('spctl','--assess','--type','execute',app)
     for file in (kit/'Runtime/mac-x64').rglob('*'):

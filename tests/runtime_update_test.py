@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -67,7 +68,80 @@ class Checks(unittest.TestCase):
             self.assertEqual(report['pin'],pin)
             self.assertIn('blocked',report)
 
-    def test_failed_required_rebuild_keeps_original_and_can_retry(self):
+    def installed_trial(self):
+        fixture = runtime_release_test.Release()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.tiny()
+        kit = worker.release.install(fixture.pin,fixture.cache,fixture.out)
+        work = kit/'.fieldbook-update'
+        work.mkdir()
+        (work/'manifest.json').write_bytes(fixture.pin.read_bytes())
+        (work/'ready.json').write_text('[]')
+        (kit/'Archives').mkdir()
+        return kit, work
+
+    def test_trial_verifies_installed_bytes_before_cleanup(self):
+        kit, work = self.installed_trial()
+        worker.validate(kit)
+        (kit/'Runtime/linux-x64/Fieldbook').write_bytes(b'changed')
+        with self.assertRaisesRegex(ValueError,'checksum mismatch'):
+            worker.validate(kit)
+        worker.release.PREP['write_manifest'](kit)
+        stamp = json.loads((kit/worker.release.STAMP).read_text())
+        stamp['index_sha256'] = worker.release.sha(kit/worker.release.INDEX)
+        (kit/worker.release.STAMP).write_text(json.dumps(stamp))
+        with self.assertRaisesRegex(ValueError,'metadata mismatch'):
+            worker.validate(kit)
+
+    def test_trial_requires_only_scheduled_replacements(self):
+        kit, work = self.installed_trial()
+        (work/'ready.json').write_text('["OpenFoodFacts.sqlite"]')
+        with self.assertRaisesRegex(ValueError,'Missing required'):
+            worker.validate(kit)
+        with sqlite3.connect(kit/'Archives/OpenFoodFacts.sqlite') as db:
+            db.execute('pragma user_version=3')
+        db.close()
+        worker.validate(kit)
+        (work/'ready.json').write_text('["unrecognized.sqlite"]')
+        with self.assertRaisesRegex(ValueError,'Invalid update inventory'):
+            worker.validate(kit)
+
+    def test_mac_verifies_team_notarization_and_external_intel_files(self):
+        kit, _ = self.installed_trial()
+        app = kit/'Fieldbook.app'
+        intel = kit/'Runtime/mac-x64/resources/app'
+        inventory = app/'Contents/Resources/app/mac-x64.json'
+        inventory.write_text(json.dumps({p.relative_to(intel).as_posix(): worker.release.sha(p)
+                                         for p in intel.rglob('*') if p.is_file()}))
+        with patch.object(worker.subprocess,'run') as run:
+            worker.verify_mac(kit)
+            args = run.call_args.args[0]
+            self.assertEqual(args[0],'/usr/bin/codesign')
+            self.assertTrue(run.call_args.kwargs['check'])
+            requirement = args[args.index('-R')+1]
+            self.assertIn('9BADX7984Y',requirement)
+            self.assertIn('and notarized',requirement)
+            (intel/'extra').write_bytes(b'changed')
+            with self.assertRaisesRegex(ValueError,'signed inventory'):
+                worker.verify_mac(kit)
+
+    @patch.object(worker.sys,'platform','darwin')
+    def test_failed_mac_check_precedes_importer(self):
+        kit, work = self.installed_trial()
+        pin = json.loads((work/'manifest.json').read_text())
+        self.db('world-foods','pragma user_version=1')
+        request = dict(pin=pin,required={'world-foods':'download'},space=1)
+        with patch.object(worker.release,'install',return_value=kit), patch.object(
+                worker.subprocess,'run',side_effect=subprocess.CalledProcessError(3,'codesign')) as run:
+            with self.assertRaisesRegex(ValueError,'Developer ID'):
+                worker.stage(self.drive,request)
+            self.assertEqual(run.call_count,1)
+            self.assertEqual(run.call_args.args[0][0],'/usr/bin/codesign')
+        self.assertFalse((self.drive/'.fieldbook-update/ready.json').exists())
+
+    @patch.object(worker,'verify_mac',return_value=None)
+    def test_failed_required_rebuild_keeps_original_and_can_retry(self, verify_mac):
         self.db('dailymed',"create table info(k,v); insert into info values('sections','1');")
         fixture = runtime_release_test.Release()
         fixture.setUp()
@@ -94,7 +168,8 @@ class Checks(unittest.TestCase):
         self.assertEqual(worker.changes(self.root,pin['requirements']),{'dailymed':'reindex'})
         self.assertEqual(worker.changes(work/'next/Archives',pin['requirements']),{})
 
-    def test_prepare_universal_kit_without_touching_active_drive(self):
+    @patch.object(worker,'verify_mac',return_value=None)
+    def test_prepare_universal_kit_without_touching_active_drive(self, verify_mac):
         fixture = runtime_release_test.Release()
         fixture.setUp()
         self.addCleanup(fixture.doCleanups)

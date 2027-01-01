@@ -1,7 +1,7 @@
 // Runs outside the kit while it is being replaced. Only these paths can move.
 const fs=require('node:fs')
 const {join}=require('node:path')
-const {spawn}=require('node:child_process')
+const {spawn,execFileSync}=require('node:child_process')
 const {existsSync:exists,renameSync:move,mkdirSync:mkdir}=fs
 const kit=['Prepare Fieldbook','Start Fieldbook.cmd','Start Fieldbook.sh','Fieldbook.sha256.json',
  'Fieldbook.release.json','Runtime','Fieldbook.app']
@@ -87,7 +87,15 @@ if(require.main===module){
   }
   clearInterval(timer)
   if(!t.hasUpdate()||exists(t.committed))return
-  try{t.activate()}catch(error){
+  try{
+   // Restart Later may leave the kit on a removable drive for days.
+   // Use the current reader, and never gate a rollback on the new signature.
+   if(process.platform==='darwin'&&!exists(join(t.work,'previous'))){
+    const core=join(drive,process.arch==='arm64'?'Fieldbook.app/Contents/Resources/app/core':'Runtime/mac-x64/resources/app/core')
+    execFileSync(join(core,'runtime/reader/bin/python3'),['-IB','scripts/runtime_update.py','preactivate',drive],{cwd:core})
+   }
+   t.activate()
+  }catch(error){
    fs.writeFileSync(join(t.work,'failed'),error.message)
    if(exists(join(t.work,'previous')))return
    fs.rmSync(join(t.work,'ready.json'),{force:true})
