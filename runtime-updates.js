@@ -12,7 +12,7 @@ function save(file,value){
  writeFileSync(file+'.tmp',JSON.stringify(value),{flush:true})
  renameSync(file+'.tmp',file)
 }
-export function runtimeUpdates({archives,refresh,restart,launch=spawn,clock=Date.now}){
+export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=spawn,clock=Date.now}){
  const drive=archives&&resolve(archives,'..')
  const stamp=drive&&join(drive,'Fieldbook.release.json')
  if(!stamp||!existsSync(stamp))return {request:()=>({enabled:false}),stop(){},busy:()=>false}
@@ -34,7 +34,7 @@ export function runtimeUpdates({archives,refresh,restart,launch=spawn,clock=Date
  let report=prefs.report||{},cached=!!report.pin
  if(report.pin?.tag===installed){report={data:report.data};prefs.report=report;cached=false}
  let message='',task='',worker,started=false,ready=false,attempt=0,queue=[]
- let validating=existsSync(t.trial)||existsSync(t.committed)
+ let validating=existsSync(t.trial),cleaning=false
  function persist(){
   mkdirSync(settings,{recursive:true})
   save(file,prefs)
@@ -122,18 +122,26 @@ export function runtimeUpdates({archives,refresh,restart,launch=spawn,clock=Date
   if(validating){
    task='validating'
    try{
-    if(existsSync(t.trial))await run('validate',{})
+    await run('validate',{})
     t.commit()
     validating=false
    }catch{
-    if(existsSync(t.committed)){
-     message='Cleanup will resume next launch.'
-    }else{
-     message='Compatibility checks failed. Restoring the previous version…'
-     setTimeout(restart,250)
-    }
+    message='Compatibility checks failed. Restoring the previous version…'
+    setTimeout(restart,250)
     return
    }finally{task=''}
+  }
+  // Only the next runtime transaction needs the staging paths to be free.
+  if(existsSync(t.committed)){
+   cleaning=true
+   // The host pins the installed runtime. Never enroll a new drive or
+   // change that pin before a trial has passed validation.
+   if(refreshStartup)void Promise.resolve().then(refreshStartup).catch(()=>{
+    message='Could not refresh automatic startup. Check Settings → Startup.'
+   })
+   void t.cleanup().catch(error=>{
+    message='Cleanup will resume next launch ('+(error.code||'unknown error')+').'
+   }).finally(()=>{cleaning=false})
   }
   if(existsSync(failed)){
    message=readFileSync(failed,'utf8')
@@ -177,6 +185,8 @@ export function runtimeUpdates({archives,refresh,restart,launch=spawn,clock=Date
    if(changed&&schedule!=='manual')void check()
   }else if(action==='check')void check()
   else if(action==='install'){
+   if(version&&(cleaning||existsSync(t.committed)))throw Error(cleaning?
+    'Wait for the previous runtime cleanup to finish.':'Reopen Fieldbook to retry runtime cleanup.')
    if(refresh.status().active||queue.length)throw Error('Wait for the current data update to finish.')
    if(!Array.isArray(selected)||selected.some(n=>report.data?.[n]!=='available'||report.required?.[n]))throw Error('Check for updates again.')
    if(version&&(version!==report.pin?.tag||report.blocked))throw Error('Check the runtime requirements again.')

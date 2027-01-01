@@ -2,10 +2,25 @@
 const fs=require('node:fs')
 const {join}=require('node:path')
 const {spawn,execFileSync}=require('node:child_process')
+const {setTimeout:delay}=require('node:timers/promises')
 const {existsSync:exists,renameSync:move,mkdirSync:mkdir}=fs
 const kit=['Prepare Fieldbook','Start Fieldbook.cmd','Start Fieldbook.sh','Fieldbook.sha256.json',
  'Fieldbook.release.json','Runtime','Fieldbook.app']
 const allowed=new Set(['BrandedFoods.sqlite','OpenFoodFacts.sqlite','DailyMed.sqlite'])
+// Removable volumes can leave entries behind during recursive deletion.
+// Retry the whole tree with a fresh directory listing, off the server thread.
+async function discard(path){
+ for(let attempt=0;;attempt++){
+  try{
+   await fs.promises.rm(path,{recursive:true,force:true})
+   if(!fs.lstatSync(path,{throwIfNoEntry:false}))return
+   throw Object.assign(Error('Incomplete cleanup'),{code:'ENOTEMPTY'})
+  }catch(error){
+   if(attempt>=4||!['ENOTEMPTY','EBUSY','EPERM','EMFILE','ENFILE','ENOENT'].includes(error.code))throw error
+   await delay(200*(attempt+1))
+  }
+ }
+}
 function transaction(drive){
  const work=join(drive,'.fieldbook-update'),next=join(work,'next'),old=join(work,'previous')
  const journal=join(work,'ready.json'),trial=join(work,'trial'),committed=join(work,'committed')
@@ -46,15 +61,17 @@ function transaction(drive){
  }
  function commit(){
   if(exists(trial))move(trial,committed)
-  if(!exists(committed))return
-  fs.rmSync(journal,{force:true})
-  for(const path of [old,next,join(work,'cache')])fs.rmSync(path,{recursive:true,force:true})
-  for(const name of fs.readdirSync(work)){
-   if(/^runner-[A-Za-z0-9]{6}$/.test(name))fs.rmSync(join(work,name),{recursive:true,force:true})
-  }
-  fs.unlinkSync(committed)
  }
- return {hasUpdate,activate,rollback,commit,trial,committed,work}
+ async function cleanup(){
+  if(!exists(committed))return
+  await fs.promises.rm(journal,{force:true})
+  for(const path of [old,next,join(work,'cache')])await discard(path)
+  for(const name of await fs.promises.readdir(work)){
+   if(/^runner-[A-Za-z0-9]{6}$/.test(name))await discard(join(work,name))
+  }
+  await fs.promises.unlink(committed)
+ }
+ return {hasUpdate,activate,rollback,commit,cleanup,trial,committed,work}
 }
 
 // The new process gets one attempt. A later launch with an unfinished trial rolls back.

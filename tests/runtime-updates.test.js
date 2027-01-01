@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process'
 import {PassThrough} from 'node:stream'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {existsSync,mkdtempSync,mkdirSync,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
+import {existsSync,mkdtempSync,mkdirSync,promises,readFileSync,renameSync,rmSync,writeFileSync} from 'node:fs'
 import {setImmediate as settle,setTimeout as delay} from 'node:timers/promises'
 import {runtimeUpdates} from '../runtime-updates.js'
 import activation from '../activate.cjs'
@@ -30,8 +30,8 @@ function fixture(t){
   child.stdout.end(JSON.stringify(result)+'\n')
   child.emit('close',code)
  }
- function start(){
-  const u=runtimeUpdates({archives,launch,refresh,restart:()=>restarts.push(true),clock:()=>10*86400000})
+ function start(refreshStartup){
+  const u=runtimeUpdates({archives,launch,refresh,refreshStartup,restart:()=>restarts.push(true),clock:()=>10*86400000})
   t.after(()=>u.stop())
   return u
  }
@@ -149,15 +149,62 @@ test('power loss mid-swap restores only the files already moved',t=>{
  tx.activate()
  verify('old')
 })
-test('successful startup commits once, cleanup can resume safely',t=>{
+test('successful startup commits once, cleanup can resume safely',async t=>{
  const {tx,verify}=prepared(t)
  tx.activate()
- renameSync(tx.trial,tx.committed)
  tx.commit()
- tx.commit()
+ assert.ok(existsSync(tx.committed))
+ await tx.cleanup()
+ await tx.cleanup()
  verify('new')
  assert.ok(!tx.hasUpdate())
  assert.ok(!existsSync(join(tx.work,'previous')))
+})
+test('cleanup retries partial directory removal and leaves the optional queue intact',async t=>{
+ const {tx,verify}=prepared(t)
+ tx.activate()
+ tx.commit()
+ const previous=join(tx.work,'previous'),pending=join(tx.work,'optional.json')
+ writeFileSync(pending,'["dailymed"]')
+ const remove=promises.rm
+ let attempts=0
+ t.mock.method(promises,'rm',async(path,options)=>{
+  if(path===previous){
+   attempts++
+   if(attempts===1)return
+   if(attempts===2)throw Object.assign(Error('busy'),{code:'ENOTEMPTY'})
+  }
+  return remove(path,options)
+ })
+ await tx.cleanup()
+ assert.equal(attempts,3)
+ assert.ok(!existsSync(previous)&&!existsSync(tx.committed))
+ assert.equal(readFileSync(pending,'utf8'),'["dailymed"]')
+ verify('new')
+})
+test('a committed cleanup failure cannot block queued or manual data downloads',async t=>{
+ const f=fixture(t),tx=activation.transaction(f.drive)
+ mkdirSync(tx.work)
+ writeFileSync(tx.committed,'pending')
+ writeFileSync(join(tx.work,'optional.json'),'["dailymed"]')
+ writeFileSync(f.file,JSON.stringify({schedule:'manual',report}))
+ const remove=promises.rm
+ let fail
+ const blocked=new Promise((_,reject)=>{fail=reject})
+ t.mock.method(promises,'rm',(path,options)=>path===join(tx.work,'ready.json')?blocked:remove(path,options))
+ const u=f.start()
+ const offer=u.request({})
+ assert.deepEqual(f.downloads,['dailymed'])
+ assert.equal(u.busy(),false)
+ assert.throws(()=>u.request({action:'install',version:offer.version}),/cleanup/)
+ fail(Object.assign(Error('disk error'),{code:'EIO'}))
+ await settle()
+ assert.match(u.request({}).message,/EIO/)
+ assert.ok(existsSync(tx.committed))
+ assert.equal(u.busy(),false)
+ u.request({action:'install',selected:['wikimed']})
+ assert.deepEqual(f.downloads,['dailymed','wikimed'])
+ assert.deepEqual(f.restarts,[])
 })
 test('journal cannot replace personal files',t=>{
  const {tx,verify}=prepared(t)
@@ -166,15 +213,36 @@ test('journal cannot replace personal files',t=>{
  verify('old')
 })
 
+test('startup registration refresh follows validation and cannot block queued data',async t=>{
+ const f=fixture(t),tx=activation.transaction(f.drive)
+ mkdirSync(tx.work)
+ writeFileSync(tx.trial,'pending')
+ writeFileSync(join(tx.work,'optional.json'),'["dailymed"]')
+ writeFileSync(f.file,JSON.stringify({schedule:'manual'}))
+ const refresh=t.mock.fn(()=>{throw Error('unavailable')})
+ const u=f.start(refresh)
+ assert.equal(u.request({}).task,'validating')
+ assert.equal(refresh.mock.callCount(),0)
+ f.finish({})
+ await settle()
+ assert.equal(refresh.mock.callCount(),1)
+ assert.deepEqual(f.downloads,['dailymed'])
+ assert.deepEqual(f.restarts,[])
+ assert.match(u.request({}).message,/automatic startup/)
+ for(let i=0;i<100&&existsSync(tx.committed);i++)await delay(10)
+ assert.ok(!existsSync(tx.committed))
+})
 test('a failed compatibility check requests rollback before cleaning up',async t=>{
  const f=fixture(t)
  const tx=activation.transaction(f.drive)
  mkdirSync(tx.work)
  writeFileSync(tx.trial,'pending')
- const u=f.start()
+ const refresh=t.mock.fn()
+ const u=f.start(refresh)
  assert.equal(u.request({}).task,'validating')
  f.finish({},1)
  await delay(310)
+ assert.equal(refresh.mock.callCount(),0)
  assert.equal(f.restarts.length,1)
  assert.ok(existsSync(tx.trial))
  assert.equal(f.calls.length,1)

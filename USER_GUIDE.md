@@ -901,7 +901,7 @@ Updating a business address doesn’t change the street address directory, roads
 
 Keep **Fieldbook.app** on the drive beside **Archives**, outside any other folder. Under **Settings → Startup**, turn on **Open Fieldbook when this USB connects**. If the drive is already connected when you sign in, Fieldbook opens then too.
 
-You can choose one drive per user account. Choosing another replaces the previous one. If you replace the app, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
+You can choose one drive per user account. Choosing another replaces the previous one. After an update passes its startup checks, Fieldbook refreshes automatic startup for this drive on the computer that completed the update. On other computers, or after a manual app replacement, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
 
 ## Backups and privacy
 
