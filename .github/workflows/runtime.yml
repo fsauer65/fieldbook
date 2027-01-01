@@ -63,6 +63,12 @@ jobs:
       - run: python tests/release_automation.py
       - run: python tests/prepare_drive.py
       - run: python tests/initialization_test.py
+      - name: Check Windows ARM64 Whisper with MSVC before merge
+        if: github.event_name == 'pull_request' && matrix.target == 'win-arm64'
+        run: |
+          python scripts/build-whisper.py win-arm64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          .\.build\whisper\win-arm64\whisper-cli.exe --help
       - name: Test published runtime with synthetic data
         if: github.event_name == 'workflow_dispatch' && inputs.test_release
         run: python tests/released_runtime.py --expect ${{ matrix.target }}
