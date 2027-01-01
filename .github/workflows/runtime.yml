@@ -96,7 +96,7 @@ jobs:
     name: Apple silicon
     needs: build
     if: "!cancelled()"
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 30
     strategy:
       matrix:
