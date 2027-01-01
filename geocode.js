@@ -59,7 +59,7 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
    })
    return found.sort((a,b)=>a.distance-b.distance)[0]||null
   }
-  function search(raw,places=[],origin=null){
+  function search(raw,places=[],origin=null,businessLimit){
    const parsed=us?.parse(raw)
    if(parsed?.invalid)return []
    const national=us?.search(raw,parsed,true,origin)||[]
@@ -119,7 +119,7 @@ export function geocoder(file=join(mapsRoot,'addresses.sqlite'),us=nationwide(),
     local.sort((a,b)=>rank(a)-rank(b)||distance(a)-distance(b)||a.label.length-b.label.length)
    }
    const results=[...national.slice(0,4),...local.slice(0,6),...national.slice(4)].slice(0,12)
-   return extra&&parsed?extra.search(parsed,origin,results):results
+   return extra&&parsed?extra.search(parsed,origin,results,businessLimit):results
   }
   function landmarks([lat,lon]){
    const rows=[]

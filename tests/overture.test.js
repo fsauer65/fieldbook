@@ -5,7 +5,7 @@ import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {DatabaseSync} from 'node:sqlite'
 import {overture} from '../overture.js'
-import {businessResults,matchWaypoint,placeMatches,placeSuggestions} from '../business.js'
+import {mapDestination,businessResults,matchWaypoint,placeMatches,placeSuggestions} from '../business.js'
 
 function pilot(t){
  const root=mkdtempSync(join(tmpdir(),'overture-'))
@@ -28,6 +28,27 @@ function pilot(t){
  t.after(()=>extra.close())
  return extra
 }
+
+test('map markers match business aliases and retain separate addresses and departments',t=>{
+ const extra=pilot(t),box=[-112.081,33.681,-112.079,33.683]
+ const pin={name:'Cafe Coffee Company',osm:'n1',lat:33.682,lon:-112.0805,type:'coffee',state:'AZ'}
+ const markers=[{...pin}]
+ extra.markers(box,['coffee'],markers)
+ assert.equal(markers.length,1)
+ assert.equal(markers[0].name,pin.name)
+ assert.equal(markers[0].osm,pin.osm)
+ assert.equal(markers[0].lon,pin.lon)
+ assert.equal(markers[0].address,'10 W Pine St')
+ for(const other of [{name:'Cafe',address:'12 W Pine St'},{name:'Cafe Pharmacy'},{type:'food'}]){
+  const separate=[{...pin,...other}]
+  extra.markers(box,['coffee'],separate)
+  assert.equal(separate.length,2)
+ }
+ const raw=[]
+ extra.markers(box,['coffee'],raw)
+ assert.equal(raw[0].name,'Cafe')
+ assert.equal(raw[0].lon,-112.0801)
+})
 
 test('optional place index matches street aliases and retains the original address result',t=>{
  const extra=pilot(t),existing=[{kind:'address',label:'501 West Deer Valley Road',lat:33.683,lon:-112.081}]
@@ -195,4 +216,24 @@ test('autocomplete ranks local businesses ahead of distant towns and retains exp
  }
  assert.equal(placeSuggestions('Starbuck, MN',origin,geo,region)[0].region,'MN')
  assert.equal(placeSuggestions('Starbuck',[45.61,-95.53],geo,region)[0].region,'MN')
+})
+
+test('nearest voice destination requires a local business name, ignores towns and resolves branch duplicates',async()=>{
+ const origin=[33,-112]
+ const store={business:'Example Coffee',lat:33.01,lon:-112,address:'1 Main St'}
+ const rows=[
+  {...store,lat:33.04,address:'2 Main St'},
+  {...store,business:'Example Coffee Supplies',lat:33.001},
+  {kind:'Town',name:'Example Coffee',lat:33.0001,lon:-112},
+  {...store,lat:33.011},store
+ ]
+ const geo={search:()=>rows}
+ const resolve=(q,point,nearest)=>mapDestination(q,point,nearest,geo,null,null,async(_,rows)=>rows)
+ const nearest=await resolve('example coffee',origin,true)
+ assert.deepEqual(nearest.destination,{name:store.business,address:store.address,lat:33.011,lon:store.lon})
+ assert.match((await resolve('example coffee',origin,false)).message,/Several/)
+ rows.shift()
+ assert.deepEqual(await resolve('example coffee',origin,false),nearest)
+ assert.match((await resolve('example',origin,true)).message,/No nearby/)
+ assert.match((await resolve('example coffee',[34,-112],true)).message,/No nearby/)
 })

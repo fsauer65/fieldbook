@@ -47,6 +47,7 @@ export function lookAhead({steps,language,through=[]},run=translate){
  })
  const extras=[words.now,words.end,words.arrived,words.lost,words.offroute,words.unavailable,words.waiting,words.checking]
  if(steps.slice(0,-1).some(s=>s.arrival))extras.unshift(words.stop)
+ for(const {rampCue} of steps)if(rampCue&&!extras.includes(rampCue))extras.push(rampCue)
  const arrivals=steps.flatMap(step=>[step.approach,step.reached].filter(Boolean).map(text=>[text,step.placeName?[step.placeName]:[]]))
  for(const lane of [...steps.map(s=>s.lane),...through]){
   if(lane&&!extras.includes(lane.text))extras.push(lane.text)

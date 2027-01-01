@@ -61,7 +61,9 @@ export function routingEngine(worker=command,cli=once){
   }
   const key=args&&args[1]+'\t'+args[2]
   if(cache.has(key))return {stdout:cache.get(key)}
-  const cmd=!disabled&&worker()
+  // Installed workers only support route and trace. Send matrices to
+  // the bundled CLI without terminating the warm guidance worker.
+  const cmd=args?.[1]!=='sources_to_targets'&&!disabled&&worker()
   if(!args&&(!cmd||ready))return
   let stdout
   if(cmd){

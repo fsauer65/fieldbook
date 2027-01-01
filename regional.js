@@ -1,5 +1,5 @@
 import {open} from 'node:fs/promises'
-import {directionLanguage,sidewalkPrompt,laneAdvice,arrivalPrompt,stopReached} from './direction-languages.js'
+import {directionLanguage,highwayRampPrompt,sidewalkPrompt,laneAdvice,arrivalPrompt,stopReached} from './direction-languages.js'
 import {profile} from './terrain.js'
 import {routerPath} from './runtime-paths.js'
 import {area,mapsRoot} from './data-paths.js'
@@ -721,6 +721,44 @@ export function driveOptions(preference='balanced',cautious=false){
  else if(preference!=='balanced')throw Error('Invalid driving preference.')
  return options
 }
+// Keep the search and final route on the same road/path network.
+function travelCosting(mode,{drivePreference,avoid4wd,bikePreference}){
+ if(mode==='auto')return {auto:driveOptions(drivePreference,avoid4wd===true)}
+ if(mode==='pedestrian')return {pedestrian:{sidewalk_factor:.9,walkway_factor:.95}}
+ if(mode==='bicycle')return {bicycle:bikeOptions(bikePreference)}
+ throw Error('Invalid travel mode.')
+}
+// One-to-many Valhalla search. No guidance session, narration or active
+// itinerary is created while comparing destinations.
+export async function travelTimes(origin,rows,options={},query=travelMatrix){
+ const {boxes=[],avoid=[],mode='auto'}=options
+ if(!valid(origin)||!Array.isArray(avoid)||!avoid.every(valid))throw Error('Check the starting point and exclusions.')
+ const exclude_polygons=exclusions(boxes,[origin])
+ const location=([lat,lon])=>({lat,lon,search_cutoff:500})
+ const base={sources:[location(origin)],costing:mode,units:'kilometers',exclude_polygons,
+  exclude_locations:avoid.map(location),costing_options:travelCosting(mode,options)}
+ const candidates=rows.filter(({lat,lon})=>valid([lat,lon])&&!boxes.some(box=>hitsArea([lat,lon],[lat,lon],box)))
+ const ranked=[]
+ // Keep requests below Windows command-line limits, including exclusions.
+ for(let i=0;i<candidates.length;i+=128){
+  const batch=candidates.slice(i,i+128)
+  const targets=batch.map(r=>location([r.lat,r.lon]))
+  const times=await query({...base,targets})
+  for(const pair of times){
+   const row=batch[pair.to_index]
+   if(!row||!Number.isFinite(pair.time)||pair.time<0||!Number.isFinite(pair.distance))continue
+   ranked.push({...row,travelSeconds:pair.time,travelMeters:Math.round(pair.distance*1000)})
+  }
+ }
+ return ranked.sort((a,b)=>a.travelSeconds-b.travelSeconds||a.travelMeters-b.travelMeters)
+}
+async function travelMatrix(request){
+ const {stdout}=await run(resolve(routerPath),['config.json','sources_to_targets',JSON.stringify(request)],
+  {cwd:join(mapsRoot,'roads'),timeout:30000,maxBuffer:4*1024*1024})
+ const times=JSON.parse(stdout).sources_to_targets?.[0]
+ if(!Array.isArray(times))throw Error('Travel times unavailable.')
+ return times
+}
 export function ascent(samples){
  if(!samples.length||!samples.every(Number.isFinite))return null
  let gain=0
@@ -991,13 +1029,11 @@ export async function plan({points,places,usesCrossing,resolveSide,resolveStore,
  const locale=directionLanguage(language)
  const req={language:locale.locale,exclude_polygons:exclusions(boxes,points),locations:points.map(loc),costing:mode,units:'kilometers',exclude_locations:avoid.map(loc),shape_format:'polyline6'}
  const cautious=mode==='auto'&&avoid4wd===true
- if(mode==='auto')req.costing_options={auto:driveOptions(drivePreference,cautious)}
+ req.costing_options=travelCosting(mode,{drivePreference,avoid4wd,bikePreference})
  if(mode==='pedestrian'&&!['standard','gain'].includes(walkPreference))throw Error('Invalid walking preference.')
  if(mode==='pedestrian'){
-  req.costing_options={pedestrian:{sidewalk_factor:.9,walkway_factor:.95}}
   if(walkPreference==='standard'&&points.length===2)req.alternates=2
  }
- if(mode==='bicycle')req.costing_options={bicycle:bikeOptions(bikePreference)}
  if(!existsSync(folder+'/config.json')||!existsSync(routerPath))throw Error('Routing data is not installed.')
  if(routing)throw Error('Still calculating the previous route.')
  if(!signal)routing=true
@@ -1101,6 +1137,7 @@ export async function plan({points,places,usesCrossing,resolveSide,resolveStore,
     // branch point. Keep the local street turn after turn-lane cleanup.
     streetTurn:mode==='auto'&&[10,15].includes(m.type)||undefined,
     ramp:mode==='auto'&&[17,18,19,20,21].includes(m.type)||undefined,
+    rampCue:mode==='auto'?highwayRampPrompt(language,m,l.maneuvers[j-1]):undefined,
     shape:offset+m.begin_shape_index,seconds:m.time,departure:j===0,arrival:j===l.maneuvers.length-1
    }))
    const final=i===trip.legs.length-1

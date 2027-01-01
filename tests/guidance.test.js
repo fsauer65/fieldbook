@@ -20,7 +20,7 @@ test('distance along a bend, one approach, final turn, next turn and arrival',()
  assert.match(first.text,/Drive east.*600 meters.*Turn left/)
  assert.equal(track(fix(1000,.0002),1000).speak,false)
  assert.equal(track(fix(5000,.002),5000).speak,false)
- const advance=track(fix(6000,.0024),6000)
+ const advance=track(fix(6500,.0024),6500)
  assert.equal(advance.speak,true)
  assert.match(advance.text,/In 300 meters/)
  assert.equal(track(fix(12000,.0048),12000).speak,false)
@@ -72,10 +72,30 @@ test('fresh GPS automatically starts guidance, stale fixes stay quiet and arriva
  v.update(fix(21000,.005,.003),21000)
  v.update(fix(26000,.005,.00499),26000)
  assert.equal(v.status().active,false)
+ assert.equal(v.command('status',id).arrived,true)
  assert.equal(messages.at(-1),'You have arrived at your destination.')
  v.setRoute(null)
+ assert.equal(v.status().arrived,false)
  assert.throws(()=>v.command('discard',id))
 })
+test('a via stop and GPS loss leave the trip unfinished until final arrival',()=>{
+ const nav=guidance({stop(){},say(){}})
+ const via={...steps[1],arrival:true,reached:'You have arrived at your stop.'}
+ const id=nav.setRoute({path,steps:[steps[0],via,steps[2]]},'auto')
+ nav.update(fix(0,0),0)
+ nav.update(fix(7500,.0025),7500)
+ nav.update(fix(15000,.005),15000)
+ assert.equal(nav.status().atStop,true)
+ assert.equal(nav.command('status',id).arrived,false)
+ nav.update(null,25000)
+ assert.equal(nav.status().arrived,false)
+ nav.update(fix(45000,.005,.005),45000)
+ assert.equal(nav.status().arrived,true)
+ nav.setRoute(route,'auto')
+ assert.equal(nav.status().arrived,false)
+ assert.throws(()=>nav.command('status',id),/Route changed/)
+})
+
 test('localized speech uses an installed voice, stdin only and cancels on stop',async()=>{
  let killed=0,line
  const player=speech((cmd,args,options,done)=>{
@@ -594,41 +614,112 @@ test('stationary GPS gives the first instruction, defers later reminders and rec
  assert.equal(at(12000,.00245,4).speak,false)
 })
 
-test('street cues target 50 feet plus sampling and speech lead, in either unit system',()=>{
+test('driving cues leave time to hear the direction after a missed threshold and delayed poll',()=>{
  for(const units of ['imperial','metric']){
-  const at=(track,t,meters,speedMps,age=0)=>track({...fix(t,.005-meters/111195),speedMps},t+age)
-  const slow=tracker(route,'auto',()=>units)
-  assert.doesNotMatch(at(slow,0,16,1).text,/^Now/)
-  assert.match(at(slow,1000,15,1).text,/^Now/)
-  const fast=tracker(route,'auto',()=>units)
-  assert.doesNotMatch(at(fast,0,42,12).text,/^Now/)
-  const cue=at(fast,1000,29.9,12,250)
-  assert.match(cue.text,/^Now/)
-  assert.ok(cue.speak)
-  assert.equal(at(fast,2000,18,12).speak,false)
+  for(const [speed,ramp] of [[12,false],[20,false],[30,true]]){
+   const track=tracker({...route,steps:[steps[0],{...steps[1],ramp},steps[2]]},'auto',()=>units)
+   const at=(t,m)=>track({...fix(t,.005-m/111195),speedMps:speed},t+400)
+   // Cross the threshold just after a one-second fix. Even with 400 ms
+   // of polling delay and 500 ms of startup, the cue starts before the turn.
+   const seconds=ramp?2:3.5
+   const before=Math.min(ramp?120:90,(seconds+1.9)*speed)+1
+   at(0,before+speed)
+   assert.doesNotMatch(at(1000,before).text,/^Now/)
+   const cue=at(2000,before-speed)
+   assert.match(cue.text,/^Now, turn left/)
+   assert.ok(cue.speak)
+   assert.ok((before-speed)/speed-.9>=Math.min(seconds,(ramp?120:90)/speed-1.9))
+   assert.equal(at(3000,before-2*speed).speak,false)
+  }
  }
 })
-test('a ramp targets its mapped split without the extra street offset',()=>{
- const ramp={...route,steps:[steps[0],{...steps[1],ramp:true,instruction:'Take exit 214A.'},steps[2]]}
- const track=tracker(ramp,'auto')
- const at=(t,meters)=>track({...fix(t,.005-meters/111195),speedMps:30},t)
- assert.doesNotMatch(at(0,70).text,/^Now/)
- assert.doesNotMatch(at(1000,40).text,/^Now/)
- const split=at(2000,10)
- assert.match(split.text,/^Now, take exit 214A/)
- assert.ok(split.speak)
- assert.equal(at(2200,4).speak,false)
+test('mapped street turns give notice before simulated braking across GPS sampling offsets',()=>{
+ const trip={path,steps:[steps[0],{...steps[1],streetTurn:true},steps[2]]}
+ // Decelerate to 10 mph at 2.5 m/s². Shift the one-second GPS cycle
+ // through the approach, with a 400 ms poll delay and 500 ms audio startup.
+ for(const mph of [25,35,45]){
+  const speed=mph*.44704,final=10*.44704,deceleration=2.5
+  const brakeDistance=(speed**2-final**2)/(2*deceleration)
+  for(let phase=0;phase<1000;phase+=50){
+   const heard=[]
+   let time
+   const nav=guidance({stop(){},say(text){if(text.startsWith('Now,'))heard.push(time+900)}})
+   nav.setRoute(trip,'auto')
+   for(time=phase;time<15000+1000*(speed-final)/deceleration;time+=1000){
+    const dt=time/1000-15
+    const meters=brakeDistance-speed*dt+deceleration*Math.max(0,dt)**2/2
+    const speedMps=speed-deceleration*Math.max(0,dt)
+    nav.update({...fix(time,.005-meters/111195),speedMps},time+400)
+   }
+   assert.equal(heard.length,1)
+   assert.ok(heard[0]<15000,mph+' mph, GPS offset '+phase+' ms')
+  }
+ }
+})
+test('street cue anticipates braking and stays early as the driver slows down',()=>{
+ // Distances follow one-second fixes on the same approach. Each profile
+ // would still be outside a window computed from its final speed alone.
+ for(const samples of [
+  [[120,20],[101,18],[84,16],[69,14],[56,12],[45,10]],
+  [[110,20],[92,16],[79,10],[71,6],[66,4]],
+  [[120,20],[101,18],[84,16],[75,2],[74,0],[74,0],[73,2]]
+ ]){
+  const track=tracker(route,'auto')
+  const spoken=[]
+  for(const [i,[meters,speedMps]] of samples.entries()){
+   const result=track({...fix(i*1000,.005-meters/111195),speedMps},i*1000)
+   if(result.speak&&result.text.startsWith('Now,'))spoken.push(i)
+  }
+  assert.deepEqual(spoken,[2])
+ }
+})
+test('an approach at 27 mph gets its cue before braking starts',()=>{
+ const track=tracker(route,'auto')
+ const at=(t,m,speedMps)=>track({...fix(t,.005-m/111195),speedMps},t)
+ at(0,82,12)
+ assert.equal(at(1000,70,12).speak,false)
+ const cue=at(2000,58,12)
+ assert.equal(cue.text,'Now, turn left onto Pine.')
+ assert.ok(cue.speak)
+ assert.equal(at(3000,47,10).speak,false)
+})
+test('a stop, GPS interruption or sustained crawl clears the old approach speed',()=>{
+ for(const reason of ['stopped','lost','slow']){
+  const track=tracker(route,'auto')
+  const at=(t,m,speedMps)=>track({...fix(t,.005-m/111195),speedMps},t)
+  at(0,110,20)
+  if(reason==='stopped')at(1000,98,0)
+  if(reason==='lost')track(null,1000)
+  if(reason==='slow')for(let i=1;i<=5;i++)at(i*1000,101-2*i,2)
+  const crawl=at(reason==='slow'?6000:2000,89,2)
+  assert.doesNotMatch(crawl.text,/^Now/)
+ }
+})
+test('slow street turns stay close and fast approaches have a bounded lead',()=>{
+ for(const [speed,outside,inside] of [[1,17,16],[35,91,89]]){
+  const track=tracker(route,'auto')
+  const at=(t,m)=>track({...fix(t,.005-m/111195),speedMps:speed},t)
+  assert.doesNotMatch(at(0,outside).text,/^Now/)
+  assert.match(at(1000,inside).text,/^Now/)
+ }
+})
+test('a skipped intersection never starts a new turn cue on the outbound street',()=>{
+ const track=tracker(route,'auto')
+ track({...fix(0,.004),speedMps:20},0)
+ const passed=track({...fix(5000,.005,2/111195),speedMps:20},5000)
+ assert.equal(passed.speak,false)
+ assert.equal(track({...fix(6000,.005,.0002),speedMps:20},6000).index,2)
 })
 test('lane preparation moves the single reminder earlier for fast roads and ramps',()=>{
  for(const [ramp,speedMps,meters,metric,imperial] of [
-  [false,23,475,'500 meters','0.3 miles'],[true,18,790,'800 meters','0.5 miles']
+  [false,23,475,'500 meters','half a mile'],[true,18,490,'500 meters','half a mile']
  ]){
   for(const units of ['metric','imperial']){
    const track=tracker({path:[[0,0],[0,.02],[.005,.02]],steps:[steps[0],{...steps[1],ramp},steps[2]]},'auto',()=>units)
    const at=(t,m,speedMps)=>track({...fix(t,.02-m/111195),speedMps},t)
    assert.ok(at(0,1600,speedMps).speak)
    assert.equal(at(29000,850,speedMps).speak,false)
-   const reminder=at(50000,meters,speedMps)
+   const reminder=at(50000,units==='imperial'?790:meters,speedMps)
    assert.ok(reminder.speak)
    assert.ok(reminder.text.includes(units==='metric'?metric:imperial),reminder.text)
    assert.equal(at(56000,360,17).speak,false)
@@ -739,7 +830,9 @@ test('signals replace only the advance audio, keep the lane and ignore duplicate
  assert.match(drive([1,5],'nl')(0,.0024).voiceText,/Sla bij het volgende verkeerslicht linksaf/)
  for(const signals of [undefined,[],[1],[1,3,5]])assert.match(drive(signals)(0,.0024).voiceText,/meters, use the left lane to turn left onto Pine/)
  assert.match(drive([1,5])(0,.00295).voiceText,/meters, use the left lane/)
- assert.match(drive([1,5],'en',33)(0,.0024).voiceText,/meters, use the left lane/)
+ assert.match(drive([1,5],'en',28)(0,.0024).voiceText,/meters, use the left lane/)
+ // At 33 m/s there is no longer time for a seven-second lane prompt.
+ assert.equal(drive([1,5],'en',33)(0,.0024).voiceText,undefined)
 })
 test('visible signal requests are scoped to the current route and valid viewport',()=>{
  const nav=guidance({say(){},stop(){}})
@@ -1091,6 +1184,33 @@ test('stationary drift does not reroute, advance or repeat the opening cue on re
   assert.equal(plans,1)
  }
 })
+test('a short GPS-to-road gap starts guidance once, then normal matching takes over',()=>{
+ for(const [mode,lat] of [['pedestrian',.0003],['bicycle',.0003],['auto',.00039]]){
+  const heard=[]
+  const nav=guidance({stop(){},say:t=>heard.push(t)})
+  const trip={...route,seconds:600}
+  nav.setRoute(trip,mode,()=>{},[[lat,0],path.at(-1)],false,true)
+  for(let t=0;t<=3000;t+=1000)nav.update({...fix(t,0,lat),speedMps:0},t)
+  assert.equal(heard.length,1)
+  assert.ok(nav.status().eta)
+  assert.equal(nav.status().covered,0)
+  nav.update({...fix(4000,0),speedMps:1},4000)
+  assert.equal(heard.length,1)
+  nav.update({...fix(5000,0,lat),speedMps:1},5000)
+  assert.match(nav.status().text,/Checking position/)
+ }
+})
+test('departure tolerance excludes manual starts, large gaps and unrelated fixes',()=>{
+ for(const [gps,origin,lat] of [[false,.0003,.0003],[true,.0005,.0005],[true,.0003,-.0003]]){
+  const heard=[]
+  const nav=guidance({stop(){},say:t=>heard.push(t)})
+  nav.setRoute({...route,seconds:600},'pedestrian',()=>{},[[origin,0],path.at(-1)],false,gps)
+  nav.update({...fix(0,0,lat),speedMps:0},0)
+  assert.equal(nav.status().eta,undefined)
+  assert.deepEqual(heard,[])
+ }
+})
+
 test('an unmatched stationary start waits for movement or a valid match',()=>{
  const heard=[]
  const nav=guidance({stop(){},say:t=>heard.push(t)})
@@ -1111,4 +1231,106 @@ test('sidewalk advice is visible in advance and spoken at the walking turn',()=>
  const turn=track(fix(12000,.00498),12000)
  assert.ok(turn.speak)
  assert.match(turn.voiceText??turn.text,/left sidewalk/)
+})
+
+test('imperial prompts use familiar fractions and round feet between milestones',()=>{
+ for(const [miles,text] of [[.25,'a quarter of a mile'],[.3,'1,600 feet'],[.5,'half a mile'],[.75,'three quarters of a mile'],[.98,'1 mile']]){
+  assert.equal(distance(miles*1609.344,'imperial','en',true),text)
+ }
+ assert.equal(distance(804.672,'imperial','nl',true),'een halve mijl')
+ assert.equal(distance(804.672,'metric','en',true),'800 meters')
+})
+
+test('short driving approaches use a single round reminder with room for the final cue',()=>{
+ for(const [start,units,threshold,text] of [[330,'imperial',152.4,'500 feet'],[180,'imperial',60.96,'200 feet'],[330,'metric',150,'150 meters'],[180,'metric',50,'50 meters']]){
+  const track=tracker(route,'auto',()=>units)
+  const at=(time,m)=>track({...fix(time,.005-m/111195),speedMps:3},time)
+  assert.ok(at(0,start).speak)
+  assert.equal(at(20000,threshold+2).speak,false)
+  const cue=at(21000,threshold-1)
+  assert.ok(cue.speak)
+  assert.equal(cue.text,'In '+text+', Turn left onto Pine.')
+  assert.equal(at(27000,threshold-3).speak,false)
+  assert.match(at(35000,12).text,/^Now,/)
+ }
+})
+
+test('a highway exit gets one short prepared cue at the split with full details on screen',async()=>{
+ const {highwayRampPrompt}=await import('../direction-languages.js')
+ const rampCue=highwayRampPrompt('en',{type:20},{highway:true})
+ assert.equal(highwayRampPrompt('en',{type:17},{}),undefined)
+ assert.equal(highwayRampPrompt('en',{type:24},{highway:true}),undefined)
+ assert.equal(highwayRampPrompt('en',{type:19,highway:true},{}),'Take the ramp on the left now.')
+ const instruction='Take exit 298 on the right toward Sedona.'
+ const track=tracker({...route,steps:[steps[0],{...steps[1],ramp:true,rampCue,instruction},steps[2]]},'auto')
+ const at=(time,m)=>track({...fix(time,.005-m/111195),speedMps:28},time)
+ assert.ok(at(0,490).text.includes(instruction))
+ const prepared=at(13000,126).prepare
+ assert.equal(prepared.text,'Take the ramp on the right now.')
+ const cue=at(15000,70)
+ assert.equal(cue.text,prepared.text)
+ assert.ok(cue.speak)
+ assert.equal(cue.turn.instruction,instruction)
+ assert.equal(at(16000,42).speak,false)
+})
+
+test('long local and highway legs announce both milestones before the normal approach and turn',()=>{
+ for(const ramp of [false,true])for(const units of ['imperial','metric']){
+  const track=tracker({path:[[0,0],[0,.05],[.005,.05]],steps:[steps[0],{...steps[1],ramp},steps[2]]},'auto',()=>units)
+  const calls=[]
+  for(let m=4200,t=0;m>0;m-=15,t+=1000){
+   const cue=track({...fix(t,.05-m/111195),speedMps:15},t)
+   if(cue.speak)calls.push(cue.text)
+  }
+  assert.equal(calls.length,5,calls.join(' / '))
+  const expected=units==='imperial'?['2 miles','1 mile',ramp?'half a mile':'1,000 feet']:
+   ['2 kilometers','1 kilometer',ramp?'500 meters':'300 meters']
+  assert.deepEqual(calls.slice(1,4),expected.map(d=>'In '+d+', Turn left onto Pine.'))
+  assert.equal(calls[4],'Now, turn left onto Pine.')
+ }
+})
+
+test('a rounded opening call and GPS jitter do not repeat the two- or one-mile warning',()=>{
+ for(const miles of [1,2]){
+  const track=tracker({path:[[0,0],[0,.05],[.005,.05]],steps},'auto',()=>'imperial')
+  const at=(t,offset)=>track({...fix(t,.05-(miles*1609.344+offset)/111195),speedMps:10},t)
+  assert.ok(at(0,90).speak)
+  assert.equal(at(10000,-10).speak,false)
+  assert.equal(at(11000,5).speak,false)
+  assert.equal(at(18000,-20).speak,false)
+ }
+})
+
+test('slow driving adds only the close reminders that fit before the final turn',()=>{
+ for(const units of ['imperial','metric'])for(const speedMps of [3,9,18]){
+  const track=tracker(route,'auto',()=>units)
+  const calls=[]
+  for(let m=550,t=0;m>0;m-=speedMps,t+=1000){
+   const cue=track({...fix(t,.005-m/111195),speedMps},t)
+   if(cue.speak)calls.push(cue.text)
+  }
+  const distances=units==='imperial'?['1,000 feet','500 feet','200 feet']:['300 meters','150 meters','50 meters']
+  const count=speedMps===3?3:speedMps===9?2:1
+  assert.deepEqual(calls.slice(1),[
+   ...distances.slice(0,count).map(d=>'In '+d+', Turn left onto Pine.'),
+   'Now, turn left onto Pine.'
+  ])
+ }
+})
+
+test('close warnings stay quiet through a stop and jitter and yield to the final turn',()=>{
+ const track=tracker(route,'auto',()=>'imperial')
+ const at=(time,m,speedMps=3,busy=false)=>track({...fix(time,.005-m/111195),speedMps},time,busy)
+ at(0,550)
+ at(15000,300)
+ assert.equal(at(30000,152,0).speak,false)
+ assert.equal(at(32000,151,3,true).speak,false)
+ assert.ok(at(33000,148).speak)
+ assert.equal(at(40000,154).speak,false)
+ assert.equal(at(42000,149).speak,false)
+ assert.ok(at(58000,60).speak)
+ const final=at(62000,14,3,true)
+ assert.ok(final.speak)
+ assert.match(final.text,/^Now,/)
+ assert.equal(at(63000,11).speak,false)
 })

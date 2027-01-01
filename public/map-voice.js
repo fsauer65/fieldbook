@@ -3,7 +3,8 @@ const normalize=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').
 const aliases={
  aerial:['aerial','aerial imagery','aerial photos','photos','aerial view','nape','naip','napip'],nir:['infrared','near infra red'],
  relief:['terrain','elevation profile'],publicLand:['public lands'],satellite:['satellite imagery'],
- fuel:['gas','gas station','fuel'],food:['restaurant','food'],coffee:['coffee','coffee shops','cafes','cafe'],
+ fuel:['gas','gas station','fuel'],food:['restaurant','food'],
+ coffee:['coffee','coffee shop','coffee shops','coffeeshop','coffeeshops','coffee house','coffee houses','coffeehouse','coffeehouses','cafes','cafe'],
  atm:['atm','a t m','a t ms','a t m s','atm s','cash machines'],groceries:['grocery stores','supermarkets'],charging:['charging stations'],repair:['repair shops'],
  hospital:['hospital'],pharmacy:['pharmacy','drugstores'],water:['water'],toilets:['bathrooms','toilets'],
  lodging:['hotels'],camp:['camping','campsites'],sources:['water source'],backcountry:['trails','shelters']
@@ -21,7 +22,7 @@ export function mapCommands(labels,trigger='Hey Map'){
    if(!phrase)return {wake:true}
   }else if(!awake)return null
   if(phrase==='zoom in'||phrase==='zoom out')return {view:phrase}
-  if(/^re ?[cs]ent(?:er|re)(?: (?:the )?map)?$/.test(phrase))return {view:'recenter'}
+  if(phrase==='follow my location'||/^re ?[cs]ent(?:er|re)(?: (?:the )?map)?$/.test(phrase))return {view:'recenter'}
   const orientation=/^(?:(?:switch|set|change)(?: the map)? to )?(north|direction|heading|course) ?up$/.exec(phrase)
   if(orientation)return {view:orientation[1]==='north'?'north':'course'}
   if(/^i need (cash|cache|money)$/.test(phrase)||/^(add|i need) an a ?t ?m$/.test(phrase))return {atmStop:true}
@@ -95,12 +96,76 @@ export function commandStream(parse){
  }
 }
 
-export function mountMapVoice(api,labels,trigger,request,apply){
+// Only called for a final, wake-authorized miss. Keep the action literal,
+// especially for route changes, and let embeddings resolve the subject.
+export async function semanticCommand(text,trigger,labels,request,origin,hasRoute=false,selectedMode='auto'){
+ let phrase=normalize(text).replace(/^hey mapp\b/,'hey map')
+ const wake=normalize(trigger)+' '
+ if(phrase.startsWith(wake))phrase=phrase.slice(wake.length)
+ phrase=phrase.replace(/^(?:(?:could|can|would) you )?(?:please )?/,'').replace(/ please$/,'')
+ if(!phrase||phrase.length>120||/\b(and|or|then|not|never|no|don|dont|didn|won|can t|cannot|do i|later|tomorrow|if|without|except|instead|cancel)\b/.test(phrase))return null
+ // A partial transcript could match a shorter saved name. Resolve only
+ // after the final clip and never use similarity to choose a destination.
+ phrase=phrase.replace(/^(go|take me|drive|walk|bike|cycle|navigate|route|guide me|bring me) home$/,'$1 to home')
+ const route=/^(?:go to|navigate to|drive to|walk to|bike to|cycle to|route to|plan a route to|start guidance to|take me to|guide me to|bring me to) (.+)$/.exec(phrase)
+ if(route){
+  const mode=({drive:'auto',walk:'pedestrian',bike:'bicycle',cycle:'bicycle'})[phrase.split(' ')[0]]||selectedMode
+  const nearest=/^(?:the )?(?:nearest|closest) (.+)$/.exec(route[1])
+  if(!nearest){
+   const places=await request('favorites',{})
+   const matches=places.filter(p=>normalize(p.name)===route[1])
+   if(matches.length===1)return {destination:matches[0],mode}
+   if(matches.length)return {message:'More than one saved place matches'}
+   if(route[1]==='home')return {message:'Save a place named Home first'}
+  }
+  const q=nearest?.[1]||route[1]
+  // Preserve the existing in-route gas and ATM stop requests.
+  const service=/^(?:the |an? )?(?:gas|gas station|fuel|fuel station|petrol station|refueling|atm|a t m|cash machine|cashpoint)$/.test(q)
+  if(!hasRoute||!service||!phrase.startsWith('take me to ')){
+   if(!origin)return {message:'Waiting for GPS. Try again after a fix.'}
+   try{
+    const result=await request('map-destination',{q,origin,nearest:!!nearest,mode})
+    return {...result,mode}
+   }
+   catch{return {message:'Offline place search unavailable'}}
+  }
+ }
+ const stop=/^(?:add|insert|make) (?:an? )?(.+?) stop(?: to my route)?$|^(?:stop at|add a stop at|take me to|add) (?:the |an? )?(?:nearest |closest )?(.+)$/.exec(phrase)
+ const display=/^(show me|show|find|locate|display|bring up|enable|turn on|switch on|hide|remove|disable|turn off|switch off|where can i|where is|where are|look for|i want to|i need to) (.+)$/.exec(phrase)
+ const reverse=/^(.+) (on|off)$/.exec(phrase)
+ if(display&&reverse)return null
+ const hide=display?/^(hide|remove|disable|turn off|switch off)$/.test(display[1]):reverse?.[2]==='off'
+ let subject=stop?.[1]||stop?.[2]||display?.[2]||reverse?.[1]||phrase
+ subject=subject.replace(/^(?:me |the |an? |some |nearby |nearest |closest |somewhere to |a place to )+/,'').replace(/ (?:near me|around here|nearby|on the map|layer)$/,'')
+ if(!subject||/\b(show|hide|turn off|turn on|disable|enable|remove|add|stop at)\b/.test(subject))return null
+ const lowFuel=/^(?:i m|im|i am|we re|we are|my car is|the car is|running) (?:almost out of|nearly out of|low on|running low on) (?:gas|fuel|petrol)$/.test(phrase)
+ const key=await request('map-intent',{q:subject})
+ if(!key)return null
+ if(lowFuel)return key==='fuel'&&Object.hasOwn(labels,key)?{id:key,show:true}:null
+ if(stop){
+  if(key==='fuel'&&/^(?:gas|gas station|fuel|fuel station|petrol station|refueling)$/.test(subject))return {gasStop:true}
+  if(key==='atm'&&/^(?:atm|a t m|cash machine|cashpoint)$/.test(subject))return {atmStop:true}
+  return null
+ }
+ if(key==='stop')return (hide||/^(mute|stop|quit|deactivate) /.test(phrase))&&/\b(mic|microphone|listening|voice commands)\b/.test(phrase)?{stop:true}:null
+ if(key==='clear')return /^(clear|hide|remove|erase) (?:the )?all (?:the )?(?:place )?(?:markers|places|pins)$/.test(phrase)?{clear:true}:null
+ if(['in','out','north','course','recenter'].includes(key)){
+  if(hide||!/\b(zoom|closer|wider|farther|further|pull back|map|north|heading|direction|location|position|follow|center|centre|gps|where i am)\b/.test(phrase))return null
+  if(key==='in'||key==='out')return {view:'zoom '+key}
+  return {view:key}
+ }
+ if(!display&&!reverse&&!/^how fast am i going$/.test(phrase))return null
+ if(key!=='speedometer'&&!Object.hasOwn(labels,key))return null
+ return {id:key,show:!hide}
+}
+
+export function mountMapVoice(api,labels,trigger,request,apply,getRouteContext){
  const $=id=>document.getElementById(id)
  const pulse=$('mapVoicePulse')
  const indicator=$('heyMapMic'),status=$('heyMapStatus')
- if(!api?.startMap)return ()=>{}
- let active,session,parse,enabled=false
+ if(!api?.startMap)return
+ indicator.hidden=false
+ let session,parse,enabled=false
  const form=$('mapWakeForm'),input=$('mapWake'),saved=$('mapWakeStatus')
  function configure(value){
   trigger=input.value=value
@@ -195,7 +260,13 @@ export function mountMapVoice(api,labels,trigger,request,apply){
   try{
    const text=await api.mapCommand(clip.samples)
    if(session!==s||Date.now()-clip.time>12000)return
-   const command=s.decode(text,clip,Date.now())
+   let command=s.decode(text,clip,Date.now())
+   if(command?.unknown&&clip.final){
+    const {origin,hasRoute,mode}=getRouteContext()
+    try{command=await semanticCommand(text,trigger,labels,request,origin,hasRoute,mode)||command}catch{}
+    if(session!==s||Date.now()-clip.time>12000)return
+    if(command.destination&&getRouteContext().mode!==mode)return feedback(s,'Travel mode changed. Please try again.')
+   }
    if(!command)return
    if(command.stop)return disable()
    if(command.wake){
@@ -205,7 +276,10 @@ export function mountMapVoice(api,labels,trigger,request,apply){
    s.detect.consume(clip.group)
    if(s.next?.group===clip.group)s.next=null
    showPulse(s,1400)
-   feedback(s,command.unknown?'Try “'+trigger+', show restaurants”':apply(command))
+   let message
+   try{message=command.message||(command.unknown?'Try “'+trigger+', show restaurants”':await apply(command))}
+   catch{message='Map command unavailable'}
+   if(session===s)feedback(s,message)
   }catch{if(session===s)disable('Voice commands stopped. Tap the mic to retry.')}
   finally{
    s.busy=false
@@ -215,7 +289,7 @@ export function mountMapVoice(api,labels,trigger,request,apply){
   }
  }
  function sync(){
-  if(!enabled||!active||$('atlas').hidden||document.hidden){
+  if(!enabled||$('atlas').hidden||document.hidden){
    if(session||enabled)stop()
   }else if(!session)void listen()
  }
@@ -223,5 +297,4 @@ export function mountMapVoice(api,labels,trigger,request,apply){
  new MutationObserver(sync).observe($('atlas'),{attributes:true,attributeFilter:['hidden']})
  document.addEventListener('visibilitychange',sync)
  window.addEventListener('pagehide',stop)
- return live=>{if(active!==live){active=live;indicator.hidden=!live;sync()}}
 }

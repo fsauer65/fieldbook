@@ -267,8 +267,8 @@ main{max-width:1300px}section#atlas{max-width:none}.atlasgrid{display:grid;grid-
 #atlas #outdoorTip button+button{margin-top:6px}
 
 @media screen {
- #mapDock{position:absolute;bottom:14px;left:14px;max-width:calc(100% - 130px);width:max-content;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#103e36;color:white;border-radius:12px}
- #routeEta:not([hidden]){display:grid;text-align:left;gap:2px;padding:10px 14px;border-radius:12px;background:#103e36;color:white;box-shadow:0 2px 8px #0003;pointer-events:auto;font-variant-numeric:tabular-nums}
+ #mapDock{position:absolute;bottom:14px;left:14px;max-width:calc(100% - 130px);width:max-content;display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:#103e36;color:white;border-radius:12px;padding:7px 10px;box-sizing:border-box;box-shadow:0 2px 8px #0003}
+ #routeEta:not([hidden]){display:grid;text-align:left;row-gap:2px;column-gap:10px;padding:0 4px;pointer-events:auto;font-variant-numeric:tabular-nums}
  #routeEta strong{font-size:18px;line-height:1.25}
  #etaLeft{font-size:13px;color:#d4eee6}
 }
@@ -440,10 +440,11 @@ body:has(.frame.mapExpanded){overflow:hidden}
 
 #atlas #mapFullscreen{order:1}
 #atlas :is(#fuelStop,#atmStop){
- width:52px;height:52px;flex:none;margin:5px;padding:0;border-radius:50%;
- border:3px solid #174e46;background:white;color:#173e37;font:32px/1 system-ui
+ width:54px;height:54px;flex:none;margin:0;padding:0;border-radius:50%;
+ border:2px solid white;background:white;color:#173e37;font:32px/1 system-ui
 }
-#atlas :is(#fuelStop,#atmStop):hover{background:#e8f1ff}
+#atlas :is(#fuelStop,#atmStop):disabled{opacity:.5;cursor:default}
+#atlas :is(#fuelStop,#atmStop):enabled:hover{background:#e8f1ff}
 #fuelStatus{max-width:24ch;padding:8px 12px;font-weight:600}
 
 #placeEditor label{display:block;font-weight:600;margin:16px 0 8px}
@@ -472,6 +473,7 @@ body:has(.frame.mapExpanded){overflow:hidden}
  padding:4px 11px;border-radius:10px;border:2px solid white;background:#005bb8;color:white;
  box-shadow:0 2px 6px #0004;font:700 15px/1.2 system-ui;pointer-events:none
 }
+#atlas #gpsStreet .highwaySign{height:1.7em;margin:0;vertical-align:-.48em}
 #atlas .frame:is(:fullscreen,.mapExpanded) #gpsStreet:not([hidden]){font-size:18px}
 
 #atlas #baseMapLegend{margin:12px 0;padding:12px 16px;border:1px solid var(--line,#d5dce0);border-radius:12px;background:var(--panel,#fff)}
@@ -525,13 +527,7 @@ body:has(.frame.mapExpanded){overflow:hidden}
 #atlas #quickLayers button:hover{box-shadow:0 0 0 3px #ffffff88,0 2px 7px #10232b55}
 #atlas #quickLayers button[aria-pressed=true],
 #atlas #quickLayers #placeToggle:is([aria-expanded=true],:has(.placeCount)){background:#0067da}
-#atlas #quickLayers :is(#placeToggle,#fuelStop,#atmStop){grid-row:-2;grid-column:1;margin:0}
-#atlas #quickLayers :is(#fuelStop,#atmStop){font-size:36px;background:white;color:#173e37}
-#atlas #quickLayers :is(#fuelStop,#atmStop)[hidden]{display:none}
-#atlas #quickLayers #atmStop{grid-row:-3}
-#atlas #quickLayers.twoRows #atmStop{grid-column:2;grid-row:-2}
-#atlas #quickLayers:not(.twoRows):has(#fuelStop:not([hidden])) #placeToggle{grid-row:-4}
-#atlas #quickLayers:has(#fuelStop:not([hidden])) #placeToggle{grid-row:-3}
+#atlas #quickLayers #placeToggle{grid-row:-2;grid-column:1;margin:0}
 #quickLayers .placeCount{
  position:absolute;right:-5px;top:-6px;display:grid;place-items:center;
  min-width:25px;height:25px;padding:0 5px;border-radius:20px;border:2px solid white;
@@ -543,8 +539,8 @@ body:has(.frame.mapExpanded){overflow:hidden}
 }
 
 #atlas #heyMapMic:not([hidden]){
- grid-column:2;grid-row:1/3;align-self:center;display:grid;place-items:center;
- width:48px;height:48px;border-radius:50%;margin-left:8px;padding:0;
+ align-self:center;display:grid;place-items:center;
+ width:54px;height:54px;border-radius:50%;margin:0;padding:0;
  color:white;background:#116653;border:2px solid white
 }
 #atlas #heyMapMic svg{width:27px;height:27px}
@@ -589,3 +585,73 @@ body:has(.frame.mapExpanded){overflow:hidden}
 #atlas #crosswalkBar span{flex:1 0 100%;text-align:center}
 #atlas #crosswalkBar button{font-size:15px;min-height:36px;padding:6px 12px}
 #mapEdit #removeCrosswalk{color:var(--red,#bf342c)}
+
+/* Full-screen routing shares the sidebar's endpoint controls. */
+#atlas #favorites .routeShortcutChoice{display:flex;align-items:center;gap:8px;margin:5px 0 8px;cursor:pointer;font-size:14px}
+#atlas #favorites .routeShortcutChoice input{margin:0;width:18px;min-width:18px;height:18px;accent-color:#116653}
+#atlas .routeShortcutChoice:has(:disabled){opacity:.55}
+#openRouteSheet{display:none}
+#atlas #endRoute:not([hidden]),
+#atlas .frame:is(:fullscreen,.mapExpanded) #openRouteSheet:not([hidden]){
+ display:grid;place-items:center;flex:none;background:#116653;color:white;pointer-events:auto;touch-action:manipulation;
+ width:54px;height:54px;padding:0;border-radius:50%;border:2px solid white;margin:0
+}
+#atlas :is(#openRouteSheet,#endRoute) svg{width:36px;height:36px}
+#atlas #endRoute:not([hidden]){position:relative;background:var(--end-color,#bb2332)}
+#atlas #endRoute:hover{--end-color:#981b27}
+#atlas #endRoute::after{
+ content:"";position:absolute;width:43px;height:3px;border-radius:2px;background:white;
+ box-shadow:0 0 0 1.5px var(--end-color,#bb2332);transform:rotate(45deg)
+}
+#atlas #routeSheet{
+ position:fixed;inset:auto auto 14px 14px;margin:0;box-sizing:border-box;width:min(500px,100vw - 28px);
+ max-width:none;max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;
+ background:var(--panel,#fff);color:var(--text,#17283a);border:0;border-radius:22px;
+ padding:0 18px 18px;box-shadow:0 14px 54px #071e3055;font-size:17px;line-height:1.4
+}
+#routeSheet::backdrop{background:#071d2c40}
+@media(prefers-reduced-motion:no-preference){
+ #routeSheet[open]{animation:slideRouteUp .22s ease-out}
+ @keyframes slideRouteUp{from{transform:translateY(calc(100% + 15px))}}
+}
+#atlas .routeSheetBar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:10px;background:inherit;padding:14px 0}
+#atlas .routeSheetBar h2{font:700 23px/1.2 system-ui;color:inherit;margin:0 auto 0 0}
+#atlas #routeSheet button{min-height:48px;touch-action:manipulation}
+#atlas #routeSheet .routeSheetBar button{
+ display:grid;place-items:center;width:50px;padding:0;border-radius:14px;
+ background:var(--field,#edf2f6);color:inherit
+}
+#atlas #routeSheet #routeKeyboard{background:#116653;color:white;width:64px}
+#atlas #routeSheet .routeSheetBar svg{width:28px;height:28px}
+#atlas #sheetModes{background:var(--field,#eef0f4);margin-bottom:12px}
+#atlas #sheetModes button{font-size:15px;min-width:0;color:inherit}
+#atlas #sheetModes [aria-pressed=true]{background:#116653;color:white}
+#atlas #routeShortcuts:not([hidden]){display:grid;gap:10px}
+#atlas #routeShortcuts button{
+ display:flex;align-items:center;gap:14px;min-height:82px;text-align:left;
+ padding:14px 16px;border-radius:16px;background:var(--field,#eaf4f1);color:inherit
+}
+#atlas #routeShortcuts svg{flex:none;width:28px;height:28px;color:var(--action,#116653)}
+#atlas #routeShortcuts span{flex:1;min-width:0}
+#atlas #routeShortcuts strong{display:block;font-size:21px;overflow-wrap:anywhere}
+#atlas #routeShortcuts small{font-size:15px;overflow-wrap:anywhere}
+#atlas #routeSheet :is(#routeShortcuts,.routeSheetBar) button:hover{box-shadow:inset 0 0 0 2px var(--blue,#1684ff)}
+#atlas #sheetNotice:not(:empty){padding-top:12px;font-weight:600;overflow-wrap:anywhere}
+#atlas #routeSheet .endpoint{min-height:62px}
+#atlas #routeSheet .endpoint label{font-size:16px;min-width:65px}
+#atlas #routeSheet .stopField input{min-width:0;border:0;box-shadow:none;background:none;padding:12px 3px;font-size:19px;color:inherit}
+#atlas #routeSheet .stopField small:not([hidden]){display:block;padding:0 3px 8px;overflow-wrap:anywhere;font-size:14px}
+#atlas #routeSheet .stopField small[hidden]{display:none}
+#atlas #routeSheet #stopList :is(.savePin,.grip){min-width:42px;background:transparent;font-size:20px}
+#atlas #routeSheet .viaTitle{font-size:18px}
+#atlas #routeSheet .routeExtras button,#atlas #routeSheet #viaMap{padding:9px 12px;font-size:16px}
+#atlas #routeSheet .suggest{max-height:min(30dvh,240px);overflow:auto}
+#atlas #routeSheet .suggest button{width:100%;padding:12px;font-size:17px;line-height:1.35}
+#atlas #routeSheet #go{background:#116653;color:white;font-size:19px;min-height:56px}
+@media(max-width:420px){
+ #atlas #routeSheet{padding:0 10px 10px}
+ #atlas #routeSheet .endpoint label{min-width:44px;gap:4px;font-size:14px}
+ #atlas #routeSheet #stopList :is(.savePin,.grip){min-width:34px}
+ #atlas #routeSheet .stopField input{font-size:16px}
+}
+canvas.highwaySign{border-radius:0;display:inline-block;height:1.85em;width:auto;vertical-align:middle;margin:2px .08em;pointer-events:none}

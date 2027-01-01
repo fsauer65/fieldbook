@@ -3,7 +3,7 @@ import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {DatabaseSync} from 'node:sqlite'
 import {leg} from './public/route.js'
-import {cashInfo,mergeBusinesses,placeMatches} from './business.js'
+import {branchName,cashInfo,mergeBusinesses,placeMatches,sameBranch} from './business.js'
 import {nearestMatches} from './nationwide.js'
 import {norm} from './geocode.js'
 
@@ -60,7 +60,7 @@ export function overture(root=process.env.FIELD_ARCHIVES||'runtime/archives'){
  function states(box){
   return [...bounds].filter(([,b])=>intersects(box,b)||(b[0]< -170&&box[2]>170)).map(([st])=>st)
  }
- function search(q,origin,existing){
+ function search(q,origin,existing,businessLimit=6){
   const localities=(q.loc||[]).map(r=>r.state).filter(Boolean)
   const near=origin?states([origin[1]-.35,origin[0]-.35,origin[1]+.35,origin[0]+.35]):[]
   const targets=q.state?[q.state]:localities.length?localities:
@@ -79,10 +79,10 @@ export function overture(root=process.env.FIELD_ARCHIVES||'runtime/archives'){
   }
   if(origin)found.sort((a,b)=>distance(origin,a)-distance(origin,b))
   const house=/^\d+[a-z]? /i.test(norm(q.street||''))
-  const businesses=placeMatches(unique(found.filter(r=>r.business)),q.street||'').slice(0,6)
+  const businesses=placeMatches(unique(found.filter(r=>r.business)),q.street||'').slice(0,businessLimit)
   const addresses=unique([...found,...existing].filter(r=>r.kind==='address'))
   const first=house&&businesses.length>1?addresses.splice(0,1):[]
-  return unique([...first,...businesses,...addresses,...existing]).slice(0,12)
+  return unique([...first,...businesses,...addresses,...existing]).slice(0,Math.max(12,businessLimit))
  }
  return {
   search,
@@ -110,7 +110,7 @@ export function liveDirectory(root){
  return {
   reload(){current?.close();current=overture(root)},
   release(){current?.close()},
-  search:(q,origin,existing)=>current?.search(q,origin,existing)??existing,
+  search:(q,origin,existing,limit)=>current?.search(q,origin,existing,limit)??existing,
   details:r=>current?.details(r),
   branches:box=>current?.branches(box),
   covers:st=>current?.covers(st),
@@ -188,7 +188,7 @@ function shard(file,code){
  }
  function markers(box,types,rows){
   const known=new Map()
-  const key=r=>r.type+' '+norm(r.name||'')
+  const key=r=>r.type+' '+branchName({business:r.name||''})
   for(const r of rows){
    if(!known.has(key(r)))known.set(key(r),[])
    known.get(key(r)).push(r)
@@ -208,9 +208,12 @@ function shard(file,code){
    }
    const k=key(row)
    if(!known.has(k))known.set(k,[])
-   const match=osm.get(row.osm)||known.get(k).find(p=>distance([p.lat,p.lon],row)<80)
+   const match=osm.get(row.osm)||known.get(k).find(p=>sameBranch(p,row))
    if(match){
-    if(row.osm&&match.osm===row.osm)Object.assign(match,{name:r.business,address:r.address,city:r.city})
+    // Keep the mapped pin and its edit key. Fill gaps for the place card
+    // without replacing a short map label with the directory's full name.
+    if(row.osm&&match.osm===row.osm)match.name=r.business
+    for(const field of ['address','city','state','zip'])if(!match[field]&&row[field])match[field]=row[field]
     if(row.type==='atm'&&match.type==='atm'){
      if(row.atmConfirmed&&(!match.atmConfirmed||!row.atmInferred)){
       match.atmConfirmed=true

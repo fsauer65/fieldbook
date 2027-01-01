@@ -17,6 +17,24 @@ export function directionLanguage(code){
  return directions[code]??directions.en
 }
 
+// Valhalla marks the highway on the leg entering or leaving the split.
+// A ramp type by itself can also describe a local turn lane.
+export function highwayRampPrompt(language,turn,before){
+ if(!before||!(before.highway||turn.highway)||![17,18,19,20,21].includes(turn.type))return
+ const side=turn.type===17?0:[18,20].includes(turn.type)?1:2
+ const prompts={
+  en:['Take the ramp now.','Take the ramp on the right now.','Take the ramp on the left now.'],
+  nl:['Neem nu de afrit.','Neem nu de afrit rechts.','Neem nu de afrit links.'],
+  de:['Jetzt die Rampe nehmen.','Jetzt die Rampe rechts nehmen.','Jetzt die Rampe links nehmen.'],
+  es:['Toma la rampa ahora.','Toma la rampa a la derecha ahora.','Toma la rampa a la izquierda ahora.'],
+  fr:['Prenez la bretelle maintenant.','Prenez la bretelle à droite maintenant.','Prenez la bretelle à gauche maintenant.'],
+  it:['Prendi ora la rampa.','Prendi ora la rampa a destra.','Prendi ora la rampa a sinistra.'],
+  pt:['Pegue a rampa agora.','Pegue a rampa à direita agora.','Pegue a rampa à esquerda agora.']
+ }
+ const cue=(prompts[language]||prompts.en)[side]
+ return language==='nl'&&!before.highway?cue.replace('afrit','oprit'):cue
+}
+
 // Walking side is a preference for the next turn, not a claim of pavement
 // or an instruction to cross a street.
 const sidewalks={

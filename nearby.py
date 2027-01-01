@@ -132,7 +132,7 @@ def search(root,query,lat,lon):
     for _,row in sorted(hits,key=lambda pair:pair[0]):
         if any((row['osm'] and row['osm']==p['osm']) or math.hypot(row['lat']-p['lat'],row['lon']-p['lon'])<.0015 and row['name'].split(',')[0].lower()==p['name'].split(',')[0].lower() for p in output):continue
         output.append(row)
-        if len(output)==8:break
+        if len(output)==128:break
     return dict(results=output,partial=partial)
 
 if __name__=='__main__':

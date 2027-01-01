@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {layers,terrainSampler} from '../public/layers.js'
+import {layers,terrainSampler,peakTitle} from '../public/layers.js'
 
 function fixture(){
  const requests=[],drawn=[],pending=[]
@@ -159,4 +159,93 @@ test('contours interpolate slopes, separate saddle branches and skip missing ele
  assert.deepEqual(segments([5,NaN,15,5]),[])
  assert.equal(contourInterval(.01,110),10)
  assert.ok(contourInterval(1,4000)>100)
+})
+
+test('elevation labels and legend switch units on the same cached terrain',async t=>{
+ const labels=[],info={setAttribute(){}}
+ const tile=Int16Array.from({length:256*256},(_,i)=>((i%256)-36)*5)
+ let reads=0
+ const ctx={
+  createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+  putImageData(){},drawImage(){},save(){},restore(){},stroke(){},strokeText(){},
+  fillText:text=>labels.push(text)
+ }
+ const mocks={
+  Path2D:class{moveTo(){}lineTo(){}},
+  document:{getElementById:id=>id==='layerInfo'?info:{checked:id==='relief'},
+   createElement:()=>({getContext:()=>ctx})},
+  fetch:async()=>{reads++;return {ok:true,arrayBuffer:async()=>tile.buffer}}
+ }
+ for(const [key,value] of Object.entries(mocks)){
+  const old=globalThis[key]
+  t.after(()=>{if(old===undefined)delete globalThis[key];else globalThis[key]=old})
+  globalThis[key]=value
+ }
+ const map=layers({...ctx,canvas:{width:1200,height:800}},()=>[0,0],()=>{})
+ for(const units of ['metric','imperial','metric']){
+  labels.length=0
+  await map.load([.1,.1,.2,.2],null,units)
+  assert.deepEqual(labels,[])
+  map.drawLabels(([lat,lon])=>[(lon-.1)*12000,(.2-lat)*8000])
+  if(units==='imperial'){
+   assert.match(info.textContent,/Contours every 50 ft · bold every 250 ft · Center ≈ 295 ft · View 0 to 591 ft/)
+   assert.deepEqual([...new Set(labels)],['250 ft','500 ft'])
+  }else{
+   assert.match(info.textContent,/Contours every 10 m · bold every 50 m · Center ≈ 90 m · View 0 to 180 m/)
+   assert.deepEqual([...new Set(labels)],['50 m','100 m','150 m'])
+  }
+ }
+ assert.equal(reads,1)
+})
+
+test('peak labels convert the stored elevation without altering peak names',()=>{
+ const adobe='Adobe Mountain · 517 m'
+ assert.equal(peakTitle(adobe,'imperial'),'Adobe Mountain · 1696 ft')
+ assert.equal(peakTitle(adobe,'metric'),adobe)
+ assert.equal(peakTitle('Peak','imperial'),'Peak')
+ assert.equal(peakTitle('Summit 42 · 304.8 m','imperial'),'Summit 42 · 1000 ft')
+})
+
+test('moving elevation keeps the last terrain and labels until a complete replacement is ready',async t=>{
+ const frames=[],labels=[],info={setAttribute(){}}
+ const tile=Int16Array.from({length:256*256},(_,i)=>i%256*5)
+ let relief=true
+ const ctx={
+  createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
+  putImageData(){},drawImage(){},save(){},restore(){},stroke(){},strokeText(){},
+  fillText:text=>labels.push(text)
+ }
+ const mocks={
+  Path2D:class{moveTo(){}lineTo(){}},
+  document:{getElementById:id=>id==='layerInfo'?info:{checked:id==='relief'&&relief},
+   createElement:()=>({getContext:()=>ctx})},
+  fetch:async()=>({ok:true,arrayBuffer:async()=>tile.buffer})
+ }
+ for(const [key,value] of Object.entries(mocks)){
+  const old=globalThis[key]
+  t.after(()=>{if(old===undefined)delete globalThis[key];else globalThis[key]=old})
+  globalThis[key]=value
+ }
+ const view={span:.1,latSpan:.1}
+ let shift=0
+ const project=([lat,lon])=>[(lon-.1-shift)*12000,(.2-lat)*8000]
+ const map=layers({...ctx,canvas:{width:1200,height:800},drawImage:(...args)=>frames.push(args)},project,()=>{})
+ await map.load([.1,.1,.2,.2],view)
+ map.draw()
+ const original=frames[0][0]
+ shift=.01
+ const pending=map.load([.11,.1,.21,.2],view)
+ map.draw()
+ map.drawLabels(project)
+ assert.equal(frames.length,2)
+ assert.equal(frames[1][0],original)
+ assert.equal(Math.round(frames[1][1]),-120)
+ assert.ok(labels.length)
+ await pending
+ map.draw()
+ assert.notEqual(frames[2][0],original)
+ relief=false
+ await map.load([.11,.1,.21,.2],view)
+ map.draw()
+ assert.equal(frames.length,3)
 })

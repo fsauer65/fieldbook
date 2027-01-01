@@ -189,13 +189,17 @@ test('opacity blends imagery and outdoor layers without fading guidance',()=>{
   save(){stack.push([this.globalAlpha,this.angle])},
   restore(){[this.globalAlpha,this.angle]=stack.pop()},
   translate(){},rotate(a){this.angle=a}}
- const layer={draw(){seen.push([ctx.globalAlpha,ctx.angle])}}
+ const project=()=>[100,200]
+ const layer={draw(){seen.push([ctx.globalAlpha,ctx.angle])},drawLabels(xy){
+  assert.equal(xy,project)
+  seen.push(['contours',ctx.globalAlpha,ctx.angle])
+ }}
  for(const opacity of [0,.65,1]){
-  drawMapLayers(ctx,opacity,.5,layer,layer)
+  drawMapLayers(ctx,opacity,.5,layer,layer,project)
   assert.equal(ctx.globalAlpha,1)
   assert.equal(ctx.angle,0)
  }
- assert.deepEqual(seen,[[.65,.5],[.65,0],[1,.5],[1,0]])
+ assert.deepEqual(seen,[[.65,.5],['contours',.65,0],[.65,0],[1,.5],['contours',1,0],[1,0]])
 })
 
 test('speedometer rounds live receiver units and distinguishes missing speed from stopped',()=>{

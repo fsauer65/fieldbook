@@ -58,7 +58,12 @@ test('Hey Map requires a wake phrase and an exact, supported display command',()
  assert.deepEqual(parse('Hey Map, show gas stations.'),{id:'fuel',show:true})
  assert.deepEqual(parse('Hey Map turn off the elevation layer'),{id:'relief',show:false})
  assert.deepEqual(parse('Hey Map, switch aerial imagery on'),{id:'aerial',show:true})
- assert.deepEqual(parse('Hey Map, show cafes'),{id:'coffee',show:true})
+ for(const name of ['cafes','coffee','coffee shop','coffee shops','coffeeshop','coffeeshops','coffee houses','coffeehouses']){
+  assert.deepEqual(parse('Hey Map, show '+name),{id:'coffee',show:true})
+  assert.deepEqual(parse('hide '+name,true),{id:'coffee',show:false})
+ }
+ assert.equal(parse('show coffee shops'),null)
+ assert.deepEqual(parse('Hey Map, show coffee shop supplies'),{unknown:true})
  assert.deepEqual(parse('Hey Map clear all places'),{clear:true})
  assert.deepEqual(parse('Hey Map stop listening'),{stop:true})
  for(const text of ['add gas stop','show restaurants and hide coffee','hide toString','show unknown'])assert.deepEqual(parse('Hey map '+text),{unknown:true})
@@ -129,6 +134,7 @@ test('map view commands require a trigger and specify an absolute orientation',(
   assert.deepEqual(parse('Computer, '+view),{view})
  }
  assert.deepEqual(parse('Computer, Northup.'),{view:'north'})
+ assert.deepEqual(parse('Computer, follow my location'),{view:'recenter'})
  assert.deepEqual(parse('Re-center the map.',true),{view:'recenter'})
  for(const prefix of ['','switch to ','set the map to ']){
   assert.deepEqual(parse('Computer, '+prefix+'north up.'),{view:'north'})
