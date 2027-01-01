@@ -70,7 +70,7 @@ jobs:
       - name: Download candidate
         if: needs.build.result == 'success' && (needs.build.outputs.changed == 'true' || inputs.rehearse)
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: &candidate
+        with:
           artifact-ids: ${{ needs.build.outputs.artifact }}
           merge-multiple: true
           path: .build/candidate
@@ -83,16 +83,15 @@ jobs:
         run: |
           echo "::warning::Native Apple silicon checks failed. Inspect the failing step before promoting this preview."
           echo "### Apple silicon validation failed" >> "$GITHUB_STEP_SUMMARY"
-          echo "Preview publication is independent of this result. Inspect the failing step and rerun this job." >> "$GITHUB_STEP_SUMMARY"
+          echo "Fix this failure before requesting a local release." >> "$GITHUB_STEP_SUMMARY"
 
-  # Separate from the required matrix so a queued runner never holds the publish job.
+  # The owner checks this result before signing locally.
   apple-silicon:
-    name: Apple silicon (advisory)
+    name: Apple silicon
     needs: build
     if: "!cancelled()"
     runs-on: macos-26
     timeout-minutes: 30
-    continue-on-error: true
     strategy:
       matrix:
         include:
@@ -134,7 +133,7 @@ jobs:
           name: whisper-${{ matrix.target }}
           path: .build/whisper/${{ matrix.target }}/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 7
 
   build:
     needs: [detect, whisper]
@@ -177,26 +176,4 @@ jobs:
           path: .build/candidate/
           compression-level: 0
           if-no-files-found: error
-          retention-days: 3
-
-  publish:
-    needs: [build, preparation]
-    if: >-
-      !cancelled() && needs.build.result == 'success' && needs.preparation.result == 'success' &&
-      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
-      github.repository == 'fsauer65/fieldbook' && needs.build.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    concurrency: fieldbook-runtime-publication
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: *candidate
-      - name: Verify uploads, publish preview and advance the installer pin
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 .github/release/publish.py
+          retention-days: 7

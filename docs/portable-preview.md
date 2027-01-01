@@ -49,7 +49,7 @@ On Mac, open the single **Fieldbook.app**. macOS selects the native Electron bin
 
 ## Copy an existing offline collection
 
-Use **Prepare Fieldbook → Copy** for distribution. A whole-drive clone also copies private developer backups and can include deleted data. Review the shared library and Phone Library for any files added by hand. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. The Mac signatures are ad hoc.
+Use **Prepare Fieldbook → Copy** for distribution. A whole-drive clone also copies private developer backups and can include deleted data. Review the shared library and Phone Library for any files added by hand. The bundled SHA-256 list detects accidental changes. An attacker with write access could replace both the files and the list. Earlier previews used ad hoc Mac signatures. The owner release workflow requires Developer ID signing and Apple notarization.
 
 1. Format the destination separately. Use a new, empty exFAT partition. Never select the backup or source partition as the destination.
 2. From a complete Fieldbook drive, open **Prepare Fieldbook** and run **Prepare.command** on a Mac, **Prepare.cmd** on Windows, or **Prepare.sh** on Linux. Choose C and enter the destination path, check the space estimate and type COPY. Copy mode uses local files and does not format the drive.
@@ -76,19 +76,29 @@ The build fetches pinned dependencies, cross-compiles the Windows startup helper
 
 ### Releasing a universal kit
 
-**Universal runtime checks** runs source regressions, preparation tests and miniature archive tests on pull requests and pushes to `main`. It uses x64 and ARM64 runners for Windows, macOS and Ubuntu. Pull requests cannot publish.
+**GitHub builds and tests. Only the owner publishes from a Mac.** The workflow has read-only repository permissions. Merging to main, retrying a job or running the workflow manually never creates a public release or updates either installer pin.
 
-After a push to `main`, including a merged PR, the release jobs work as follows.
+1. Merge the reviewed changes into main. Open [Universal runtime checks](https://github.com/fsauer65/fieldbook/actions/workflows/runtime.yml). On a runtime change, GitHub builds all six targets and tests the candidate on both architectures of macOS, Windows and Linux. If no artifact was built, select **Run workflow** on main and enable **Build and test a candidate without publishing**.
+2. Wait for all six candidate tests to pass. Use the numeric run ID from the run URL. The candidate expires after seven days. If a previously cancelled job leaves more than one artifact for a run, start a new run.
+3. On your Mac, use a clean main checkout at the exact tested commit. Allow at least 16 GiB of free space. Use the repository owner's GitHub CLI login, an active Developer ID Application certificate with its private key in Keychain, and Apple's command line tools. The helper recognizes the locally installed, signed GitHub CLI at `.build/pr-tools/gh` if `gh` is absent from PATH.
+4. Keep your Apple credentials local. If the Keychain profile does not already exist, run `xcrun notarytool store-credentials Fieldbook` interactively once. Use `--profile NAME` on the release command for a different profile. See [Apple’s notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
-1. Compare the checkout to the tag in `runtime-release.json`. [The input list](../.github/release/changes.py) includes app and importer code, the native build scripts and dependencies, launchers, bundled help, screenshots and notices. Repository-only documentation, tests, workflow configuration and the pin itself do not trigger packaging. Keep the list in sync when adding a new packaged path. Comparing against the published version also catches changes left by a failed build.
-2. A hosted Intel Mac runner restores the template and Intel router from the checksum-pinned first preview. Keep that archive available. It replaces the template sources, compiles native helpers, assembles the six runtimes and creates six ZIPs. It compares file hashes, paths and executable permissions with the pinned release. A change to the tag or ZIP compression alone does not publish a release.
-3. Each host runs its source checks, then installs the same candidate from the workflow artifact, creates a small sample, and runs importer and app tests. This does not build the nationwide collections or test USB hardware, desktop launch or startup integration.
-4. Previews require passing tests on Intel macOS, both Windows hosts and both Linux hosts. The Intel job also verifies the extracted app signature, both Electron slices and the CPU architecture of both sets of Python, Node, routing and AI helpers. These are ad hoc signatures. The preview does not use a Developer ID or Apple notarization.
-5. Only the publish job has repository write access. It tags a commit containing the new installer pin, verifies all seven uploaded assets against GitHub’s checksums, publishes a prerelease and fast-forwards `main` to the tagged commit. Versions use `runtime-v0.1.0-preview.<run ID>`. Do not edit the pin by hand. The bot needs permission to push tags and fast-forward `main`. A newer main commit supersedes a stale candidate.
+Replace `RUN_ID` with the number from GitHub. The first command checks the owner, signing identity, source, jobs and artifact metadata. It makes no release changes. Run the second only when you intend to publish a preview.
 
-Use **Run workflow** with **Build and test a candidate without publishing** to rehearse a build, or **Download and test the published runtime** to check the existing pin. Neither manual option publishes. Each six-host test transfers roughly 14 GB in total. The Intel builder uses the ARM binaries from the verified archive. One native Apple silicon job checks the source and exercises the packaged runtime on macOS 26. This advisory job runs independently of preview publication. A failed test adds a warning and job summary. A runner shortage appears in the job status. Retry the advisory job to reuse the existing artifact. Require a passing native ARM test before promoting a preview to stable.
+```sh
+bash scripts/publish-runtime.sh RUN_ID
+bash scripts/publish-runtime.sh RUN_ID --publish
+```
 
-If publication fails, inspect the job and use **Re-run failed jobs** while the candidate artifact is available (three days). This reuses the same version and verifies any existing tag and uploaded files. Never overwrite a published release. If a newer push superseded a draft, check the new run before retiring the unused draft.
+For a stable version, add `--stable 1.0.0` to both commands, substituting the intended version. A stable release advances only `runtime-stable.json`. A preview advances only `runtime-release.json`. The next preview series follows the latest stable patch. Each release must advance its channel.
+
+**Confirm the exact tag in Terminal.** This authorizes signing, sending the Mac software to Apple, publishing to GitHub and fast-forwarding main. The command downloads the candidate, verifies the artifact digest and all six archives, signs the native code and helpers with a secure timestamp and hardened runtime, refreshes the Intel inventory and signs the outer app. Apple receives the Mac app and its external Intel runtime. Other platforms retain their existing signing status.
+
+Only an Accepted result proceeds to stapling. The helper verifies the signature and ticket, rebuilds the hashes and packages, then rechecks a fresh extraction. It creates a tagged commit without editing your working files. It uploads to a draft, checks GitHub's digests for all seven assets, publishes and finally fast-forwards the installer pin. A failed validation or a newer main commit stops publication. No force pushes are used.
+
+**Retrying.** Inspect Apple's log if notarization fails. For an interrupted upload, keep `.build/owner-releases` and repeat the same command while the run remains available. The saved signed archives are verified and reused, since signing again would change timestamps and digests. If a pin push failed, resolve any competing changes before retrying. Never replace public assets or retag a different build.
+
+This workflow checks the owner login and the Apple team. It relies on GitHub repository permissions to prevent other writers from creating releases through the website or API. Keep write access and access to the local signing key restricted. Never put a private key, credential or notarization profile in the repository or Actions secrets.
 
 ## Building from sources
 
@@ -152,9 +162,7 @@ The Phoenix route test skips without the full Arizona data. The separate synthet
 
 The preparation archive includes `Fieldbook.release.json` with the release tag, data requirements and digest of the file index. Setup copies it to the drive root. Older kits without this file have no updater. An unpackaged development build has no release channel.
 
-The updater reads the stable manifest from `runtime-stable.json` on main. Its initial value is JSON null until the first stable release. Preview users also check `runtime-release.json`. Only a higher version qualifies. For example, 1.1.0-preview.2 follows 1.0.0 and precedes 1.1.0. Set the next preview base version in the candidate and publication checks before publishing previews for a new series.
-
-For a stable release, package the tested kit with a tag such as `runtime-v1.0.0`. Put the generated manifest in `runtime-stable.json` on the release branch and verify with `bash scripts/publish-runtime.sh RELEASE_DIRECTORY`. Publish the tested assets before merging the stable manifest to main. Keep the regular preview pin separate. Use `python3 init.py --stable` to prepare a new drive with the stable pin. Check both channels with a freshly prepared test drive.
+The updater reads the stable manifest from `runtime-stable.json` on main. Its initial value is JSON null until the first stable release. Preview users also check `runtime-release.json`. Only a higher version qualifies. For example, 1.1.0-preview.2 follows 1.0.0 and precedes 1.1.0. Use the [local owner release command](#releasing-a-universal-kit) for either channel. After a stable release is available, use `python3 init.py --stable` to prepare a drive from the stable pin.
 
 ### Data rules and checks
 

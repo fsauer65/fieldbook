@@ -32,9 +32,19 @@ def changed(previous, candidate, folder):
     return old != candidate['layout_sha256']
 
 
+def preview_tag(run_id):
+    # Preview users must be able to advance beyond the most recent stable version.
+    stable = json.loads((ROOT/'runtime-stable.json').read_text())
+    base = '0.1.0'
+    if stable:
+        major,minor,patch = map(int,stable['tag'].removeprefix('runtime-v').split('.'))
+        base = f'{major}.{minor}.{patch+1}'
+    return f'runtime-v{base}-preview.{int(run_id)}'
+
+
 def main():
     previous = json.loads((ROOT / 'runtime-release.json').read_text())
-    tag = f"runtime-v0.1.0-preview.{int(os.environ['GITHUB_RUN_ID'])}"
+    tag = preview_tag(os.environ['GITHUB_RUN_ID'])
     folder = ROOT / '.build/candidate'
     release.package(ROOT / '.build/kit', folder, tag)
     pin = folder / 'manifest.json'
