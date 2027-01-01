@@ -124,7 +124,11 @@ test('a failed first launch restores matching files and data',t=>{
 test('Mac restart rechecks the staged kit with the old reader before moving files',{skip:process.platform!=='darwin'},t=>{
  const {drive,tx}=prepared(t)
  const arm=process.arch==='arm64'
- rmSync(join(drive,arm?'Fieldbook.app':'Runtime'))
+ rmSync(join(drive,'Fieldbook.app'))
+ if(!arm)rmSync(join(drive,'Runtime'))
+ const mac=join(drive,'Fieldbook.app/Contents/MacOS')
+ mkdirSync(mac,{recursive:true})
+ writeFileSync(join(mac,'Electron'),'#!/bin/sh\nexit 0\n',{mode:0o755})
  const core=join(drive,arm?'Fieldbook.app/Contents/Resources/app/core':'Runtime/mac-x64/resources/app/core')
  const bin=join(core,'runtime/reader/bin')
  mkdirSync(bin,{recursive:true})
