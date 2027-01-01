@@ -185,7 +185,8 @@ class Checks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'signed inventory'):
                 worker.verify_mac(kit)
 
-    @patch.object(worker.sys,'platform','darwin')
+    @patch('platform.system',new=lambda:'Darwin')
+    @patch('platform.machine',new=lambda:'arm64')
     def test_failed_mac_check_precedes_importer(self):
         kit, work = self.installed_trial()
         pin = json.loads((work/'manifest.json').read_text())

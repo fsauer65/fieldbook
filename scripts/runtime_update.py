@@ -273,7 +273,7 @@ def stage(drive, request):
     pinfile.write_text(json.dumps(pin))
     kit = release.install(pinfile, work/'cache', platforms=platforms, reuse=reuse)
     verify_stamp(kit, pin)
-    if sys.platform == 'darwin':
+    if system == 'mac':
         verify_mac(kit)
     # Use the target importer, which knows how to build its own schema.
     target = init['runtime'](kit, system, arch)
