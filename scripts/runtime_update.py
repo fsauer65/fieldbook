@@ -45,6 +45,8 @@ def verify_stamp(kit, pin):
     stamp = json.loads((kit/release.STAMP).read_text())
     if any(stamp[k] != pin[k] for k in ('tag','requirements','index_sha256')):
         raise ValueError('Release metadata mismatch')
+    if release.PREP['installed_platforms'](kit) != pin.get('platforms',release.PLATFORMS):
+        raise ValueError('Unexpected installed platforms')
 
 
 def validate(drive):
@@ -52,7 +54,7 @@ def validate(drive):
     pin = json.loads((work/'manifest.json').read_text())
     release.validate_manifest(pin)
     verify_stamp(drive, pin)
-    release.verify(drive, pin['index_sha256'])
+    release.verify(drive, pin['index_sha256'],pin.get('platforms',release.PLATFORMS))
     # Uninstalled optional collections remain optional. Every replacement in
     # the activation journal must still exist before we discard its backup.
     files = json.loads((work/'ready.json').read_text())
@@ -190,7 +192,10 @@ def check(drive, channel):
         for future in checks.values():
             try:
                 pin = future.result()
-                if pin and version(pin['tag']) > version(local['tag']):
+                # A partial drive may add platforms from its exact release.
+                if pin and (version(pin['tag']) > version(local['tag']) or
+                            (pin['tag']==local['tag'] and local.get('platforms')
+                             and pin['index_sha256']==local['index_sha256'])):
                     choices.append(pin)
             except Exception:
                 result['incomplete'] = True
@@ -204,6 +209,8 @@ def check(drive, channel):
     if choices:
         pin = max(choices, key=lambda x:version(x['tag']))
         result['pin'] = pin
+        if pin['tag']==local['tag']:
+            result['sameVersion'] = True
         try:
             required = changes(root, pin['requirements'])
             result['required'] = required
@@ -217,8 +224,24 @@ def check(drive, channel):
 
 
 def stage(drive, request):
-    pin = request['pin']
+    pin = request['pin'].copy()
     release.validate_manifest(pin)
+    platforms = release.PREP['platform_set'](request.get('platforms',release.PLATFORMS))
+    init = runpy.run_path(str(HERE.parent/'init.py'))
+    import platform
+    system, arch = init['host'](platform.system(),platform.machine(),os.environ)
+    if ('mac' if system=='mac' else system+'-'+arch) not in platforms:
+        raise ValueError('The current computer must be included')
+    pin['platforms'] = platforms
+    parts = release.selected_parts(platforms)
+    reuse = None
+    retained = set()
+    if request.get('sameVersion'):
+        installed = release.PREP['installed_platforms'](drive)
+        if not set(installed) < set(platforms):
+            raise ValueError('Only additional platforms can be installed for this release.')
+        retained = {release.ARCHIVES[n] for n in installed}
+        reuse = drive
     root = drive/'Archives'
     work = drive/'.fieldbook-update'
     marker = drive/'.fieldbook-init/build.json'
@@ -230,9 +253,12 @@ def stage(drive, request):
     cache = work/'cache'/pin['tag']
     saved = 0
     for name, item in pin['assets'].items():
+        if name not in parts:
+            saved += item['size'] + item['expanded']
+            continue
         partial = [p.stat().st_size for p in (cache/name,cache/(name+'.part')) if p.is_file()]
-        saved += min(item['size'], max([0,*partial]))
-        if (cache/'kit').exists():
+        saved += item['size'] if name in retained else min(item['size'], max([0,*partial]))
+        if (cache/release.kit_name(platforms)).exists():
             saved += item['expanded']
     if shutil.disk_usage(drive).free < request['space']-saved:
         raise ValueError('Insufficient free space for this update.')
@@ -245,14 +271,12 @@ def stage(drive, request):
         shutil.rmtree(work/'next')
     pinfile = work/'manifest.json'
     pinfile.write_text(json.dumps(pin))
-    kit = release.install(pinfile, work/'cache')
+    kit = release.install(pinfile, work/'cache', platforms=platforms, reuse=reuse)
     verify_stamp(kit, pin)
-    if sys.platform == 'darwin':
+    if system == 'mac':
         verify_mac(kit)
     # Use the target importer, which knows how to build its own schema.
-    init = runpy.run_path(str(HERE.parent/'init.py'))
-    import platform
-    target = init['runtime'](kit, *init['host'](platform.system(),platform.machine(),os.environ))
+    target = init['runtime'](kit, system, arch)
     with tempfile.TemporaryDirectory(dir=work) as tmp:
         data = Path(tmp)
         for name, action in required.items():

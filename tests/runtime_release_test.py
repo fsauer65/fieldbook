@@ -94,6 +94,22 @@ class Release(unittest.TestCase):
         with self.assertRaises(ValueError):
             release.validate_manifest(info)
 
+    def test_adding_a_platform_reuses_only_verified_installed_files(self):
+        self.tiny()
+        mac=release.install(self.pin,self.cache,self.out,platforms=['mac'])
+        fetched=[]
+        def respond(req,timeout):
+            name=req.full_url.split('/')[-1]
+            fetched.append(name)
+            return Response((self.out/name).read_bytes())
+        with patch('urllib.request.urlopen',side_effect=respond):
+            both=release.install(self.pin,self.cache,platforms=['mac','linux-arm64'],reuse=mac)
+            self.assertEqual(fetched,['linux-arm64.zip','preparation-tools.zip'])
+            self.assertTrue((both/'Fieldbook.app/Contents/MacOS/Electron').is_file())
+            (mac/'Fieldbook.app/Contents/MacOS/Electron').write_bytes(b'damaged')
+            with self.assertRaisesRegex(ValueError,'checksum mismatch'):
+                release.install(self.pin,self.cache,platforms=['mac','win-x64'],reuse=mac)
+
     def test_resume_or_full_restart(self):
         target = self.root/'test.zip'
         part = self.root/'test.zip.part'

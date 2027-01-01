@@ -1354,7 +1354,10 @@ function setupRuntimeUpdates(){
  const message=$('runtimeMessage'),restart=$('runtimeRestart')
  const labels={overture:'Overture places',usda:'USDA branded foods',dailymed:'DailyMed',wikimed:'WikiMed',
   'food-images':'Product photos','world-foods':'Open Food Facts',ifixit:'iFixit'}
- const size=n=>(n/1e9).toFixed(2)+' GB'
+ const platforms={mac:'macOS · Apple silicon and Intel','win-x64':'Windows · Intel/AMD','win-arm64':'Windows · ARM64',
+  'linux-x64':'Linux · Intel/AMD','linux-arm64':'Linux · ARM64'}
+ const size=n=>n<1e9?Math.ceil(n/1e6)+' MB':(n/1e9).toFixed(2)+' GB'
+ let choice,choiceKey,removed=[]
  const selected=()=>Array.from(options.querySelectorAll('input:checked'),input=>input.value)
  let timer,busy=false,deferred=false,offer='',lastOptions=''
  $('reviewRuntime').onclick=()=>{
@@ -1364,7 +1367,10 @@ function setupRuntimeUpdates(){
  const save=()=>update({action:'save',schedule:schedule.value,channel:channel.value})
  schedule.onchange=channel.onchange=save
  check.onclick=()=>update({action:'check'})
- install.onclick=()=>update({action:'install',version:offer,selected:selected()})
+ install.onclick=()=>{
+  if(offer&&removed.length&&!confirm('Remove '+removed.map(k=>platforms[k]).join(', ')+' from this drive after the update? These computers will no longer open Fieldbook. You can add them again from a supported computer.'))return
+  return update({action:'install',version:offer,selected:selected(),platforms:choice,confirmRemoval:!!removed.length})
+ }
  $('restartNow').onclick=()=>update({action:'restart'})
  $('restartLater').onclick=()=>{
   deferred=true
@@ -1385,19 +1391,62 @@ function setupRuntimeUpdates(){
    channel.value=s.channel
    $('runtimeVersion').textContent=(s.localBuild?'Local build '+s.localBuild+' · based on ':'Installed · ')+s.installed.replace('runtime-v','')
    $('runtimeLast').textContent=s.last?'Last release check '+new Date(s.last).toLocaleString():'No completed release check yet'
-   check.disabled=schedule.disabled=channel.disabled=!!s.task||s.ready
+   check.disabled=schedule.disabled=channel.disabled=!!s.task||s.ready||s.deferred
    const available=Object.keys(s.data||{}).filter(n=>s.data[n]==='available'&&!s.required?.[n])
    badge.hidden=!available.length
    badge.textContent=String(available.length)
    badge.title=available.length+' optional data updates'
-   banner.hidden=!s.version||deferred
+   banner.hidden=!s.version||deferred||s.deferred||(s.sameVersion&&!s.ready)
    $('runtimeNotice').textContent=s.ready?'Fieldbook is ready to restart':s.task==='preparing'?'Preparing Fieldbook update':'Fieldbook '+s.version?.replace('runtime-v','')+' available'
    if(s.task||s.queued)interval=1200
    plan.replaceChildren()
-   offer=s.blocked?'':s.version
-   if(s.version&&!s.ready){
-    add(plan,'strong','Fieldbook '+s.version.replace('runtime-v','')+' · '+size(s.bytes)+' runtime download')
-    if(s.space)add(plan,'p','Allow '+size(s.space)+' of free space for preparation.')
+   offer=s.blocked||s.deferred?'':s.version
+   removed=[]
+   if(s.version&&!s.ready&&!s.deferred){
+    const title=add(plan,'strong',s.sameVersion?'Add platforms to this drive':'Fieldbook '+s.version.replace('runtime-v',''))
+    if(s.parts&&s.shared){
+     const id=JSON.stringify([s.version,s.host,s.installedPlatforms])
+     if(choiceKey!==id){choiceKey=id;choice=[...s.installedPlatforms]}
+     const box=add(plan,'fieldset','')
+     box.disabled=!!s.task
+     add(box,'legend','Platforms to install')
+     const inputs=[]
+     for(const [key,part] of Object.entries(s.parts)){
+      const label=add(box,'label',platforms[key]+(key===s.host?' (this computer)':'')+' · '+size(part.size))
+      const input=document.createElement('input')
+      input.type='checkbox'
+      input.value=key
+      input.disabled=key===s.host||(s.sameVersion&&s.installedPlatforms.includes(key))
+      input.checked=input.disabled||choice.includes(key)
+      label.prepend(input)
+      inputs.push(input)
+     }
+     if(!s.sameVersion)add(box,'button','This computer only').onclick=()=>choose(false)
+     add(box,'button','All platforms').onclick=()=>choose(true)
+     add(box,'small','Shared preparation tools · '+size(s.shared.size)+' included')
+     const total=add(plan,'p',''),warning=add(plan,'p','')
+     function choose(all){
+      for(const input of inputs)input.checked=all||input.disabled
+      box.onchange()
+     }
+     box.onchange=()=>{
+      choice=inputs.filter(i=>i.checked).map(i=>i.value)
+      removed=s.installedPlatforms.filter(k=>!choice.includes(k))
+      const omitted=Object.entries(s.parts).filter(([k])=>!choice.includes(k)).map(([,v])=>v)
+      const reused=s.sameVersion?s.installedPlatforms.reduce((sum,k)=>sum+s.parts[k].size,0):0
+      const bytes=s.bytes-reused-omitted.reduce((sum,a)=>sum+a.size,0)
+      const space=s.space-reused-omitted.reduce((sum,a)=>sum+a.size+a.expanded,0)
+      const changed=!s.sameVersion||choice.some(k=>!s.installedPlatforms.includes(k))
+      offer=changed&&!s.blocked?s.version:''
+      total.textContent=changed?size(bytes)+' runtime download.'+(s.space?' Allow '+size(space)+' free for preparation.':''):'Choose a platform to add. Installed runtimes will be reused.'
+      warning.textContent=removed.length?'After validation, Fieldbook will remove '+removed.map(k=>platforms[k]).join(', ')+'.':''
+      updateButton()
+     }
+     box.onchange()
+    }else{
+     title.textContent+=' · '+size(s.bytes)+' runtime download'
+     if(s.space)add(plan,'p','Allow '+size(s.space)+' of free space for preparation.')
+    }
     for(const [name,action] of Object.entries(s.required||{}))
      add(plan,'p','Required · '+labels[name]+(action==='reindex'?' · rebuild locally':' · additional download, size unknown'))
     if(s.blocked)add(plan,'p',s.blocked)
@@ -1421,11 +1470,14 @@ function setupRuntimeUpdates(){
     }
    }
    restart.hidden=!s.ready
-   options.hidden=!!s.task
-   install.hidden=!!s.task||s.ready||!!s.queued||(!offer&&!available.length)
-   install.textContent=offer?'Download and prepare':'Download selected data'
-   options.onchange=()=>{install.disabled=!offer&&!selected().length}
-   options.onchange()
+   options.hidden=!!s.task||s.deferred
+   function updateButton(){
+    install.hidden=!!s.task||s.ready||s.deferred||!!s.queued||(!offer&&!available.length)
+    install.textContent=offer?'Download and prepare':'Download selected data'
+    install.disabled=!offer&&!selected().length
+   }
+   options.onchange=updateButton
+   updateButton()
    message.textContent=deferred?'The update will finish the next time you open Fieldbook.':
     s.task==='checking'?'Checking for updates…':s.task==='validating'?'Checking installed data…':
     s.queued&&!s.task&&!s.ready?'Updating selected data. See progress below.':s.message

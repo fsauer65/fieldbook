@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -81,6 +82,64 @@ class Checks(unittest.TestCase):
         (kit/'Archives').mkdir()
         return kit, work
 
+    def test_platform_archives_are_selective_and_verified(self):
+        f = runtime_release_test.Release()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        f.tiny()
+        release = worker.release
+        pin = json.loads(f.pin.read_text())
+        for platforms in [['mac'],['win-arm64'],['linux-x64','win-x64'],['linux-arm64','mac']]:
+            with self.subTest(platforms=platforms):
+                fetched = []
+                def fetch(url,path,meta):
+                    fetched.append(path.name)
+                    shutil.copyfile(f.out/path.name,path)
+                with patch.object(release,'fetch',side_effect=fetch):
+                    kit = release.install(f.pin,f.cache,platforms=platforms)
+                self.assertEqual(set(fetched),{release.ARCHIVES[k] for k in platforms}|{'preparation-tools.zip'})
+                self.assertEqual((kit/'Fieldbook.app').exists(),'mac' in platforms)
+                self.assertEqual({p.name for p in (kit/'Runtime').iterdir()},
+                                 {'mac-x64' if k=='mac' else k for k in platforms})
+                target=kit.parent/('copy'+kit.name)
+                target.mkdir()
+                release.PREP['prepare'](kit,kit,target,kit_only=True)
+                selected=release.PREP['installed_platforms'](target)
+                release.verify(target,pin['index_sha256'],selected)
+                (target/'Start Fieldbook.sh').write_text('changed')
+                with self.assertRaisesRegex(ValueError,'checksum mismatch'):
+                    release.verify(target,pin['index_sha256'],selected)
+        for invalid in [[],['mac','mac'],['windows-x86'],['../Runtime']]:
+            with self.assertRaises(ValueError):
+                release.install(f.pin,f.cache,platforms=invalid)
+
+    @patch.object(worker,'verify_mac',return_value=None)
+    def test_host_only_trial_and_restore_offer(self, verify_mac):
+        import os, platform, runpy
+        f = runtime_release_test.Release()
+        f.setUp()
+        self.addCleanup(f.doCleanups)
+        f.tiny()
+        release=worker.release
+        pin=json.loads(f.pin.read_text())
+        system,cpu=runpy.run_path(str(worker.HERE.parent/'init.py'))['host'](platform.system(),platform.machine(),os.environ)
+        host='mac' if system=='mac' else system+'-'+cpu
+        request=dict(pin=pin,required={},space=100000,platforms=[host])
+        with self.assertRaisesRegex(ValueError,'current computer'):
+            worker.stage(self.drive,dict(request,platforms=[p for p in release.PLATFORMS if p!=host]))
+        install = release.install
+        with patch.object(release,'install',side_effect=lambda path,cache,**kw:install(path,cache,f.out,**kw)):
+            worker.stage(self.drive,request)
+        work=self.drive/'.fieldbook-update'
+        for file in (work/'next').iterdir():
+            file.replace(self.drive/file.name)
+        worker.validate(self.drive)
+        with patch.object(worker,'candidate',return_value=pin):
+            self.assertTrue(worker.check(self.drive,'stable')['sameVersion'])
+        (self.drive/'Runtime/unexpected').write_bytes(b'bad')
+        with self.assertRaisesRegex(ValueError,'checksum mismatch'):
+            worker.validate(self.drive)
+
     def test_trial_verifies_installed_bytes_before_cleanup(self):
         kit, work = self.installed_trial()
         worker.validate(kit)
@@ -126,7 +185,8 @@ class Checks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'signed inventory'):
                 worker.verify_mac(kit)
 
-    @patch.object(worker.sys,'platform','darwin')
+    @patch('platform.system',new=lambda:'Darwin')
+    @patch('platform.machine',new=lambda:'arm64')
     def test_failed_mac_check_precedes_importer(self):
         kit, work = self.installed_trial()
         pin = json.loads((work/'manifest.json').read_text())
@@ -157,7 +217,7 @@ class Checks(unittest.TestCase):
             with sqlite3.connect(cmd[-2]/'DailyMed.sqlite') as db:
                 db.execute("update info set v='2'")
             db.close()
-        with patch.object(worker.release,'install',side_effect=lambda path,cache:install(path,cache,fixture.out)):
+        with patch.object(worker.release,'install',side_effect=lambda path,cache,**kw:install(path,cache,fixture.out,**kw)):
             with patch.object(worker.subprocess,'run',return_value=None):
                 with self.assertRaisesRegex(ValueError,'Incompatible'):
                     worker.stage(self.drive,request)
@@ -177,7 +237,7 @@ class Checks(unittest.TestCase):
         pin = json.loads(fixture.pin.read_text())
         request = dict(pin=pin,required={},space=100000)
         install = worker.release.install
-        with patch.object(worker.release,'install',side_effect=lambda path,cache:install(path,cache,fixture.out)):
+        with patch.object(worker.release,'install',side_effect=lambda path,cache,**kw:install(path,cache,fixture.out,**kw)):
             with self.assertRaisesRegex(ValueError,'Insufficient'):
                 worker.stage(self.drive,dict(request,space=10**20))
             worker.stage(self.drive,request)

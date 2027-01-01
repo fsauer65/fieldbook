@@ -55,6 +55,11 @@ export function configuration(uuid,hash,intel=hash){
 export function eligible(disk,root){
  return disk.Internal===false&&disk.BusProtocol==='USB'&&disk.MountPoint===root&&/^[0-9a-f-]{36}$/i.test(disk.VolumeUUID)
 }
+export function sameRegistration(previous,current){
+ // Only the two pinned CDHashes may differ. Preserve the drive and helper.
+ const mask=xml=>xml.replace(/<string>[a-f0-9]{40}<\/string>/g,'<string>HASH</string>')
+ return mask(previous)===mask(current)
+}
 async function identity(){
  const root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives','..')
  const app=join(root,'Fieldbook.app')
@@ -90,15 +95,38 @@ async function remove(){
  for(const file of [plist,helper,helper+'.attached',join(folder,'mount.js')])if(existsSync(file))await unlink(file)
 }
 let busy=false
+async function bootstrap(){
+ for(let attempt=0;;attempt++){
+  try{await run('/bin/launchctl',['bootstrap',domain,plist]);return}
+  catch(e){
+   if(e.code!==5||attempt===4)throw e
+   await new Promise(done=>setTimeout(done,750))
+  }
+ }
+}
 export async function startup(action='status'){
  if(busy)throw Error('Startup settings are busy.')
  busy=true
  try{
   if(process.platform==='win32')return await (await import('./startup-windows.js')).windowsStartup(action)
   if(action==='disable'){await remove();return {available:true,enabled:false}}
+  if(action==='refresh'&&(process.platform!=='darwin'||!existsSync(plist)||!existsSync(helper)||!await loaded()))return
   const config=await identity()
   const installed=existsSync(plist)
   if(!config)return {available:false,enabled:false,installed}
+  if(action==='refresh'){
+   const previous=await readFile(plist,'utf8')
+   if(previous===config||!sameRegistration(previous,config)||await readFile(helper,'utf8')!==watcher)return
+   await run('/bin/launchctl',['bootout',domain+'/'+label])
+   try{
+    await atomic(plist,config)
+    await bootstrap()
+   }catch(error){
+    await atomic(plist,previous)
+    await bootstrap()
+    throw error
+   }
+  }
   if(action==='enable'){
    await mkdir(agents,{recursive:true})
    await mkdir(folder,{recursive:true,mode:0o700})
@@ -106,13 +134,7 @@ export async function startup(action='status'){
    try{
     await atomic(helper,watcher)
     await atomic(plist,config)
-    for(let attempt=0;;attempt++){
-     try{await run('/bin/launchctl',['bootstrap',domain,plist]);break}
-     catch(e){
-      if(e.code!==5||attempt===4)throw e
-      await new Promise(done=>setTimeout(done,750))
-     }
-    }
+    await bootstrap()
    }catch(e){await remove();throw e}
   }
   const present=existsSync(plist)

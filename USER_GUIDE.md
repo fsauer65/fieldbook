@@ -846,12 +846,14 @@ Fieldbook checks GitHub and supported data providers in the background once a da
 
 **Stable** offers newer stable releases. **Preview** also offers newer previews, even when you have a stable version installed. The initial choice matches the installed release. Fieldbook keeps your selection on the drive. Changing channels never downgrades the app.
 
-1. Select **Review update** in the banner. Review the runtime download, free space estimate and required data changes. Some changes can rebuild an index locally. Others require additional downloads.
+1. Select **Review update** in the banner. Keep all installed platforms, choose **This computer only**, or select a combination. The computer preparing the update must stay selected. macOS includes both Intel and Apple silicon. The download and space estimates adjust to your choices and include the shared tools. Review the required data changes too. Some changes can rebuild an index locally. Others require additional downloads.
 2. The number on **Settings** counts available optional updates. Check the ones you want. These start unchecked and can be downloaded even when Fieldbook itself is current. A source with no quick version check can still be refreshed under **Data updates**.
 3. Select **Download and prepare**. Keep the drive connected. If interrupted, check again and retry to reuse verified archives and resume partial downloads. The working runtime stays in place if preparation fails.
 4. Choose **Restart now** or **Later**. Later applies the update at the next launch. Keep the drive connected through startup. Selected optional downloads can run after the runtime starts.
 
-After the new version opens and reads the required data, Fieldbook removes the backup. If startup fails, reopen Fieldbook to restore the previous runtime and data. If the launcher itself is unavailable after a power loss, see the recovery instructions in the [portable setup guide](docs/portable-preview.md).
+Fieldbook asks for confirmation before dropping installed platforms. Finish the restart on a selected computer. After the new version opens and validates the installation and required data, Fieldbook removes the backup, including unchecked runtimes. If startup fails, reopen Fieldbook to restore the previous runtime and data. If the launcher itself is unavailable after a power loss, see the recovery instructions in the [portable setup guide](docs/portable-preview.md).
+
+To restore another platform, open **Settings → Fieldbook updates → Check now** from a supported computer. Select the additional platform or **All platforms**. For the same release, Fieldbook reuses installed runtimes and downloads the added platforms and shared tools. If a newer version is offered, select the complete set you want for that update.
 
 On macOS, check your automatic startup preference after changing versions. On Ubuntu, repeat desktop setup if the installed app reports a different kit.
 
@@ -901,7 +903,7 @@ Updating a business address doesn’t change the street address directory, roads
 
 Keep **Fieldbook.app** on the drive beside **Archives**, outside any other folder. Under **Settings → Startup**, turn on **Open Fieldbook when this USB connects**. If the drive is already connected when you sign in, Fieldbook opens then too.
 
-You can choose one drive per user account. Choosing another replaces the previous one. If you replace the app, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
+You can choose one drive per user account. Choosing another replaces the previous one. After an update passes its startup checks, Fieldbook refreshes automatic startup for this drive on the computer that completed the update. On other computers, or after a manual app replacement, turn this option on again. Turn it off to go back to opening Fieldbook yourself.
 
 ## Backups and privacy
 

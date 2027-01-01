@@ -102,7 +102,7 @@ const refresh=updates(name=>{
  else if(['dailymed','wikimed'].includes(name))clearResults()
  else geo.reload()
 })
-const runtime=runtimeUpdates({archives:checking?null:process.env.FIELD_ARCHIVES,refresh,restart(){
+const runtime=runtimeUpdates({archives:checking?null:process.env.FIELD_ARCHIVES,refresh,refreshStartup:()=>startup('refresh'),restart(){
  if(process.send)process.send('restart-update')
  else if(browserDrive&&activation.intercept(browserDrive,process.cwd()))process.exit(0)
 }})

@@ -316,7 +316,8 @@ def initialize(kit, binaries, py_target, args):
                 raise FileExistsError(target/name)
     if in_place:
         print('Checking the existing runtime…',flush=True)
-        if json.loads(manifest_path.read_text(encoding='utf8')) != prep['kit_hashes'](kit):
+        platforms = prep['installed_platforms'](kit)
+        if prep['expected_hashes'](kit,platforms) != prep['kit_hashes'](kit,platforms):
             raise ValueError('Runtime checksum mismatch. Use a trusted, intact kit.')
     if not args.resume:
         work.mkdir()
