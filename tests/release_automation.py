@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 repo = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(repo / '.github/release'))
+import apple_runner
 import candidate
 import changes
 import publish
@@ -93,16 +94,33 @@ class Gates(unittest.TestCase):
                  head_repository={'full_name':publish.REPO},head_sha='ref',event='push',conclusion='success')
         step=dict(name='Test candidate with synthetic data',conclusion='success')
         jobs=dict(jobs=[dict(name=target,conclusion='success',steps=[step]) for target in local.TARGETS])
+        jobs['jobs'][0].update(name=apple_runner.NAME,steps=[step,dict(name='Confirm Apple silicon tests passed',conclusion='success')])
+        jobs['jobs'].append(dict(name=apple_runner.GATE,conclusion='success'))
         artifact=dict(name='runtime-42-1',expired=False,digest='sha256:'+'a'*64)
         with patch.object(local,'api',side_effect=[run,jobs,dict(artifacts=[artifact])]):
             self.assertEqual(local.candidate_info(42,'ref'),artifact)
         with patch.object(local,'api',return_value=run):
             with self.assertRaisesRegex(ValueError,'exact main'):
                 local.candidate_info(42,'other')
-        jobs['jobs'].pop()
-        with patch.object(local,'api',side_effect=[run,jobs]):
-            with self.assertRaisesRegex(ValueError,'six'):
+        timeout = dict(name=apple_runner.NAME,conclusion='cancelled',runner_id=0,runner_name='',steps=[],id=1)
+        jobs['jobs'][0] = timeout
+        annotations = [dict(message=apple_runner.TIMEOUT)]
+        with patch.object(local,'api',side_effect=[run,jobs,annotations,dict(artifacts=[artifact])]):
+            self.assertEqual(local.candidate_info(42,'ref'),artifact)
+        jobs['jobs'].pop(1)
+        with patch.object(local,'api',side_effect=[run,jobs,annotations]):
+            with self.assertRaisesRegex(ValueError,'required candidate'):
                 local.candidate_info(42,'ref')
+
+    def test_apple_runner_never_waives_started_or_failed_jobs(self):
+        job = dict(name=apple_runner.NAME,conclusion='cancelled',runner_id=0,runner_name='',steps=[],id=1)
+        for change in [dict(runner_id=42),dict(steps=[dict(conclusion='failure')]),
+                       dict(conclusion='failure'),dict(conclusion='success'),
+                       dict(conclusion='success',steps=[dict(name='Tests',conclusion='failure')])]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                apple_runner.check_apple([dict(job,**change)],'repo',lambda path:[dict(message=apple_runner.TIMEOUT)])
+        with self.assertRaises(ValueError):
+            apple_runner.check_apple([job],'repo',lambda path:[dict(message='Cancelled by user')])
 
     def test_signed_kit_repackaging_and_retry(self):
         fixture = runtime_release_test.Release()

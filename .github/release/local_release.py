@@ -13,6 +13,7 @@ import tempfile
 import zipfile
 
 from changes import ROOT, git, release
+from apple_runner import check_apple, GATE, NAME
 from candidate import layout, preview_tag
 from publish import REPO, PIN, STABLE, check_source, publish
 
@@ -71,15 +72,21 @@ def candidate_info(run_id, source):
     run = api(base)
     if (run['path']!='.github/workflows/runtime.yml' or run['head_branch']!='main'
             or run['head_repository']['full_name']!=REPO or run['head_sha']!=source
-            or run['event'] not in ('push','workflow_dispatch') or run['conclusion']!='success'):
+            or run['event'] not in ('push','workflow_dispatch') or run['conclusion'] not in ('success','failure')):
         raise ValueError('Expected a successful runtime workflow on this exact main commit.')
     jobs = api(base+'/jobs?per_page=100')['jobs']
+    native = check_apple(jobs, REPO, api)
+    if (not any(j['name']==GATE and j['conclusion']=='success' for j in jobs)
+            or any(j['conclusion']!='success' for j in jobs if j['name']!=NAME)
+            or (native and run['conclusion']!='success')):
+        raise ValueError('The required workflow checks did not pass')
+    targets = TARGETS if native else TARGETS[1:]
     tested = [j for j in jobs if j['conclusion']=='success' and any(
         s['name']=='Test candidate with synthetic data' and s['conclusion']=='success'
         for s in j.get('steps',[]))]
-    if len(tested)!=len(TARGETS) or any(
-            sum(target in job['name'] for job in tested)!=1 for target in TARGETS):
-        raise ValueError('All six candidate tests must pass. Run the workflow with rehearse enabled.')
+    if len(tested)!=len(targets) or any(
+            sum(target in job['name'] for job in tested)!=1 for target in targets):
+        raise ValueError('All required candidate tests must pass. Run the workflow with rehearse enabled.')
     artifacts = api(base+'/artifacts?per_page=100')['artifacts']
     matches = [a for a in artifacts if re.fullmatch(f'runtime-{run_id}-[0-9]+',a['name'])
                and not a['expired'] and (a.get('workflow_run') or {}).get('head_sha',source)==source]

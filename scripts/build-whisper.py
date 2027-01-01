@@ -34,9 +34,17 @@ def build(target):
     with (source/'CMakeLists.txt').open('a', encoding='utf8') as cmake_file:
         cmake_file.write('\nadd_executable(whisper-map whisper-map.cpp)\ntarget_link_libraries(whisper-map PRIVATE whisper)\n')
     directory = cache / (target + '-' + version)
-    flags = ['-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF', '-DGGML_NATIVE=OFF',
+    flags = ['-DCMAKE_BUILD_TYPE=Release', '-DBUILD_SHARED_LIBS=OFF',
              '-DGGML_METAL=OFF', '-DGGML_OPENMP=OFF', '-DWHISPER_BUILD_SERVER=OFF',
              '-DWHISPER_BUILD_TESTS=OFF', '-DWHISPER_CURL=OFF']
+    if target == 'win-arm64':
+        # ggml in v1.9.6 requires the native probe path for ARM64 MSVC.
+        # Pin optional probes off so the runner cannot raise the CPU baseline.
+        flags += ['-DGGML_NATIVE=ON', '-DGGML_MACHINE_SUPPORTS_fma:BOOL=ON']
+        flags += [f'-DGGML_MACHINE_SUPPORTS_{feature}:BOOL=OFF'
+                  for feature in ('dotprod', 'i8mm', 'sve', 'sme')]
+    else:
+        flags.append('-DGGML_NATIVE=OFF')
     if arch == 'x64':
         flags += ['-DGGML_' + flag + '=OFF' for flag in ('AVX', 'AVX2', 'FMA', 'F16C', 'SSE42')]
     if system == 'mac':
