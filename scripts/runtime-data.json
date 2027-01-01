@@ -1,0 +1,5 @@
+{
+  "dailymed": {"format": 2, "action": "reindex"},
+  "usda": {"format": 4, "action": "download"},
+  "world-foods": {"format": 3, "action": "download"}
+}

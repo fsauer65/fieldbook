@@ -7,7 +7,7 @@ With Git and Python 3.9 or newer installed, run these commands. On Windows, repl
 ```sh
 git clone --branch RUNTIME_TAG --depth 1 https://github.com/fsauer65/fieldbook.git
 cd fieldbook
-python3 init.py
+python3 init.py SETUP_FLAGS
 ```
 
 1. Connect an empty exFAT drive. For a nationwide build, plan for hundreds of GB of downloads and temporary files on the drive. A 1 TB or larger external SSD is recommended. Setup does not format it.
@@ -18,6 +18,6 @@ python3 init.py
 
 If interrupted, keep the hidden `.fieldbook-init` folder and run `python3 init.py build "DRIVE_PATH" --resume` from the same checkout, replacing `DRIVE_PATH` with the destination.
 
-**Preview status** — The full nationwide build is experimental. The automated tests use small datasets. Native Apple silicon results are reported separately and may still be pending when this preview is published. **S** creates a small offline test dataset. Skip it when building a full drive.
+**Build status** — The full nationwide build is experimental. The automated tests use small datasets. **S** creates a small offline test dataset. Skip it when building a full drive.
 
-The universal Mac app is ad hoc signed and has not been notarized by Apple. Windows builds are unsigned. Windows on Arm uses x64 emulation for Python and routing. Linux desktop support depends on the distribution. See the [setup guide and compatibility notes](https://github.com/fsauer65/fieldbook/blob/RUNTIME_TAG/docs/portable-preview.md) before preparing a drive.
+The universal Mac app is signed with Developer ID and notarized by Apple. Windows builds are unsigned. Windows on Arm uses x64 emulation for Python and routing. Linux desktop support depends on the distribution. See the [setup guide and compatibility notes](https://github.com/fsauer65/fieldbook/blob/RUNTIME_TAG/docs/portable-preview.md) before preparing a drive.

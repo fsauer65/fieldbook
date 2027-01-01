@@ -82,7 +82,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   }
   return {active,message,data}
  }
- function start(name,scope){
+ function start(name,scope,done){
   if(!names.includes(name)||!status().data[name])throw Error('Unavailable dataset')
   if(worker)throw Error('An update is already running.')
   if(name==='business'){
@@ -144,6 +144,7 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   child.once('close',code=>{
    worker=null
    active=''
+   if(done)queueMicrotask(()=>done(code===0))
    if(name==='ifixit'){
     message=code===0&&status().data.ifixit.ready?'iFixit is ready. Reopen Fieldbook to refresh the library.':'iFixit setup incomplete. Check your connection and drive space, then retry to resume.'
     return

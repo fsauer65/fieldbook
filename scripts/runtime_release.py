@@ -59,10 +59,18 @@ def verify(kit, index_hash):
             raise ValueError(f'Incomplete universal runtime, missing {path}')
 
 
-def archive(kit, output, name):
+STAMP = 'Fieldbook.release.json'
+
+
+def archive(kit, output, name, stamp=None):
     dest = output/name
     expanded = 0
     with zipfile.ZipFile(dest,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+        if stamp and name == 'preparation-tools.zip':
+            item = zipfile.ZipInfo(STAMP)
+            item.external_attr = (stat.S_IFREG | 0o644) << 16
+            z.writestr(item, stamp)
+            expanded += len(stamp)
         for top in PARTS[name]:
             if top == 'Runtime/mac-x64' and not (kit/top).exists() and (kit/'Fieldbook.app/Contents/Resources/app/x64').is_dir():
                 continue  # Legacy kit
@@ -99,9 +107,11 @@ def package(kit, output, tag):
     with tempfile.TemporaryDirectory(dir=output.parent) as temp:
         folder = Path(temp)/tag
         folder.mkdir()
+        requirements = json.loads((ROOT/'scripts/runtime-data.json').read_text())
+        stamp = json.dumps(dict(tag=tag, requirements=requirements, index_sha256=index_hash)).encode()
         with ThreadPoolExecutor(max_workers=3) as pool:
-            assets = dict(zip(PARTS,pool.map(lambda n:archive(kit,folder,n),PARTS)))
-        manifest = dict(format=1,tag=tag,index_sha256=index_hash,assets=assets)
+            assets = dict(zip(PARTS,pool.map(lambda n:archive(kit,folder,n,stamp),PARTS)))
+        manifest = dict(format=1,tag=tag,index_sha256=index_hash,assets=assets,requirements=requirements)
         (folder/'manifest.json').write_text(json.dumps(manifest,indent=2,sort_keys=True)+'\n',encoding='utf8')
         folder.rename(output)
 
@@ -171,7 +181,7 @@ def fetch(url, target, meta):
 def extract(asset, meta, kit):
     if asset.stat().st_size!=meta['size'] or sha(asset)!=meta['sha256']:
         raise ValueError(f'Checksum mismatch for {asset.name}')
-    allowed = PARTS[asset.name]
+    allowed = PARTS[asset.name] + ((STAMP,) if asset.name=='preparation-tools.zip' else ())
     with zipfile.ZipFile(asset) as z:
         if sum(i.file_size for i in z.infolist()) != meta['expanded']:
             raise ValueError('Unexpected expanded size')

@@ -1345,3 +1345,94 @@ window.addEventListener('pagehide',()=>{
   if(JSON.stringify(value)!==previous)fetch('/activity',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'save',value}),keepalive:true}).catch(()=>{})
  }
 })
+
+// Wait until the library and session have opened before confirming a trial launch.
+function setupRuntimeUpdates(){
+ const panel=$('runtimePanel'),banner=$('runtimeBanner'),badge=$('updateBadge')
+ const schedule=$('runtimeSchedule'),channel=$('runtimeChannel'),check=$('runtimeCheck')
+ const plan=$('runtimePlan'),options=$('runtimeOptions'),install=$('runtimeInstall')
+ const message=$('runtimeMessage'),restart=$('runtimeRestart')
+ const labels={overture:'Overture places',usda:'USDA branded foods',dailymed:'DailyMed',wikimed:'WikiMed',
+  'food-images':'Product photos','world-foods':'Open Food Facts',ifixit:'iFixit'}
+ const size=n=>(n/1e9).toFixed(2)+' GB'
+ const selected=()=>Array.from(options.querySelectorAll('input:checked'),input=>input.value)
+ let timer,busy=false,deferred=false,offer='',lastOptions=''
+ $('reviewRuntime').onclick=()=>{
+  document.querySelector('[data-tab="settings"]').click()
+  panel.scrollIntoView()
+ }
+ const save=()=>update({action:'save',schedule:schedule.value,channel:channel.value})
+ schedule.onchange=channel.onchange=save
+ check.onclick=()=>update({action:'check'})
+ install.onclick=()=>update({action:'install',version:offer,selected:selected()})
+ $('restartNow').onclick=()=>update({action:'restart'})
+ $('restartLater').onclick=()=>{
+  deferred=true
+  banner.hidden=true
+  $('restartLater').hidden=true
+  message.textContent='The update will finish the next time you open Fieldbook.'
+ }
+ async function update(body={}){
+  if(busy)return
+  busy=true
+  clearTimeout(timer)
+  let interval=15000
+  try{
+   const s=await api('runtime-updates',body)
+   if(!s.enabled){interval=0;return}
+   panel.hidden=false
+   schedule.value=s.schedule
+   channel.value=s.channel
+   $('runtimeVersion').textContent=(s.localBuild?'Local build '+s.localBuild+' · based on ':'Installed · ')+s.installed.replace('runtime-v','')
+   $('runtimeLast').textContent=s.last?'Last release check '+new Date(s.last).toLocaleString():'No completed release check yet'
+   check.disabled=schedule.disabled=channel.disabled=!!s.task||s.ready
+   const available=Object.keys(s.data||{}).filter(n=>s.data[n]==='available'&&!s.required?.[n])
+   badge.hidden=!available.length
+   badge.textContent=String(available.length)
+   badge.title=available.length+' optional data updates'
+   banner.hidden=!s.version||deferred
+   $('runtimeNotice').textContent=s.ready?'Fieldbook is ready to restart':s.task==='preparing'?'Preparing Fieldbook update':'Fieldbook '+s.version?.replace('runtime-v','')+' available'
+   if(s.task||s.queued)interval=1200
+   plan.replaceChildren()
+   offer=s.blocked?'':s.version
+   if(s.version&&!s.ready){
+    add(plan,'strong','Fieldbook '+s.version.replace('runtime-v','')+' · '+size(s.bytes)+' runtime download')
+    if(s.space)add(plan,'p','Allow '+size(s.space)+' of free space for preparation.')
+    for(const [name,action] of Object.entries(s.required||{}))
+     add(plan,'p','Required · '+labels[name]+(action==='reindex'?' · rebuild locally':' · additional download, size unknown'))
+    if(s.blocked)add(plan,'p',s.blocked)
+   }
+   if(!s.task&&!s.incomplete&&s.data&&!s.version)add(plan,'strong','No newer runtime for this channel.')
+   const unknown=Object.keys(s.data||{}).filter(n=>s.data[n]==='unknown')
+   if(unknown.length)add(plan,'p','Could not verify freshness for '+unknown.map(n=>labels[n]).join(', ')+'.')
+   const key=JSON.stringify([s.version,available,s.ready,s.queued])
+   if(key!==lastOptions){
+    lastOptions=key
+    options.replaceChildren()
+    if(available.length&&!s.ready&&!s.queued){
+     add(options,'strong','Optional downloads · sizes unknown')
+     for(const name of available){
+      const label=add(options,'label',labels[name])
+      const input=document.createElement('input')
+      input.type='checkbox'
+      input.value=name
+      label.prepend(input)
+     }
+    }
+   }
+   restart.hidden=!s.ready
+   options.hidden=!!s.task
+   install.hidden=!!s.task||s.ready||!!s.queued||(!offer&&!available.length)
+   install.textContent=offer?'Download and prepare':'Download selected data'
+   options.onchange=()=>{install.disabled=!offer&&!selected().length}
+   options.onchange()
+   message.textContent=deferred?'The update will finish the next time you open Fieldbook.':
+    s.task==='checking'?'Checking for updates…':s.task==='validating'?'Checking installed data…':
+    s.queued&&!s.task&&!s.ready?'Updating selected data. See progress below.':s.message
+   if(s.queued&&!s.task&&!s.ready&&!$('settings').hidden)void showUpdates()
+  }catch(error){message.textContent=error.message}
+  finally{busy=false;if(interval)timer=setTimeout(update,interval)}
+ }
+ void update()
+}
+setupRuntimeUpdates()

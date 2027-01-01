@@ -838,6 +838,23 @@ Your appearance and unit preferences travel with the drive. Under **Appearance**
 
 ![Settings for Ask language, photo analysis and appearance](docs/screenshots/settings.png)
 
+### Update Fieldbook
+
+Drives prepared with an updater-enabled release have **Settings → Fieldbook updates**. Earlier drives need a fresh preparation on an empty drive. Back up personal files before replacing a drive.
+
+Fieldbook checks GitHub and supported data providers in the background once a day while open. Offline use continues normally. Choose **Weekly**, **Every startup** or **Manual only** to change the schedule. **Check now** runs a check immediately.
+
+**Stable** offers newer stable releases. **Preview** also offers newer previews, even when you have a stable version installed. The initial choice matches the installed release. Fieldbook keeps your selection on the drive. Changing channels never downgrades the app.
+
+1. Select **Review update** in the banner. Review the runtime download, free space estimate and required data changes. Some changes can rebuild an index locally. Others require additional downloads.
+2. The number on **Settings** counts available optional updates. Check the ones you want. These start unchecked and can be downloaded even when Fieldbook itself is current. A source with no quick version check can still be refreshed under **Data updates**.
+3. Select **Download and prepare**. Keep the drive connected. If interrupted, check again and retry to reuse verified archives and resume partial downloads. The working runtime stays in place if preparation fails.
+4. Choose **Restart now** or **Later**. Later applies the update at the next launch. Keep the drive connected through startup. Selected optional downloads can run after the runtime starts.
+
+After the new version opens and reads the required data, Fieldbook removes the backup. If startup fails, reopen Fieldbook to restore the previous runtime and data. If the launcher itself is unavailable after a power loss, see the recovery instructions in the [portable setup guide](docs/portable-preview.md).
+
+On macOS, check your automatic startup preference after changing versions. On Ubuntu, repeat desktop setup if the installed app reports a different kit.
+
 ### Update offline data
 
 Connect to the internet and open **Settings → Data updates**. Choose one update and keep the drive connected until it finishes. Check the date shown afterward.
@@ -904,7 +921,7 @@ Lock any open protected item, quit Fieldbook and copy these items to a separate 
 
 | What to keep | What to copy |
 | --- | --- |
-| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | **Fieldbook.app**, **Runtime**, **Start Fieldbook.cmd**, **Start Fieldbook.sh**, **Prepare Fieldbook**, **Archives** and **Phone Library** if present. |
+| Fieldbook, books, maps, updates, aerial photos, saved places and danger zones | **Fieldbook.app**, **Runtime**, **Start Fieldbook.cmd**, **Start Fieldbook.sh**, **Prepare Fieldbook**, **Fieldbook.sha256.json**, **Fieldbook.release.json** if present, **Archives** and **Phone Library** if present. |
 | Notes, attachments, inventory and plans | **Personal.sqlite** after quitting Fieldbook. |
 | Trips, preferences and history | Included in **Archives**. Copy any separately exported files too. |
 

@@ -1,0 +1,192 @@
+import {spawn} from 'node:child_process'
+import {createInterface} from 'node:readline'
+import {join,resolve} from 'node:path'
+import {existsSync,mkdirSync,readFileSync,writeFileSync,renameSync,rmSync} from 'node:fs'
+import {readerPath} from './runtime-paths.js'
+import activation from './activate.cjs'
+
+const day=86400000
+const intervals={daily:day,weekly:7*day,startup:Infinity,manual:Infinity}
+const read=file=>JSON.parse(readFileSync(file,'utf8'))
+function save(file,value){
+ writeFileSync(file+'.tmp',JSON.stringify(value),{flush:true})
+ renameSync(file+'.tmp',file)
+}
+export function runtimeUpdates({archives,refresh,restart,launch=spawn,clock=Date.now}){
+ const drive=archives&&resolve(archives,'..')
+ const stamp=drive&&join(drive,'Fieldbook.release.json')
+ if(!stamp||!existsSync(stamp))return {request:()=>({enabled:false}),stop(){},busy:()=>false}
+ const t=activation.transaction(drive)
+ const settings=join(archives,'Settings'),file=join(settings,'runtime-updates.json')
+ const failed=join(t.work,'failed'),pending=join(t.work,'optional.json')
+ let installed,localBuild
+ try{
+  const release=read(stamp)
+  installed=release.tag
+  localBuild=release.localBuild
+  if(typeof installed!=='string')throw Error()
+ }catch{
+  // An unreadable release marker must not prevent the offline library opening.
+  return {request:()=>({enabled:false}),stop(){},busy:()=>false}
+ }
+ let prefs={channel:installed.includes('-preview.')?'preview':'stable',schedule:'daily',last:0}
+ try{prefs={...prefs,...read(file)}}catch{}
+ let report=prefs.report||{},cached=!!report.pin
+ if(report.pin?.tag===installed){report={data:report.data};prefs.report=report;cached=false}
+ let message='',task='',worker,started=false,ready=false,attempt=0,queue=[]
+ let validating=existsSync(t.trial)||existsSync(t.committed)
+ function persist(){
+  mkdirSync(settings,{recursive:true})
+  save(file,prefs)
+ }
+ function status(){
+  const {pin,...details}=report
+  return {enabled:true,schedule:prefs.schedule,channel:prefs.channel,last:prefs.last,...details,installed,localBuild,message,task,ready,queued:queue.length,
+   version:pin?.tag,bytes:pin&&Object.values(pin.assets).reduce((n,a)=>n+a.size,0)}
+ }
+ function run(mode,input){
+  return new Promise((resolve,reject)=>{
+   const child=launch(readerPath,['-IB','scripts/runtime_update.py',mode,drive],{stdio:'pipe',windowsHide:true})
+   worker=child
+   let last='',error=''
+   createInterface({input:child.stdout}).on('line',line=>{
+    last=line
+    if(mode==='stage')message=line.slice(0,180)
+   })
+   child.stderr.on('data',chunk=>{error=(error+chunk).slice(-300)})
+   child.on('error',reject)
+   child.stdin.on('error',()=>{})
+   child.stdin.end(mode==='validate'?undefined:JSON.stringify(input))
+   child.once('close',code=>{
+    if(worker===child)worker=null
+    if(code!==0)return reject(Error(error.trim()||'Update interrupted. Retry when connected.'))
+    try{resolve(mode==='check'?JSON.parse(last):null)}catch{reject(Error('Invalid update report.'))}
+   })
+  })
+ }
+ function optional(){
+  if(!queue.length||ready||validating||task||refresh.status().active)return
+  const name=queue[0]
+  try{
+   refresh.start(name,undefined,success=>{
+    queue.shift()
+    if(success){
+     delete report.data?.[name]
+     try{persist()}catch{}
+    }
+    else message='An optional update failed. Retry in Data updates.'
+    try{
+     if(queue.length)save(pending,queue)
+     else rmSync(pending,{force:true})
+    }catch{message='Could not save download progress.'}
+    optional()
+   })
+  }catch(error){message=error.message;queue=[]}
+ }
+ async function check(){
+  task='checking'
+  message=''
+  attempt=clock()
+  try{
+   const result=await run('check',{channel:prefs.channel})
+   report=result
+   prefs.report=result
+   cached=false
+   if(!result.incomplete){
+    prefs.last=clock()
+    persist()
+   }else message='Some release information is unavailable. Check again when online.'
+  }catch(error){message=error.message}
+  finally{task='';optional()}
+ }
+ async function prepare(){
+  task='preparing'
+  message='Preparing the update…'
+  try{
+   // Reconfirm a cached offer against GitHub before trusting any asset hashes.
+   if(cached){
+    const fresh=await run('check',{channel:prefs.channel})
+    const same=fresh.pin&&JSON.stringify(fresh.pin)===JSON.stringify(report.pin)&&
+     JSON.stringify(fresh.required)===JSON.stringify(report.required)
+    if(fresh.incomplete||!same||fresh.blocked)throw Error('Check for updates again before downloading.')
+    report=fresh
+    cached=false
+   }
+   await run('stage',report)
+   ready=true
+   message='Ready to restart.'
+  }catch(error){message=error.message}
+  finally{task='';optional()}
+ }
+ async function initialize(){
+  if(validating){
+   task='validating'
+   try{
+    if(existsSync(t.trial))await run('validate',{})
+    t.commit()
+    validating=false
+   }catch{
+    if(existsSync(t.committed)){
+     message='Cleanup will resume next launch.'
+    }else{
+     message='Compatibility checks failed. Restoring the previous version…'
+     setTimeout(restart,250)
+    }
+    return
+   }finally{task=''}
+  }
+  if(existsSync(failed)){
+   message=readFileSync(failed,'utf8')
+   rmSync(failed,{force:true})
+   return
+  }
+  if(existsSync(pending)){
+   const stored=read(pending)
+   queue=Array.isArray(stored)?stored.filter(n=>['usda','food-images','overture','wikimed','dailymed'].includes(n)):[]
+   optional()
+  }
+  tick(true)
+ }
+ function tick(startup=false){
+  if(!started||task||ready||validating)return
+  if(queue.length)return optional()
+  if(prefs.schedule==='manual')return
+  if((startup&&prefs.schedule==='startup')||
+      (clock()-prefs.last>=intervals[prefs.schedule]&&(!attempt||clock()-attempt>=day/24)))void check()
+ }
+ const timer=setInterval(tick,60000)
+ timer.unref()
+ function request({action='status',schedule,channel,version,selected=[]}){
+  if(!started){
+   started=true
+   void initialize().catch(error=>{message=error.message})
+  }
+  if(action==='status')return status()
+  if(task||validating)throw Error('An update is in progress.')
+  if(action==='restart'&&ready){
+   setTimeout(restart,150)
+   return status()
+  }
+  if(ready)throw Error('Restart Fieldbook to finish updating.')
+  if(action==='save'){
+   if(!Object.hasOwn(intervals,schedule)||!['stable','preview'].includes(channel))throw Error('Invalid update preference.')
+   const changed=prefs.channel!==channel
+   prefs={...prefs,channel,schedule}
+   if(changed){cached=false;report={};delete prefs.report;prefs.last=0;attempt=0}
+   persist()
+   if(changed&&schedule!=='manual')void check()
+  }else if(action==='check')void check()
+  else if(action==='install'){
+   if(refresh.status().active||queue.length)throw Error('Wait for the current data update to finish.')
+   if(!Array.isArray(selected)||selected.some(n=>report.data?.[n]!=='available'||report.required?.[n]))throw Error('Check for updates again.')
+   if(version&&(version!==report.pin?.tag||report.blocked))throw Error('Check the runtime requirements again.')
+   if(!version&&!selected.length)throw Error('Choose an update.')
+   queue=[...new Set(selected)]
+   if(queue.length){mkdirSync(t.work,{recursive:true});save(pending,queue)}
+   if(version)void prepare()
+   else optional()
+  }else throw Error('Unknown update action.')
+  return status()
+ }
+ return {request,busy:()=>ready||validating||task==='preparing',stop(){clearInterval(timer);worker?.kill()}}
+}

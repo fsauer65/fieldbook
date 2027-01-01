@@ -4,7 +4,7 @@ const path=require('node:path')
 const fs=require('node:fs')
 const root=path.join(__dirname,'core')
 const test=process.argv.includes('--fieldbook-check')
-let server,main,origin,quitting=false
+let server,main,origin,quitting=false,restartUpdate=false
 const {ipcMain,shell,powerSaveBlocker}=require('electron')
 const windows=process.platform==='win32'
 const appDir=process.platform!=='darwin'?path.dirname(process.execPath):path.resolve(process.execPath,'../../../..')
@@ -266,6 +266,8 @@ function releaseDisplay(){
 }
 app.commandLine.appendSwitch('disable-background-networking')
 app.whenReady().then(()=>{
+ if(!test&&fs.existsSync(path.join(volume,'.fieldbook-update'))&&
+    require('./core/activate.cjs').intercept(volume,root))return app.exit(0)
  const ses=session.fromPartition('fieldbook')
  const localWindow=wc=>main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
  ipcMain.on('navigation-display',(event,awake)=>{
@@ -288,7 +290,13 @@ app.whenReady().then(()=>{
   const stored=fs.readFileSync(id,'utf8')
   if(/^[a-f0-9-]{36}$/.test(stored))device=stored
  }catch{} // A read-only profile always requires confirmation.
- server=spawn(path.join(root,windows?'node.exe':'node'),test?['server.js','--fieldbook-check']:['server.js'],{cwd:root,env:{FIELD_DEVICE_ID:test?'':device,FIELD_GPS_PREFS:test?'':path.join(settings,'receiver.json'),FIELD_AUTO_NAIP:test?'0':'1',FIELD_GPU:process.env.FIELD_GPU||'auto',FIELD_IVF:process.env.FIELD_IVF||'1',FIELD_PROBES:process.env.FIELD_PROBES||'0',FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(volume,'Archives'),...(windows?{APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,SystemRoot:process.env.SystemRoot,PATH:path.join(process.env.SystemRoot,'System32'),TEMP:app.getPath('temp'),TMP:app.getPath('temp'),USERPROFILE:app.getPath('home')}:{PATH:'/usr/bin:/bin'}),PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe']})
+ server=spawn(path.join(root,windows?'node.exe':'node'),test?['server.js','--fieldbook-check']:['server.js'],{cwd:root,env:{FIELD_DEVICE_ID:test?'':device,FIELD_GPS_PREFS:test?'':path.join(settings,'receiver.json'),FIELD_AUTO_NAIP:test?'0':'1',FIELD_GPU:process.env.FIELD_GPU||'auto',FIELD_IVF:process.env.FIELD_IVF||'1',FIELD_PROBES:process.env.FIELD_PROBES||'0',FIELD_RERANK:process.env.FIELD_RERANK==='0'?'0':'1',FIELD_ARCHIVES:path.join(volume,'Archives'),...(windows?{APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,SystemRoot:process.env.SystemRoot,PATH:path.join(process.env.SystemRoot,'System32'),TEMP:app.getPath('temp'),TMP:app.getPath('temp'),USERPROFILE:app.getPath('home')}:{PATH:'/usr/bin:/bin'}),PORT:'0',HOME:app.getPath('home'),TMPDIR:app.getPath('temp')},stdio:['ignore','pipe','pipe','ipc']})
+ server.on('message',msg=>{
+  if(msg==='restart-update'&&!test&&fs.existsSync(path.join(volume,'.fieldbook-update','ready.json'))){
+   restartUpdate=true
+   app.quit()
+  }
+ })
  let error=''
  server.stderr.on('data',b=>{error=(error+b).slice(-1000)})
  server.on('error',fail)
@@ -357,6 +365,7 @@ app.on('before-quit',e=>{
  }
  closing=true
  Promise.resolve().then(()=>vault.close()).then(()=>{
+  if(restartUpdate)app.relaunch()
   quitting=true;server?.kill();app.quit()
  }).catch(()=>{
   closing=false

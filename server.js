@@ -18,6 +18,8 @@ import {safetyNotice} from './safety-notice.js'
 import {mapCorrections} from './map-corrections.js'
 import {zones} from './zones.js'
 import {updates} from './updates.js'
+import {runtimeUpdates} from './runtime-updates.js'
+import activation from './activate.cjs'
 import {fieldSpeech} from './field-speech.js'
 import {guidance,speaker} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
@@ -31,6 +33,8 @@ import {activity} from './activity.js'
 import {trips} from './trips.js'
 import {readdirSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const checking=process.argv.includes('--fieldbook-check')
+const browserDrive=process.env.LAUNCH_FIELD==='1'&&process.env.FIELD_ARCHIVES&&join(process.env.FIELD_ARCHIVES,'..')
+if(!checking&&browserDrive&&activation.intercept(browserDrive,process.cwd()))process.exit(0)
 const extra=liveDirectory()
 const geo=geocoder(undefined,undefined,extra)
 function rankFrom(body){
@@ -98,6 +102,10 @@ const refresh=updates(name=>{
  else if(['dailymed','wikimed'].includes(name))clearResults()
  else geo.reload()
 })
+const runtime=runtimeUpdates({archives:checking?null:process.env.FIELD_ARCHIVES,refresh,restart(){
+ if(process.send)process.send('restart-update')
+ else if(browserDrive&&activation.intercept(browserDrive,process.cwd()))process.exit(0)
+}})
 // Only guide a route the map accepted, never a speculative access search.
 let displayedRoute
 setInterval(()=>{
@@ -365,8 +373,10 @@ const server=http.createServer(async(req,res)=>{
    if(!['status','enable','disable'].includes(body.action))throw Error('Unknown startup action.')
    return send(await startup(body.action))
   }
+  if(req.url==='/runtime-updates')return send(runtime.request(body))
   if(req.url==='/updates')return send(refresh.status())
   if(req.url==='/update'){
+   if(runtime.busy())throw Error('Finish the runtime update first.')
    if(body.dataset==='overture')extra.release()
    return send(refresh.start(body.dataset,body.scope))
   }
@@ -524,7 +534,7 @@ const server=http.createServer(async(req,res)=>{
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
 try{cleanupVision()}catch{}
-process.on('exit',()=>{closeMapIntent();stopTranslation();stopVision();refresh.stop();voice.setRoute(null);playback.close();gps.connect('')})
+process.on('exit',()=>{closeMapIntent();stopTranslation();stopVision();runtime.stop();refresh.stop();voice.setRoute(null);playback.close();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1'){
