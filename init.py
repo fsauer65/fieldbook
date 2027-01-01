@@ -48,6 +48,7 @@ def main(argv):
     source = parser.add_mutually_exclusive_group()
     source.add_argument('--kit',type=Path,default=default,help='Use an existing trusted universal kit')
     if not packaged:
+        parser.add_argument('--stable',action='store_true',help='Prepare the stable runtime when available')
         source.add_argument('--release-dir',type=Path,help='Read pinned release archives from a local folder')
 
     parser.add_argument('action',nargs='?',choices=['copy','plan','check','build','smoke'])
@@ -76,10 +77,15 @@ def main(argv):
     if args.dry_run and args.action!='copy':
         parser.error('Use --dry-run with copy, or plan to inspect a build')
     system, arch = host(platform.system(),platform.machine(),os.environ)
+    if getattr(args, 'stable', False) and args.kit is not None:
+        parser.error('Choose either --stable or --kit')
     if args.kit is None:
         bootstrap = runpy.run_path(str(home/'scripts/runtime_release.py'))['install']
         try:
-            args.kit = bootstrap(home/'runtime-release.json',home/'.build/releases',args.release_dir)
+            pin = home/('runtime-stable.json' if args.stable else 'runtime-release.json')
+            if args.stable and pin.read_text().strip() == 'null':
+                parser.exit(1,'No stable runtime has been published yet.\n')
+            args.kit = bootstrap(pin,home/'.build/releases',args.release_dir)
         except (OSError, ValueError, RuntimeError) as error:
             parser.exit(1,f'Cannot prepare the universal runtime. {error}\n')
     kit = args.kit.resolve(strict=True)

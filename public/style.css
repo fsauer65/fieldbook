@@ -187,3 +187,11 @@ main:has(#help:not([hidden])){max-width:1200px;width:94%}
 #safetyNotice form{padding:14px 18px;justify-content:space-between;gap:14px}
 #safetyNotice label{display:flex;gap:10px;align-items:center;cursor:pointer}
 #safetyNotice input[type=checkbox]{min-width:20px;width:20px;height:20px;margin:0;flex:none}
+
+#runtimeBanner:not([hidden]){display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:14px;padding:10px 16px;background:#144e46;color:white}
+#runtimeBanner button,#updateBadge{color:#133d36;background:#dcf8e9;border-radius:20px;padding:5px 13px}
+#updateBadge{font-size:12px;margin-left:6px;padding:1px 6px}
+#runtimeOptions label{display:block;padding:5px 0}
+#runtimeOptions input{width:auto;margin-right:8px}
+#runtimeDetails{flex:1 1 320px;overflow-wrap:anywhere}
+#runtimePanel{scroll-margin-top:85px}

@@ -147,3 +147,37 @@ echo %errorlevel%
 ```
 
 The Phoenix route test skips without the full Arizona data. The separate synthetic grid check in `windows-smoke.ps1` exercises tile generation and routing. The startup test creates a shortcut under temporary profile paths and removes it. Actual login and reconnect still need separate checks. Allow several minutes for a cold scan of the Windows runtime over virtual USB.
+
+## Runtime updates on prepared drives
+
+The preparation archive includes `Fieldbook.release.json` with the release tag, data requirements and digest of the file index. Setup copies it to the drive root. Older kits without this file have no updater. An unpackaged development build has no release channel.
+
+The updater reads the stable manifest from `runtime-stable.json` on main. Its initial value is JSON null until the first stable release. Preview users also check `runtime-release.json`. Only a higher version qualifies. For example, 1.1.0-preview.2 follows 1.0.0 and precedes 1.1.0. Set the next preview base version in the candidate and publication checks before publishing previews for a new series.
+
+For a stable release, package the tested kit with a tag such as `runtime-v1.0.0`. Put the generated manifest in `runtime-stable.json` on the release branch and verify with `bash scripts/publish-runtime.sh RELEASE_DIRECTORY`. Publish the tested assets before merging the stable manifest to main. Keep the regular preview pin separate. Use `python3 init.py --stable` to prepare a new drive with the stable pin. Check both channels with a freshly prepared test drive.
+
+### Data rules and checks
+
+Keep the format requirements in `scripts/runtime-data.json` in sync with the importers. Each rule applies when its collection is installed. For example, `"dailymed": {"format": 2, "action": "reindex"}` asks the target importer to rebuild an older sections index on a copy. The USDA and world food catalogs use SQLite's user version and a full download if incompatible. Unsupported conversions block installation. Add a reader, safe conversion and corresponding recovery paths before declaring a new requirement.
+
+Freshness checks compare publisher metadata with installed source versions. Each request has a six-second deadline and a four MiB limit, reduced to 64 KiB for release manifests. Test timeouts and unavailable metadata without connecting to publishers using `python3 tests/runtime_update_test.py`. Run `node --test tests/runtime-updates.test.js` for the schedule, approval and recovery tests.
+
+### Interrupted activation
+
+Keep the drive connected and close other copies of Fieldbook. Reopen it normally first. During activation, `.fieldbook-update/previous` holds the working files. The next launch restores them if the previous launch stopped before confirmation. After a successful startup, the committed marker lets cleanup resume safely.
+
+If power was lost while a launcher was being moved and it no longer opens, use the same computer and open a terminal in the drive root. Find the most recent `runner-*` directory inside `.fieldbook-update`. Only use the helper on your own trusted drive. Replace `runner-XXXXXX` below with that directory name. The last argument tells the helper that Fieldbook has already exited.
+
+On macOS or Linux use the following command.
+
+```sh
+.fieldbook-update/runner-XXXXXX/node .fieldbook-update/runner-XXXXXX/activate.cjs "$PWD" 0
+```
+
+On Windows use PowerShell.
+
+```powershell
+& .\.fieldbook-update\runner-XXXXXX\node.exe .\.fieldbook-update\runner-XXXXXX\activate.cjs $PWD.Path 0
+```
+
+Wait for Fieldbook to reopen before ejecting the drive. A failed update can be retried through Settings.

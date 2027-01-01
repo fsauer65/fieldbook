@@ -7,7 +7,9 @@ def curl(url,path):
     subprocess.run([('curl.exe' if os.name=='nt' else '/usr/bin/curl'),'-q','--proto','=https','-fsSL','--connect-timeout','20','--retry','4','--max-time','3600','--max-filesize','4294967296','-o',str(path),url],check=True)
 def release(folder):
     curl(INDEX,folder/'release.html')
-    text=(folder/'release.html').read_text()
+    return release_rows((folder/'release.html').read_text())
+
+def release_rows(text):
     rows=re.findall(r'href="'+re.escape(BASE)+r'(dm_spl_release_human_(rx|otc)_part(\d+)\.zip)">HTTPS</a>.*?Number of files:</strong>\s*([\d,]+).*?MD5 checksum:</strong>\s*([a-fA-F0-9]{32}).*?Last Modified:</strong>\s*([^<]+)',text,re.S)
     for kind in ['rx','otc']:
         ids=sorted(int(r[2]) for r in rows if r[1]==kind)

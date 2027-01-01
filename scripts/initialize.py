@@ -8,12 +8,15 @@ from pathlib import Path
 import re
 import runpy
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
 from importers import command
 
 SCRIPTS = Path(__file__).resolve().parent
+PHOTO_RELEASE = '288768067e3549e53b85120fd12fdedc2aac84858fff08b2e2c65b51e9e87cb4'
+USDA_RELEASE = '2026-10-29'
 COLLECTIONS = (
     'other/appropedia_en_all_maxi_2026-02.zim',
     'other/energypedia_en_all_maxi_2026-06.zim',
@@ -65,6 +68,15 @@ class Build:
         subprocess.run([self.bin['python'],'-IBu','-X','utf8',worker,name,*args],
                        cwd=self.work,env=env,check=True)
 
+        # Preserve the source version even before the first manual refresh.
+        if name in ('scripts/food-images.py','scripts/food-catalog.py'):
+            version = PHOTO_RELEASE if name=='scripts/food-images.py' else USDA_RELEASE
+            db = sqlite3.connect(Path(args[1]).as_uri()+'?mode=rw',uri=True)
+            try:
+                runpy.run_path(str(SCRIPTS/'update-food.py'))['record'](db,version)
+            finally:
+                db.close()
+
     def initial(self, name):
         self.run(*command(name,self.root,initial=True,cache=self.cache))
 
@@ -92,7 +104,7 @@ class Build:
             source = self.cache/'food.parquet'
             download('https://huggingface.co/datasets/openfoodfacts/product-database/resolve/'
                      '027bc8b255e09b1a22b8eee0955b1d0065bae507/food.parquet', source,
-                     checksum='288768067e3549e53b85120fd12fdedc2aac84858fff08b2e2c65b51e9e87cb4')
+                     checksum=PHOTO_RELEASE)
             spec = json.loads((SCRIPTS/'food-wheels.json').read_text())[os.environ['FIELD_PYTHON_TARGET']]
             wheel = self.cache/Path(spec['url']).name
             download(spec['url'],wheel,checksum=spec['sha256'])
@@ -104,7 +116,7 @@ class Build:
                  self.cache/'products.tsv.gz')
 
     def usda_download(self):
-        download('https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_2026-10-29.zip',
+        download(f'https://fdc.nal.usda.gov/fdc-datasets/FoodData_Central_branded_food_csv_{USDA_RELEASE}.zip',
                  self.cache/'usda.zip',checksum='17f1e52ea91854d8c6c266487597bf1dd6ce63441bfe27c9e61f64e2768440c7')
 
     def address_sources(self):

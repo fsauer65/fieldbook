@@ -96,6 +96,12 @@ def prepare(kit, library, target, dry=False, *, kit_only=False):
     if json.loads((kit / MANIFEST).read_text(encoding='utf8')) != kit_hashes(kit):
         raise ValueError('Runtime checksum mismatch. Use a trusted, intact kit.')
     entries = [(kit / MANIFEST, target / MANIFEST)]
+    stamp = kit/'Fieldbook.release.json'
+    if stamp.exists():
+        check(stamp)
+        if json.loads(stamp.read_text())['index_sha256'] != digest(kit/MANIFEST).hex():
+            raise ValueError('Release does not match the runtime')
+        entries.append((stamp, target/stamp.name))
     for root, names in ((library, () if kit_only else DATA), (kit, KIT)):
         for name in names:
             if name == 'Phone Library' and not (root / name).exists():

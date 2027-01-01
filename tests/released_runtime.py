@@ -46,6 +46,11 @@ def main():
     env.pop('FIELD_TEST_SOURCE',None)
     def run(*cmd):
         subprocess.run(cmd,check=True,cwd=repo,env=env,timeout=600)
+    if args.candidate:
+        core = binaries['core']
+        run(binaries['python'], '-IB', core/'scripts/runtime_update.py', 'validate', kit)
+        run(binaries['node'], '--input-type=module', '-e', 'await import(process.argv[1])',
+            (core/'runtime-updates.js').as_uri())
     worker = binaries['core'] / 'piper-worker.py'
     if args.candidate or worker.is_file():
         run(binaries['python'], '-IB', worker, '--check')

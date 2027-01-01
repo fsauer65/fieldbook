@@ -12,9 +12,11 @@ from pathlib import Path
 import json,sys
 from scripts.runtime_release import PARTS, sha, validate_manifest
 folder=Path(sys.argv[1])
-pin=Path('runtime-release.json').read_bytes()
+candidate=json.loads((folder/'manifest.json').read_text())
+pin_name='runtime-release.json' if '-' in candidate['tag'].removeprefix('runtime-v') else 'runtime-stable.json'
+pin=Path(pin_name).read_bytes()
 if (folder/'manifest.json').read_bytes()!=pin:
-    raise SystemExit('The release manifest must match runtime-release.json.')
+    raise SystemExit('The release manifest must match '+pin_name)
 manifest=json.loads(pin)
 validate_manifest(manifest)
 if {f.name for f in folder.iterdir()}!=set(PARTS)|{'manifest.json'}:
@@ -28,8 +30,11 @@ PY
 )
 echo "Verified $tag"
 if [[ ${2:-check} == --draft ]]; then
-  git show HEAD:runtime-release.json | cmp - runtime-release.json
+  pin=runtime-stable.json
+  setup="init.py --stable"
+  if [[ $tag == runtime-v*-* ]]; then pin=runtime-release.json; setup=init.py; fi
+  git show "HEAD:$pin" | cmp - "$pin"
   gh release create "$tag" --repo fsauer65/fieldbook --target "$(git rev-parse HEAD)" \
-    --title "Fieldbook $tag" --draft --notes "Universal runtime for macOS, Windows and Linux. Use init.py from this tag to prepare an exFAT drive. Collections are downloaded separately." \
+    --title "Fieldbook $tag" --draft --notes "Universal runtime for macOS, Windows and Linux. Use $setup from this tag to prepare an exFAT drive. Collections are downloaded separately." \
     "$release"/manifest.json "$release"/*.zip
 fi

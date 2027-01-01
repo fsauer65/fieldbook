@@ -58,6 +58,8 @@ jobs:
       - run: node --test tests/vision.test.js tests/workspace.test.js tests/dictation.test.js tests/translation.test.js tests/markdown.test.js tests/guide.test.js
       - run: python init.py --help
       - run: python tests/runtime_release_test.py
+      - run: python tests/runtime_update_test.py
+      - run: node --test tests/runtime-updates.test.js
       - run: python tests/release_automation.py
       - run: python tests/prepare_drive.py
       - run: python tests/initialization_test.py

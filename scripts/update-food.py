@@ -1,6 +1,5 @@
 """Refresh public inventory data without touching stock or the signed runtime."""
 from contextlib import closing
-import fcntl
 import hashlib
 import json
 import os
@@ -158,6 +157,7 @@ def photos(root, tmp, cache):
 
 
 def update(name, root):
+    import fcntl
     cache = root/'Updates'/'food'
     cache.mkdir(parents=True, exist_ok=True)
     with (cache/'update.lock').open('a') as lock:

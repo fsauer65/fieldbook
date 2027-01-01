@@ -41,7 +41,7 @@ echo '{"name":"fieldbook","productName":"Fieldbook","version":"0.2.0","main":"de
 mkdir -p "$core/docs"
 cp -R docs/screenshots "$core/docs/"
 cp USER_GUIDE.md "$core/"
-cp -cR *.js speech.cjs piper-worker.py factbook.py book_vectors.py book_html.py nearby.py summarize.py medications.py rerank.py zim.py texts.py embedding.py semantic.py clustered.py acceleration.py package.json public library LICENSE "$core/"
+cp -cR *.js activate.cjs speech.cjs piper-worker.py factbook.py book_vectors.py book_html.py nearby.py summarize.py medications.py rerank.py zim.py texts.py embedding.py semantic.py clustered.py acceleration.py package.json public library LICENSE "$core/"
 cp -cR runtime/{rerank,embed,embedders,reader,bulk,models,bin,.dylibs,library,magnet} "$core/runtime/"
 # Older development builds indexed the smoke-test encyclopedia as plain text.
 if ! test -L "$core/runtime/library"; then rm -f "$core"/runtime/library/wikipedia_en_100_*.zim.sqlite; fi

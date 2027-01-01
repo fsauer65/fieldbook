@@ -95,8 +95,9 @@ def refresh(app):
     shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
     for name in ('desktop', 'food-catalog', 'speech', 'dictation', 'notebook', 'personal', 'personal-preload', 'vault'):
         shutil.copy2(repo / (name + '.cjs'), app)
-    # The server owns all speech playback.
-    for module in ('speech.cjs', 'field-speech.js', 'piper.js', 'piper-catalog.js', 'piper-worker.py', 'direction-languages.js', 'navigation-settings.js', 'route-translation.js'):
+    for module in ('activate.cjs', 'runtime-updates.js', 'init.py', 'scripts/runtime_update.py',
+                   'scripts/runtime_release.py', 'scripts/prepare-drive.py', 'scripts/runtime-data.json',
+                   'scripts/dailymed.py', 'speech.cjs', 'field-speech.js', 'piper.js', 'piper-catalog.js', 'piper-worker.py', 'direction-languages.js', 'navigation-settings.js', 'route-translation.js'):
         shutil.copy2(repo / module, core / module)
     for pattern in ('*.js', '*.py', 'scripts/*.py', 'scripts/*.json'):
         for src in repo.glob(pattern):

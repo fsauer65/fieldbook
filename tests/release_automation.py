@@ -40,12 +40,12 @@ class Gates(unittest.TestCase):
 
     def test_input_scope(self):
         for name in ('README.md', 'BUILD.md', 'docs/portable-preview.md', 'tests/sample.py',
-                     'runtime-release.json', 'scripts/runtime_release.py', 'scripts/test-suite.sh',
+                     'runtime-release.json', 'runtime-stable.json', 'scripts/test-suite.sh',
                      '.github/workflows/runtime.yml', 'hardware/demo.png', 'scripts/publish-runtime.sh'):
             self.assertFalse(changes.runtime_input(name), name)
         for name in ('USER_GUIDE.md', 'NOTICE.md', 'LICENSE', 'public/new/icon.png',
                      'docs/screenshots/new.png', 'desktop.cjs', 'personal.cjs', 'server.js', 'init.py',
-                     'scripts/portable-inputs.json', 'scripts/initialize.py', 'scripts/Prepare.command',
+                     'scripts/runtime_release.py', 'scripts/portable-inputs.json', 'scripts/initialize.py', 'scripts/Prepare.command',
                      'scripts/windows/startup.go', 'scripts/build-portable.sh', 'library/book.txt',
                      '.github/release/bootstrap.py'):
             self.assertTrue(changes.runtime_input(name), name)
@@ -54,6 +54,7 @@ class Gates(unittest.TestCase):
         old = dict(index_sha256='one', layout_sha256='two', tag='a')
         new = dict(old, tag='b', assets={'test.zip': {}})
         self.assertFalse(candidate.changed(old, new, None))
+        self.assertTrue(candidate.changed(old, dict(new, requirements={'usda':{'format':4}}), None))
         self.assertTrue(candidate.changed(old, dict(new, index_sha256='other'), None))
         self.assertTrue(candidate.changed(old, dict(new, layout_sha256='other'), None))
 

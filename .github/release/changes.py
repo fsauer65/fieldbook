@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT / 'scripts'))
 import runtime_release as release
 
 # package-importers.py ships even the Python build helpers and JSON catalogs.
-# The installer downloader and this workflow are outside the USB payload.
+# The desktop updater also ships the release downloader in the app core.
 EXTRA = {
     'LICENSE', 'NOTICE.md', 'USER_GUIDE.md', 'package.json', 'fieldbook.json',
     'scripts/Prepare.command', 'scripts/Prepare.cmd', 'scripts/prepare-linux.sh',
@@ -28,7 +28,7 @@ def runtime_input(name):
     if path.parent == PurePosixPath('.'):
         return path.suffix in ('.js', '.py', '.cjs')
     return (path.parent == PurePosixPath('scripts') and
-            path.suffix in ('.py', '.json') and name != 'scripts/runtime_release.py')
+            path.suffix in ('.py', '.json'))
 
 
 def git(*args):

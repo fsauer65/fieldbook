@@ -18,6 +18,8 @@ def layout(folder):
 
 def changed(previous, candidate, folder):
     # The kit index hashes every file, but omits empty directories and executable bits.
+    if previous.get('requirements') != candidate.get('requirements'):
+        return True
     if previous['index_sha256'] != candidate['index_sha256']:
         return True
     old = previous.get('layout_sha256')

@@ -1,7 +1,8 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fieldbook • Offline</title><link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="ftSupplies" hidden>Inventory</button><button data-tab="atlas">Navigation</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings</button><button data-tab="help">Help</button></nav></header>
+<link rel="stylesheet" href="atlas.css"><link rel="stylesheet" href="theme.css"><link rel="stylesheet" href="vendor/prosemirror.css"><link rel="stylesheet" href="notebook.css"><link rel="stylesheet" href="world.css"><link rel="stylesheet" href="vision.css"><link rel="stylesheet" href="tools.css"><header><strong><i>⌖</i> Fieldbook</strong><nav><button data-tab="ask" class="on">Ask</button><button data-tab="library">Library</button><button data-tab="personal" hidden>Personal</button><button data-tab="ftSupplies" hidden>Inventory</button><button data-tab="atlas">Navigation</button><button data-tab="sky">Sky</button><button data-tab="tools">Tools</button><button data-tab="settings">Settings<span id="updateBadge" hidden></span></button><button data-tab="help">Help</button></nav></header>
+<div id="runtimeBanner" hidden role="status"><strong id="runtimeNotice"></strong> <button id="reviewRuntime">Review update</button></div>
 <main>
 
 <section id="ask">
@@ -242,6 +243,17 @@
 <article class="setting"><div><strong>Continue on another computer</strong>
 <p>Fieldbook remembers your last view, route, searches, reading history and AI answers on this drive. Anyone with the drive can read them. Personal drafts stay inside Personal.</p>
 <small id="sessionStatus" role="status"></small></div><button id="clearActivity">Clear history &amp; session</button></article>
+<div id="runtimePanel" hidden>
+<h2>Fieldbook updates</h2>
+<article>
+<div class="setting"><div><strong id="runtimeVersion"></strong><p id="runtimeLast"></p></div><button id="runtimeCheck">Check now</button></div>
+<div class="setting"><label>Check for updates <select id="runtimeSchedule"><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="startup">Every startup</option><option value="manual">Manual only</option></select></label>
+<label>Release channel <select id="runtimeChannel"><option value="stable">Stable</option><option value="preview">Preview</option></select></label>
+<p>Checks contact GitHub and supported data providers. Preview includes pre-release versions. Downloads require your approval.</p></div>
+<div class="setting"><div id="runtimeDetails"><div id="runtimePlan"></div><div id="runtimeOptions"></div><p id="runtimeMessage" role="status"></p></div>
+<button id="runtimeInstall" hidden>Download and prepare</button>
+<div id="runtimeRestart" hidden><button id="restartNow">Restart now</button> <button id="restartLater">Later</button></div></div>
+</article></div>
 <h2>Data updates</h2>
 <p>Choose a download when you have internet access. Fieldbook saves it on this drive. Searches, routes and GPS positions are not sent to download providers.</p>
 <article>
