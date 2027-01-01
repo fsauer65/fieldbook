@@ -1,6 +1,7 @@
 import {loadNavigation,saveNavigation,loadWakePhrase,saveWakePhrase} from './navigation-settings.js'
 import {directions} from './direction-languages.js'
 import {analyzePhoto,visionStatus,cleanupVision,stopVision} from './vision.js'
+import {mapIntent,closeMapIntent} from './map-intent.js'
 import {readerPath} from './runtime-paths.js'
 import {outdoors,outdoorDirectory} from './outdoors.js'
 import {pdfNotes} from './pdf-notes.js'
@@ -22,7 +23,7 @@ import {guidance,speaker} from './guidance.js'
 import {wikiPhoto,wikiArticle,archiveAsset,browseArchives,article,inventory,retrieve,medicines,clearResults} from './archives.js'
 import {geocoder} from './geocode.js'
 import {liveDirectory} from './overture.js'
-import {businessResults,placeSuggestions,groceryStores,waypointName,mapPlaces,nearbyATMs,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
+import {businessResults,placeSuggestions,mapDestination,destinationCandidates,rankStores,groceryStores,waypointName,mapPlaces,nearbyATMs,fuelCandidates,planFuelStop,storefrontSide,storefrontPoint} from './business.js'
 import {Worker} from 'node:worker_threads'
 import {DatabaseSync} from 'node:sqlite'
 import {join} from 'node:path'
@@ -32,6 +33,10 @@ import {readdirSync,mkdirSync,writeFileSync,renameSync} from 'node:fs'
 const checking=process.argv.includes('--fieldbook-check')
 const extra=liveDirectory()
 const geo=geocoder(undefined,undefined,extra)
+function rankFrom(body){
+ const boxes=[...(body.boxes||[]),...zones().filter(z=>z.enabled).map(z=>z.area)]
+ return (origin,rows)=>travelTimes(origin,rows,{...body,boxes})
+}
 let finding=false
 async function nearby(q,origin){
  if(typeof q!=='string'||q.trim().length<2||q.length>350||!valid(origin))throw Error('Choose a location and enter a place or service.')
@@ -57,7 +62,7 @@ async function nearby(q,origin){
 import {favorites} from './favorites.js'
 import {spawn} from "node:child_process"
 import {profile,declination} from './terrain.js'
-import {valid} from './regional.js'
+import {valid,travelTimes} from './regional.js'
 import http from 'node:http'
 import {existsSync,readFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -109,6 +114,7 @@ const files={
  '/read-aloud.js':'read-aloud.js',
  '/speech-settings.js':'speech-settings.js',
  '/map-voice.js':'map-voice.js',
+ '/highway.js':'highway.js',
  '/morse-listener.js':'morse-listener.js','/field-tools.js':'field-tools.js','/field-math.js':'field-math.js','/markdown.js':'markdown.js','/vendor/prosemirror.js':'vendor/prosemirror.js','/vendor/prosemirror.css':'vendor/prosemirror.css','/tools.js':'tools.js','/tools.css':'tools.css','/vendor/tinyld.js':'vendor/tinyld.js','/languages.js':'languages.js','/mic-capture.js':'mic-capture.js','/dictation.js':'dictation.js','/image-viewer.js':'image-viewer.js','/vision.js':'vision.js','/vision.css':'vision.css','/outdoor-map.js':'outdoor-map.js','/world.js':'world.js','/world-data.js':'world-data.js','/world.css':'world.css','/help.js':'help.js','/notebook.js':'notebook.js','/notebook.css':'notebook.css','/wiki.js':'wiki.js','/theme.css':'theme.css','/sky.js':'sky.js','/astronomy.js':'astronomy.js','/layers.js':'layers.js','/':'index.html','/style.css':'style.css','/app.js':'app.js','/atlas.js':'atlas.js','/profile.js':'profile.js','/atlas.css':'atlas.css','/route.js':'route.js'}
 const types={html:'text/html',css:'text/css',js:'text/javascript',json:'application/json'}
 const imagery=aerial()
@@ -332,6 +338,7 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/navigation')return send(await navigation(q,inferNavigation))
   if(req.url==="/naip")return send(imagery(body))
+  if(req.url==='/map-intent')return send(await mapIntent(q))
   if(req.url==='/map-wake'){
    mapWake=saveWakePhrase(settingsDir,body.phrase)
    return send({mapWake})
@@ -389,11 +396,26 @@ const server=http.createServer(async(req,res)=>{
    return send({...article,url})
   }
   if(req.url==='/doc')return send(Array.isArray(body.id)?await article(body.id):lib.document(body.id))
-  if(req.url==='/grocery-stores')return send(groceryStores(body.origin,body.miles,undefined,extra))
+  if(req.url==='/grocery-stores')return send(await rankStores(body.origin,groceryStores(body.origin,body.miles,undefined,extra),rankFrom(body)))
   if(req.url==='/map-places')return send(localPlaces(body.box,body.types,area))
   if(req.url==='/nearby'){
-   const data=await nearby(q,body.origin)
-   return send({...data,results:businessResults(data.results,geo)})
+   if(typeof q!=='string'||q.length>350||!valid(body.origin))throw Error('Choose a location and enter a place or service.')
+   const term=q.toLowerCase().trim().replace(/^(?:(?:find|the|nearest|closest|nearby) +)+/,'').replace(/(?: near me)?[?.!]*$/,'')
+   // Prefer exact branches and mapped categories over descriptive matches.
+   let data=await destinationCandidates(term,body.origin,true,geo,area,localPlaces,false)
+   if(!data.results)data=await nearby(q,body.origin)
+   const rows=businessResults(data.results,geo)
+   const ranked=await rankFrom(body)(body.origin,rows)
+   return send({partial:data.partial,results:ranked.slice(0,8)})
+  }
+  if(req.url==='/travel-order'){
+   if(!Array.isArray(body.points)||body.points.length>128||!body.points.every(valid))throw Error('Invalid destinations.')
+   const rows=body.points.map(([lat,lon],index)=>({lat,lon,index}))
+   return send(await rankFrom(body)(body.origin,rows))
+  }
+  if(req.url==='/map-destination'){
+   if(typeof q!=='string'||!/^[a-z0-9 ]{1,120}$/.test(q)||!valid(body.origin))throw Error('A business name and GPS fix are required.')
+   return send(await mapDestination(q,body.origin,body.nearest===true,geo,area,localPlaces,rankFrom(body)))
   }
   if(req.url==='/places')return send(placeSuggestions(q,valid(body.origin)?body.origin:null,geo,region))
   if(req.url==='/building-addresses'){
@@ -482,7 +504,7 @@ const server=http.createServer(async(req,res)=>{
     const next=corrections.apply(await plan({...options,points,places,preferEasyParking},undefined,signal))
     return {...next,terrain:profile(next.path)}
    }
-   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,options.points,improve),optimizing:improve})
+   return send({...result,terrain:profile(result.path),voiceId:voice.setRoute(result,body.mode,recalculate,options.points,improve,!fuel&&body.gpsStart===true),optimizing:improve})
   }
   if(req.url==='/sample')return send(parse('$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47'))
   if(req.url==='/gps'){
@@ -502,7 +524,7 @@ const server=http.createServer(async(req,res)=>{
 })
 server.listen(Number(process.env.PORT??4185),'127.0.0.1',()=>console.log('http://127.0.0.1:'+server.address().port))
 try{cleanupVision()}catch{}
-process.on('exit',()=>{stopTranslation();stopVision();refresh.stop();voice.setRoute(null);playback.close();gps.connect('')})
+process.on('exit',()=>{closeMapIntent();stopTranslation();stopVision();refresh.stop();voice.setRoute(null);playback.close();gps.connect('')})
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,()=>process.exit())
 server.once('listening',()=>{
  if(process.env.LAUNCH_FIELD==='1'){

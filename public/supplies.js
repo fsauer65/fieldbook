@@ -832,10 +832,10 @@ export function mountSupplies(root,context){
    const saved=preferred[name]
    const select=add(card,'select')
    select.setAttribute('aria-label',(overrides?'Visit':'Preferred branch for')+' '+name)
-   if(!overrides)select.add(new Option('Nearest in range',''))
+   if(!overrides)select.add(new Option('Fastest trip in range',''))
    for(const b of group.locations){
     const tag=overrides&&saved?.key===b.key?'Preferred · ':''
-    select.add(new Option(tag+b.distance.toFixed(1)+' mi · '+branchAddress(b),b.key))
+    select.add(new Option(tag+Math.ceil(b.travelSeconds/60)+' min · '+branchAddress(b),b.key))
    }
    const detail=add(card,'small')
    function display(){
@@ -843,7 +843,7 @@ export function mountSupplies(root,context){
     const unavailable=preferred[name]&&!group.locations.some(b=>b.key===preferred[name].key)
     select.value=overrides?current.key:unavailable?'saved':preferred[name]?.key||''
     detail.textContent=(unavailable?'Preferred branch unavailable in range. ':'')+
-     (unavailable||!select.value?'Using '+current.distance.toFixed(1)+' mi · ':'')+branchAddress(current)
+     (unavailable||!select.value?'Using '+Math.ceil(current.travelSeconds/60)+' min · ':'')+branchAddress(current)
    }
    if(!overrides&&saved&&!group.locations.some(b=>b.key===saved.key)){
     const option=new Option('Saved · '+saved.address,'saved')
@@ -898,7 +898,7 @@ export function mountSupplies(root,context){
      if(token!==id||!box.open)return
      found=result
      const nearby=new Map(found.stores.map(b=>[b.chain,b]))
-     note.textContent=found.problem||nearby.size+(nearby.size===1?' recognized chain':' recognized chains')+' · straight-line distances from '+found.point.map(n=>n.toFixed(4)).join(', ')+'. Choosing a preferred branch also checks the chain as a favorite.'
+     note.textContent=found.problem||nearby.size+(nearby.size===1?' recognized chain':' recognized chains')+' · estimated travel times from '+found.point.map(n=>n.toFixed(4)).join(', ')+'. Choosing a preferred branch also checks the chain as a favorite.'
      for(const name of new Set([...nearby.keys(),...favorites,...chains.slice().sort()])){
       const b=nearby.get(name)
       const card=add(list,'div')

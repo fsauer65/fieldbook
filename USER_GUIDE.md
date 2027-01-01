@@ -413,7 +413,7 @@ Open **Shopping list → Store preferences**. Choose **GPS** or **Map center**. 
 - **Any nearby chain** includes recognized house brands with a branch in range. **Nearby favorites** limits those brands to checked chains in range. Checking a chain switches to **Nearby favorites**. To use all nearby chains again, change **Include** after making your selections. Favorites are saved with household inventory. Products without a recognized chain remain eligible.
 - Store names, brand ownership and reported purchases are clues. The offline US retailer directory only covers some chains and locations. Check the branch address and availability before leaving. For a barcoded food, you can record **Purchased at** when editing the item.
 
-Choose a specific address under a chain to make it a favorite and use that branch by default. **Nearest in range** clears the branch preference. If a preferred branch falls outside your radius, the nearest listed branch in range is used until your preferred branch is back in range.
+Choose a specific address under a chain to make it a favorite and use that branch by default. **Fastest trip in range** clears the branch preference. Fieldbook ranks reachable branches by estimated travel time. If a preferred branch falls outside your radius, the nearest listed branch in range is used until your preferred branch is back in range.
 
 Choose **Save preferences** to rebuild the shopping list. In this example the preferred Costco on Beardsley Road is 15.5 miles from the map center. The 20-mile radius includes it.
 
@@ -491,7 +491,7 @@ To see where a species’ range ends, select **USGS range**, choose **US overvie
 
 #### Find public land in a wildlife range
 
-Try “Nearby place to hunt white tail deer” on the Ask page. Choose **Ask AI** to read a summary and reference passages, or **Find on map** to explore nearby areas. You can also enter the question in **Navigation → Find nearby**. Fieldbook checks for land reported open that overlaps the historical white-tailed deer range. It searches within about 50 miles (80 km) of your GPS position, route start or map center. Select a result to find the closest reachable road crossing from your starting point. Fieldbook sets **To** to that estimated crossing and plans the route. Distances are measured in a straight line to the mapped overlap. Check current access and hunting rules separately.
+Try “Nearby place to hunt white tail deer” on the Ask page. Choose **Ask AI** to read a summary and reference passages, or **Find on map** to explore nearby areas. You can also enter the question in **Navigation → Find nearby**. Fieldbook checks for land reported open that overlaps the historical white-tailed deer range. It searches within about 50 miles (80 km) of your GPS position, route start or map center. Select a result to find the closest reachable road crossing from your starting point. Fieldbook sets **To** to that estimated crossing and plans the route. In Drive, Walk and Bike modes, estimated times to mapped road crossings appear first. Results without driving estimates show straight-line distance to the overlap. Check current access and hunting rules separately.
 
 #### Get directions to public land
 
@@ -501,7 +501,7 @@ Hold the pointer over a parcel. The cyan shading and dashed outline show which a
 
 ![Kofa National Wildlife Refuge highlighted in cyan with a dashed boundary, a restricted access notice and two directions options](docs/screenshots/public-land.png)
 
-- **Closest entry** uses your starting point or GPS location. Fieldbook checks nearby road crossings in order of straight-line distance from your start and tries to route to one. Moving the pointer within the same parcel won’t change the search.
+- **Closest entry** uses your starting point or GPS location. Fieldbook compares estimated travel times for your selected mode to nearby road crossings and tries the fastest first. Moving the pointer within the same parcel won’t change the search.
 - **At hover point** uses the spot under your pointer. If it’s off-road, the route may end up to 1.9 miles (3 km) away. Choose **Show gap** to see the distance left to the pin.
 
 A mapped crossing may have a locked gate or no legal entrance. Boundaries are approximate, cover records of at least 1,000 acres and may omit private parcels. Check access, permits, closures and local rules with the managing agency before you go.
@@ -520,7 +520,7 @@ Use **Settings → Data updates → Update outdoors** online to refresh maps, st
 
 To search around your current GPS position, choose **GPS or route start**. To look ahead, zoom in on the next town, choose **Map center** and click **Find** again. You can also start on **Ask** by typing “nearest place to buy camping supplies” and clicking **Find on map**.
 
-Distances are straight lines within about 25 miles (40 km). The trip by road may be longer. “Near” means the street is a landmark, not a confirmed address. Open **Place details** in the stop list for available hours, contact information, services and accessibility. Offline listings can be incomplete or outdated. They can’t confirm current hours, stock or emergency services.
+Fieldbook searches within a straight-line radius of about 25 miles (40 km) and ranks reachable matches by estimated travel time. Drive, Walk and Bike each use their own routes and times. Results show estimated time and route distance. Estimates use the offline road map without live traffic. “Near” means the street is a landmark, not a confirmed address. Open **Place details** in the stop list for available hours, contact information, services and accessibility. Offline listings can be incomplete or outdated. They can’t confirm current hours, stock or emergency services.
 
 
 ### Plan a trip by street address
@@ -573,9 +573,19 @@ Check the red outline. Click **Save zone** and give it a name. A checked zone ap
 
 If Fieldbook won’t accept a shape, try a smaller area or fewer corners. You can use up to ten areas at once, including ones you haven’t saved.
 
+**Plan a route in full screen**
+
+In the regular routing view, open **Saved places** and check **Show in full screen** for up to two destinations. Uncheck one to make room for another.
+
+In full screen, tap the route arrow beside the ETA. The arrow is available even before you plan a route. The panel opens in **Drive** each time. To change modes, tap **Walk**, **Bike** or **Compass** before choosing a destination. Tap a saved place to start a trip from your GPS location. If Fieldbook is waiting for GPS, leave the panel open. The trip starts automatically when the signal returns. Close the panel to cancel the request.
+
+Tap the keyboard to enter **From**, **To** and optional **Via** stops, then tap **Plan route**. Leave **From** blank to use GPS. When the route is ready, the panel closes and guidance starts in full screen.
+
+The ETA panel stays visible in both map views. Tap the red **End route** button with the crossed-out arrow to stop guidance and clear the route and stops without leaving the map. An ended route won’t resume when you reopen Fieldbook. In full screen, the route arrow returns so you can plan another trip. The gas and ATM buttons are dimmed until you can add a stop.
+
 During live driving guidance, tap the **⛽ gas pump** beside the ETA to add a station as your next stop. This works offline even with Places turned off. Fieldbook looks up to 10 miles ahead or as far as your next stop, within half a mile of the route. It checks driving distance and detour for up to three candidates and keeps your remaining stops in order. If none qualifies, your route stays unchanged. The full-screen button is at the bottom right. The offline map cannot confirm fuel availability or opening hours.
 
-During driving guidance, tap **🏧** beside the ETA (above the gas pump in fullscreen) or say **“Hey Map, add an ATM”** to route to a nearby ATM ahead and keep the remaining stops. You can also say “Hey Map, I need money” or “Hey Map, I need cash”. If Fieldbook confuses “cash” with “gas”, try “money”. The offline map cannot verify hours, access or cash availability.
+During driving guidance, tap **🏧** beside the ETA or say **“Hey Map, add an ATM”** to route to a nearby ATM ahead and keep the remaining stops. You can also say “Hey Map, I need money” or “Hey Map, I need cash”. If Fieldbook confuses “cash” with “gas”, try “money”. The offline map cannot verify hours, access or cash availability.
 
 The **ATMs & banks** layer and nearby ATM search include banks and credit unions. 🏧 means **ATM confirmed**. Fieldbook counts explicit ATM listings and drive-through branches as confirmed. The details show when this is inferred from a branch drive-through, which can be a teller lane. 🏦 means **ATM unconfirmed**. You can choose those branches manually. Automatic ATM stops use only confirmed results. Locations marked as having no ATM are excluded.
 
@@ -583,13 +593,23 @@ The **ATMs & banks** layer and nearby ATM search include banks and credit unions
 
 ### Navigation voice commands
 
-In **Settings → Navigation**, choose a wake phrase such as “Computer” and select **Save**. The drive remembers your phrase. **Use default** restores “Hey Map”. During guidance, tap the microphone in the ETA box and allow microphone access. Blue means listening is on. Listening works while Navigation is visible, including full screen. It pauses at stops and when you leave Navigation. Tap the microphone again or say “Hey Map, stop listening” to switch off. While listening, Fieldbook keeps Whisper loaded and checks short, overlapping audio segments locally. No pause is required after the wake phrase. Loud music or other voices can interfere with recognition. Audio stays in memory. Commands are in English regardless of the directions language.
+In **Settings → Navigation**, choose a wake phrase such as “Computer” and select **Save**. The drive remembers your phrase. **Use default** restores “Hey Map”. Tap the microphone in the ETA panel and allow microphone access, even without a planned route. Blue means listening is on. Listening works while Navigation is visible, including full screen. It pauses when you leave Navigation. Tap the microphone again or say “Hey Map, stop listening” to switch off. While listening, Fieldbook keeps Whisper loaded and checks short, overlapping audio segments locally. No pause is required after the wake phrase. Loud music or other voices can interfere with recognition. Audio stays in memory. Commands are in English regardless of the directions language.
 
 Use your chosen phrase in place of “Hey Map” in these examples. Say “Hey Map, show restaurants” in one phrase or say “Hey Map” and wait for the pulsing microphone before continuing. It stays visible for five seconds while waiting for a command and flashes briefly after a combined phrase.
+
+“Take me to” and “navigate to” use your selected travel mode. You can also say “walk to”, “bike to” or “drive to” to specify a mode.
+
+With the offline embedding model installed, Fieldbook can also recognize other ways of asking for these actions. Try “Hey Map, where can I get a latte?” for Cafés or “Hey Map, follow my location” to recenter. Say one command at a time. If the match is unclear or the model is unavailable, try the wording in the table.
+
+“Hey Map, I’m almost out of gas” shows gas station markers and keeps your route. To add a stop during driving guidance, say “Hey Map, I need gas.”
 
 | Say after “Hey Map” | What happens |
 | --- | --- |
 | “Show restaurants” or “Hide restaurants” | Toggle a Places category. Try “Show ATMs” or “Show gas stations” too. |
+| “Take me to the nearest Starbucks” | Start guidance to the matching business with the shortest estimated travel time from GPS. Fieldbook searches offline within 40 km (25 miles). If several branches match, say “nearest” or “closest” to choose one. |
+| “Take me to the nearest hospital” or “Take me to the nearest emergency room” | Search mapped facilities. The second request requires an explicit emergency department or emergency service listing. The map may route to the campus and cannot verify the entrance or current availability. |
+| “Go home” or “Take me home” | Route to your saved **Home** in the selected mode. “Drive home”, “walk home” and “bike home” select the mode explicitly. |
+| “Navigate to Work” | Start guidance from your GPS position to a uniquely named saved place. End any existing route first. |
 | “Clear places” | Hide all selected categories. |
 | “Show photos” or “Hide photos” | Toggle the saved NAIP aerial imagery. |
 | “Turn on elevation” or “Turn off satellite” | Toggle a map layer. Near infrared, public land and wildlife also work. |
@@ -603,11 +623,11 @@ Use your chosen phrase in place of “Hey Map” in these examples. Say “Hey M
 
 ### Show places on the map
 
-In **Navigation → Layers → Places**, select one or more categories, such as gas stations, restaurants, groceries and **ATMs & banks**. During guidance, say “Hey Map, show ATMs” or “Hey Map, hide ATMs” with voice commands enabled. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use the round **Places** pin above the ETA. The red badge counts selected categories. Full screen shows larger place icons and names where space allows. Tap an icon for details. When stopped, tap a name in full screen or choose **Rename** in the details card to correct that location on this device. **Restore original** removes the correction. Tap a large tile to add that category or tap a checked tile to hide it. The picker closes after each tap and keeps your other selections. **Clear all** hides the markers and **Cancel** keeps your current selection.
+In **Navigation → Layers → Places**, select one or more categories, such as gas stations, restaurants, groceries and **ATMs & banks**. Say “Hey Map, show ATMs” or “Hey Map, hide ATMs” with voice commands enabled. Zoom in to a neighborhood to see individual markers. Pan to explore another area. Select **Places** again to collapse the choices while keeping markers visible. **Clear all** turns them off. In full screen, use the round **Places** pin above the ETA. The red badge counts selected categories. Full screen shows larger place icons and names where space allows. Tap an icon for details. When stopped, tap a name in full screen or choose **Rename** in the details card to correct that location on this device. **Restore original** removes the correction. Tap a large tile to add that category or tap a checked tile to hide it. The picker closes after each tap and keeps your other selections. **Clear all** hides the markers and **Cancel** keeps your current selection.
 
 ![Gas stations and restaurants along Bell Road with both categories enabled in Places](docs/screenshots/map-places.png)
 
-Hover over a marker for its name or select it to see the available address. Choose **Set destination** or, with a route already set, **Add stop** to insert it before the destination. Plan the updated route. Fieldbook combines matching OpenStreetMap and Overture listings when displaying results. The original records stay in the offline databases. A store and its pharmacy can appear separately, so you can still search for the pharmacy. Some locations may be missing, and a marker does not confirm current hours or availability.
+Hover over a marker for its name or select it to see the available address. Choose **Set destination** or, with a route already set, **Add stop** to insert it before the destination. Plan the updated route. Fieldbook combines matching OpenStreetMap and Overture listings in search results and on the map. The original records stay in the offline databases. A store and its pharmacy can appear separately, so you can still search for the pharmacy. Some locations may be missing, and a marker does not confirm current hours or availability.
 
 In **Navigation**, drag the map to move around. Scroll or pinch to zoom. Click **Fit** to bring the trip back into view. Choose **Hide controls** for a larger map.
 
@@ -622,7 +642,7 @@ Use **Layers** to add imagery or terrain over the roads. Move **Opacity** toward
 | Layer | What it shows |
 | --- | --- |
 | **Satellite** | A broad view from 2004 and more detailed pictures from 2021 where available. Check the label to see which view you’re looking at. |
-| **Elevation** | Shaded terrain and approximate contour lines in meters. The legend shows the current interval. Every fifth line is bold. Zoom in to see the estimated height at the center. |
+| **Elevation** | Shaded terrain and approximate contours in feet or meters, according to your unit setting. The legend shows the interval, elevation range and estimated height at the center. Every fifth line is bold. |
 | **Aerial photos** | Detailed USDA NAIP aerial photos you’ve saved on this drive. The date you saved a photo can be years after it was taken. |
 | **Near infrared** | Brighter areas reflect more light that’s invisible to the eye. This view can’t show heat or provide night vision. Turn it off to return to color. |
 
@@ -657,6 +677,8 @@ Use a compatible USB GPS receiver such as the [Adafruit #4279](https://www.adafr
 
 Click the **N** compass on the map to switch between **North up** (default) to keep north at the top and **Direction up** to keep the road ahead at the top during guidance. Fieldbook smooths out minor bends. The compass also works in full screen. Its red tip points north.
 
+Without a route, the map follows your GPS position. Pan to browse freely. Tap Recenter or say “Hey Map, follow my location” to resume following.
+
 During guidance the map moves under the GPS arrow near the bottom center. The zoom and **Fit** buttons hide. Driving guidance starts at street level. **Settings → Navigation → Automatic zoom** is on by default. It zooms out gradually at higher speeds and back in before a turn. Turn it off to keep a steady zoom while driving. Scroll or pinch to set your own zoom. To resume following after panning or restore automatic zoom after zooming manually, tap the blue arrow below the full-screen button at the bottom right of the map or say “Hey Map, recenter the map” with voice commands on.
 
 ### Read the guidance display
@@ -683,9 +705,11 @@ For a left entrance without a mapped dedicated turn lane, Fieldbook looks for a 
 
 Guidance announces the place name when available, including intermediate shopping stops. For a short approach, the stop announcement can follow the preceding turn in the same prompt. When a driving route enters a mapped parking lot, guidance treats the entrance as the arrival point. At an intermediate stop, the next leg remains available when you leave. For a roadside stop, listen for the side of the street and remaining distance. Fieldbook leaves out the side when it cannot determine it. A store pin on the street may have no mapped parking entrance.
 
-Driving guidance gives one approach reminder, usually at about 1,000 feet or 300 meters. To give you time to choose a lane, the reminder moves out to 0.3 miles or 500 meters at speeds of about 45 mph (72 km/h) or more, and to half a mile or 800 meters for mapped ramps. On shorter legs you may hear a single rounded distance instead. The first instruction plays even while parked. Fieldbook uses GPS speed or estimates speed from progress along the route. It holds reminders when the receiver reports a standstill and skips them if fewer than five seconds remain before the turn cue. For turns a few seconds apart, the router can give both instructions together. When offline map data identifies recommended lanes, the guidance panel shows lane arrows from left to right and highlights the recommended lanes. For two close turns, Fieldbook can suggest one of several equally recommended turn lanes based on the direction of the second turn. This is an estimate when the map lacks lane connections. Listen for lane advice on approach and at motorway splits. Repeated identical lane reminders are suppressed. Always follow posted signs and lane markings. The final driving cue aims for about 50 feet (15 meters) before a street turn or the start of a mapped ramp. Timing varies with speed, GPS updates and voice startup. Fieldbook repeats the maneuver without a distance, for example “Now, turn left onto Pine Street.”
+On long stretches, guidance announces the next maneuver at 2 miles and 1 mile, or 2 km and 1 km, on local roads as well as highways. It skips milestones you’ve already passed and avoids repeating a rounded opening instruction. Driving guidance then gives a closer reminder, usually at about 1,000 feet or 300 meters. For mapped ramps or speeds of about 45 mph (72 km/h) or faster, the reminder moves out to half a mile or 500 meters. At lower speeds, you may also hear reminders at 500 and 200 feet (150 and 50 meters in metric). Fieldbook skips an extra reminder unless it expects at least seven seconds before the final cue. A short approach can use one of these distances as its first reminder. On highway ramps you’ll hear a short cue such as “Take the ramp on the right now” just before the split. The full exit details stay on screen. Closely spaced maneuvers can share one instruction. The first instruction plays even while parked. Fieldbook uses GPS speed or estimates speed from progress along the route. It holds reminders when the receiver reports a standstill and skips them if fewer than five seconds remain before the turn cue. For turns a few seconds apart, the router can give both instructions together. When offline map data identifies recommended lanes, the guidance panel shows lane arrows from left to right and highlights the recommended lanes. For two close turns, Fieldbook can suggest one of several equally recommended turn lanes based on the direction of the second turn. This is an estimate when the map lacks lane connections. Listen for lane advice on approach and at motorway splits. Repeated identical lane reminders are suppressed. Always follow posted signs and lane markings. The final driving cue comes earlier at higher speeds. Fieldbook uses the last five seconds of approach speed so slowing down doesn’t delay the instruction. It aims to give about 3½ seconds of notice at your approach speed for street turns, increasing to 4 seconds on sustained faster approaches to left and right turns. For ramp splits it aims for 2 seconds. Fieldbook allows for GPS updates and speech startup and limits the cue to roughly 400 feet (120 meters) ahead. Stopping clears the speed history. At low speeds, a street turn still gets about 50 feet (15 meters) of notice. Actual timing varies with GPS accuracy and playback delay. Fieldbook repeats the maneuver without a distance, for example “Now, turn left onto Pine Street.”
 
-With guidance active, completed sections turn gray and the remaining route stays blue. After a shopping stop, wake the laptop and wait for a fresh GPS fix. Guidance resumes automatically when it can match your location to the current leg. If you quit and reopen Fieldbook, the previous start is restored as a fixed GPS pin so the route can load before the receiver reconnects.
+During guidance, the desktop app keeps the display awake in both map views. Normal display sleep resumes when you minimize the app, end the route or arrive at the final destination. Browser mode requests the same behavior when the browser supports it.
+
+With guidance active, completed sections turn gray and the remaining route stays blue. After a shopping stop, wake the laptop and wait for a fresh GPS fix. Guidance resumes automatically when it can match your location to the current leg. If you quit during an unfinished trip, Fieldbook restores the start as a fixed GPS pin so the route can load before the receiver reconnects. After you reach the final destination, the route stays on screen for review until you quit. It won’t reopen or start guidance next time. Named trips and saved places are unchanged.
 
 ### Directions language and units
 

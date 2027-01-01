@@ -4,7 +4,8 @@ import {DatabaseSync} from 'node:sqlite'
 import {mkdirSync,mkdtempSync,rmSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
-import {mapPlaces,nearbyATMs,fuelCandidates,planFuelStop} from '../business.js'
+import {travelTimes} from '../regional.js'
+import {rankStores,mapDestination,mapPlaces,nearbyATMs,fuelCandidates,planFuelStop} from '../business.js'
 
 test('place layers combine exact offline categories and respect map bounds and updates',t=>{
  const root=mkdtempSync(join(tmpdir(),'place-layers-'))
@@ -56,7 +57,7 @@ test('fuel routing checks road access, preserves the unvisited suffix and skips 
  const plan=async o=>{
   assert.equal(o.avoid,options.avoid)
   if(o.places[1].name==='Pump 1')throw Error('Disconnected')
-  return {snaps:[1,4,2,3],km:o.places[1].name==='Pump 2'?13:7.2,steps:[{km:.6},{arrival:true}]}
+  return {snaps:[1,4,2,3],km:o.places[1].name==='Pump 2'?13:7.2,steps:[{km:.6,seconds:75},{arrival:true}]}
  }
  const chosen=await planFuelStop(context,options,candidates,plan)
  assert.deepEqual(chosen.points,[origin,[0,candidates[2].row.lon],...remaining])
@@ -72,7 +73,7 @@ test('ATM request routes only to a mapped ATM ahead and preserves later stops',a
   assert.deepEqual(types,['atm'])
   return {results:[{lat:0,lon:-.01},{lat:0,lon:.02}]}
  },'atm')
- const plan=async()=>({snaps:[0,0,0,0],km:22.24,steps:[{km:2.2},{arrival:true}]})
+ const plan=async()=>({snaps:[0,0,0,0],km:22.24,steps:[{km:2.2,seconds:130},{arrival:true}]})
  const result=await planFuelStop(context,{},candidates,plan,'atm')
  assert.deepEqual(result.points,[origin,[0,.02],...remaining])
  assert.equal(result.places[1].name,'ATM')
@@ -97,4 +98,76 @@ test('nearby ATM search includes unconfirmed branches and sorts by distance acro
   return {partial:false,results:rows.filter(r=>r.lat>=s&&r.lat<=n&&r.lon>=w&&r.lon<=e)}
  })
  assert.deepEqual(data.results.map(r=>[r.business,r.atmConfirmed]),[['Union',false],['Machine',true]])
+})
+
+test('hospital and ER destinations require facility evidence before ranking by distance',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'medical-map-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ mkdirSync(join(root,'PlaceSearch'))
+ const db=new DatabaseSync(join(root,'PlaceSearch','places.sqlite'))
+ t.after(()=>db.close())
+ db.exec(`CREATE TABLE poi(name,address,city,state,lat,lon,kind,cell);
+ INSERT INTO poi VALUES
+ ('Animal Hospital','','','AZ',33.001,-112,'amenity=hospital emergency=yes',3298880),
+ ('Access road','','','AZ',33.002,-112,'emergency=yes service=emergency_access',3298880),
+ ('Emergency Room','','','AZ',33.003,-112,'amenity=hospital emergency=no',3298880),
+ ('Medical Center','','','AZ',33.004,-112,'healthcare=hospital',3298880),
+ ('Regional Campus','','','AZ',33.01,-112,'amenity=hospital emergency=yes',3298880)`)
+ function lookup(box,types){
+  const data=mapPlaces(box,types,null,root)
+  data.results.push({name:'Helicopters',lat:33,lon:-112,type:'hospital',category:'hospital'})
+  return data
+ }
+ const route=q=>mapDestination(q,[33,-112],true,null,null,lookup,async(_,rows)=>rows)
+ assert.equal((await route('hospital')).destination.lat,33.003)
+ for(const name of ['emergency room','emergency department','er','e r']){
+  assert.equal((await route(name)).destination.name,'Regional Campus')
+ }
+ db.exec("delete from poi where name='Regional Campus'")
+ assert.match((await route('emergency room')).message,/No emergency department/)
+ db.exec("insert into poi values ('Emergency Wing','','','AZ',33.015,-112,'healthcare=emergency_ward',3298880)")
+ assert.equal((await route('er')).destination.name,'Emergency Wing')
+})
+
+test('nearest by road skips unreachable pins and prefers a faster drive over a shorter distance',async()=>{
+ const origin=[33,-112]
+ const rows=[1,2,3].map(i=>({business:'Example Coffee',address:i+' Main St',lat:33+i*.01,lon:-112,chain:'Coffee'}))
+ const rank=(start,list)=>travelTimes(start,list,{drivePreference:'least'},async request=>{
+  assert.equal(request.costing_options.auto.use_highways,0)
+  assert.deepEqual(request.targets.map(t=>t.lat),rows.map(r=>r.lat))
+  return [{to_index:2,time:150,distance:6},{to_index:0,time:null,distance:null},{to_index:1,time:270,distance:3}]
+ })
+ const results=await rank(origin,rows)
+ assert.deepEqual(results.map(r=>r.travelSeconds),[150,270])
+ assert.equal(results[0].travelMeters,6000)
+ const named=await mapDestination('example coffee',origin,true,{search:()=>rows},null,null,rank)
+ assert.equal(named.destination.address,'3 Main St')
+ const category=await mapDestination('coffee shop',origin,true,null,null,()=>({results:rows.map(r=>({...r,name:r.business}))}),rank)
+ assert.equal(category.destination.lat,33.03)
+ const stores=await rankStores(origin,{installed:true,results:[{locations:rows}]},rank)
+ assert.equal(stores.results[0].address,'3 Main St')
+ const none=await mapDestination('example coffee',origin,true,{search:()=>rows},null,null,async()=>[])
+ assert.match(none.message,/No reachable/)
+})
+
+test('fuel and ATM stops compare elapsed time up to the first arrival only',async()=>{
+ const context={origin:[0,0],remaining:[[0,.1]],meters:10000}
+ const candidates=[1,2].map(i=>({row:{name:'Stop '+i,lat:0,lon:i*.01}}))
+ const plan=async({points})=>{
+  const first=points[1][1]===.01
+  return {km:first?10:11,snaps:[0,1,0],steps:[{seconds:first?180:120,km:first?1:2},{arrival:true},{seconds:first?50:600}]}
+ }
+ for(const type of ['fuel','atm'])assert.equal((await planFuelStop(context,{},candidates,plan,type)).station.name,'Stop 2')
+})
+
+test('nearest results change with travel mode and use the route preferences',async()=>{
+ const rows=[1,2,3].map(i=>({lat:33,lon:-112+i*.01}))
+ for(const [index,mode] of ['auto','pedestrian','bicycle'].entries()){
+  const results=await travelTimes([33,-112],rows,{mode,bikePreference:'quiet'},async req=>{
+   assert.equal(req.costing,mode)
+   assert.deepEqual(req.costing_options,{[mode]:mode==='pedestrian'?{sidewalk_factor:.9,walkway_factor:.95}:{}})
+   return rows.map((_,i)=>({to_index:i,distance:i+1,time:i===index?10:100}))
+  })
+  assert.equal(results[0].lon,rows[index].lon)
+ }
 })

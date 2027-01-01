@@ -786,7 +786,8 @@ for(const b of $('prompts').children)b.onclick=()=>{setQuestion(b.textContent);$
 async function routeQuestion(intent,token,q){
  const r=$('results'),card=add(r,'article','')
  const active=()=>turn===token&&$('q').value.trim()===q&&!$('ask').hidden
- const mode=intent.mode||'auto',via=intent.via||[]
+ const explicitMode=/\b(drive|driving|car|walk|walking|on foot|bike|biking|cycle|cycling|bicycle)\b/i.test(q)
+ const mode=explicitMode?intent.mode||'auto':showVoice.searchOptions().mode,via=intent.via||[]
  const names=[intent.from,...via,intent.to]
  const heading={auto:'Drive',pedestrian:'Walk',bicycle:'Bike'}[mode]
  add(card,'strong',heading+' · '+names.map(s=>s||'My location').join(' → '))
@@ -841,20 +842,19 @@ async function routeQuestion(intent,token,q){
    }
    let nearby=false
    if(origin&&(!list.length||nearest)&&!/^\d/.test(term)){
-    const data=await api('nearby',{q:term,origin})
+    const data=await api('nearby',{q:term,origin,...showVoice.searchOptions(mode)})
     list=data.results
     nearby=true
     const named=list.filter(p=>key(p.business||p.name).startsWith(key(term)))
     if(named.length&&list[0]?.atmConfirmed==null)list=named
-    if(nearest)list.sort((a,b)=>a.meters-b.meters)
    }
    if(!active())return
    panel.replaceChildren()
    if(list.length===1&&!nearby)return pick(list[0])
    add(panel,'p',list.length?'Choose the '+role+' for “'+term+'”.':'No offline match for “'+term+'”. Try another name or address.')
-   if(nearby)add(panel,'small','Possible matches by straight-line distance. Services are unverified.')
+   if(nearby)add(panel,'small','Possible matches by estimated '+showVoice.timeLabel(mode)+' time. Services are unverified.')
    for(const p of list){
-    const detail=p.meters!=null?showVoice.distance(p.meters):[p.lat,p.lon].map(v=>v.toFixed(5)).join(', ')
+    const detail=p.travelSeconds!=null?Math.ceil(p.travelSeconds/60)+' min · '+showVoice.distance(p.travelMeters):[p.lat,p.lon].map(v=>v.toFixed(5)).join(', ')
     option([p.name,atmStatus(p),p.region,detail].filter(Boolean).join(' · '),()=>pick(p))
    }
   }
@@ -1217,8 +1217,8 @@ function openInventory(){
  tab('ftSupplies')
  inventoryLoad??=mountSupplies($('ftSupplies'),{
   storeOrigin:mode=>mode==='map'?showVoice.mapCenter():showVoice.livePoint(),
-  groceryStores:(origin,miles)=>api('grocery-stores',{origin,miles}),
-  shoppingTrip:(rows,leaving)=>showVoice.planRequest('auto',rows,()=>{leaving();tab('atlas')}),
+  groceryStores:(origin,miles)=>api('grocery-stores',{origin,miles,...showVoice.searchOptions()}),
+  shoppingTrip:(rows,leaving)=>showVoice.planRequest(showVoice.searchOptions().mode,rows,()=>{leaving();tab('atlas')}),
   foodGuides:()=>api('library',{q:'Food Safety - '}),
   save:flushPersonal?.savePhoto,
   ask:q=>{tab('ask');setQuestion(q);ask(true)},
@@ -1332,7 +1332,12 @@ async function resume(){
 }
 await resume().catch(unavailable)
 restoring=false
-window.flushFieldbook=async()=>{await persist();await flushPersonal?.()}
+window.flushFieldbook=async()=>{
+ // A missing or replaced route shouldn't prevent saving other work.
+ await showVoice.checkArrival().catch(()=>{})
+ await persist()
+ await flushPersonal?.()
+}
 setInterval(persist,1500)
 window.addEventListener('pagehide',()=>{
  if(!restoring&&!clearing){

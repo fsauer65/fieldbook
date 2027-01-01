@@ -5,6 +5,7 @@ if(location.pathname==='/original/pdfjs/web/viewer.html'&&location.search==='?do
   save:(tag,bytes)=>ipcRenderer.invoke('personal-pdf','save',tag,bytes)
  })
 }else if(location.pathname==='/'){
+ contextBridge.exposeInMainWorld('navigationDisplay',awake=>ipcRenderer.send('navigation-display',awake===true))
  contextBridge.exposeInMainWorld('dictation',{
   ready:()=>ipcRenderer.invoke('dictation','ready'),
   startMap:()=>ipcRenderer.invoke('dictation','map-start'),

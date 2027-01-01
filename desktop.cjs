@@ -5,7 +5,7 @@ const fs=require('node:fs')
 const root=path.join(__dirname,'core')
 const test=process.argv.includes('--fieldbook-check')
 let server,main,origin,quitting=false
-const {ipcMain,shell}=require('electron')
+const {ipcMain,shell,powerSaveBlocker}=require('electron')
 const windows=process.platform==='win32'
 const appDir=process.platform!=='darwin'?path.dirname(process.execPath):path.resolve(process.execPath,'../../../..')
 const installedLinux=process.platform==='linux'&&appDir==='/opt/fieldbook/runtime'
@@ -257,10 +257,23 @@ function windowFor(parent,personalPDF=false){
  })
  return win
 }
+// One display assertion for the main navigation session. ID zero is valid.
+let navigationBlocker
+function releaseDisplay(){
+ if(navigationBlocker==null)return
+ powerSaveBlocker.stop(navigationBlocker)
+ navigationBlocker=undefined
+}
 app.commandLine.appendSwitch('disable-background-networking')
 app.whenReady().then(()=>{
  const ses=session.fromPartition('fieldbook')
  const localWindow=wc=>main&&!main.isDestroyed()&&wc===main.webContents&&wc.getURL()===origin+'/'
+ ipcMain.on('navigation-display',(event,awake)=>{
+  if(!localWindow(event.sender)||event.senderFrame!==main.webContents.mainFrame)return
+  if(awake===false)releaseDisplay()
+  else if(awake===true&&navigationBlocker==null)
+   navigationBlocker=powerSaveBlocker.start('prevent-display-sleep')
+ })
  const localMedia=(wc,perm)=>perm==='media'&&localWindow(wc)
  const mapFullscreen=(wc,perm,details)=>perm==='fullscreen'&&!!localWindow(wc)&&details.isMainFrame===true
  ses.setPermissionCheckHandler((wc,perm,url,details)=>mapFullscreen(wc,perm,details)||!!localMedia(wc,perm)&&['audio','video'].includes(details.mediaType)&&details.isMainFrame!==false)
@@ -302,9 +315,10 @@ app.whenReady().then(()=>{
      return
     }
     })
-   main.webContents.on('render-process-gone',mapSpeech.stop)
-   main.webContents.on('did-start-navigation',(_e,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)mapSpeech.stop()})
-   main.on('closed',()=>{mapSpeech.stop();speech.cancel();main=null;app.quit()})
+   const stopMapServices=()=>{releaseDisplay();mapSpeech.stop()}
+   main.webContents.on('render-process-gone',stopMapServices)
+   main.webContents.on('did-start-navigation',(_e,_url,inPlace,mainFrame)=>{if(mainFrame&&!inPlace)stopMapServices()})
+   main.on('closed',()=>{stopMapServices();speech.cancel();main=null;app.quit()})
    await main.loadURL(origin+'/')
    if(test){
     const filesReady=await main.webContents.executeJavaScript("window.personal.status().then(v=>typeof v.locked==='boolean')")

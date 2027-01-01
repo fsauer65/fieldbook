@@ -38,7 +38,7 @@ export function businessResults(rows,geo,root=process.env.FIELD_ARCHIVES||'runti
 
 // One branch can have a building centroid, a storefront pin and a retailer
 // record. Never collapse tenants simply because they share a building.
-function branchName(row){
+export function branchName(row){
  let name=row.business||(row.kind==='landmark'?row.label:'')
  if(row.source?.startsWith('USDA'))name=name?.replace(/\s+\d{3,}$/,'')
  return name?.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase()
@@ -49,7 +49,7 @@ function branchStreet(row){
  return {street:norm(street.split(',')[0]),unit:norm(unit?.split(',')[0]||row.info?.unit||'')}
 }
 
-function sameBranch(a,b,near=120){
+export function sameBranch(a,b,near=120){
  if(a.state&&b.state&&a.state!==b.state)return false
  const meters=leg([a.lat,a.lon],[b.lat,b.lon]).meters
  const left=branchStreet(a),right=branchStreet(b)
@@ -77,9 +77,9 @@ export function placeMatches(rows,query){
 
 // Autocomplete combines the map's town index with geocoder results. Keep
 // nearby businesses ahead of distant towns even while typing a partial name.
-export function placeSuggestions(q,origin,geo,region){
+export function placeSuggestions(q,origin,geo,region,limit){
  const city=(q.split(',')[1]||'').trim().replace(/ [a-z]{2}( \d{5})?$/i,'')
- const results=geo?.search(q,city?region?.places(city):[],origin)||[]
+ const results=geo?.search(q,city?region?.places(city):[],origin,limit)||[]
  const rows=placeMatches(businessResults(results,geo),q)
  const term=q.trim().toLowerCase()
  if(/^\d/.test(term))return rows
@@ -106,6 +106,29 @@ export function placeSuggestions(q,origin,geo,region){
  const first=t=>exact(t)&&(!nearby.length||local(t))
  choices.sort((a,b)=>meters(a)-meters(b))
  return [...choices.filter(first),...nearby,...choices.filter(t=>!first(t)),...others.filter(r=>!nearby.includes(r))]
+}
+
+// Voice routing has no result picker. Use the same deduplicated local index
+// as typed destinations, but never pick a town, prefix or semantic neighbor.
+function namedCandidates(q,origin,nearest,geo){
+ const key=branchName({business:q})
+ if(!key||key.length<3)return {message:'Say the full business name'}
+ const queries=new Set([q,key])
+ // Whisper may omit a possessive apostrophe or split a single-word brand.
+ if(/^[a-z]{4,}s$/.test(q))queries.add(q.slice(0,-1)+' s')
+ const matches=[]
+ for(const query of queries){
+  for(const row of placeSuggestions(query,origin,geo,null,128)){
+   if(!row.business||branchName(row)!==key)continue
+   const meters=leg(origin,[row.lat,row.lon]).meters
+   if(meters<=40000)matches.push({...row,meters})
+  }
+ }
+ matches.sort((a,b)=>a.meters-b.meters)
+ const first=matches[0]
+ if(!first)return {message:'No nearby offline match for '+q}
+ if(!nearest&&matches.some(row=>!sameBranch(first,row)))return {message:'Several matches. Say “take me to the nearest '+q+'”'}
+ return {results:mergeBusinesses(matches,geo).slice(0,128)}
 }
 
 export function mergeBusinesses(rows,geo){
@@ -247,7 +270,7 @@ const mapKinds={
  fuel:['amenity=fuel'],food:['amenity=restaurant','amenity=fast_food','amenity=food_court'],
  coffee:['amenity=cafe'],groceries:['shop=supermarket','shop=grocery','shop=convenience'],
  charging:['amenity=charging_station'],pharmacy:['amenity=pharmacy','healthcare=pharmacy'],
- hospital:['amenity=hospital','healthcare=hospital'],water:['amenity=drinking_water'],
+ hospital:['amenity=hospital','healthcare=hospital','healthcare=emergency_ward','healthcare=emergency_department'],water:['amenity=drinking_water'],
  lodging:['tourism=hotel','tourism=motel','tourism=hostel'],camp:['tourism=camp_site','tourism=caravan_site'],
  atm:['amenity=atm','amenity=bank','amenity=credit_union','office=credit_union','atm=yes'],toilets:['amenity=toilets'],repair:['shop=car_repair','shop=tyres']
 }
@@ -263,9 +286,59 @@ export function cashInfo(name,tags){
  return {atmConfirmed:explicit||!!driveThrough,atmInferred:!explicit&&!!driveThrough,driveThrough}
 }
 
+const destinationTypes=new Map(Object.entries({
+ hospital:['hospital','general hospital'],
+ er:['emergency room','emergency department','hospital emergency room','hospital emergency department','er','e r'],
+ pharmacy:['pharmacy','drugstore','drug store'],coffee:['coffee shop','coffeehouse','cafe'],
+ food:['restaurant'],groceries:['grocery store','supermarket'],toilets:['restroom','bathroom','public toilet'],
+ lodging:['hotel','motel'],camp:['campground','campsite'],repair:['auto repair shop','mechanic'],
+ charging:['charging station','ev charger','ev charging station'],water:['drinking water','water fountain'],
+ fuel:['gas station','fuel station','petrol station','gas','fuel'],atm:['atm','a t m','cash machine','cashpoint']
+}).flatMap(([type,names])=>names.map(name=>[name,type])))
+
+export async function destinationCandidates(q,origin,nearest,geo,area,lookup,confirmed=true){
+ const type=destinationTypes.get(q.replace(/^(?:the|an?) /,''))
+ if(!type)return namedCandidates(q,origin,nearest,geo)
+ const data=await nearbyCategory(origin,area,lookup,type,128,confirmed)
+ if(!data.results.length)data.message=type==='er'?'No emergency department identified in nearby offline maps':'No nearby mapped '+q
+ return data
+}
+
+export async function mapDestination(q,origin,nearest,geo,area,lookup,rank){
+ const data=await destinationCandidates(q,origin,nearest,geo,area,lookup)
+ if(data.message)return {message:data.message}
+ const [row]=await rank(origin,data.results)
+ if(!row)return {message:'No reachable route to '+q}
+ return {destination:{name:row.business||q,address:row.streetLine||[row.address,row.city,row.state].filter(Boolean).join(', '),lat:row.lat,lon:row.lon}}
+}
+
+export async function rankStores(origin,data,rank){
+ const groups=new Map()
+ for(const row of await rank(origin,data.results.flatMap(group=>group.locations))){
+  if(!groups.has(row.chain))groups.set(row.chain,{...row,locations:[]})
+  groups.get(row.chain).locations.push(row)
+ }
+ return {...data,results:[...groups.values()]}
+}
+
+// A directory category alone can include offices, vendors and outpatient
+// facilities. Require mapped facility tags for automatic medical routing.
+function medicalFacility(name,tags){
+ const hospital=/\b(?:amenity|healthcare)=hospital\b/.test(tags)
+ const department=/\bhealthcare=emergency_(?:ward|department)\b/.test(tags)
+ if(!hospital&&!department)return
+ if(/animal|veterinar|\b(pet|vet|equine|dental|rehab|rehabilitation|psychiatric|psychiatry|behavioral|hospice|outpatient|closed|parking|heliport|helipad)\b/i.test(name+' '+tags))return
+ const emergency=!/\bemergency=no\b/.test(tags)&&(department||/\bemergency=yes\b/.test(tags)||/\bemergency (room|department)\b/i.test(name))
+ return {hospital,emergency}
+}
+
 // Use the same merged markers and confidence rules as the map. Start small
 // in cities, and tile larger searches to stay within the map query bounds.
-export async function nearbyATMs([lat,lon],area,lookup){
+export function nearbyATMs(origin,area,lookup){
+ return nearbyCategory(origin,area,lookup,'atm',128,false)
+}
+async function nearbyCategory([lat,lon],area,lookup,type,limit,confirmed=true){
+ const category=type==='er'?'hospital':type
  for(const radius of [5000,40000]){
   const dy=radius/110000,dx=dy/Math.max(.25,Math.cos((Math.abs(lat)+dy)*Math.PI/180))
   const results=new Map()
@@ -275,16 +348,20 @@ export async function nearbyATMs([lat,lon],area,lookup){
     const box=[w,s,Math.min(w+.34,lon+dx,180),Math.min(s+.34,lat+dy,90)]
     // Let navigation and GPS requests run between tiles.
     await new Promise(resolve=>setImmediate(resolve))
-    const data=lookup(box,['atm'],area)
+    const data=lookup(box,[category],area)
     partial||=data.partial
     for(const row of data.results){
+     if(type==='er'&&!row.facility?.emergency)continue
+     if(type==='hospital'&&!row.facility?.hospital)continue
+     if(type==='pharmacy'&&!row.mappedPharmacy)continue
+     if(type==='atm'&&confirmed&&!row.atmConfirmed)continue
      const meters=Math.round(leg([lat,lon],[row.lat,row.lon]).meters)
      if(meters<=radius)results.set(row.osm||[row.name,row.lat,row.lon].join(','),{
       ...row,business:row.name,meters,source:row.source||'OpenStreetMap'})
     }
    }
   }
-  if(results.size>=8||radius===40000)return {results:[...results.values()].sort((a,b)=>a.meters-b.meters).slice(0,8),partial}
+  if(results.size>=limit||radius===40000)return {results:[...results.values()].sort((a,b)=>a.meters-b.meters).slice(0,limit),partial}
  }
 }
 
@@ -313,7 +390,9 @@ export function mapPlaces(box,types,area,root=process.env.FIELD_ARCHIVES||'runti
    for(const row of query.iterate(...cells,s,n,w,e)){
     const type=row.kind?.split(' ').map(tag=>byTag.get(tag)).find(t=>wanted.has(t))
     if(!type)continue
-    const info=type==='atm'?cashInfo(row.name,row.kind):{}
+    const info=type==='atm'?cashInfo(row.name,row.kind):
+     type==='hospital'?{facility:medicalFacility(row.name,row.kind)}:
+     type==='pharmacy'?{mappedPharmacy:true}:{}
     if(!info)continue
     const key=[row.lat,row.lon,type].join(',')
     const place={type,osm:row.osm,lat:row.lat,lon:row.lon,name:row.name,address:row.address,city:row.city,state:row.state,...info}
@@ -372,15 +451,14 @@ export function fuelCandidates({origin,path,covered,end,remaining},area,lookup=m
  return candidates.sort((a,b)=>a.score-b.score)
 }
 
-// Check actual driving distance for the leading candidates. A station on
+// Compare driving time to the stop, retaining the detour limit. A station on
 // the opposite carriageway may require driving miles to the next exit.
 export async function planFuelStop(context,options,candidates,plan,type='fuel'){
  const {origin,remaining,meters}=context
  if(remaining.length>8)throw Error('Route full. Remove a stop before adding another stop.')
  const tail=options.places?.slice(-remaining.length)||remaining.map(()=>null)
  let best
- for(const {row,direct} of candidates.slice(0,type==='atm'?6:3)){
-  if(best&&direct>=best.cost)continue
+ for(const {row} of candidates.slice(0,8)){
   const points=[origin,[row.lat,row.lon],...remaining]
   const places=[null,{name:row.name||(type==='atm'?'ATM':'Gas station'),address:row.address},...tail]
   let result
@@ -390,10 +468,10 @@ export async function planFuelStop(context,options,candidates,plan,type='fuel'){
   let drive=0
   for(const step of result.steps){
    if(step.arrival)break
-   drive+=step.km*1000
+   drive+=step.seconds
   }
-  const cost=drive+Math.max(0,extra)
-  if(!best||cost<best.cost)best={result,points,places,station:row,cost}
+  if(!Number.isFinite(drive))continue
+  if(!best||drive<best.drive||drive===best.drive&&extra<best.extra)best={result,points,places,station:row,drive,extra}
  }
  if(!best)throw Error(type==='atm'?'No nearby ATM confirmed ahead. Check banks in Places. Route unchanged.':'No nearby gas stop found ahead. Route unchanged.')
  return best

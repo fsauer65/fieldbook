@@ -9,26 +9,49 @@ const limits={
  bicycle:{now:7,near:20,advance:120,feet:400,side:28,finish:14,speed:25},
  pedestrian:{now:4,near:10,advance:50,feet:150,side:22,finish:10,speed:6}
 }
+const mile=1609.344
+const mileFractions={
+ en:['a quarter of a mile','half a mile','three quarters of a mile'],
+ de:['einer Viertelmeile','einer halben Meile','einer Dreiviertelmeile'],
+ es:['un cuarto de milla','media milla','tres cuartos de milla'],
+ fr:['un quart de mile','un demi-mile','trois quarts de mile'],
+ it:['un quarto di miglio','mezzo miglio','tre quarti di miglio'],
+ nl:['een kwart mijl','een halve mijl','driekwart mijl'],
+ pt:['um quarto de milha','meia milha','três quartos de milha']
+}
 export function distance(m,units='metric',language='en',driving=false){
  const imperial=units==='imperial'
  const short=imperial?m/.3048:m
  let step=imperial?5:short>=500?100:short>=200?50:short>=50?10:5
  if(driving&&m>limits.auto.near)step=imperial||short>=500?100:50
+ // Opening and delayed calls can fall between milestones. Only use a
+ // fraction when it is close to the actual distance, otherwise use feet.
+ if(imperial&&m<mile){
+  const quarters=Math.round(m*4/mile)
+  const phrase=mileFractions[language]?.[quarters-1]
+  if(phrase&&Math.abs(m-quarters*mile/4)<=quarters*mile/40)return phrase
+  if(short>=1200)step=short>=1800?500:100
+  else if(driving&&short>=150&&short<250)step=50
+ }
  const rounded=Math.max(step,Math.round(short/step)*step)
- const far=imperial?m>=1609.344/4:rounded>=1000
+ const far=imperial?m>=mile*.95:rounded>=1000
  const unit=imperial?(far?'mile':'foot'):(far?'kilometer':'meter')
- const long=m/(imperial?1609.344:1000)
- const value=!far?rounded:long>=1?Math.round(long*2)/2:long
+ const long=m/(imperial?mile:1000)
+ const value=!far?rounded:Math.round(long*2)/2
  return new Intl.NumberFormat(directions[language]?.locale??language,{
   style:'unit',unit,unitDisplay:'long',maximumFractionDigits:far?1:0
  }).format(value)
 }
 
 // Linear reference along the actual shape, including bends and repeated roads.
-export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=[],language='en'},mode,getUnits=()=>'metric',translations){
+export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=[],language='en'},mode,getUnits=()=>'metric',translations,gpsOrigin){
  const words=directionLanguage(language)
  const cfg=limits[mode]
  if(!cfg||path.length<2||!steps.length)throw Error('Plan a road or trail route first.')
+ // A live origin can be inside a building or parking lot. Allow only the
+ // short gap below the map's 150 ft access warning, until the first match.
+ const departureLimit=150*.3048
+ let departing=gpsOrigin&&leg(gpsOrigin,path[0]).meters<departureLimit
  const at=[0]
  for(let i=1;i<path.length;i++)at.push(at[i-1]+leg(path[i-1],path[i]).meters)
  const end=at.at(-1)
@@ -68,6 +91,8 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   return {meters:end-pos,seconds:Math.max(0,seconds*(1-fraction)),time}
  }
  let previewedStop=-1,visited=-1
+ let approachTurn,approachSpeeds=[]
+ let reminderTurn,shortReminder,lastDistanceCall
  let openingTurn=-1,lastNow=-1,quietUntil=0,lastApproach=-1,pairedIndex=-1
  let segmentIndex,progress,lastFixTime,previousTime,furthest=0,covered=0,announced='',state='',bad=0
  const completedCount=()=>turns.filter(t=>t.arrival&&t.index<steps.length-1&&completed(t)<=furthest).length
@@ -75,7 +100,8 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const scale=111195*Math.cos(lat*Math.PI/180)
   // At departure GPS drift can put us closer to a return leg than the
   // outbound road. Only search locally until we have a progress anchor.
-  const nearStart=furthest<=cfg.side&&leg([lat,lon],path[0]).meters<=cfg.side
+  const atDeparture=departing&&leg([lat,lon],path[0]).meters<departureLimit&&leg([lat,lon],gpsOrigin).meters<=cfg.side
+  const nearStart=atDeparture||furthest<=cfg.side&&leg([lat,lon],path[0]).meters<=cfg.side
   let ahead=Infinity
   if(progress!=null){
    const gap=Math.max(0,time-previousTime)/1000
@@ -117,7 +143,12 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
     while(segmentIndex+1<at.length-1&&at[segmentIndex+1]<=offset)segmentIndex++
    }
   }
-  if(best>cfg.side)return null
+  if(best>cfg.side){
+   if(!atDeparture)return null
+   segmentIndex=0
+   return 0
+  }
+  departing=false
   // Fractional shape index lets the map split long segments at the fix.
   if(along>=furthest){
    const length=at[segmentIndex+1]-at[segmentIndex]
@@ -159,6 +190,7 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const stopped=measured&&speed<(mode==='pedestrian'?0.2:0.5)
   const resumed=!initial&&dt>=30
   if(resumed||state==='waiting'||state==='offroute'){
+   reminderTurn=undefined;shortReminder=undefined;lastDistanceCall=undefined
    announced='';openingTurn=lastLaneTurn=lastApproach=pairedIndex=-1;quietUntil=0
   }
   previousTime=fix.time;bad=0
@@ -191,25 +223,65 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   }
   const next=maneuvers.find(t=>t.entry?t.entered>furthest:t.at>furthest+(t.arrival?cfg.finish:-3))
   const remaining=Math.max(0,(next?.at??end)-pos)
-  // Aim for the start of the spoken cue, not the instant a GPS sample
-  // arrives. Allow half a sampling period plus estimated speech startup.
-  const interval=dt>0&&dt<=1.5?dt:0
-  const leadSeconds=0.5+interval/2+Math.min(0.5,(now-fix.time)/1000)
-  const travel=Math.min(45,(speed??0)*leadSeconds)
+  // Leave time to hear the direction before reaching the mapped turn.
+  // A threshold can be crossed just after a fix. Allow a full GPS interval,
+  // the age of this fix and half a second for prepared audio to start.
+  // Braking should not keep moving the cue closer to the intersection.
+  // Retain recent approach speeds only for this maneuver, and forget them
+  // at a standstill, after a gap, or when the route match is lost.
+  let velocity=speed??0
+  if(mode==='auto'){
+   if(approachTurn!==next||state!=='tracking'||stopped||dt>2||dt<=0)approachSpeeds=[]
+   approachTurn=next
+   if(next&&!next.arrival&&!stopped){
+    approachSpeeds=approachSpeeds.filter(sample=>fix.time-sample.time<5000)
+    if(speed!=null)approachSpeeds.push({time:fix.time,speed})
+    for(const sample of approachSpeeds)velocity=Math.max(velocity,sample.speed)
+   }
+  }
+  const interval=dt>=.1&&dt<=2?dt:1
+  const latency=interval+Math.min(1,(now-fix.time)/1000)+.5
+  // Allow more lead for a full left/right turn after a sustained approach.
+  // One high reading or a short leg after another turn should not extend it.
+  const fast=next?.streetTurn&&approachSpeeds.filter(sample=>sample.speed>=15)
+  const sustained=fast?.length>=2&&fast.at(-1).time-fast[0].time>=2000
+  const target=next?.ramp?Math.max(3,velocity*2):Math.max(cfg.now,velocity*(sustained?4:3.5))
   const turnWindow=mode==='auto'
-   ?(next?.ramp?Math.max(3,travel):cfg.now+travel)
-   :Math.max(cfg.now,Math.min(2*cfg.now,(speed??0)*1.2))
+   ?Math.min(next?.ramp||sustained?120:90,target+velocity*latency)
+   :Math.max(cfg.now,Math.min(2*cfg.now,velocity*1.2))
   // Latch the final cue through small GPS reversals at the intersection.
   const immediate=next&&!next.arrival&&(next.index===lastNow||next.at-furthest<=turnWindow)
   const units=getUnits(),index=next?.index??steps.length-1
   // Give drivers more lane-selection time without adding another reminder.
   const imperial=units==='imperial'
-  const advance=mode==='auto'&&next?.ramp?(imperial ? 0.5*1609.344:800)
-   :mode==='auto'&&speed>=20?(imperial ? 0.3*1609.344:500)
+  const early=mode==='auto'&&(next?.ramp||speed>=20)
+  const advance=early?(imperial?mile/2:500)
    :imperial?cfg.feet*.3048:cfg.advance
+  // Pick a single shorter milestone when the opening cue would crowd
+  // the usual reminder. Keep it fixed as GPS readings change.
+  if(reminderTurn!==next){
+   reminderTurn=next
+   shortReminder=undefined
+   if(mode==='auto'&&!early&&next&&!next.arrival&&remaining>=150&&remaining<advance*1.6){
+    shortReminder=remaining>=240?[500,150]:[200,50]
+   }
+  }
+  const reminder=shortReminder&&!early?(imperial?shortReminder[0]*.3048:shortReminder[1]):advance
   // Crossing a threshold is monotonic even when the receiver jitters.
-  const approaching=(next?.at??end)-furthest<=advance
-  const stage=immediate?'now':approaching?'advance':'far'
+  const left=(next?.at??end)-furthest
+  const approaching=left<=advance
+  const due=left<=reminder
+  // Early distance calls are independent of road class and lane timing.
+  // Keep the stage latched after passing it, even across a GPS reversal.
+  const first=imperial?2*mile:2000,second=first/2
+  const milestone=left<=second?second:left<=first?first:0
+  // Keep the same stage across GPS jitter, even if the car stops or speeds up.
+  const outer=imperial?500*.3048:150,inner=imperial?200*.3048:50
+  const close=mode==='auto'&&next&&!next.arrival&&due?
+   (left<=inner?inner:left<=outer?outer:0):0
+  const extra=close>0&&lastApproach===index
+  const stage=immediate?'now':close===inner?'inner':close===outer?'outer':
+   due?'advance':milestone===first?'first':milestone?'second':'far'
   // The router can phrase two closely spaced turns as one instruction.
   // Never mix its English prompts into AI-translated directions.
   const upcoming=turns[index+1]
@@ -232,10 +304,17 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
   const spoken=translations&&!ready?'en':language
   const prefix=ready?'':words.prefix+' '
   const nowWord=ready?translations.get(words.now):words.now
-  const callDistance=approaching&&remaining>=advance*.9&&remaining<=advance?advance:remaining
+  const threshold=close||(due?reminder:milestone)
+  const callDistance=remaining>=threshold*.9&&remaining<=threshold?threshold:remaining
   const lead=immediate||remaining<6?'':prefix+distance(callDistance,units,spoken,mode==='auto')+', '
   const base=ready?translated:instruction
   function finalTurn(){
+   // Keep the full exit details on screen and in the advance call. At
+   // the split lead with the action, preserving closely paired turns.
+   if(mode==='auto'&&next?.rampCue&&!paired){
+    const cue=ready?translations.get(next.rampCue):next.rampCue
+    if(cue)return cue
+   }
    if(!nowWord)return base
    if(spoken==='nl'&&/^Sla /i.test(base))return base.replace(/^Sla /i,'Sla nu ')
    return nowWord+', '+base.replace(/^(Turn|Keep|Take|Continue|Head|Merge|Exit|Enter|Make)\b/,v=>v.toLowerCase())
@@ -246,7 +325,11 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
    maneuver.replace(/\.$/,'')+' in '+distance(callDistance,units,spoken,true)+'.':lead+maneuver)
   const prior=announced
   const result=cue('tracking',text,index,index+'-'+stage)
-  if(stopped&&!initial&&result.speak){
+  if(mode==='auto'&&immediate&&furthest>next.at){
+   // Keep the three-meter map tolerance without starting a missed cue
+   // on the outbound street when a GPS update skipped the turn.
+   result.speak=false
+  }else if(stopped&&!initial&&result.speak){
    // Still give the opening instruction when parked. Recheck anything
    // else against the current distance once the receiver reports motion.
    result.speak=false
@@ -256,7 +339,8 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
    // imminent maneuver still takes priority over the previous turn.
    // The opening distance cue can be just one GPS tick before "now".
    // Keep the banner current without speaking that same turn twice.
-   if(speaking&&lastApproach===index||pairedIndex===index&&(speaking||fix.time<quietUntil)||
+   // The final cue takes priority over an optional slow-speed reminder.
+   if(speaking&&lastApproach===index&&!lastDistanceCall?.extra||pairedIndex===index&&(speaking||fix.time<quietUntil)||
       openingTurn===index&&fix.time<quietUntil)result.speak=false
    if(result.speak&&paired)pairedIndex=index+1
    lastNow=index
@@ -267,14 +351,26 @@ export function tracker({path,steps,seconds,signalsBetween,stopsBetween,through=
    if(speaking||fix.time<quietUntil){
     result.speak=false
     announced=prior
+   }else if(!due&&milestone&&lastDistanceCall?.index===index&&
+     (left<milestone*.9||lastDistanceCall.meters<milestone+(imperial?mile:1000)/4)){
+    // Don't catch up a missed warning or repeat a rounded opening call.
+    result.speak=false
+   }else if(extra){
+    // Don't chase a missed milestone, repeat a short opening cue or
+    // start an optional call without seven seconds before the final cue.
+    result.speak=lastDistanceCall?.index===index&&lastDistanceCall.meters>=close*1.6&&
+     left>=close*.9&&remaining<=close*1.1&&speed!=null&&speed>0&&
+     left-turnWindow>=Math.max(speed,velocity)*7&&!paired
    }else if(!initial&&(lastApproach===index||(speed==null?remaining<=cfg.near:remaining-turnWindow<speed*5))){
     // The first matched fix needs an instruction even on a short first leg.
     // Only subsequent reminders can be skipped for lack of time.
     result.speak=false
-   }else{
+   }
+   if(result.speak){
     // A short leg's initial call replaces the usual approach reminder.
     if(initial&&leaving&&mode==='auto'&&!next?.ramp&&remaining<=cfg.near)openingTurn=index
-    if(approaching||remaining<advance*1.6)lastApproach=index
+    lastDistanceCall={index,meters:callDistance,extra}
+    if(due||remaining<reminder*1.6)lastApproach=index
     quietUntil=fix.time+5000
    }
   }
@@ -490,7 +586,7 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
     if(job!==parking||base!==route||!track||request)return
     if(JSON.stringify(result.path)===JSON.stringify(base.result.path))return
     const local=result.language&&!directions[result.language]?lookAhead(result,run):null
-    const replacement=tracker(result,base.mode,getUnits,local)
+    const replacement=tracker(result,base.mode,getUnits,local,base.gpsOrigin)
     translations?.close()
     translations=local
     track=replacement
@@ -514,8 +610,9 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   const signals=visible?route?.result.trafficSignals?.(signalBox):undefined
   const stopSigns=visible?route?.result.stopSigns?.(signalBox):undefined
   const speedMps=lastFix?.speedMps,speedTime=lastFix?.speedTime??lastFix?.time
-  return {revision,signals,stopSigns,speedMps,speedTime,navigating:!!track&&started,optimizing:!!parking,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0],parkingOnly:seen>=rerouteRevision}:undefined,
-   translation:after==null?undefined:translations?.status(!changed&&key===id&&Number.isSafeInteger(after)&&after>=0?after:0),active:!!track,atStop:current?.atStop||current?.status==='arrived',live:!!current&&current.status!=='waiting',covered:current?.covered,eta:current?.eta,turn:current?.turn,limitKph,lanes:current?.lanes,text:current?.displayText||current?.text||'',index:current?.index??-1,error:audio.error||'',id}
+  const arrived=current?.status==='arrived'
+  return {revision,signals,stopSigns,speedMps,speedTime,arrived,navigating:!!track&&started,optimizing:!!parking,rerouting:!!request,replacement:changed?{route:route.result,origin:route.points[0],parkingOnly:seen>=rerouteRevision}:undefined,
+   translation:after==null?undefined:translations?.status(!changed&&key===id&&Number.isSafeInteger(after)&&after>=0?after:0),active:!!track,atStop:current?.atStop||arrived,live:!!current&&current.status!=='waiting',covered:current?.covered,eta:current?.eta,turn:current?.turn,limitKph,lanes:current?.lanes,text:current?.displayText||current?.text||'',index:current?.index??-1,error:audio.error||'',id}
  }
  function announce(next){
   current=next
@@ -621,13 +718,13 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
   announce(next)
   if(next.status==='arrived')track=null
  }
- function setRoute(result,mode,plan,points,improve=false){
+ function setRoute(result,mode,plan,points,improve=false,gpsStart=false){
   rerouteRevision=revision=0
   stop();translations?.close()
   translations=result?.language&&!directions[result.language]?lookAhead(result,run):null
-  route=result?{result,mode,plan,improve,points:points??result.matchedStops??[result.path[0],...result.steps.filter(t=>t.arrival).map(t=>result.path[t.shape])]}:null
+  route=result?{result,mode,plan,improve,gpsOrigin:gpsStart?points?.[0]:undefined,points:points??result.matchedStops??[result.path[0],...result.steps.filter(t=>t.arrival).map(t=>result.path[t.shape])]}:null
   if(result){
-   track=tracker(result,mode,getUnits,translations)
+   track=tracker(result,mode,getUnits,translations,route.gpsOrigin)
    audio.prepare?.(result.language||'en')
   }
   optimize()
@@ -650,6 +747,7 @@ export function guidance(audio=speaker(),getUnits=()=>'metric',run){
    return pending?.then?pending.then(status):status()
   }
   if(key!==id)throw Error('Route changed. Plan the route again.')
+  if(action==='status')return status()
   if(action!=='discard')throw Error('Unknown guidance action.')
   setRoute(null)
   return status()

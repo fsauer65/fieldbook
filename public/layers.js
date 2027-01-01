@@ -1,3 +1,9 @@
+// Existing basemaps store the surveyed height as a suffix on the peak name.
+export function peakTitle(title,units){
+ if(units!=='imperial')return title
+ return title.replace(/ · (-?\d+(?:\.\d+)?) m$/,(_,meters)=>' · '+Math.round(Number(meters)/.3048)+' ft')
+}
+
 // Canvas coordinates are linear in longitude and latitude. NASA tiles use the
 // same projection. Terrarium heights are sampled in Web Mercator.
 export function layers(cx,xy,paint){
@@ -139,7 +145,7 @@ export function layers(cx,xy,paint){
   updateOverview()
  }
  let buffered
- async function load([w,s,e,n],view){
+ async function load([w,s,e,n],view,units='metric'){
   const relief=$('relief').checked
   const info=$('layerInfo'),notes=[]
   const viewSpan=(view?.span??(e-w))*1200/cx.canvas.width
@@ -168,7 +174,11 @@ export function layers(cx,xy,paint){
    height=Math.ceil(height*scale)
   }else buffered=null
   const id=++generation
-  const retain=!!(buffer&&overlay?.buffered&&overlay.aerial===aerial&&overlay.prefix===prefix&&
+  // Reproject the completed frame while its replacement loads. Match user
+  // choices, not zoom-dependent imagery sources, so crossing a zoom threshold
+  // during guidance doesn't expose the bare map for a frame.
+  const selection=[relief,relief?units:'',$('satellite').checked,$('aerial').checked,prefix].join('/')
+  const retain=!!((sat||relief||aerial)&&overlay?.selection===selection&&
    overlay.w<e&&overlay.e>w&&overlay.s<n&&overlay.n>s)
   if(!retain)overlay=null
   const note=prefix?'Near infrared · experimental · brighter means higher reflectance · gaps where unavailable':''
@@ -240,8 +250,9 @@ export function layers(cx,xy,paint){
     const x=Math.round(X(i/100)),y=Math.round(Y((j+1)/100))
     g.drawImage(bitmap,x,y,Math.round(X((i+1)/100))-x,Math.round(Y(j/100))-y)
     count++
-    if(!retain){
-     overlay={image,w,s,e,n,aerial,prefix,buffered:!!buffer}
+    // A partially filled photo mosaic has no terrain or contour labels yet.
+    if(!retain&&!relief){
+     overlay={image,w,s,e,n,aerial,selection}
      schedulePaint()
     }
    })
@@ -251,7 +262,13 @@ export function layers(cx,xy,paint){
     notes.unshift('USDA NAIP · Microsoft Planetary Computer / USGS · saved aerial imagery'+(empty?' · partial coverage':''))
    }
   }
+  let contours=[]
   if(relief){
+   // Keep the sampled terrain and shading in meters. Trace contours in the
+   // display unit so both the minor and bold lines land on round elevations.
+   const factor=units==='imperial'?1/.3048:1
+   const suffix=units==='imperial'?' ft':' m'
+   const elevation=h=>Math.round(h*factor)
    const x0=Math.floor((180+w)*512/360),x1=Math.floor((180+e)*512/360)
    const y0=Math.floor(mercator(n)),y1=Math.floor(mercator(s))
    if((x1-x0+1)*(y1-y0+1)>48)notes.push('Zoom in for elevation')
@@ -284,7 +301,7 @@ export function layers(cx,xy,paint){
       const blend=smooth?sample.interpolate(x,y):null
       const slope=blend?.slope??sample.gradient(Math.floor(x),Math.floor(y),h)
       const shade=Math.max(-65,Math.min(55,slope*.8)),t=Math.max(0,Math.min(1,(blend?.h??h)/3000))
-      heights[j*600+i]=blend?.h??h
+      heights[j*600+i]=(blend?.h??h)*factor
       const p=(j*600+i)*4
       pixels.data[p]=92+130*t+shade
       pixels.data[p+1]=161-30*t+shade
@@ -296,15 +313,17 @@ export function layers(cx,xy,paint){
     }
     ctx.putImageData(pixels,0,0);g.drawImage(tint,0,0,width,height)
     if(covered){
-     const interval=contourInterval(e-w,high-low)
-     drawContours(g,heights,width,height,interval)
-     notes.push('Contours every '+interval+' m · bold every '+interval*5+' m')
+     const interval=contourInterval(e-w,high-low,factor)
+     contours=drawContours(g,heights,width,height,interval).map(([x,y,h])=>({
+      point:[n-y/height*(n-s),w+x/width*(e-w)],text:h+suffix
+     }))
+     notes.push('Contours every '+interval+suffix+' · bold every '+interval*5+suffix)
     }
-    notes.push(!covered?'Elevation unavailable here':(center!=null?'Center ≈ '+center+' m · ':'')+'View '+low+' to '+high+' m · green low / brown high'+(covered<600*525?' · partial coverage':''))
+    notes.push(!covered?'Elevation unavailable here':(center!=null?'Center ≈ '+elevation(center)+suffix+' · ':'')+'View '+elevation(low)+' to '+elevation(high)+suffix+' · green low / brown high'+(covered<600*525?' · partial coverage':''))
    }
   }
   if(id!==generation)return
-  overlay={image,w,s,e,n,aerial,prefix,buffered:!!buffer}
+  overlay={image,w,s,e,n,aerial,selection,contours}
   if(note)notes.unshift(note)
   info.setAttribute('aria-busy','false')
   info.textContent=notes.join(' · ')
@@ -313,6 +332,21 @@ export function layers(cx,xy,paint){
  function draw(){
   if(overlay)drawImage(overlay)
   if((overview?.done.size||overview?.carried)&&!overlay?.aerial)drawImage(overview)
+ }
+ function drawLabels(project){
+  if(!overlay?.contours?.length)return
+  cx.save()
+  cx.textAlign='center';cx.textBaseline='middle';cx.font='bold 17px system-ui'
+  cx.strokeStyle='#fff6db';cx.lineWidth=4;cx.fillStyle='#48280c'
+  const drawn=[]
+  for(const {point,text} of overlay.contours){
+   const [x,y]=project(point)
+   if(x<45||x>cx.canvas.width-45||y<12||y>cx.canvas.height-12)continue
+   if(drawn.some(([a,b])=>Math.abs(a-x)<100&&Math.abs(b-y)<30))continue
+   drawn.push([x,y])
+   cx.strokeText(text,x,y);cx.fillText(text,x,y)
+  }
+  cx.restore()
  }
  function drawImage({image,w,s,e,n}){
   const [x,y]=xy([n,w]),[u,v]=xy([s,e])
@@ -329,7 +363,7 @@ export function layers(cx,xy,paint){
   for(const key of cache.keys())if(key.includes('naip/'))cache.delete(key)
   if(overview)for(const key of overview.done.keys())if(key.endsWith('.png'))overview.done.delete(key)
  }
- return {load,draw,updateOverview,invalidateEdges,wide:()=>!!overview&&!overlay?.aerial}
+ return {load,draw,drawLabels,updateOverview,invalidateEdges,wide:()=>!!overview&&!overlay?.aerial}
 }
 
 // Heights are stored at cell centers. Only interpolate display colors, never
@@ -371,8 +405,8 @@ export function terrainSampler(grid){
 
 
 // Use a stable 1/2/5 interval and limit line density in mountainous views.
-export function contourInterval(span,range){
- const target=Math.max(10,span*60,range/36)
+export function contourInterval(span,range,factor=1){
+ const target=Math.max(10,span*60,range/36)*factor
  const scale=10**Math.floor(Math.log10(target))
  return scale*[1,2,5,10].find(n=>n*scale>=target)
 }
@@ -413,10 +447,6 @@ function drawContours(ctx,heights,width,height,interval){
  for(const [i,path] of paths.entries()){
   ctx.strokeStyle=i?'#48280cdc':'#42250990';ctx.lineWidth=i?2.6:1.25;ctx.stroke(path)
  }
- ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 17px system-ui'
- ctx.strokeStyle='#fff6db';ctx.lineWidth=4;ctx.fillStyle='#48280c'
- for(const [x,y,h] of labels){
-  ctx.strokeText(h+' m',x,y);ctx.fillText(h+' m',x,y)
- }
  ctx.restore()
+ return labels
 }

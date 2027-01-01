@@ -203,7 +203,7 @@
 <form id="mapWakeForm" hidden>
 <div class="setting">
 <div><strong><label for="mapWake">Voice command wake phrase</label></strong>
-<p>Use one to five English words, such as “Hey Map” or “Computer”. During guidance, tap the microphone in the ETA box to listen. Blue means listening is on.</p>
+<p>Use one to five English words, such as “Hey Map” or “Computer”. Tap the microphone in the map’s ETA panel to listen, even without a route. Blue means listening is on.</p>
 <input id="mapWake" required maxlength="40" autocomplete="off" spellcheck="false" value="Hey Map">
 <small id="mapWakeStatus" role="status"></small></div>
 <div><button type="submit" class="primary">Save</button> <button type="button" id="resetMapWake">Use default</button></div>
@@ -211,6 +211,9 @@
 <div id="mapCommandGuide">
 <strong>Available voice commands</strong>
 <p>Speak in English. Start with your wake phrase, then give one command. You can pause after the wake phrase and wait for the pulsing microphone.</p>
+<p>With the offline language embedding model, try “<span>Hey Map</span>, where can I get a latte?” to show cafés. If a request is unclear, use the examples below.</p>
+<p>“<span>Hey Map</span>, navigate to Work” starts guidance from GPS in your selected travel mode. Use a saved place name or say “<span>Hey Map</span>, take me to the nearest Starbucks” for a nearby business.</p>
+<p>Save a place named Home to use “<span>Hey Map</span>, go home”, “take me home” or “drive home”.</p>
 <div class="commandGroups">
 <div><strong>Places</strong><p>“<span>Hey Map</span>, show restaurants”<br>“<span>Hey Map</span>, hide restaurants”</p><small id="commandPlaces"></small></div>
 <div><strong>Map layers</strong><p>“<span>Hey Map</span>, turn on elevation”<br>“<span>Hey Map</span>, turn off satellite”<br>“<span>Hey Map</span>, show photos” or “<span>Hey Map</span>, hide photos” for NAIP</p><small id="commandLayers"></small></div>
