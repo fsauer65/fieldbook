@@ -7,6 +7,7 @@ import sys
 def command(name, root, scope=None, *, initial=False, cache=None):
     root = Path(root).resolve()
     commands = {
+        'elevation': ('scripts/elevation.py', root/'Maps', '--work', root/'Updates'/'elevation', '--upgrade'),
         'dailymed': ('scripts/dailymed.py', root),
         'factbook': ('factbook.py', root),
         'wikimed': ('medications.py', root, '--wiki' if initial else '--update-wiki'),
@@ -41,5 +42,7 @@ if __name__ == '__main__':
     scripts = Path(__file__).resolve().parent
     sys.path.insert(0, str(scripts))
     file, *args = command(*sys.argv[1:])
+    if file == 'scripts/elevation.py':
+        sys.path.insert(0,str(scripts.parent/'runtime/bulk'))
     sys.argv = [str(scripts.parent/file), *args]
     runpy.run_path(sys.argv[0], run_name='__main__')

@@ -1,5 +1,5 @@
 """Build a resumable, indexed USGS 3DEP elevation pyramid on the map volume."""
-import argparse, fcntl, json, shutil, sqlite3, subprocess, time
+import argparse, fcntl, json, re, shutil, sqlite3, subprocess
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from pathlib import Path
 import numpy as np
@@ -7,12 +7,15 @@ import rasterio
 from rasterio.windows import from_bounds
 from rasterio.enums import Resampling
 import zstandard as zstd
-from elevation_sources import select, HOST, PREFIX
+from elevation_sources import select, HOST, PREFIX, CURL
 
 EMPTY=-32768
 WIDTH,HEIGHT=8192,10240
 LEVELS=7
 TILE=256
+
+def progress(message):
+    print('Elevation '+message,flush=True)
 
 def encode(a, compressor):
     delta=np.diff(a,axis=1,prepend=np.zeros((TILE,1),dtype=np.int16))
@@ -38,10 +41,16 @@ def source(folder, name, spec):
         raise ValueError('Invalid tile name')
     path=folder/(name+'.tif')
     url=HOST+PREFIX+name+'/USGS_13_'+name+'.tif'
+    if not 0<size<=1024**3 or path.is_symlink():raise ValueError('Invalid source')
     if not path.exists() or path.stat().st_size!=size:
-        subprocess.run(['curl','-fsSL','--retry','5','--speed-time','90','--speed-limit','2048',
-                        url,'-o',str(path)],check=True)
-    if path.stat().st_size!=size:raise ValueError('Source size changed: '+name)
+        # Pipe through the worker so closing Fieldbook stops the transfer too.
+        for attempt in range(3):
+            with path.open('wb') as stream,subprocess.Popen(
+                    [*CURL,'--speed-time','90','--speed-limit','2048','--max-filesize',str(size),url],
+                    stdout=subprocess.PIPE) as child:
+                shutil.copyfileobj(child.stdout,stream,1024**2)
+            if not child.returncode and path.stat().st_size==size:break
+        else:raise IOError('Incomplete USGS file: '+name)
     compressor=zstd.ZstdCompressor(level=6,write_checksum=True)
     rows=[]
     with rasterio.Env(GDAL_CACHEMAX=64000000),rasterio.open(path) as d:
@@ -67,9 +76,9 @@ def overviews(db):
     for level in range(1,LEVELS):
         if db.execute('select 1 from completed where name=?',('level'+str(level),)).fetchone():continue
         parents=db.execute('select distinct x/4,y/4 from tiles where level=?',(level-1,)).fetchall()
-        print('Level',level,len(parents),'tiles',flush=True)
+        progress(f'Building overview {level} of {LEVELS-1} · {len(parents):,} tiles')
         for i,(x,y) in enumerate(parents):
-            if i and i%5000==0:print('Level',level,i,'/',len(parents),flush=True)
+            if i and i%1000==0:progress(f'Overview {level} of {LEVELS-1} · {i:,} of {len(parents):,} tiles')
             out=np.full((256,256),EMPTY,dtype='i2')
             for u in range(x*4,x*4+4):
                 for v,b in db.execute('select y,data from tiles where level=? and x=? and y between ? and ?',
@@ -94,6 +103,7 @@ def build(root,work,workers):
                 raise ValueError('Unexpected pyramid format')
         print('Pyramid already installed:',dest)
         return
+    progress('Checking USGS coverage and saved progress…')
     states=json.loads((root/'region.json').read_text())['states']
     stage=folder/'terrain.building'
     db=sqlite3.connect(stage)
@@ -116,7 +126,12 @@ def build(root,work,workers):
         db.commit()
     done=dict(db.execute('select * from completed'))
     todo=sorted(set(sources)-done.keys())
-    print(len(todo),'remaining',flush=True)
+    total=sum(spec[2] for spec in sources.values())
+    saved_bytes=total-sum(sources[k][2] for k in todo)
+    def report():
+        progress(f'{len(sources)-len(todo)+completed:,} of {len(sources):,} USGS files · {saved_bytes/1e9:.1f} of {total/1e9:.1f} GB processed')
+    completed=0
+    report()
     errors=[]
     remaining=iter(todo)
     with ThreadPoolExecutor(workers) as pool:
@@ -124,7 +139,7 @@ def build(root,work,workers):
         def launch():
             k=next(remaining,None)
             if k is None:return
-            if shutil.disk_usage(folder).free<4e9:raise IOError('Low disk space')
+            if shutil.disk_usage(folder).free<4*1024**3:raise OSError(28,'Low disk space')
             jobs[pool.submit(source,work,k,sources[k])]=k
         for _ in range(workers):launch()
         while jobs:
@@ -140,11 +155,13 @@ def build(root,work,workers):
                 with db:
                     db.executemany('insert into tiles values(?,?,?,?)',rows)
                     db.execute('insert into completed values(?,?)',(k,len(rows)))
-                done[k]=len(rows)
-                print(time.strftime('%Y-%m-%d %H:%M:%S'),len(done),'/',len(sources),k,len(rows),stage.stat().st_size,flush=True)
+                completed+=1
+                saved_bytes+=sources[k][2]
+                report()
             launch()
     if errors:raise RuntimeError('Retry failed sources '+str(errors))
     overviews(db)
+    progress('Checking coverage and database integrity…')
     if db.execute('pragma integrity_check').fetchall()!=[('ok',)]:raise IOError('SQLite integrity')
     counts=dict(db.execute('select level,count(*) from tiles group by level'))
     done=dict(db.execute('select * from completed'))
@@ -154,15 +171,47 @@ def build(root,work,workers):
     db.close()
     stage.rename(dest)
     print('Installed',dest,counts,flush=True)
+    return True
+
+
+def retire_legacy(folder):
+    # Only the old 256 x 256 int16 terrain tiles, after successful publication.
+    for path in folder.glob('*.bin'):
+        match=re.fullmatch(r'(\d{1,3})-(\d{1,3})\.bin',path.name)
+        if match and max(map(int,match.groups()))<512 and not path.is_symlink():
+            try:
+                if path.is_file() and path.stat().st_size==131072:path.unlink()
+            except OSError:
+                pass  # In-use files can remain on older platforms.
+
+
+def install(root,work,workers,upgrade=False):
+    folder=root/'elevation'
+    if upgrade and not (root/'ready').is_file():raise ValueError('No installed map pack')
+    folder.mkdir(exist_ok=True)
+    with (folder/'build.lock').open('a') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        stage=folder/'terrain.building'
+        if upgrade and not (folder/'terrain.sqlite').exists():
+            saved=stage.stat().st_size if stage.exists() else 0
+            if shutil.disk_usage(folder).free+saved<40*1024**3:
+                print('Paused Allow 40 GiB for the elevation build, including saved progress.',flush=True)
+                raise SystemExit(1)
+        if build(root,work or folder/'work',workers) and upgrade:
+            retire_legacy(folder)
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('root',nargs='?',type=Path,default=Path('runtime'))
     p.add_argument('--work',type=Path)
     p.add_argument('--workers',type=int,choices=range(1,9),default=2)
+    p.add_argument('--upgrade',action='store_true',help='Retire old terrain after a verified install on an existing drive')
     args=p.parse_args()
-    folder=args.root/'elevation'
-    folder.mkdir(exist_ok=True)
-    with (folder/'build.lock').open('a') as lock:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        build(args.root,args.work or folder/'work',args.workers)
+    try:
+        install(args.root,args.work,args.workers,args.upgrade)
+    except BlockingIOError:
+        print('busy',flush=True)
+        raise
+    except OSError as error:
+        if error.errno==28:print('Paused Free more space on this drive and resume the elevation build.',flush=True)
+        raise

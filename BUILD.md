@@ -125,13 +125,13 @@ The full build processes US road data, routing, places and address sources, a NA
 
 New builds use USGS 3DEP 1/3 arc-second terrain. The builder processes a few one-degree GeoTIFFs at a time and deletes the temporary copies after compression. The base grid has 8,192 columns and 10,240 rows per degree. Sample spacing varies with latitude and is about 10 m in the contiguous US. Six overview levels average groups of four by four cells, excluding missing values. Coverage follows the source inventory. Two Census boundary cells in Alaska currently lack matching files, at N65W169 and N62W141.
 
-A runtime update alone does not download terrain. To add it to an existing map pack from this checkout on macOS or Linux, use a Python environment with NumPy, Rasterio, pyshp and zstandard installed, plus curl. Use the actual Maps directory on your drive.
+Existing drives can opt in through **Settings → Data updates → High-resolution US elevation**. Fieldbook uses the bundled importer to build the terrain on the user’s computer. It checks for 40 GiB of working space, counts existing progress toward that amount, and retires legacy elevation tiles after validation. A runtime update alone does not download terrain. To add it to an existing map pack from this checkout on macOS or Linux, use a Python environment with NumPy, Rasterio, pyshp and zstandard installed, plus curl. Use the actual Maps directory on your drive.
 
 ```sh
 python3 scripts/elevation.py /Volumes/Fieldbook/Archives/Maps --work .build/terrain-build
 ```
 
-Repeat the command after an interruption. Each source commits separately to `elevation/terrain.building`. The importer checks compressed tiles against their original whole-meter values, checks the SQLite file and counts all seven levels before renaming it to `terrain.sqlite`. The updated runtime prefers this file for the elevation layer and route profiles. Keep the older `.bin` tiles while any installed runtime still needs them.
+Repeat the command after an interruption. Each source commits separately to `elevation/terrain.building`. The importer checks compressed tiles against their original whole-meter values, checks the SQLite file and counts all seven levels before renaming it to `terrain.sqlite`. The updated runtime prefers this file for the elevation layer and route profiles. This manual command preserves the older `.bin` tiles for older runtimes. The in-app upgrade passes `--upgrade` to remove them after successful publication.
 
 ## US addresses and places
 

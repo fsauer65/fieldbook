@@ -23,6 +23,29 @@ class TerrainTest(unittest.TestCase):
         self.assertEqual(coarse[0,0],dem.EMPTY)
         self.assertEqual(coarse[1,1],-15)
 
+    def test_upgrade_checks_space_and_only_retires_legacy_tiles_on_success(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'ready').touch()
+            folder=root/'elevation'
+            folder.mkdir()
+            old=folder/'9-432.bin'
+            other=folder/'notes.bin'
+            for f in [other,old]:f.write_bytes(bytes(131072))
+            with patch.object(dem.shutil,'disk_usage') as usage,patch.object(dem,'build') as build:
+                usage.return_value.free=1024
+                with self.assertRaises(SystemExit):dem.install(root,None,2,True)
+                build.assert_not_called()
+                usage.return_value.free=50*1024**3
+                build.side_effect=OSError('network')
+                with self.assertRaises(OSError):dem.install(root,None,2,True)
+                self.assertTrue(old.exists())
+                build.side_effect=None
+                build.return_value=True
+                dem.install(root,None,2,True)
+                self.assertFalse(old.exists())
+                self.assertTrue(other.exists())
+
     def test_resume_and_publish(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)

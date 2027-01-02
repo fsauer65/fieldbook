@@ -74,6 +74,7 @@ def assemble(dest, source):
                 if '.so' in f.name or f.name.startswith(('LICENSE', 'llama-completion', 'llama-mtmd-cli')):
                     shutil.copy2(f, binaries)
         portable['piper']['bundle'](core, 'linux-'+arch)
+        portable['install_elevation'](core, 'linux-'+arch)
         portable['install_whisper'](core, 'linux-'+arch)
         packages = reader / 'lib/python3.12/site-packages'
         for name in json.loads((repo / 'scripts/portable-inputs.json').read_text()):

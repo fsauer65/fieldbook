@@ -838,6 +838,14 @@ Your appearance and unit preferences travel with the drive. Under **Appearance**
 
 ![Settings for Ask language, photo analysis and appearance](docs/screenshots/settings.png)
 
+### Upgrade elevation on an existing drive
+
+New full builds include high-resolution USGS elevation. For an older map pack, open **Settings → Data updates → High-resolution US elevation** and choose **Download and build**. You can also select the optional elevation item after checking for Fieldbook updates. Checking for updates alone does not download terrain.
+
+Fieldbook downloads source files in batches and builds the map on your computer. Nationwide coverage transfers about **490 GB**. Use an unmetered connection, allow **40 GiB free** on the drive and keep the computer awake and connected to power. This can take many hours. Choose **Pause build** to stop, then **Resume build** to continue. Completed files are reused. If you queued this with an app update, the build starts after the new runtime passes validation.
+
+The old terrain remains available during the build. After Fieldbook verifies the new map, it removes the old elevation tiles. Reopen Fieldbook to see the new terrain immediately.
+
 ### Update Fieldbook
 
 Drives prepared with an updater-enabled release have **Settings → Fieldbook updates**. Earlier drives need a fresh preparation on an empty drive. Back up personal files before replacing a drive.

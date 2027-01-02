@@ -1135,18 +1135,27 @@ api('updates').then(async({active,data})=>{
  if(scope.value===job.pending)await showUpdates('business')
 }).catch(()=>{})
 let updateTimer,updating=false
-async function showUpdates(dataset){
+async function showUpdates(dataset,pause=false){
  if(updating)return
  updating=true
  clearTimeout(updateTimer)
  for(const button of updateButtons)button.disabled=true
  try{
-  const {active,message,data}=await api(dataset?'update':'updates',{dataset,scope:scope.value})
+  const {active,message,data}=await api(dataset?'update':'updates',{dataset,scope:pause?'pause':scope.value})
   for(const button of updateButtons){
    const name=button.dataset.update,info=data[name]
    button.disabled=!!active||!info
    if(['usda','world-foods','food-images'].includes(name)){
     $(name+'Date').textContent=active===name?message:info?.updated?'Saved '+new Date(info.date).toLocaleString():'Not installed'
+    continue
+   }
+   if(name==='elevation'){
+    button.disabled=!!active&&active!==name||!info||info.ready
+    button.dataset.pause=String(active===name)
+    button.textContent=active===name?'Pause build':info?.ready?'Installed':info?.pending?'Resume build':'Download and build'
+    $('elevationDate').textContent=!info?'Requires installed US maps':active===name?message:
+     info.ready?'Available offline · '+new Date(info.date).toLocaleString():
+     info.pending?'Build in progress or paused · completed tiles saved':'Optional · existing terrain stays available during the build'
     continue
    }
    if(name==='overture'){
@@ -1179,8 +1188,13 @@ async function showUpdates(dataset){
  finally{updating=false}
 }
 document.querySelector('[data-tab="settings"]').onclick=()=>{tab('settings');showUpdates();showStartup()}
+function confirmElevation(){
+ return confirm('Download USGS elevation and build the map on this computer? Nationwide coverage transfers about 490 GB in total. Allow 40 GiB free. Completed tiles are reused. After validation, the new map replaces the old elevation tiles.')
+}
 for(const button of updateButtons)button.onclick=()=>{
  const name=button.dataset.update
+ if(name==='elevation'&&button.dataset.pause==='true')return showUpdates(name,true)
+ if(name==='elevation'&&!confirmElevation())return
  if(name==='food-images'&&!confirm('Check worldwide product photos and labels? A first download can use about 80 GB plus 25 GiB of working space. Updates reuse existing photos. Keep the drive connected.'))return
  showUpdates(name)
 }
@@ -1352,7 +1366,7 @@ function setupRuntimeUpdates(){
  const schedule=$('runtimeSchedule'),channel=$('runtimeChannel'),check=$('runtimeCheck')
  const plan=$('runtimePlan'),options=$('runtimeOptions'),install=$('runtimeInstall')
  const message=$('runtimeMessage'),restart=$('runtimeRestart')
- const labels={overture:'Overture places',usda:'USDA branded foods',dailymed:'DailyMed',wikimed:'WikiMed',
+ const labels={elevation:'US elevation · build locally · about 490 GB transfer',overture:'Overture places',usda:'USDA branded foods',dailymed:'DailyMed',wikimed:'WikiMed',
   'food-images':'Product photos','world-foods':'Open Food Facts',ifixit:'iFixit'}
  const platforms={mac:'macOS · Apple silicon and Intel','win-x64':'Windows · Intel/AMD','win-arm64':'Windows · ARM64',
   'linux-x64':'Linux · Intel/AMD','linux-arm64':'Linux · ARM64'}
@@ -1368,6 +1382,7 @@ function setupRuntimeUpdates(){
  schedule.onchange=channel.onchange=save
  check.onclick=()=>update({action:'check'})
  install.onclick=()=>{
+  if(selected().includes('elevation')&&!confirmElevation())return
   if(offer&&removed.length&&!confirm('Remove '+removed.map(k=>platforms[k]).join(', ')+' from this drive after the update? These computers will no longer open Fieldbook. You can add them again from a supported computer.'))return
   return update({action:'install',version:offer,selected:selected(),platforms:choice,confirmRemoval:!!removed.length})
  }
@@ -1459,7 +1474,7 @@ function setupRuntimeUpdates(){
     lastOptions=key
     options.replaceChildren()
     if(available.length&&!s.ready&&!s.queued){
-     add(options,'strong','Optional downloads · sizes unknown')
+     add(options,'strong','Optional downloads')
      for(const name of available){
       const label=add(options,'label',labels[name])
       const input=document.createElement('input')

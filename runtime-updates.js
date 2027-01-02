@@ -48,6 +48,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
   save(file,prefs)
  }
  function status(){
+  if(report.data?.elevation&&existsSync(join(archives,'Maps','elevation','terrain.sqlite')))delete report.data.elevation
   const {pin,...details}=report
   const parts=pin&&Object.fromEntries(Object.entries(archivesByPlatform).map(([key,name])=>[key,pin.assets[name]]))
   return {enabled:true,schedule:prefs.schedule,channel:prefs.channel,last:prefs.last,...details,installed,localBuild,message,task,ready,queued:queue.length,
@@ -84,7 +85,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
      delete report.data?.[name]
      try{persist()}catch{}
     }
-    else message='An optional update failed. Retry in Data updates.'
+    else message=name==='elevation'?'Elevation is incomplete. Resume in Data updates.':'An optional update failed. Retry in Data updates.'
     try{
      if(queue.length)save(pending,queue)
      else rmSync(pending,{force:true})
@@ -161,7 +162,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
   }
   if(existsSync(pending)){
    const stored=read(pending)
-   queue=Array.isArray(stored)?stored.filter(n=>['usda','food-images','overture','wikimed','dailymed'].includes(n)):[]
+   queue=Array.isArray(stored)?stored.filter(n=>['usda','food-images','overture','wikimed','dailymed','elevation'].includes(n)):[]
    optional()
   }
   tick(true)

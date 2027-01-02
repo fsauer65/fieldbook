@@ -311,3 +311,15 @@ test('retain the committed marker until startup registration has finished',async
  await cleanup
  assert.ok(!existsSync(tx.committed))
 })
+
+test('checking for elevation never starts a build without an explicit selection',async t=>{
+ const f=fixture(t),u=f.start()
+ u.request({})
+ f.finish({data:{elevation:'available'}})
+ await settle()
+ assert.deepEqual(f.downloads,[])
+ u.request({action:'install',selected:['elevation']})
+ await settle()
+ assert.deepEqual(f.downloads,['elevation'])
+ assert.equal(u.request({}).data.elevation,undefined)
+})

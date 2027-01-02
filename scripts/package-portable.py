@@ -19,6 +19,13 @@ def unpack(archive, dest):
         z.extractall(dest)
 
 
+def install_elevation(core, target):
+    # Optional imports must work even if the preparation folder was removed.
+    for folder, package in [('common','pyshp'),(target,'zstandard')]:
+        wheel, = (build/'init'/folder).glob(package+'-*.whl')
+        unpack(wheel,core/'runtime/bulk')
+
+
 def install_whisper(core, target):
     source = repo / '.build/whisper' / target
     suffix = '.exe' if target.startswith('win-') else ''
@@ -90,6 +97,8 @@ def arm_builder(core):
 
 def refresh(app):
     core = app / 'core'
+    if (core/'runtime/bulk').is_dir():
+        install_elevation(core,'mac-arm64')
     shutil.copy2(repo / 'USER_GUIDE.md', core)
     shutil.copy2(repo / 'OpenFoodFacts-NOTICE.txt', core)
     shutil.copytree(repo / 'docs/screenshots', core / 'docs/screenshots', dirs_exist_ok=True)
@@ -104,7 +113,7 @@ def refresh(app):
             out = core / src.relative_to(repo)
             if out.exists() or src.name in ('map-intent.js', 'map-intent.py', 'overture.js', 'overture.py', 'overture-download.py', 'update-overture.py', 'unify-places.py', 'map-corrections.js', 'router-runner.js', 'router-worker.py', 'pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
                                             'update-food.py', 'food-catalog.py', 'open-food-facts.py', 'food-images.py', 'food-wheels.json',
-                                            'document-text.py', 'importers.py', 'install-ifixit.py', 'startup-windows.js', 'safety-notice.js'):
+                                            'document-text.py', 'importers.py', 'elevation.py', 'elevation_sources.py', 'install-ifixit.py', 'startup-windows.js', 'safety-notice.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
 
@@ -317,6 +326,7 @@ def assemble(template, dest):
                 intel_routing_libraries(runtime / 'roads')
                 shutil.copytree(build / 'llama-build/bin', runtime / 'bin')
             piper['bundle'](core, 'win-x64' if win else 'mac-x64')
+            install_elevation(core, 'win-x64' if win else 'mac-x64')
             install_whisper(core, 'win-x64' if win else 'mac-x64')
             for wheel in (build / platform).glob('*.whl'):
                 unpack(wheel, packages)

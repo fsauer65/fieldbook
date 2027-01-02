@@ -27,6 +27,18 @@ class Checks(unittest.TestCase):
         db.executescript(sql)
         db.close()
 
+    def test_elevation_is_optional_and_only_offered_for_legacy_maps(self):
+        maps=self.root/'Maps'
+        (maps/'elevation').mkdir(parents=True)
+        (maps/'region.json').touch()
+        self.assertIsNone(worker.freshness(self.root,'elevation'))
+        (maps/'ready').touch()
+        (maps/'elevation/terrain.building').touch()
+        with patch.object(worker,'candidate',return_value=None):
+            self.assertEqual(worker.check(self.drive,'stable')['data'],{'elevation':'available'})
+            (maps/'elevation/terrain.sqlite').write_bytes(b'published')
+            self.assertNotIn('elevation',worker.check(self.drive,'stable')['data'])
+
     def test_version(self):
         tags = ['1.0.0-preview.9','1.0.0-preview.10','1.0.0','1.0.1-preview.1','1.1.0']
         values = [worker.version('runtime-v'+s) for s in tags]

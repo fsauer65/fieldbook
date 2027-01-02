@@ -135,6 +135,11 @@ def changes(root, rules):
 
 
 def freshness(root, name):
+    if name == 'elevation':
+        maps = root/'Maps'
+        if (maps/'ready').is_file() and (maps/'region.json').is_file() and not (maps/'elevation/terrain.sqlite').is_file():
+            return 'available'
+        return None
     path = root/FILES.get(name, 'Overture')
     if not path.exists():
         return None
@@ -188,7 +193,7 @@ def check(drive, channel):
     choices = []
     with ThreadPoolExecutor(max_workers=7) as pool:
         checks = {name:pool.submit(candidate,name) for name in feeds}
-        sources = {name:pool.submit(freshness, root, name) for name in [*FILES,'overture']}
+        sources = {name:pool.submit(freshness, root, name) for name in [*FILES,'overture','elevation']}
         for future in checks.values():
             try:
                 pin = future.result()

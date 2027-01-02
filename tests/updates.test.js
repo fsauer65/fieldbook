@@ -153,3 +153,39 @@ test('Overture refresh is independent, tracks installed states and supports retr
  assert.deepEqual(reloads,['overture','overture'])
  assert.match(u.status().message,/updated/)
 })
+
+test('elevation requires installed maps and only starts by request, with progress and retry',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-elevation-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const folder=join(root,'Maps','elevation')
+ let worker,args,completed
+ const updater=updates(()=>assert.fail('unrelated catalog reload'),root,(exe,a)=>{
+  args=a
+  return worker=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
+ })
+ assert.throws(()=>updater.start('elevation'),/Unavailable/)
+ mkdirSync(folder,{recursive:true})
+ for(const file of ['ready','region.json'])writeFileSync(join(root,'Maps',file),'')
+ assert.equal(updater.status().data.elevation.ready,false)
+ assert.equal(worker,undefined)
+ updater.start('elevation')
+ assert.deepEqual(args,['-IB','scripts/importers.py','elevation',root])
+ worker.stdout.write('Elevation 34 of 1385 USGS files\n')
+ assert.match(updater.status().message,/34 of 1385/)
+ writeFileSync(join(folder,'terrain.building'),'partial')
+ worker.kill=()=>true
+ updater.start('elevation','pause')
+ assert.match(updater.status().message,/Pausing/)
+ worker.emit('close',1)
+ assert.equal(updater.status().data.elevation.pending,true)
+ assert.match(updater.status().message,/paused/i)
+ updater.start('elevation',undefined,ok=>completed=ok)
+ writeFileSync(join(folder,'terrain.sqlite'),'ready')
+ worker.emit('close',0)
+ await Promise.resolve()
+ assert.equal(completed,true)
+ assert.equal(updater.status().data.elevation.ready,true)
+ const last=worker
+ updater.start('elevation')
+ assert.equal(worker,last)
+})

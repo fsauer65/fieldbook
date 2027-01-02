@@ -11,9 +11,9 @@ const foods={
  'world-foods':['OpenFoodFacts.sqlite','Open Food Facts'],
  'food-images':['FoodImages.sqlite','Product photos']
 }
-const names=[...Object.keys(foods),'overture','outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
+const names=[...Object.keys(foods),'overture','elevation','outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn,device=process.env.FIELD_DEVICE_ID){
- let worker,active='',message=''
+ let worker,active='',message='',pausing=false
  const job=join(root,'Updates','business-job.json')
  function pending(){
   if(!existsSync(job))return ''
@@ -28,6 +28,15 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(foods[name]){
     const stat=statSync(join(root,foods[name][0]),{throwIfNoEntry:false})
     data[name]={updated:!!stat?.size,date:stat?.mtimeMs||0}
+    continue
+   }
+   if(name==='elevation'){
+    const maps=join(root,'Maps'),folder=join(maps,'elevation')
+    if(existsSync(join(maps,'ready'))&&existsSync(join(maps,'region.json'))){
+     const installed=statSync(join(folder,'terrain.sqlite'),{throwIfNoEntry:false})
+     data.elevation={ready:!!installed?.size,date:installed?.mtimeMs||0,
+      pending:existsSync(join(folder,'terrain.building'))}
+    }
     continue
    }
    if(name==='ifixit'){
@@ -83,25 +92,36 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   return {active,message,data}
  }
  function start(name,scope,done){
+  if(name==='elevation'&&scope==='pause'){
+   if(active==='elevation'&&worker&&!pausing){
+    pausing=worker.kill()
+    if(pausing)message='Pausing elevation build…'
+   }
+   return status()
+  }
   if(!names.includes(name)||!status().data[name])throw Error('Unavailable dataset')
   if(worker)throw Error('An update is already running.')
   if(name==='business'){
    if(!['US',...states].includes(scope))throw Error('Choose a state or nationwide')
    if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
   }
-  if(name==='ifixit'&&status().data.ifixit.ready)return status()
+  if(['ifixit','elevation'].includes(name)&&status().data[name].ready){
+   if(done)queueMicrotask(()=>done(true))
+   return status()
+  }
   const args=['-IB','scripts/importers.py',name,root]
   if(name==='business')args.push(scope)
   const importPython=join(resolve('runtime/reader/bin'),'python-import')
-  const exe=['food-images','overture'].includes(name)&&process.platform==='darwin'&&existsSync(importPython)?importPython:readerPath
+  const exe=['food-images','overture','elevation'].includes(name)&&process.platform==='darwin'&&existsSync(importPython)?importPython:readerPath
   const child=launch(exe,args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
   message='Downloading… Keep the drive connected.'
+  let elevationFailure=''
   let rejected=false,space=false,busy=false,current=false
   let prefix='',eta='',remaining=0,started=0,base=0
   createInterface({input:child.stdout}).on('line',line=>{
-   if(worker!==child)return
+   if(worker!==child||pausing)return
    if(name==='business'){
     const step=line.match(/^progress ([A-Z]{2}) (\d+) (\d+) (\d+) (.+)$/)
     if(step){
@@ -124,6 +144,10 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
      message=prefix+count.toLocaleString()+' listings indexed'+(eta||(minutes>0?' · about '+minutes+' min left in state':''))
     }
    }
+   if(name==='elevation'){
+    if(line.startsWith('Elevation '))message=line.slice(10)
+    if(line.startsWith('Paused '))elevationFailure=line.slice(7)
+   }
    if(name==='overture'&&line.startsWith('Directory '))message=line.slice(10)
    if(foods[name]&&line.startsWith('Food '))message=line.slice(5)
    if(name==='food-images'&&/^\d+ processed;/.test(line))message=Number(line.split(' ')[0]).toLocaleString()+' product photo records checked…'
@@ -144,6 +168,16 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
   child.once('close',code=>{
    worker=null
    active=''
+   if(name==='elevation'){
+    const ready=code===0&&status().data.elevation?.ready
+    message=ready?'USGS elevation installed. Reopen Fieldbook to use it immediately.':
+     pausing?'Elevation build paused. Resume to continue from completed files.':
+     busy?'An elevation build is already running on this drive.':
+     elevationFailure||'Elevation build interrupted. Completed tiles are saved. Check the connection and drive space, then resume.'
+    pausing=false
+    if(done)queueMicrotask(()=>done(!!ready))
+    return
+   }
    if(done)queueMicrotask(()=>done(code===0))
    if(name==='ifixit'){
     message=code===0&&status().data.ifixit.ready?'iFixit is ready. Reopen Fieldbook to refresh the library.':'iFixit setup incomplete. Check your connection and drive space, then retry to resume.'
