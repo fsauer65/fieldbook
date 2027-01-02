@@ -1,3 +1,4 @@
+import elevationAreas from './scripts/elevation-areas.json' with {type:'json'}
 import {spawn} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {join,resolve} from 'node:path'
@@ -48,6 +49,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
   save(file,prefs)
  }
  function status(){
+  if(report.data?.elevation&&existsSync(join(archives,'Maps','elevation','terrain.sqlite')))delete report.data.elevation
   const {pin,...details}=report
   const parts=pin&&Object.fromEntries(Object.entries(archivesByPlatform).map(([key,name])=>[key,pin.assets[name]]))
   return {enabled:true,schedule:prefs.schedule,channel:prefs.channel,last:prefs.last,...details,installed,localBuild,message,task,ready,queued:queue.length,
@@ -76,15 +78,15 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
  }
  function optional(){
   if(!queue.length||ready||validating||task||refresh.status().active)return
-  const name=queue[0]
+  const [name,scope]=queue[0].split(':')
   try{
-   refresh.start(name,undefined,success=>{
+   refresh.start(name,scope,success=>{
     queue.shift()
     if(success){
-     delete report.data?.[name]
+     if(name!=='elevation'||!scope||scope==='US'||refresh.status().data?.elevation?.ready)delete report.data?.[name]
      try{persist()}catch{}
     }
-    else message='An optional update failed. Retry in Data updates.'
+    else message=name==='elevation'?'Elevation is incomplete. Resume in Data updates.':'An optional update failed. Retry in Data updates.'
     try{
      if(queue.length)save(pending,queue)
      else rmSync(pending,{force:true})
@@ -161,7 +163,8 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
   }
   if(existsSync(pending)){
    const stored=read(pending)
-   queue=Array.isArray(stored)?stored.filter(n=>['usda','food-images','overture','wikimed','dailymed'].includes(n)):[]
+   queue=Array.isArray(stored)?stored.filter(n=>['usda','food-images','overture','wikimed','dailymed','elevation'].includes(n)||
+    (typeof n==='string'&&n.startsWith('elevation:')&&Object.hasOwn(elevationAreas,n.slice(10)))):[]
    optional()
   }
   tick(true)
@@ -175,7 +178,7 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
  }
  const timer=setInterval(tick,60000)
  timer.unref()
- function request({action='status',schedule,channel,version,selected=[],platforms=installedPlatforms,confirmRemoval=false}){
+ function request({action='status',schedule,channel,version,elevationScope='US',selected=[],platforms=installedPlatforms,confirmRemoval=false}){
   if(!started){
    started=true
    void initialize().catch(error=>{message=error.message})
@@ -212,7 +215,9 @@ export function runtimeUpdates({archives,refresh,restart,refreshStartup,launch=s
     if(report.sameVersion&&!platforms.some(p=>!installedPlatforms.includes(p)))throw Error('Select a platform to add.')
    }
    if(!version&&!selected.length)throw Error('Choose an update.')
-   queue=[...new Set(selected)]
+   if(selected.includes('elevation')&&(typeof elevationScope!=='string'||!Object.hasOwn(elevationAreas,elevationScope)))
+    throw Error('Choose an elevation area')
+   queue=[...new Set(selected)].map(n=>n==='elevation'&&elevationScope!=='US'?n+':'+elevationScope:n)
    if(queue.length){mkdirSync(t.work,{recursive:true});save(pending,queue)}
    if(version)void prepare(platforms)
    else optional()

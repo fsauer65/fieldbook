@@ -71,6 +71,10 @@
     "sha256": "0bd308103340030feef6c111d3eb98d50dc13feea33affc8a6f9fa549e9458a3",
     "url": "https://files.pythonhosted.org/packages/26/29/a5397e75b435b9895cd53e165083faed5d12fd9626eadec15a83a2411f0f/shapely-2.1.2-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
   },
+  "init/linux-arm64/zstandard-0.25.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl": {
+    "sha256": "6dffecc361d079bb48d7caef5d673c88c8988d3d33fb74ab95b7ee6da42652ea",
+    "url": "https://files.pythonhosted.org/packages/1e/15/efef5a2f204a64bdb5571e6161d49f7ef0fffdbca953a615efbec045f60f/zstandard-0.25.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+  },
   "init/linux-x64/inflate64-1.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl": {
     "sha256": "527afd3d371858ada46dd0edc8ecfa0b581b5ee375bcca4ee037b891c49bdb45",
     "url": "https://files.pythonhosted.org/packages/8d/98/1943c69e1bd522dc50c35cb58e0c7070f2dcf07ec4122921eb33286f38cc/inflate64-1.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl"
@@ -78,6 +82,10 @@
   "init/linux-x64/shapely-2.1.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": {
     "sha256": "1e7d4d7ad262a48bb44277ca12c7c78cb1b0f56b32c10734ec9a1d30c0b0c54b",
     "url": "https://files.pythonhosted.org/packages/b9/37/e781683abac55dde9771e086b790e554811a71ed0b2b8a1e789b7430dd44/shapely-2.1.2-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
+  },
+  "init/linux-x64/zstandard-0.25.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl": {
+    "sha256": "5a56ba0db2d244117ed744dfa8f6f5b366e14148e00de44723413b2f3938a902",
+    "url": "https://files.pythonhosted.org/packages/53/60/7be26e610767316c028a2cbedb9a3beabdbe33e2182c373f71a1c0b88f36/zstandard-0.25.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl"
   },
   "init/mac-arm64/charset_normalizer-3.5.3-py3-none-any.whl": {
     "sha256": "96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132",
@@ -99,6 +107,10 @@
     "sha256": "12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435",
     "url": "https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl"
   },
+  "init/mac-arm64/zstandard-0.25.0-cp312-cp312-macosx_11_0_arm64.whl": {
+    "sha256": "913cbd31a400febff93b564a23e17c3ed2d56c064006f54efec210d586171c00",
+    "url": "https://files.pythonhosted.org/packages/aa/1c/d920d64b22f8dd028a8b90e2d756e431a5d86194caa78e3819c7bf53b4b3/zstandard-0.25.0-cp312-cp312-macosx_11_0_arm64.whl"
+  },
   "init/mac-x64/inflate64-1.1.1-cp312-cp312-macosx_10_13_x86_64.whl": {
     "sha256": "648aa31e4b56f57e086e7bca1d04c6175f48ff638e5911dc224b5163665d6e2c",
     "url": "https://files.pythonhosted.org/packages/5c/ce/14519b5b392c352463062f104448a025e23599453f105374beff333f27f7/inflate64-1.1.1-cp312-cp312-macosx_10_13_x86_64.whl"
@@ -106,6 +118,10 @@
   "init/mac-x64/shapely-2.1.2-cp312-cp312-macosx_10_13_x86_64.whl": {
     "sha256": "fe2533caae6a91a543dec62e8360fe86ffcdc42a7c55f9dfd0128a977a896b94",
     "url": "https://files.pythonhosted.org/packages/24/c0/f3b6453cf2dfa99adc0ba6675f9aaff9e526d2224cbd7ff9c1a879238693/shapely-2.1.2-cp312-cp312-macosx_10_13_x86_64.whl"
+  },
+  "init/mac-x64/zstandard-0.25.0-cp312-cp312-macosx_10_13_x86_64.whl": {
+    "sha256": "7b3c3a3ab9daa3eed242d6ecceead93aebbb8f5f84318d82cee643e019c4b73b",
+    "url": "https://files.pythonhosted.org/packages/82/fc/f26eb6ef91ae723a03e16eddb198abcfce2bc5a42e224d44cc8b6765e57e/zstandard-0.25.0-cp312-cp312-macosx_10_13_x86_64.whl"
   },
   "init/tesseract.tgz": {
     "sha256": "197b53b6bc42b7270c99b079e438992096d71a2b9b8237c6349491bd22fbd5a0",
@@ -118,6 +134,10 @@
   "init/win-x64/shapely-2.1.2-cp312-cp312-win_amd64.whl": {
     "sha256": "743044b4cfb34f9a67205cee9279feaf60ba7d02e69febc2afc609047cb49179",
     "url": "https://files.pythonhosted.org/packages/ec/bf/cb6c1c505cb31e818e900b9312d514f381fbfa5c4363edfce0fcc4f8c1a4/shapely-2.1.2-cp312-cp312-win_amd64.whl"
+  },
+  "init/win-x64/zstandard-0.25.0-cp312-cp312-win_amd64.whl": {
+    "sha256": "ffef5a74088f1e09947aecf91011136665152e0b4b359c42be3373897fb39b01",
+    "url": "https://files.pythonhosted.org/packages/79/3b/fa54d9015f945330510cb5d0b0501e8253c127cca7ebe8ba46a965df18c5/zstandard-0.25.0-cp312-cp312-win_amd64.whl"
   },
   "init/wmm.tgz": {
     "sha256": "6830c6de61373bd6a9d1d8f78af32c45606c4e4ae14991f742f0ab0de747ce27",

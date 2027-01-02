@@ -31,7 +31,7 @@ plutil -replace NSMicrophoneUsageDescription -string "Fieldbook uses the microph
 plutil -replace LSMinimumSystemVersion -string 15.0 "$contents/Info.plist"
 mkdir -p "$core/scripts"
 cp scripts/download.sh scripts/install-ifixit.sh "$core/scripts/"
-cp scripts/{overture.py,overture-download.py,update-overture.py,unify-places.py,food-wheels.json,update-food.py,food-images.py,food-catalog.py,open-food-facts.py,importers.py} "$core/scripts/"
+cp scripts/{overture.py,overture-download.py,update-overture.py,unify-places.py,food-wheels.json,update-food.py,food-images.py,food-catalog.py,open-food-facts.py,importers.py,elevation.py,elevation_sources.py,elevation-areas.json} "$core/scripts/"
 cp OpenFoodFacts-NOTICE.txt "$core/"
 cp scripts/outdoor-guides.json "$core/scripts/"
 cp scripts/{install-ifixit,serial-port,thumbnail,document-text,outdoors,wildlife_ranges,outdoor_release,reference_records,release-search,vectors,read_ahead,regions,guard,build_pressure,businesses,business_vectors,update_business,place-vectors,us-places,us-stores,update-data,dailymed,naip-bulk}.py "$core/scripts/"

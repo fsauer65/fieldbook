@@ -201,7 +201,7 @@ def metadata(root):
 def terrain(cache,root):
     temp=cache/'terrain'
     temp.mkdir(exist_ok=True)
-    run([py,'-B',repo/'scripts/elevation.py',root],temp)
+    run([py,'-B',repo/'scripts/elevation.py',root,'--work',temp],temp)
 
 def pipeline(codes,cache,root,node,workers,graph=False,assist=False,full=False):
     tasks={}

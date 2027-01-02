@@ -174,7 +174,7 @@ test('elevation labels and legend switch units on the same cached terrain',async
   Path2D:class{moveTo(){}lineTo(){}},
   document:{getElementById:id=>id==='layerInfo'?info:{checked:id==='relief'},
    createElement:()=>({getContext:()=>ctx})},
-  fetch:async()=>{reads++;return {ok:true,arrayBuffer:async()=>tile.buffer}}
+  fetch:async url=>{if(url.endsWith('terrain.json'))return {json:async()=>({version:0})};reads++;return {ok:true,arrayBuffer:async()=>tile.buffer}}
  }
  for(const [key,value] of Object.entries(mocks)){
   const old=globalThis[key]

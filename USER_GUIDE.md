@@ -642,7 +642,7 @@ Use **Layers** to add imagery or terrain over the roads. Move **Opacity** toward
 | Layer | What it shows |
 | --- | --- |
 | **Satellite** | A broad view from 2004 and more detailed pictures from 2021 where available. Check the label to see which view you’re looking at. |
-| **Elevation** | Shaded terrain and approximate contours in feet or meters, according to your unit setting. The legend shows the interval, elevation range and estimated height at the center. Every fifth line is bold. |
+| **Elevation** | Shaded terrain and approximate contours in feet or meters, according to your unit setting. The legend shows the interval, elevation range and estimated height at the center. Every fifth line is bold. New maps use USGS terrain with roughly 10 m sample spacing at close zoom. Wider views use averaged heights. Peak markers come from separate map records and may differ from the terrain. |
 | **Aerial photos** | Detailed USDA NAIP aerial photos you’ve saved on this drive. The date you saved a photo can be years after it was taken. |
 | **Near infrared** | Brighter areas reflect more light that’s invisible to the eye. This view can’t show heat or provide night vision. Turn it off to return to color. |
 
@@ -837,6 +837,14 @@ Open **Ask → History** to revisit questions, AI answers, searches and articles
 Your appearance and unit preferences travel with the drive. Under **Appearance**, choose **Auto** to follow your computer’s light or dark setting. Choose **Light** or **Dark** to keep one appearance all day. Under **Navigation**, choose miles and feet or kilometers and meters for maps, spoken directions and printouts.
 
 ![Settings for Ask language, photo analysis and appearance](docs/screenshots/settings.png)
+
+### Upgrade elevation on an existing drive
+
+New full builds include nationwide USGS elevation. On an existing drive, open **Settings → Data updates → High-resolution US elevation**. Select a state, the District of Columbia, or **Nationwide**. Review the estimated transfer and free space before choosing **Download and build**. You can also choose an area when selecting elevation under optional Fieldbook updates. Checking for updates alone never starts a download.
+
+Fieldbook downloads source files in batches and builds the map on your computer. You can add states one at a time. Neighboring states share some source files, so later downloads may be smaller than the estimates. Fieldbook keeps the original terrain outside downloaded coverage. Choosing **Nationwide** later reuses installed states and retires the original terrain after verification.
+
+A first nationwide installation transfers about **490 GB** and needs **40 GiB free** on the drive. Use an unmetered connection and keep the computer awake and connected to power. Choose **Pause build** to stop. Select the same area and choose **Resume build** to continue. If you queued this with an app update, it starts after the new runtime passes validation. Reopen Fieldbook to see newly installed terrain immediately.
 
 ### Update Fieldbook
 
