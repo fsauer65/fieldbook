@@ -138,7 +138,9 @@ def freshness(root, name):
     if name == 'elevation':
         maps = root/'Maps'
         if (maps/'ready').is_file() and (maps/'region.json').is_file() and not (maps/'elevation/terrain.sqlite').is_file():
-            return 'available'
+            codes = json.loads((HERE/'elevation-areas.json').read_text())
+            if any(not (maps/'elevation'/f'terrain-{code}.sqlite').is_file() for code in codes if code!='US'):
+                return 'available'
         return None
     path = root/FILES.get(name, 'Overture')
     if not path.exists():

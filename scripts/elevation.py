@@ -1,5 +1,6 @@
 """Build a resumable, indexed USGS 3DEP elevation pyramid on the map volume."""
 import argparse, fcntl, json, re, shutil, sqlite3, subprocess
+from contextlib import closing
 from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 from pathlib import Path
 import numpy as np
@@ -9,6 +10,7 @@ from rasterio.enums import Resampling
 import zstandard as zstd
 from elevation_sources import select, HOST, PREFIX, CURL
 
+AREAS=json.loads(Path(__file__).with_name('elevation-areas.json').read_text())
 EMPTY=-32768
 WIDTH,HEIGHT=8192,10240
 LEVELS=7
@@ -92,11 +94,28 @@ def overviews(db):
         db.execute('insert into completed values(?,?)',('level'+str(level),len(parents)))
         db.commit()
 
-def build(root,work,workers):
+def installed_sources(folder):
+    # Published packs are immutable. A later state or nationwide completion
+    # can reference one-degree cells supplied by earlier packs on this drive.
+    covered=set()
+    for path in folder.glob('terrain-??.sqlite'):
+        if path.stem[8:] not in AREAS:continue
+        with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
+            db.execute('pragma trusted_schema=off')
+            if db.execute('pragma user_version').fetchone()!=(1,):
+                raise ValueError('Incompatible elevation pack')
+            covered.update(k for k, in db.execute('select name from completed where count>0') if k.startswith('n'))
+    return covered
+
+
+def build(root,work,workers,area='US'):
     folder=root/'elevation'
     folder.mkdir(exist_ok=True)
     work.mkdir(parents=True,exist_ok=True)
-    dest=folder/'terrain.sqlite'
+    if area not in AREAS:raise ValueError('Unknown elevation area')
+    stem='terrain' if area=='US' else 'terrain-'+area
+    dest=folder/(stem+'.sqlite')
+    if area!='US' and (folder/'terrain.sqlite').is_file():return
     if dest.exists():
         with sqlite3.connect(dest.resolve().as_uri()+'?mode=ro',uri=True) as existing:
             if existing.execute('pragma user_version').fetchone()!=(1,):
@@ -105,7 +124,10 @@ def build(root,work,workers):
         return
     progress('Checking USGS coverage and saved progress…')
     states=json.loads((root/'region.json').read_text())['states']
-    stage=folder/'terrain.building'
+    if area!='US':
+        if area not in states:raise ValueError('State not in this map pack')
+        states=[area]
+    stage=folder/(stem+'.building')
     db=sqlite3.connect(stage)
     db.executescript('''
         pragma trusted_schema=off;
@@ -125,8 +147,10 @@ def build(root,work,workers):
         db.execute('insert into metadata values(?)',(json.dumps([states,sources,gaps],sort_keys=True),))
         db.commit()
     done=dict(db.execute('select * from completed'))
-    todo=sorted(set(sources)-done.keys())
-    total=sum(spec[2] for spec in sources.values())
+    covered=installed_sources(folder)
+    todo=sorted(set(sources)-done.keys()-covered)
+    total=sum(spec[2] for k,spec in sources.items() if k not in covered)
+    if covered.intersection(sources):progress(f'Reusing {len(covered.intersection(sources))} USGS files from installed states')
     saved_bytes=total-sum(sources[k][2] for k in todo)
     def report():
         progress(f'{len(sources)-len(todo)+completed:,} of {len(sources):,} USGS files · {saved_bytes/1e9:.1f} of {total/1e9:.1f} GB processed')
@@ -139,7 +163,7 @@ def build(root,work,workers):
         def launch():
             k=next(remaining,None)
             if k is None:return
-            if shutil.disk_usage(folder).free<4*1024**3:raise OSError(28,'Low disk space')
+            if shutil.disk_usage(folder).free<(4 if area=='US' else 2)*1024**3:raise OSError(28,'Low disk space')
             jobs[pool.submit(source,work,k,sources[k])]=k
         for _ in range(workers):launch()
         while jobs:
@@ -165,8 +189,14 @@ def build(root,work,workers):
     if db.execute('pragma integrity_check').fetchall()!=[('ok',)]:raise IOError('SQLite integrity')
     counts=dict(db.execute('select level,count(*) from tiles group by level'))
     done=dict(db.execute('select * from completed'))
-    if not all(counts.get(l) and counts[l]==(done['level'+str(l)] if l else sum(done[k] for k in sources))
-               for l in range(LEVELS)):raise ValueError('Incomplete pyramid')
+    # A small state may already be entirely inside its neighbours' tiles.
+    if set(sources)-done.keys()-covered:raise ValueError('Incomplete source coverage')
+    expected=sum(done.get(k,0) for k in sources)
+    if not expected and not set(sources)<=covered:raise ValueError('Empty elevation pack')
+    for level in range(LEVELS):
+        count=done['level'+str(level)] if level else expected
+        if counts.get(level,0)!=count or (expected and not count):
+            raise ValueError('Incomplete pyramid')
     db.execute('pragma user_version=1')
     db.close()
     stage.rename(dest)
@@ -185,19 +215,21 @@ def retire_legacy(folder):
                 pass  # In-use files can remain on older platforms.
 
 
-def install(root,work,workers,upgrade=False):
+def install(root,work,workers,upgrade=False,area='US'):
+    if area not in AREAS or (area!='US' and not upgrade):raise ValueError('Invalid elevation area')
     folder=root/'elevation'
     if upgrade and not (root/'ready').is_file():raise ValueError('No installed map pack')
     folder.mkdir(exist_ok=True)
     with (folder/'build.lock').open('a') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        stage=folder/'terrain.building'
+        stage=folder/('terrain.building' if area=='US' else 'terrain-'+area+'.building')
         if upgrade and not (folder/'terrain.sqlite').exists():
             saved=stage.stat().st_size if stage.exists() else 0
-            if shutil.disk_usage(folder).free+saved<40*1024**3:
-                print('Paused Allow 40 GiB for the elevation build, including saved progress.',flush=True)
+            space=AREAS[area]['space']
+            if shutil.disk_usage(folder).free+saved<space*1024**3:
+                print(f'Paused Allow {space} GiB for this elevation build, including saved progress.',flush=True)
                 raise SystemExit(1)
-        if build(root,work or folder/'work',workers) and upgrade:
+        if build(root,work or folder/'work',workers,area) and upgrade and area=='US':
             retire_legacy(folder)
 
 if __name__=='__main__':
@@ -206,9 +238,10 @@ if __name__=='__main__':
     p.add_argument('--work',type=Path)
     p.add_argument('--workers',type=int,choices=range(1,9),default=2)
     p.add_argument('--upgrade',action='store_true',help='Retire old terrain after a verified install on an existing drive')
+    p.add_argument('--area',choices=AREAS,default='US')
     args=p.parse_args()
     try:
-        install(args.root,args.work,args.workers,args.upgrade)
+        install(args.root,args.work,args.workers,args.upgrade,args.area)
     except BlockingIOError:
         print('busy',flush=True)
         raise

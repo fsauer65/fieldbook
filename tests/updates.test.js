@@ -189,3 +189,35 @@ test('elevation requires installed maps and only starts by request, with progres
  updater.start('elevation')
  assert.equal(worker,last)
 })
+
+test('state upgrades validate the area, track separate progress and leave the next selection available',t=>{
+ const root=mkdtempSync(join(tmpdir(),'fieldbook-area-'))
+ t.after(()=>rmSync(root,{recursive:true,force:true}))
+ const folder=join(root,'Maps','elevation')
+ mkdirSync(folder,{recursive:true})
+ for(const file of ['ready','region.json'])writeFileSync(join(root,'Maps',file),'')
+ writeFileSync(join(folder,'terrain-AZ.building'),'partial')
+ const calls=[]
+ let child
+ const updater=updates(()=>{},root,(exe,args)=>{
+  calls.push(args)
+  return child=Object.assign(new EventEmitter(),{stdout:new PassThrough()})
+ })
+ const initial=updater.status().data.elevation
+ assert.equal(Object.keys(initial.areas).length,52)
+ assert.ok(initial.areas.AZ.space<initial.areas.US.space)
+ assert.deepEqual(initial.paused,['AZ'])
+ for(const bad of ['XX','../AZ','',42])assert.throws(()=>updater.start('elevation',bad),/area/)
+ updater.start('elevation','AZ')
+ assert.equal(calls[0].at(-1),'AZ')
+ assert.equal(updater.status().data.elevation.building,'AZ')
+ writeFileSync(join(folder,'terrain-AZ.sqlite'),'ready')
+ child.emit('close',0)
+ assert.deepEqual(updater.status().data.elevation.saved,['AZ'])
+ assert.equal(updater.status().data.elevation.ready,false)
+ updater.start('elevation','AZ')
+ assert.equal(calls.length,1)
+ updater.start('elevation','DC')
+ assert.equal(calls[1].at(-1),'DC')
+ child.emit('close',1)
+})

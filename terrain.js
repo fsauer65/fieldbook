@@ -2,7 +2,7 @@ import {DatabaseSync} from 'node:sqlite'
 import {zstdDecompressSync} from 'node:zlib'
 import {mapsRoot} from './data-paths.js'
 import {createRequire} from 'node:module'
-import {existsSync,readFileSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {leg} from './public/route.js'
 const require=createRequire(import.meta.url)
 // Each row restarts the horizontal delta predictor. The low and high
@@ -18,7 +18,7 @@ export function decodeElevation(blob){
  return out
 }
 
-export function openElevation(file){
+export function openElevation(file,limit=128){
  const db=new DatabaseSync(file,{readOnly:true})
  try{
   db.exec('pragma trusted_schema=off')
@@ -33,7 +33,7 @@ export function openElevation(file){
      const row=find.get(level,x,y)
      if(row)value=decodeElevation(row.data)
     }catch(error){console.warn('Unreadable elevation tile',key,error.message)}
-    if(tiles.size>=128)tiles.delete(tiles.keys().next().value)
+    if(tiles.size>=limit)tiles.delete(tiles.keys().next().value)
     tiles.set(key,value)
    }
    return tiles.get(key)
@@ -46,15 +46,51 @@ export function openElevation(file){
   return {tile,height,close:()=>db.close()}
  }catch(error){db.close();throw error}
 }
-const file=mapsRoot+'/elevation/terrain.sqlite'
+// A state pack stores only source cells that were missing when it was built.
+// At coarse levels several packs can contribute to the same overview tile.
+export function combineElevation(stores,partial,revision,legacy=legacyHeight){
+ const cache=new Map()
+ function tile(level,x,y){
+  const key=level+'/'+x+'/'+y
+  if(cache.has(key))return cache.get(key)
+  let result=null
+  for(const store of stores){
+   const next=store.tile(level,x,y)
+   if(!next)continue
+   if(!result)result=next.slice()
+   else for(let i=0;i<result.length;i++)if(result[i]===-32768)result[i]=next[i]
+   // Whole degrees align with both of the two finest tile grids.
+   if(level<=1)break
+  }
+  if(cache.size>=128)cache.delete(cache.keys().next().value)
+  cache.set(key,result)
+  return result
+ }
+ function height(point){
+  const x=Math.floor((point[1]+180)*8192),y=Math.floor((90-point[0])*10240)
+  const h=tile(0,x>>8,y>>8)?.[(y&255)*256+(x&255)]
+  return h==null||h===-32768?(partial?legacy(point):null):h
+ }
+ return {tile,height,revision,partial,close:()=>stores.forEach(s=>s.close())}
+}
+const folder=mapsRoot+'/elevation'
 let active,nextCheck=0
-// A long import publishes by rename. Check once per minute on older drives
-// so an open map can switch without ever reading the staging database.
 export function elevationPyramid(){
- if(!active&&Date.now()>=nextCheck){
+ if(Date.now()>=nextCheck){
   nextCheck=Date.now()+60000
-  try{if(existsSync(file))active=openElevation(file)}
-  catch(error){console.warn('Elevation pyramid unavailable:',error.message)}
+  const stores=[]
+  try{
+   const files=existsSync(folder)?readdirSync(folder).filter(n=>/^terrain(-[A-Z]{2})?\.sqlite$/.test(n)).sort():[]
+   const revision=files.join(',')
+   if(revision!==(active?.revision||'')){
+    for(const file of files)stores.push(openElevation(folder+'/'+file,4))
+    active?.close()
+    active=files.length?combineElevation(stores,!files.includes('terrain.sqlite'),revision):null
+   }
+  }catch(error){
+   for(const store of stores)store.close()
+   console.warn('Elevation pyramid unavailable:',error.message)
+  }
  }
  return active
 }

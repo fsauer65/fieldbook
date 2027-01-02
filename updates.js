@@ -1,3 +1,4 @@
+import elevationAreas from './scripts/elevation-areas.json' with {type:'json'}
 import {readerPath} from './runtime-paths.js'
 import {existsSync,statSync,readFileSync} from 'node:fs'
 import {join,resolve} from 'node:path'
@@ -13,7 +14,7 @@ const foods={
 }
 const names=[...Object.keys(foods),'overture','elevation','outdoors','ifixit','factbook','business','stores','places','dailymed','wikimed']
 export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime/archives'),launch=spawn,device=process.env.FIELD_DEVICE_ID){
- let worker,active='',message='',pausing=false
+ let worker,active='',message='',pausing=false,building='',coverage,nextScan=0
  const job=join(root,'Updates','business-job.json')
  function pending(){
   if(!existsSync(job))return ''
@@ -34,7 +35,18 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
     const maps=join(root,'Maps'),folder=join(maps,'elevation')
     if(existsSync(join(maps,'ready'))&&existsSync(join(maps,'region.json'))){
      const installed=statSync(join(folder,'terrain.sqlite'),{throwIfNoEntry:false})
-     data.elevation={ready:!!installed?.size,date:installed?.mtimeMs||0,
+     if(Date.now()>=nextScan){
+      nextScan=Date.now()+60000
+      const saved=[],paused=[]
+      for(const code of states){
+       if(existsSync(join(folder,'terrain-'+code+'.sqlite')))saved.push(code)
+       else if(existsSync(join(folder,'terrain-'+code+'.building')))paused.push(code)
+      }
+      coverage={saved,paused}
+     }
+     const nationwide=!!installed?.size
+     data.elevation={...coverage,areas:elevationAreas,building,
+      ready:nationwide||coverage.saved.length===states.length,date:installed?.mtimeMs||0,
       pending:existsSync(join(folder,'terrain.building'))}
     }
     continue
@@ -105,17 +117,23 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    if(!['US',...states].includes(scope))throw Error('Choose a state or nationwide')
    if(pending()&&pending()!==scope)throw Error('Resume the pending area first.')
   }
-  if(['ifixit','elevation'].includes(name)&&status().data[name].ready){
+  if(name==='elevation'){
+   scope??='US'
+   if(typeof scope!=='string'||!Object.hasOwn(elevationAreas,scope))throw Error('Choose an elevation area')
+  }
+  if(['ifixit','elevation'].includes(name)&&(status().data[name].ready||
+     (name==='elevation'&&coverage.saved.includes(scope)))){
    if(done)queueMicrotask(()=>done(true))
    return status()
   }
   const args=['-IB','scripts/importers.py',name,root]
-  if(name==='business')args.push(scope)
+  if(name==='business'||(name==='elevation'&&scope!=='US'))args.push(scope)
   const importPython=join(resolve('runtime/reader/bin'),'python-import')
   const exe=['food-images','overture','elevation'].includes(name)&&process.platform==='darwin'&&existsSync(importPython)?importPython:readerPath
   const child=launch(exe,args,{stdio:['ignore','pipe','ignore']})
   worker=child
   active=name
+  if(name==='elevation')building=scope
   message='Downloading… Keep the drive connected.'
   let elevationFailure=''
   let rejected=false,space=false,busy=false,current=false
@@ -169,8 +187,11 @@ export function updates(reload,root=resolve(process.env.FIELD_ARCHIVES||'runtime
    worker=null
    active=''
    if(name==='elevation'){
-    const ready=code===0&&status().data.elevation?.ready
-    message=ready?'USGS elevation installed. Reopen Fieldbook to use it immediately.':
+    nextScan=0
+    building=''
+    const info=status().data.elevation
+    const ready=code===0&&(info?.ready||info?.saved.includes(scope))
+    message=ready?elevationAreas[scope].name+' elevation installed. Reopen Fieldbook to use it immediately.':
      pausing?'Elevation build paused. Resume to continue from completed files.':
      busy?'An elevation build is already running on this drive.':
      elevationFailure||'Elevation build interrupted. Completed tiles are saved. Check the connection and drive space, then resume.'

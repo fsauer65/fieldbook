@@ -840,11 +840,11 @@ Your appearance and unit preferences travel with the drive. Under **Appearance**
 
 ### Upgrade elevation on an existing drive
 
-New full builds include high-resolution USGS elevation. For an older map pack, open **Settings → Data updates → High-resolution US elevation** and choose **Download and build**. You can also select the optional elevation item after checking for Fieldbook updates. Checking for updates alone does not download terrain.
+New full builds include nationwide USGS elevation. On an existing drive, open **Settings → Data updates → High-resolution US elevation**. Select a state, the District of Columbia, or **Nationwide**. Review the estimated transfer and free space before choosing **Download and build**. You can also choose an area when selecting elevation under optional Fieldbook updates. Checking for updates alone never starts a download.
 
-Fieldbook downloads source files in batches and builds the map on your computer. Nationwide coverage transfers about **490 GB**. Use an unmetered connection, allow **40 GiB free** on the drive and keep the computer awake and connected to power. This can take many hours. Choose **Pause build** to stop, then **Resume build** to continue. Completed files are reused. If you queued this with an app update, the build starts after the new runtime passes validation.
+Fieldbook downloads source files in batches and builds the map on your computer. You can add states one at a time. Neighboring states share some source files, so later downloads may be smaller than the estimates. Fieldbook keeps the original terrain outside downloaded coverage. Choosing **Nationwide** later reuses installed states and retires the original terrain after verification.
 
-The old terrain remains available during the build. After Fieldbook verifies the new map, it removes the old elevation tiles. Reopen Fieldbook to see the new terrain immediately.
+A first nationwide installation transfers about **490 GB** and needs **40 GiB free** on the drive. Use an unmetered connection and keep the computer awake and connected to power. Choose **Pause build** to stop. Select the same area and choose **Resume build** to continue. If you queued this with an app update, it starts after the new runtime passes validation. Reopen Fieldbook to see newly installed terrain immediately.
 
 ### Update Fieldbook
 

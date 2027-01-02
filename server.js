@@ -234,7 +234,10 @@ const server=http.createServer(async(req,res)=>{
     return res.end(data)
    }finally{db.close()}
   }
-  if(req.method==='GET'&&req.url==='/layers/terrain.json')return send({version:elevationPyramid()?1:0})
+  if(req.method==='GET'&&req.url==='/layers/terrain.json'){
+   const terrain=elevationPyramid()
+   return send({version:terrain?1:0,partial:terrain?.partial,revision:terrain?.revision})
+  }
   const terrain=req.url.match(/^\/layers\/terrain\/([0-6])\/(\d{1,5})-(\d{1,5})\.bin$/)
   if(terrain&&req.method==='GET'){
    const tile=elevationPyramid()?.tile(+terrain[1],+terrain[2],+terrain[3])

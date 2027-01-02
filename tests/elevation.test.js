@@ -57,6 +57,7 @@ test('terrain picks close, regional and nationwide scales and bounds world reads
 })
 
 test('modern relief draws the highest resolution tile and switches to overviews',async t=>{
+ let partial=false
  const info={setAttribute(){}},requests=[]
  const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),
   putImageData(){},drawImage(){},stroke(){},save(){},restore(){}}
@@ -64,8 +65,9 @@ test('modern relief draws the highest resolution tile and switches to overviews'
   Path2D:class{},
   document:{getElementById:id=>id==='layerInfo'?info:{checked:id==='relief'},createElement:()=>({getContext:()=>ctx})},
   fetch:async url=>{
-   if(url.endsWith('terrain.json'))return {json:async()=>({version:1})}
+   if(url.endsWith('terrain.json'))return {json:async()=>({version:1,partial})}
    requests.push(url)
+   if(partial&&url.includes('/terrain/'))return {ok:false}
    return {ok:true,arrayBuffer:async()=>new Int16Array(65536).fill(589).buffer}
   }
  }
@@ -82,4 +84,24 @@ test('modern relief draws the highest resolution tile and switches to overviews'
  await map.load([-130,25,-65,50],null,'metric')
  assert.ok(requests.length>0&&requests.length<=48)
  assert.ok(requests.every(url=>url.startsWith('/layers/terrain/5/')))
+ partial=true
+ const regional=layers({...ctx,canvas:{width:1200,height:800}},()=>[0,0],()=>{})
+ await regional.load([-112.047,33.695,-112.041,33.701],null,'imperial')
+ assert.match(info.textContent,/Original terrain outside downloaded coverage/)
+ assert.match(info.textContent,/Center ≈ 1932 ft/)
+})
+
+test('state coverage joins overview tiles and falls back to the original route grid',async()=>{
+ const {combineElevation}=await import('../terrain.js')
+ const first=new Int16Array(65536).fill(-32768),second=first.slice()
+ first[0]=250
+ second[1]=400
+ const packs=[first,second].map((values,i)=>({tile:(level,x)=>level===3||x===i?values:null}))
+ const local=combineElevation(packs,true,'test',()=>99)
+ assert.deepEqual([...local.tile(3,0,0).slice(0,3)],[250,400,-32768])
+ assert.equal(first[1],-32768)
+ assert.equal(local.height([90,-180]),250)
+ assert.equal(local.height([90,-180+257/8192]),400)
+ assert.equal(local.height([34,-112]),99)
+ assert.equal(combineElevation(packs,false,'full',()=>99).height([34,-112]),null)
 })

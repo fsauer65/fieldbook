@@ -113,7 +113,7 @@ def refresh(app):
             out = core / src.relative_to(repo)
             if out.exists() or src.name in ('map-intent.js', 'map-intent.py', 'overture.js', 'overture.py', 'overture-download.py', 'update-overture.py', 'unify-places.py', 'map-corrections.js', 'router-runner.js', 'router-worker.py', 'pantry-catalog.js', 'runtime-paths.js', 'translate.js', 'vision.js', 'models.json', 'thumbnail.py', 'serial-port.py',
                                             'update-food.py', 'food-catalog.py', 'open-food-facts.py', 'food-images.py', 'food-wheels.json',
-                                            'document-text.py', 'importers.py', 'elevation.py', 'elevation_sources.py', 'install-ifixit.py', 'startup-windows.js', 'safety-notice.js'):
+                                            'document-text.py', 'importers.py', 'elevation.py', 'elevation_sources.py', 'elevation-areas.json', 'install-ifixit.py', 'startup-windows.js', 'safety-notice.js'):
                 shutil.copy2(src, out)
     shutil.copytree(repo / 'public', core / 'public', dirs_exist_ok=True)
 

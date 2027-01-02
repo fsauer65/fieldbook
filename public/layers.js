@@ -8,7 +8,7 @@ export function peakTitle(title,units){
 // same projection. Terrarium heights are sampled in Web Mercator.
 export function layers(cx,xy,paint){
  const $=id=>document.getElementById(id)
- let terrainVersion,checkTerrainAt=0
+ let terrainVersion,revision,checkTerrainAt=0
  let generation=0,overlay=null,cache=new Map()
  const mercator=lat=>256*(1-Math.asinh(Math.tan(Math.max(-85,Math.min(85,lat))*Math.PI/180))/Math.PI)
  const maskedTiles=new WeakSet()
@@ -272,57 +272,78 @@ export function layers(cx,xy,paint){
    const elevation=h=>Math.round(h*factor)
    if(!terrainVersion||Date.now()>=checkTerrainAt){
     checkTerrainAt=Date.now()+60000
-    terrainVersion=fetch('/layers/terrain.json').then(r=>r.json()).then(d=>d.version).catch(()=>0)
+    terrainVersion=fetch('/layers/terrain.json').then(r=>r.json()).catch(()=>({version:0}))
    }
-   const modern=(await terrainVersion)===1
+   const version=await terrainVersion
    if(id!==generation)return
+   if(revision!==version.revision){
+    for(const key of cache.keys())if(key.startsWith('terrain/'))cache.delete(key)
+    revision=version.revision
+   }
+   const modern=version.version===1
    const level=terrainLevel(e-w,n-s)
-   if(modern)notes.push('USGS 3DEP · ≈ '+(10*4**level)+' m grid')
+
    const scale=4**level
-   const X=modern?lon=>(180+lon)*8192/scale:lon=>(180+lon)*131072/360
-   const Y=modern?lat=>(90-lat)*10240/scale:lat=>256*mercator(lat)
-   const left=X(w),dx=(X(e)-left)/600
-   const smooth=dx<1||modern
-   const pad=smooth?2:0
-   const x0=Math.max(0,Math.floor((left-pad)/256)),x1=Math.floor(Math.min(X(180)-1,X(e)+pad)/256)
-   const y0=Math.max(0,Math.floor((Y(n)-pad)/256)),y1=Math.floor(Math.min(Y(-90)-1,Y(s)+pad)/256)
-   if((x1-x0+1)*(y1-y0+1)>48)notes.push('Zoom in for elevation')
-   else{
-    const grid=new Map(),pending=[]
+   async function readGrid(detailed){
+    const X=detailed?lon=>(180+lon)*8192/scale:lon=>(180+lon)*131072/360
+    const Y=detailed?lat=>(90-lat)*10240/scale:lat=>256*mercator(lat)
+    const left=X(w),dx=(X(e)-left)/600
+    const smooth=dx<1||detailed
+    const pad=smooth?2:0
+    const x0=Math.max(0,Math.floor((left-pad)/256)),x1=Math.floor(Math.min(X(180)-1,X(e)+pad)/256)
+    const y0=Math.max(0,Math.floor((Y(n)-pad)/256)),y1=Math.floor(Math.min(Y(-90)-1,Y(s)+pad)/256)
+    if((x1-x0+1)*(y1-y0+1)>48)return null
+    const grid=new Map(),pending=[],stride=detailed?8192:512
     for(let x=x0;x<=x1;x++)for(let y=y0;y<=y1;y++)pending.push([x,y])
     await detailPool(pending,()=>id===generation,async ([x,y])=>{
-     const data=await tile((modern?'terrain/'+level+'/':'')+x+'-'+y+'.bin')
-     if(data)grid.set(x*(modern?8192:512)+y,data)
+     const data=await tile((detailed?'terrain/'+level+'/':'')+x+'-'+y+'.bin')
+     if(data)grid.set(x*stride+y,data)
     })
-    if(id!==generation)return
+    const sample=terrainSampler(grid,stride)
+    return {Y,read(i,y){
+     const x=left+(i+.5)*dx
+     const h=sample.height(Math.floor(x),Math.floor(y))
+     if(h==null)return null
+     const blend=smooth?sample.interpolate(x,y):null
+     const slope=blend?.slope??sample.gradient(Math.floor(x),Math.floor(y),h)
+     return {height:blend?.h??h,value:detailed?(blend?.h??h):h,shade:slope*(detailed?Math.min(16,20/scale):.8)}
+    }}
+   }
+   const primary=await readGrid(modern)
+   if(id!==generation)return
+   const fallback=modern&&version.partial?await readGrid(false):null
+   if(id!==generation)return
+   if(!primary)notes.push('Zoom in for elevation')
+   else{
     const tint=document.createElement('canvas')
     tint.width=600;tint.height=525
     const ctx=tint.getContext('2d'),pixels=ctx.createImageData(600,525)
     let low=Infinity,high=-Infinity,center,covered=0
-    const sample=terrainSampler(grid,modern?8192:512)
+    let detailedPixels=0
     const heights=new Float32Array(600*525).fill(NaN)
     for(let j=0;j<525;j++){
-     const y=Y(n-(j+.5)*(n-s)/525)
+     const lat=n-(j+.5)*(n-s)/525,y=primary.Y(lat),oldY=fallback?.Y(lat)
      for(let i=0;i<600;i++){
-      const x=left+(i+.5)*dx
-      const h=sample.height(Math.floor(x),Math.floor(y))
-      if(h==null)continue
-      const blend=smooth?sample.interpolate(x,y):null
-      const slope=blend?.slope??sample.gradient(Math.floor(x),Math.floor(y),h)
-      const shade=Math.max(-65,Math.min(55,slope*(modern?Math.min(16,20/scale):.8))),t=Math.max(0,Math.min(1,(blend?.h??h)/3000))
-      heights[j*600+i]=(blend?.h??h)*factor
+      const main=primary.read(i,y)
+      const cell=main??fallback?.read(i,oldY)
+      if(!cell)continue
+      if(main&&modern)detailedPixels++
+      const shade=Math.max(-65,Math.min(55,cell.shade)),t=Math.max(0,Math.min(1,cell.height/3000))
+      heights[j*600+i]=cell.height*factor
       const p=(j*600+i)*4
       pixels.data[p]=92+130*t+shade
       pixels.data[p+1]=161-30*t+shade
       pixels.data[p+2]=131-51*t+shade
       pixels.data[p+3]=sat?145:255
-      const value=modern?(blend?.h??h):h
+      const value=cell.value
       low=Math.min(low,value);high=Math.max(high,value);covered++
       if(i===300&&j===262)center=value
      }
     }
     ctx.putImageData(pixels,0,0);g.drawImage(tint,0,0,width,height)
     if(covered){
+     if(detailedPixels)notes.push('USGS 3DEP · ≈ '+(10*4**level)+' m grid')
+     if(modern&&detailedPixels<covered)notes.push('Original terrain outside downloaded coverage')
      const interval=contourInterval(e-w,high-low,factor)
      contours=drawContours(g,heights,width,height,interval).map(([x,y,h])=>({
       point:[n-y/height*(n-s),w+x/width*(e-w)],text:h+suffix

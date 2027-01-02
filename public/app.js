@@ -1126,9 +1126,32 @@ $('mapSearch').onclick=()=>{
 poll();setInterval(()=>poll(),2000)
 
 const updateButtons=[...document.querySelectorAll('[data-update]')]
-const scope=$('businessScope')
+const scope=$('businessScope'),elevationScope=$('elevationScope')
+let elevationInfo
+function fillElevation(select,info){
+ const current=elevationScope.value
+ const options=[new Option('Choose an area','')]
+ for(const [code,area] of Object.entries(info.areas)){
+  const saved=info.ready||info.saved.includes(code)
+  const pending=code==='US'?info.pending:info.paused.includes(code)
+  const option=new Option(area.name+(saved?' · installed':pending?' · resume':' · ≈ '+area.gb+' GB'),code)
+  option.disabled=saved
+  options.push(option)
+ }
+ select.replaceChildren(...options)
+ select.value=info.building||current
+ select.disabled=!!info.building||info.ready
+}
+function chooseElevation(code){
+ elevationScope.value=code
+ const other=$('optionalElevation')
+ if(other)other.value=code
+ void showUpdates()
+}
+elevationScope.onchange=()=>chooseElevation(elevationScope.value)
 scope.onchange=()=>showUpdates()
 api('updates').then(async({active,data})=>{
+ if(data.elevation){elevationInfo=data.elevation;fillElevation(elevationScope,elevationInfo)}
  const job=data.business
  if(active||!job?.confirmResume||!confirm('Resume the unfinished business update for '+job.pending+' on this computer? You can also resume later in Settings.'))return
  await showUpdates()
@@ -1141,7 +1164,7 @@ async function showUpdates(dataset,pause=false){
  clearTimeout(updateTimer)
  for(const button of updateButtons)button.disabled=true
  try{
-  const {active,message,data}=await api(dataset?'update':'updates',{dataset,scope:pause?'pause':scope.value})
+  const {active,message,data}=await api(dataset?'update':'updates',{dataset,scope:pause?'pause':dataset==='elevation'?elevationScope.value:scope.value})
   for(const button of updateButtons){
    const name=button.dataset.update,info=data[name]
    button.disabled=!!active||!info
@@ -1150,12 +1173,21 @@ async function showUpdates(dataset,pause=false){
     continue
    }
    if(name==='elevation'){
-    button.disabled=!!active&&active!==name||!info||info.ready
+    if(info){
+     elevationInfo=info
+     fillElevation(elevationScope,info)
+     if($('optionalElevation'))fillElevation($('optionalElevation'),info)
+    }
+    const code=elevationScope.value,area=info?.areas[code]
+    const saved=info?.ready||info?.saved.includes(code)
+    const pending=code==='US'?info?.pending:info?.paused.includes(code)
+    button.disabled=active!==name&&(!!active||!area||saved)
     button.dataset.pause=String(active===name)
-    button.textContent=active===name?'Pause build':info?.ready?'Installed':info?.pending?'Resume build':'Download and build'
+    button.textContent=active===name?'Pause build':saved?'Installed':pending?'Resume build':'Download and build'
+    $('elevationEstimate').textContent=area&&!saved?'About '+area.gb+' GB transfer · allow '+area.space+' GiB free':''
     $('elevationDate').textContent=!info?'Requires installed US maps':active===name?message:
-     info.ready?'Available offline · '+new Date(info.date).toLocaleString():
-     info.pending?'Build in progress or paused · completed tiles saved':'Optional · existing terrain stays available during the build'
+     info.ready?'Nationwide coverage installed':pending?'Completed files saved · select Resume build to continue':
+     info.saved.length?'Installed · '+info.saved.join(', ')+'. Original terrain remains available elsewhere.':'Optional · original terrain remains available during the build'
     continue
    }
    if(name==='overture'){
@@ -1189,7 +1221,14 @@ async function showUpdates(dataset,pause=false){
 }
 document.querySelector('[data-tab="settings"]').onclick=()=>{tab('settings');showUpdates();showStartup()}
 function confirmElevation(){
- return confirm('Download USGS elevation and build the map on this computer? Nationwide coverage transfers about 490 GB in total. Allow 40 GiB free. Completed tiles are reused. After validation, the new map replaces the old elevation tiles.')
+ const code=elevationScope.value,area=elevationInfo?.areas[code]
+ if(!area||elevationInfo.ready||elevationInfo.saved.includes(code)){
+  alert('Choose an elevation area that is not already installed.')
+  return false
+ }
+ return confirm('Build '+area.name+' elevation on this computer? A first download transfers about '+area.gb+
+  ' GB. Allow '+area.space+' GiB free. Completed files are reused. '+
+  (code==='US'?'After validation, the new map replaces the old elevation tiles.':'Original terrain remains available outside downloaded areas.'))
 }
 for(const button of updateButtons)button.onclick=()=>{
  const name=button.dataset.update
@@ -1366,7 +1405,7 @@ function setupRuntimeUpdates(){
  const schedule=$('runtimeSchedule'),channel=$('runtimeChannel'),check=$('runtimeCheck')
  const plan=$('runtimePlan'),options=$('runtimeOptions'),install=$('runtimeInstall')
  const message=$('runtimeMessage'),restart=$('runtimeRestart')
- const labels={elevation:'US elevation · build locally · about 490 GB transfer',overture:'Overture places',usda:'USDA branded foods',dailymed:'DailyMed',wikimed:'WikiMed',
+ const labels={elevation:'US elevation · build locally',overture:'Overture places',usda:'USDA branded foods',dailymed:'DailyMed',wikimed:'WikiMed',
   'food-images':'Product photos','world-foods':'Open Food Facts',ifixit:'iFixit'}
  const platforms={mac:'macOS · Apple silicon and Intel','win-x64':'Windows · Intel/AMD','win-arm64':'Windows · ARM64',
   'linux-x64':'Linux · Intel/AMD','linux-arm64':'Linux · ARM64'}
@@ -1384,7 +1423,7 @@ function setupRuntimeUpdates(){
  install.onclick=()=>{
   if(selected().includes('elevation')&&!confirmElevation())return
   if(offer&&removed.length&&!confirm('Remove '+removed.map(k=>platforms[k]).join(', ')+' from this drive after the update? These computers will no longer open Fieldbook. You can add them again from a supported computer.'))return
-  return update({action:'install',version:offer,selected:selected(),platforms:choice,confirmRemoval:!!removed.length})
+  return update({action:'install',version:offer,elevationScope:elevationScope.value,selected:selected(),platforms:choice,confirmRemoval:!!removed.length})
  }
  $('restartNow').onclick=()=>update({action:'restart'})
  $('restartLater').onclick=()=>{
@@ -1481,6 +1520,14 @@ function setupRuntimeUpdates(){
       input.type='checkbox'
       input.value=name
       label.prepend(input)
+      if(name==='elevation'){
+       const picker=document.createElement('select')
+       picker.id='optionalElevation'
+       picker.setAttribute('aria-label','Optional elevation area')
+       picker.onchange=()=>chooseElevation(picker.value)
+       options.append(picker)
+       if(elevationInfo)fillElevation(picker,elevationInfo)
+      }
      }
     }
    }

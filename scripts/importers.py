@@ -7,7 +7,7 @@ import sys
 def command(name, root, scope=None, *, initial=False, cache=None):
     root = Path(root).resolve()
     commands = {
-        'elevation': ('scripts/elevation.py', root/'Maps', '--work', root/'Updates'/'elevation', '--upgrade'),
+        'elevation': ('scripts/elevation.py', root/'Maps', '--work', root/'Updates'/'elevation', '--upgrade','--area',scope if scope is not None else 'US'),
         'dailymed': ('scripts/dailymed.py', root),
         'factbook': ('factbook.py', root),
         'wikimed': ('medications.py', root, '--wiki' if initial else '--update-wiki'),

@@ -19,7 +19,7 @@ function fixture(t){
  writeFileSync(stamp,JSON.stringify({tag:'runtime-v1.0.0'}))
  const file=join(settings,'runtime-updates.json')
  const calls=[],downloads=[],restarts=[]
- const refresh={status:()=>({}),start(name,scope,done){downloads.push(name);done(true)}}
+ const refresh={status:()=>({}),start(name,scope,done){downloads.push(scope?name+":"+scope:name);done(true)}}
  const launch=(exe,args)=>{
   const child=Object.assign(new EventEmitter(),{stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill(){}})
   calls.push({mode:args[2],child})
@@ -322,4 +322,22 @@ test('checking for elevation never starts a build without an explicit selection'
  await settle()
  assert.deepEqual(f.downloads,['elevation'])
  assert.equal(u.request({}).data.elevation,undefined)
+})
+
+test('the optional queue preserves individual elevation areas after restarting',async t=>{
+ const f=fixture(t),u=f.start()
+ u.request({})
+ f.finish({data:{elevation:'available'}})
+ await settle()
+ assert.throws(()=>u.request({action:'install',selected:['elevation'],elevationScope:'XX'}),/area/)
+ u.request({action:'install',selected:['elevation'],elevationScope:'AZ'})
+ await settle()
+ assert.deepEqual(f.downloads,['elevation:AZ'])
+ assert.equal(u.request({}).data.elevation,'available')
+ const tx=activation.transaction(f.drive)
+ mkdirSync(tx.work,{recursive:true})
+ writeFileSync(join(tx.work,'optional.json'),'["elevation:CA","elevation:XX"]')
+ f.start().request({})
+ await settle()
+ assert.deepEqual(f.downloads,['elevation:AZ','elevation:CA'])
 })

@@ -46,6 +46,36 @@ class TerrainTest(unittest.TestCase):
                 self.assertFalse(old.exists())
                 self.assertTrue(other.exists())
 
+    def test_add_states_then_complete_nationwide_reusing_shared_sources(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'ready').touch()
+            (root/'region.json').write_text(json.dumps({'states':['AZ','NM','CO']}))
+            folder=root/'elevation'
+            folder.mkdir()
+            old=folder/'50-100.bin'
+            old.write_bytes(bytes(131072))
+            names=['n34w110','n34w109','n34w108']
+            def select(work,states):
+                chosen={'AZ':names[:1],'NM':names[:2]}.get(states[0],names) if len(states)==1 else names
+                return {n:[34,-110+i,1] for i,n in enumerate(chosen)},[]
+            def source(work,name,spec):
+                tile=np.full((256,256),500,dtype=np.int16)
+                return [(0,2200+names.index(name),2200,dem.encode(tile,dem.zstd.ZstdCompressor()))]
+            with patch.object(dem,'select',side_effect=select),patch.object(dem,'source',side_effect=source) as read,patch.object(dem.shutil,'disk_usage') as space:
+                space.return_value.free=5*1024**3
+                for area in ['AZ','NM','AZ']:
+                    dem.install(root,None,1,True,area)
+                    self.assertTrue(old.exists())
+                    self.assertTrue((folder/('terrain-'+area+'.sqlite')).exists())
+                    self.assertFalse((folder/'terrain.sqlite').exists())
+                self.assertEqual(read.call_count,2)
+                space.return_value.free=50*1024**3
+                dem.install(root,None,1,True)
+                self.assertFalse(old.exists())
+                self.assertTrue((folder/'terrain.sqlite').exists())
+                self.assertEqual([call.args[1] for call in read.call_args_list],names)
+
     def test_resume_and_publish(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
