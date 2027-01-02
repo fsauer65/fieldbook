@@ -65,7 +65,7 @@ async function nearby(q,origin){
 }
 import {favorites} from './favorites.js'
 import {spawn} from "node:child_process"
-import {profile,declination} from './terrain.js'
+import {profile,declination,elevationPyramid} from './terrain.js'
 import {valid,travelTimes} from './regional.js'
 import http from 'node:http'
 import {existsSync,readFileSync} from 'node:fs'
@@ -151,6 +151,7 @@ const server=http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  try{
   if(req.headers.host!==host||req.headers['sec-fetch-site']==='cross-site')throw Error('Local requests only')
+  const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
   if(notice&&await notice(req,res,'http://'+host))return
   if(req.method==='GET'&&req.url==='/guide'){
    const text=readFileSync('USER_GUIDE.md','utf8')
@@ -233,6 +234,14 @@ const server=http.createServer(async(req,res)=>{
     return res.end(data)
    }finally{db.close()}
   }
+  if(req.method==='GET'&&req.url==='/layers/terrain.json')return send({version:elevationPyramid()?1:0})
+  const terrain=req.url.match(/^\/layers\/terrain\/([0-6])\/(\d{1,5})-(\d{1,5})\.bin$/)
+  if(terrain&&req.method==='GET'){
+   const tile=elevationPyramid()?.tile(+terrain[1],+terrain[2],+terrain[3])
+   if(!tile){res.statusCode=404;return res.end()}
+   res.setHeader('Content-Type','application/octet-stream')
+   return res.end(Buffer.from(tile.buffer))
+  }
   const layer=req.url.match(/^\/layers\/(world\.jpg|[AB]1\/[0-5]\/\d{1,2}\/\d{1,2}\.jpg|\d{1,3}-\d{1,3}\.bin)$/)
   if(layer&&req.method==='GET'){
    const heights=layer[1].endsWith('.bin')
@@ -302,7 +311,6 @@ const server=http.createServer(async(req,res)=>{
   let data=''
   for await(const part of req){data+=part;if(data.length>(req.url==='/vision'?7*1024*1024:req.url==='/activity'?1048576:req.url==='/speech'?32768:req.url==='/trips'?65536:['/trip','/zones'].includes(req.url)?8192:4096))throw Error('Request too large')}
   const body=JSON.parse(data), {q='',device,baud}=body
-  const send=x=>{res.setHeader('Content-Type','application/json');res.end(JSON.stringify(x))}
   if(req.url==='/translate'){
    if(body.action==='status'){
     const file=join(settingsDir,'ask-language.txt')

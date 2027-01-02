@@ -17,6 +17,7 @@ import requests
 import shapefile
 import shapely
 import tokenizers
+import zstandard
 from PIL import Image
 from valhalla import get_config
 

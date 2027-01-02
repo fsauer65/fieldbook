@@ -932,7 +932,7 @@ export function atlas(api,installed,area,units='imperial',record=()=>{},openMors
  '<small id="scale"></small><small>© OpenStreetMap contributors · ODbL · Geofabrik</small>'+
  '<div class="line"><button id="export">Save trip</button><button id="import">Open trip</button><input hidden id="tripFile" type="file" accept=".json"><button id="printTrip">Print</button><small id="tripSaved" role="status"></small></div>'+
  '<div id="terrain"></div><label>Override declination ° <input id="decl" type="number" min="-180" max="180" step="0.1" placeholder="East +"></label>'+
- '<small>Compass legs show true and WMM2025 magnetic bearings where available. Apply correction only once. West is negative. Terrain from Mapzen / AWS Terrain Tiles.</small></div></div>'
+ '<small>Compass legs show true and WMM2025 magnetic bearings where available. Apply correction only once. West is negative. Terrain from USGS 3DEP or Mapzen / AWS on older drives.</small></div></div>'
  drawMapLegend($('mapKey'),appearance.matches)
  $('routeSettings').onclick=()=>{
   document.querySelector('[data-tab="settings"]').click()

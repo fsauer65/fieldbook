@@ -642,7 +642,7 @@ Use **Layers** to add imagery or terrain over the roads. Move **Opacity** toward
 | Layer | What it shows |
 | --- | --- |
 | **Satellite** | A broad view from 2004 and more detailed pictures from 2021 where available. Check the label to see which view you’re looking at. |
-| **Elevation** | Shaded terrain and approximate contours in feet or meters, according to your unit setting. The legend shows the interval, elevation range and estimated height at the center. Every fifth line is bold. |
+| **Elevation** | Shaded terrain and approximate contours in feet or meters, according to your unit setting. The legend shows the interval, elevation range and estimated height at the center. Every fifth line is bold. New maps use USGS terrain with roughly 10 m sample spacing at close zoom. Wider views use averaged heights. Peak markers come from separate map records and may differ from the terrain. |
 | **Aerial photos** | Detailed USDA NAIP aerial photos you’ve saved on this drive. The date you saved a photo can be years after it was taken. |
 | **Near infrared** | Brighter areas reflect more light that’s invisible to the eye. This view can’t show heat or provide night vision. Turn it off to return to color. |
 

@@ -24,7 +24,7 @@ Use **B** to build a full offline library on an empty exFAT drive. You can prepa
 | Tools | Git, Python 3.9 or newer and curl. On Windows, use PowerShell and the Python launcher (`py -3`). |
 | Computer storage | About 10 GB free for the downloaded archives and unpacked runtime in the checkout. |
 | USB storage | An empty, formatted **exFAT** drive. A fast external SSD of **1 TB or larger** is recommended. The collections, downloads and temporary files can take hundreds of GB. Setup leaves the build cache on the drive. |
-| Connection and time | Allow several days on a reliable, preferably unmetered connection. The nationwide satellite layer alone took about 650 GB of transfer in the original build. Keep the computer awake and connected to power. |
+| Connection and time | Allow several days on a reliable, preferably unmetered connection. The nationwide satellite layer alone took about 650 GB of transfer in the original build. The USGS elevation pyramid adds roughly 490 GB of transfer for a nationwide build. Keep the computer awake and connected to power. |
 
 Back up any files you want to keep before formatting a drive. Setup does not format or erase a drive. Use a separate destination from the checkout.
 
@@ -120,6 +120,18 @@ For local runtime archives or developer packaging, see the [platform guide](docs
 ## Map coverage
 
 The full build processes US road data, routing, places and address sources, a NASA overview and nationwide satellite imagery. Coverage varies by source. Detailed aerial imagery for selected areas can be [saved separately](USER_GUIDE.md#map-layers).
+
+### Offline elevation
+
+New builds use USGS 3DEP 1/3 arc-second terrain. The builder processes a few one-degree GeoTIFFs at a time and deletes the temporary copies after compression. The base grid has 8,192 columns and 10,240 rows per degree. Sample spacing varies with latitude and is about 10 m in the contiguous US. Six overview levels average groups of four by four cells, excluding missing values. Coverage follows the source inventory. Two Census boundary cells in Alaska currently lack matching files, at N65W169 and N62W141.
+
+A runtime update alone does not download terrain. To add it to an existing map pack from this checkout on macOS or Linux, use a Python environment with NumPy, Rasterio, pyshp and zstandard installed, plus curl. Use the actual Maps directory on your drive.
+
+```sh
+python3 scripts/elevation.py /Volumes/Fieldbook/Archives/Maps --work .build/terrain-build
+```
+
+Repeat the command after an interruption. Each source commits separately to `elevation/terrain.building`. The importer checks compressed tiles against their original whole-meter values, checks the SQLite file and counts all seven levels before renaming it to `terrain.sqlite`. The updated runtime prefers this file for the elevation layer and route profiles. Keep the older `.bin` tiles while any installed runtime still needs them.
 
 ## US addresses and places
 

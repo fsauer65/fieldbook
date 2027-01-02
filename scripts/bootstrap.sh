@@ -28,6 +28,9 @@ if ! test -e "$b/.deps-ready"; then
  "$py" -m pip install --only-binary=:all: --no-deps --target runtime/embedders -r scripts/embedding-requirements.txt
  touch "$b/.deps-ready"
 fi
+if ! test -d "$b/modules/zstandard"; then
+ "$py" -m pip install --only-binary=:all: --target "$b/modules" zstandard==0.25.0 pyshp==2.3.1
+fi
 PY="$py" bash scripts/reader.sh
 export PYTHONPATH="$PWD/$b/nav:$PWD/$b/modules"
 export PYTHONDONTWRITEBYTECODE=1
@@ -35,3 +38,5 @@ export PYTHONDONTWRITEBYTECODE=1
 if ! runtime/reader/bin/python3 -IB -c 'import sys; sys.path.insert(0,"runtime/bulk"); import rasterio,numpy,PIL.Image' 2>/dev/null; then
  "$py" -m pip install --only-binary=:all: --target runtime/bulk --upgrade rasterio==1.4.3 numpy==2.2.6 Pillow==11.3.0
 fi
+
+export PYTHONPATH="$PYTHONPATH:$PWD/runtime/bulk"
